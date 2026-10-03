@@ -1,19 +1,15 @@
 import express from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
-import listingRoutes from './routes/listings.js';
-import userRoutes from './routes/users.js';
+import notificationRoutes from './routes/notifications.js';
 
 const app = express();
 
 app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json());
-
+app.use('/api/notifications', notificationRoutes);
 app.get('/api/health', (req, res) => res.json({ ok: true }));
-
-app.use('/api/listings', listingRoutes);
-app.use('/api/users', userRoutes);
 
 // Not found
 app.use((req, res) => {
