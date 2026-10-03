@@ -3,6 +3,7 @@ import morgan from 'morgan';
 import cors from 'cors';
 import termRoutes from './routes/terms.js';
 import deadlineRoutes from './routes/deadlineChecks.js';
+import userRoutes from './routes/users.js';
 
 
 const app = express();
@@ -15,6 +16,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 app.use('/api/terms', termRoutes);
 app.use('/api/deadline-checks', deadlineRoutes);
+app.use('/api/users', userRoutes);
 
 
 // Not found
