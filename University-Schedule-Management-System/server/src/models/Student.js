@@ -1,46 +1,41 @@
 import mongoose from 'mongoose';
+import {
+  ALL_STATUSES,
+  DEFAULT_NORMAL_STATUS,
+  DEFAULT_ADVISING_STATUS,
+} from './Workflow.js';
+import './User.js'; 
 
-export const NORMAL_STATUSES = [
-  'Schedule Assigned',
-  'Swap Request Open',
-  'Swap Completed',
-  'Swap Withdrawn',
-  'Swap Expired',
-];
-
-export const ADVISING_STATUSES = [
-  'Not Started',
-  'Draft',
-  'Ready for Student Review',
-  'Change Request Pending',
-  'Pending Approval',
-  'Awaiting Payment Choice',
-  'Deferred to Next Installment',
-  'Ready to Process',
-  'Processed',
-  'Reopened',
-];
+export const STUDENT_ROLES = ['normal_student', 'advising_student'];
 
 const studentSchema = new mongoose.Schema(
   {
+    studentId: { type: String, required: true, trim: true },
     fullName: { type: String, required: true, trim: true },
-    gucEmail: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    studentId: { type: String, required: true, unique: true, trim: true },
+    email: { type: String, required: true, lowercase: true, trim: true }, // GUC email
+    role: { type: String, enum: STUDENT_ROLES, required: true },
     studentType: { type: String, enum: ['normal', 'advising'], required: true },
+    faculty: String,
     major: { type: String, required: true, trim: true },
+    gpa: Number,
+    academicStanding: String,
     currentSemester: { type: Number, required: true, min: 1 },
+    enrollmentStatus: String,
+    isActive: { type: Boolean, default: true },
     advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    workflowStatus: { type: String, enum: [...NORMAL_STATUSES, ...ADVISING_STATUSES] },
+    workflowStatus: { type: String, enum: ALL_STATUSES },
     blockingStep: { type: String, default: null },
   },
-  { timestamps: true }
+  { timestamps: true, collection: 'users' }
 );
+
 
 studentSchema.pre('validate', function (next) {
   if (!this.workflowStatus) {
-    this.workflowStatus = this.studentType === 'advising' ? 'Not Started' : 'Schedule Assigned';
+    this.workflowStatus =
+      this.studentType === 'advising' ? DEFAULT_ADVISING_STATUS : DEFAULT_NORMAL_STATUS;
   }
   next();
 });
 
-export default mongoose.model('Student', studentSchema);
+export default mongoose.models.Student || mongoose.model('Student', studentSchema);
