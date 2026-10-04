@@ -44,7 +44,14 @@ export async function createUser(req, res, next) {
     if (existing) return res.status(409).json({ message: 'Email already used' });
 
     const password = await bcrypt.hash(value.password, 10);
-    const user = await User.create({ name: value.name, email: value.email, password });
+    const user = await User.create({
+      name: value.name,
+      email: value.email,
+      password,
+      role: value.role,
+      studentId: value.studentId,
+      major: value.major
+    });
     res.status(201).json({ user: publicUser(user) });
   } catch (err) { next(err); }
 }
