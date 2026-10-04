@@ -3,6 +3,8 @@ import {
   getAllOfferings,
   getOffering,
   getOfferingsByTerm,
+  publishTermOfferings,
+  unpublishTermOfferings,
   createOffering,
   updateOffering,
   publishOffering,
@@ -22,6 +24,10 @@ router.get('/:id', getOffering);
 // TODO: protect the write routes with requireRole('administrator')
 // once the auth middleware from the auth requirement is merged.
 router.post('/', createOffering);
+// Publish / unpublish every offering of an academic term at once
+router.patch('/term/:termId/publish', publishTermOfferings);
+router.patch('/term/:termId/unpublish', unpublishTermOfferings);
+
 router.patch('/:id', updateOffering);
 router.patch('/:id/publish', publishOffering);
 router.patch('/:id/unpublish', unpublishOffering);

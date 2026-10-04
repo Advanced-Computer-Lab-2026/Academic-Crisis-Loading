@@ -104,6 +104,14 @@ export function incompleteGroups(course, slots) {
     }
   }
 
+  // Tutorials and labs must belong to a lecture group that exists.
+  for (const child of slots.filter((x) => x.type !== 'lecture' && x.parentGroup != null)) {
+    const msg = `Lecture group ${child.parentGroup} needs to be added`;
+    if (!slots.some((x) => x.type === 'lecture' && x.groupNumber === child.parentGroup) && !problems.includes(msg)) {
+      problems.push(msg);
+    }
+  }
+
   if ((course.lectureHours || 0) <= 0) return problems;
 
   for (const lecture of slots.filter((s) => s.type === 'lecture')) {
@@ -118,7 +126,15 @@ export function incompleteGroups(course, slots) {
 }
 
 // Pure validation, no DB. Returns a list of human-readable errors.
-export function validateOfferingRules({ course, term, slots, eligibleGroups }) {
+// allowMissingLecture: slot edits are still allowed while a tutorial's / lab's lecture group
+// has been deleted. Publishing is what insists that the lecture is added again.
+export function validateOfferingRules({
+  course,
+  term,
+  slots,
+  eligibleGroups,
+  allowMissingLecture = false
+}) {
   const errors = [];
 
   if (course.offeringSeasons?.length && !course.offeringSeasons.includes(term)) {
@@ -148,17 +164,25 @@ export function validateOfferingRules({ course, term, slots, eligibleGroups }) {
       errors.push(`${label}: a session lasts ${SESSION_MINUTES} minutes (like 08:30-10:00)`);
     }
 
-    // Group hierarchy: tutorials and labs belong to a lecture group.
-    const hasLectures = (course.lectureHours || 0) > 0;
+    // Group hierarchy: tutorials and labs belong to a lecture group...
+    // ...BUT ONLY IF the course actually has lectures.
+    const courseHasLectures = (course.lectureHours || 0) > 0;
+    const hasLecturesInOffering = slots.some(s => s.type === 'lecture');
+
     if (s.type === 'lecture') {
       if (s.parentGroup != null) errors.push(`${label}: a lecture group cannot have a parent group`);
-    } else if (hasLectures) {
-      if (s.parentGroup == null) {
+    } else if (courseHasLectures) {
+      // If the curriculum says this course has lectures, then the offering MUST have them and slots must link to them.
+      if (!hasLecturesInOffering) {
+        errors.push(`${label}: this course requires lectures, but no lecture group is defined in this offering`);
+      } else if (s.parentGroup == null) {
         errors.push(`${label}: must belong to a lecture group (set parentGroup)`);
       } else {
         const parent = slots.find((x) => x.type === 'lecture' && x.groupNumber === s.parentGroup);
         if (!parent) {
-          errors.push(`${label}: lecture group ${s.parentGroup} does not exist in this offering`);
+          if (!allowMissingLecture) {
+            errors.push(`${label}: lecture group ${s.parentGroup} does not exist in this offering`);
+          }
         } else if (s.maxCapacity > parent.maxCapacity) {
           errors.push(
             `${label}: capacity ${s.maxCapacity} exceeds lecture group ${parent.groupNumber} capacity (${parent.maxCapacity})`
@@ -166,7 +190,8 @@ export function validateOfferingRules({ course, term, slots, eligibleGroups }) {
         }
       }
     } else if (s.parentGroup != null) {
-      errors.push(`${label}: ${course.code} has no lectures, so it cannot have a parent group`);
+      // If the course has no lectures, providing a parentGroup is an error.
+      errors.push(`${label}: this course has no lectures, so it cannot have a parent group`);
     }
   });
 
@@ -352,4 +377,20 @@ export async function assertPublishedOffering({ course, academicYear, term }) {
     throw err;
   }
   return offering;
+}
+
+// For the scheduling, graduation-planning and slot-change features: only published
+// offerings may be shown there, so read offerings through this function.
+export function findPublishedOfferings(filter = {}) {
+  return CourseOffering.find({ ...filter, status: 'published' });
+}
+
+// Unpublishing must not invalidate an active or processed schedule.
+// There is no schedule data in this project yet, so this returns no blockers.
+// When the schedule feature exists, query it here and return one short message per
+// blocking schedule (for example "2 active schedules use this offering").
+// Both the single and the whole-term unpublish already call this function.
+// eslint-disable-next-line no-unused-vars
+export async function schedulesBlockingUnpublish(offering) {
+  return [];
 }
