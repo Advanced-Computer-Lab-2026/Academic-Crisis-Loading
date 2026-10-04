@@ -250,6 +250,93 @@ export async function findRoomConflicts({ academicYear, term, slots, excludeId }
   return conflicts;
 }
 
+// ---- Same major + semester: students take these courses together ----
+
+// A "family" is what one student attends for a course: a lecture group together with the
+// tutorials and labs under it. (Without lectures, every tutorial / lab group is alone.)
+function familiesOf(slots) {
+  const families = new Map();
+  for (const s of slots) {
+    const key =
+      s.type === 'lecture'
+        ? `g${s.groupNumber}`
+        : s.parentGroup != null
+          ? `g${s.parentGroup}`
+          : `${s.type}${s.groupNumber}`;
+    families.set(key, [...(families.get(key) ?? []), s]);
+  }
+  return [...families.values()];
+}
+
+// Returns null when a student can pick one group of each course without a time overlap,
+// or an example of the overlap when EVERY choice overlaps (the courses cannot be taken together).
+export function unavoidableOverlap(slotsA, slotsB) {
+  const famsA = familiesOf(slotsA);
+  const famsB = familiesOf(slotsB);
+  if (!famsA.length || !famsB.length) return null;
+
+  let example = null;
+  for (const a of famsA) {
+    for (const b of famsB) {
+      let hit = null;
+      for (const x of a) {
+        for (const y of b) {
+          if (!hit && overlaps(x, y)) hit = [x, y];
+        }
+      }
+      if (!hit) return null; // this pair of groups works, so the courses can be taken together
+      example ??= hit;
+    }
+  }
+  return example;
+}
+
+// Other offerings (same academic year + term) that are for the same major AND semester must
+// leave students a way to attend both. Two electives are skipped: students only take some of them.
+export async function findSemesterConflicts({
+  course,
+  academicYear,
+  term,
+  slots,
+  eligibleGroups,
+  excludeId
+}) {
+  if (!eligibleGroups?.length || !slots?.length) return [];
+
+  const filter = {
+    academicYear,
+    term,
+    eligibleGroups: {
+      $elemMatch: { $or: eligibleGroups.map((g) => ({ major: g.major, semester: g.semester })) }
+    }
+  };
+  if (excludeId) filter._id = { $ne: excludeId };
+
+  const others = await CourseOffering.find(filter).populate('course', 'code courseType');
+  const conflicts = [];
+
+  for (const other of others) {
+    if (course.courseType === 'elective' && other.course?.courseType === 'elective') continue;
+
+    const shared = eligibleGroups.filter((g) =>
+      other.eligibleGroups.some((o) => o.major === g.major && o.semester === g.semester)
+    );
+    const theirs = other.slots.map((x) => (x.toObject ? x.toObject() : x));
+    const hit = unavoidableOverlap(slots, theirs);
+    if (!hit) continue;
+
+    const [mine, their] = hit;
+    const where = shared.map((g) => `${g.major} semester ${g.semester}`).join(', ');
+    conflicts.push(
+      `${course.code} and ${other.courseCode ?? other.course?.code} are both for ${where} students, ` +
+        `and every group of one overlaps every group of the other ` +
+        `(for example ${mine.type} group ${mine.groupNumber} and ${their.type} group ${their.groupNumber} ` +
+        `on ${mine.day} ${mine.startTime}-${mine.endTime})`
+    );
+  }
+  return conflicts;
+}
+
 // For the scheduling feature: a course without a published offering in the
 // selected term cannot be scheduled. Throws a 409 if there isn't one.
 export async function assertPublishedOffering({ course, academicYear, term }) {

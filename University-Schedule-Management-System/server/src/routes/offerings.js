@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getAllOfferings,
   getOffering,
+  getOfferingsByTerm,
   createOffering,
   updateOffering,
   publishOffering,
@@ -15,6 +16,7 @@ import {
 const router = Router();
 
 router.get('/', getAllOfferings);
+router.get('/term/:termId', getOfferingsByTerm);
 router.get('/:id', getOffering);
 
 // TODO: protect the write routes with requireRole('administrator')

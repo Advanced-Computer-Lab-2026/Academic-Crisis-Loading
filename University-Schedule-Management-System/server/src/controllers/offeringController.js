@@ -2,6 +2,7 @@ import Joi from 'joi';
 import mongoose from 'mongoose';
 import { Course } from '../models/Course.js';
 import { User } from '../models/User.js';
+import { Term } from '../models/Term.js';
 import {
   CourseOffering,
   SLOT_TYPES,
@@ -13,6 +14,7 @@ import {
 import {
   validateOfferingRules,
   findRoomConflicts,
+  findSemesterConflicts,
   missingSlotTypes,
   incompleteGroups,
   sessionsFor,
@@ -67,7 +69,7 @@ const createSchema = Joi.object({
   lectureHours: hoursField(),
   tutorialHours: hoursField(),
   labHours: hoursField(),
-  instructors: Joi.array().items(objectId()).unique().default([]),
+  instructors: Joi.array().items(Joi.string()).unique().default([]),
   eligibleGroups: Joi.array().items(groupSchema).min(1).required(),
   slots: Joi.array().items(slotSchema).min(1).required()
 }).xor('course', 'courseCode');
@@ -77,7 +79,7 @@ const updateSchema = Joi.object({
   lectureHours: hoursField(),
   tutorialHours: hoursField(),
   labHours: hoursField(),
-  instructors: Joi.array().items(objectId()).unique(),
+  instructors: Joi.array().items(Joi.string()).unique(),
   eligibleGroups: Joi.array().items(groupSchema).min(1),
   slots: Joi.array().items(slotSchema).min(1)
 });
@@ -129,11 +131,7 @@ function publicOffering(o) {
       tutorial: sessionsFor(o.tutorialHours),
       lab: sessionsFor(o.labHours)
     },
-    instructors: (o.instructors || []).map((i) =>
-      i && i.name
-        ? { id: i._id.toString(), name: i.name, email: i.email }
-        : i.toString()
-    ),
+    instructors: o.instructors || [],
     eligibleGroups: o.eligibleGroups.map((g) => ({ major: g.major, semester: g.semester })),
     status: o.status,
     publishedAt: o.publishedAt ?? null,
@@ -165,8 +163,7 @@ const roomErrorsFor = (slots) =>
     .filter(Boolean);
 
 const POPULATE = [
-  { path: 'course', select: 'code name' },
-  { path: 'instructors', select: 'name email' }
+  { path: 'course', select: 'code name' }
 ];
 
 const notFound = (res) => res.status(404).json({ message: 'Offering not found' });
@@ -183,6 +180,42 @@ const syncCourseInfo = (offering, course) => {
   offering.courseCode = course.code;
   offering.courseName = course.name;
 };
+
+// GET /api/offerings/term/:termId
+export async function getOfferingsByTerm(req, res, next) {
+  try {
+    const { termId } = req.params;
+    if (!mongoose.isValidObjectId(termId)) {
+      return res.status(400).json({ message: 'Invalid Term ID' });
+    }
+
+    const term = await Term.findById(termId);
+    if (!term) {
+      return res.status(404).json({ message: 'Academic Term not found' });
+    }
+
+    // Normalize academicYear: replace '-' with '/' to match CourseOffering format (e.g. "2026-2027" -> "2026/2027")
+    const normalizedYear = term.academicYear.replace('-', '/');
+
+    const offerings = await CourseOffering.find({
+      academicYear: normalizedYear,
+      term: term.season
+    })
+    .sort({ createdAt: -1 })
+    .populate(POPULATE);
+
+    res.json({
+      term: {
+        id: term._id,
+        academicYear: term.academicYear,
+        season: term.season
+      },
+      offerings: offerings.map(publicOffering)
+    });
+  } catch (err) {
+    next(err);
+  }
+}
 
 // GET /api/offerings?academicYear=&term=&status=&courseCode=
 export async function getAllOfferings(req, res, next) {
@@ -239,10 +272,6 @@ export async function createOffering(req, res, next) {
       });
     }
 
-    if (!(await allInstructorsExist(value.instructors))) {
-      return res.status(400).json({ message: 'One or more instructors do not exist or are not users with the role "instructor"' });
-    }
-
     const errors = [
       ...roomErrorsFor(value.slots),
       ...validateOfferingRules({
@@ -265,7 +294,16 @@ export async function createOffering(req, res, next) {
         .json({ message: `${course.code} already has an offering for ${value.term} ${value.academicYear}` });
     }
 
-    const conflicts = await findRoomConflicts(value);
+    const conflicts = [
+      ...(await findRoomConflicts(value)),
+      ...(await findSemesterConflicts({
+        course: planned,
+        academicYear: value.academicYear,
+        term: value.term,
+        slots: value.slots,
+        eligibleGroups: value.eligibleGroups
+      }))
+    ];
     if (conflicts.length) return res.status(409).json({ message: conflicts.join('; '), errors: conflicts });
 
     const offering = await CourseOffering.create({
@@ -343,13 +381,25 @@ export async function updateOffering(req, res, next) {
     }
     if (errors.length) return res.status(400).json({ message: errors.join('; '), errors });
 
-    if (value.slots) {
-      const conflicts = await findRoomConflicts({
-        academicYear: offering.academicYear,
-        term: offering.term,
-        slots,
-        excludeId: offering._id
-      });
+    if (value.slots || value.eligibleGroups) {
+      const conflicts = [
+        ...(value.slots
+          ? await findRoomConflicts({
+              academicYear: offering.academicYear,
+              term: offering.term,
+              slots,
+              excludeId: offering._id
+            })
+          : []),
+        ...(await findSemesterConflicts({
+          course,
+          academicYear: offering.academicYear,
+          term: offering.term,
+          slots,
+          eligibleGroups,
+          excludeId: offering._id
+        }))
+      ];
       if (conflicts.length) return res.status(409).json({ message: conflicts.join('; '), errors: conflicts });
     }
 
@@ -488,12 +538,22 @@ export async function addSlot(req, res, next) {
     if (offering.status === 'published') errors.push(...incompleteGroups(course, slots));
     if (errors.length) return res.status(400).json({ message: errors.join('; '), errors });
 
-    const conflicts = await findRoomConflicts({
-      academicYear: offering.academicYear,
-      term: offering.term,
-      slots: [value],
-      excludeId: offering._id
-    });
+    const conflicts = [
+      ...(await findRoomConflicts({
+        academicYear: offering.academicYear,
+        term: offering.term,
+        slots: [value],
+        excludeId: offering._id
+      })),
+      ...(await findSemesterConflicts({
+        course,
+        academicYear: offering.academicYear,
+        term: offering.term,
+        slots,
+        eligibleGroups: plainGroups(offering),
+        excludeId: offering._id
+      }))
+    ];
     if (conflicts.length) return res.status(409).json({ message: conflicts.join('; '), errors: conflicts });
 
     offering.slots.push(value);
@@ -520,12 +580,23 @@ export async function updateSlot(req, res, next) {
     const { value, error } = slotUpdateSchema.validate(req.body, { abortEarly: false });
     if (error) return res.status(400).json({ message: error.message });
 
+    // The other weekly meetings of the same group. Capacity and parent group belong to the
+    // whole group, so a change to one meeting is applied to all of them.
+    const groupMates = offering.slots.filter(
+      (x) => !x._id.equals(slot._id) && x.type === slot.type && x.groupNumber === slot.groupNumber
+    );
+    const isMate = (x) => groupMates.some((m) => m._id.equals(x._id));
+    const shared = {};
+    if (value.maxCapacity !== undefined) shared.maxCapacity = value.maxCapacity;
+    if (value.parentGroup !== undefined) shared.parentGroup = value.parentGroup;
+
     // Capacity can never drop below the students already assigned.
-    if (value.maxCapacity !== undefined && value.maxCapacity < slot.assignedCount) {
+    const assigned = Math.max(slot.assignedCount, ...groupMates.map((x) => x.assignedCount));
+    if (value.maxCapacity !== undefined && value.maxCapacity < assigned) {
       return res.status(409).json({
         message:
           `Capacity cannot be reduced below the assigned-student count ` +
-          `(${slot.assignedCount} students are assigned to ${slot.type} group ${slot.groupNumber})`
+          `(${assigned} students are assigned to ${slot.type} group ${slot.groupNumber})`
       });
     }
 
@@ -537,7 +608,9 @@ export async function updateSlot(req, res, next) {
     }
 
     const merged = { ...slot.toObject(), ...value };
-    const slots = offering.slots.map((x) => (x._id.equals(slot._id) ? merged : x.toObject()));
+    const slots = offering.slots.map((x) =>
+      x._id.equals(slot._id) ? merged : isMate(x) ? { ...x.toObject(), ...shared } : x.toObject()
+    );
 
     // Timetable conflicts inside the offering (rooms, lecture vs its tutorials/labs)
     const errors = validateOfferingRules({
@@ -550,15 +623,26 @@ export async function updateSlot(req, res, next) {
     if (errors.length) return res.status(409).json({ message: errors.join('; '), errors });
 
     // Timetable conflicts with other offerings (room already taken)
-    const conflicts = await findRoomConflicts({
-      academicYear: offering.academicYear,
-      term: offering.term,
-      slots: [merged],
-      excludeId: offering._id
-    });
+    const conflicts = [
+      ...(await findRoomConflicts({
+        academicYear: offering.academicYear,
+        term: offering.term,
+        slots: [merged],
+        excludeId: offering._id
+      })),
+      ...(await findSemesterConflicts({
+        course,
+        academicYear: offering.academicYear,
+        term: offering.term,
+        slots,
+        eligibleGroups: plainGroups(offering),
+        excludeId: offering._id
+      }))
+    ];
     if (conflicts.length) return res.status(409).json({ message: conflicts.join('; '), errors: conflicts });
 
     slot.set(value);
+    groupMates.forEach((m) => m.set(shared));
     await offering.save();
     await offering.populate(POPULATE);
     res.json({ offering: publicOffering(offering) });
