@@ -10,6 +10,7 @@ const userSchema = new mongoose.Schema(
       enum: ['student', 'advisor', 'admin'],
       default: 'student'
     },
+    major: { type: String },
     studentId: {
       type: String,
       match: [/^\d{2}-\d{5}$/, 'Please provide a valid student ID in XX-XXXXX format']

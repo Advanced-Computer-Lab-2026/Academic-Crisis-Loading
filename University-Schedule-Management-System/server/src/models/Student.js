@@ -9,6 +9,8 @@ const studentProfileSchema = new mongoose.Schema(
       enum: ['pending', 'in-progress', 'completed'],
       default: 'pending'
     },
+    advisingReason: { type: String },
+    pendingRequestType: { type: String },
     blockingStep: { type: String },
     lastUpdate: { type: Date, default: Date.now }
   },
