@@ -1,10 +1,65 @@
 import { CourseOffering, SLOT_TYPES } from '../models/CourseOffering.js';
 
+// ---- Room naming rules (edit these two lines if your campus changes) ----
+export const HALLS = { min: 1, max: 19 }; // lecture halls: H1 ... H19
+export const BUILDINGS = { C: 5, D: 2 }; // tutorial/lab buildings: C1..C5 and D1..D2
+
+export const ROOM_HELP =
+  'room must be a hall H1-H19 (lectures) or a building C/D room like C5.201 or D1.203 (tutorials and labs)';
+
+// Turns what the admin typed ("h3", "c5 201", "C5201", "d1.203") into the standard
+// form ("H3", "C5.201", "D1.203"). Returns null when it is not a valid room.
+export function normalizeRoom(input) {
+  const s = String(input ?? '').trim().toUpperCase().replace(/[\s._-]/g, '');
+
+  let m = s.match(/^H0?(\d{1,2})$/);
+  if (m) {
+    const n = Number(m[1]);
+    return n >= HALLS.min && n <= HALLS.max ? `H${n}` : null;
+  }
+
+  m = s.match(/^([A-Z])([1-9])(\d{3})$/);
+  if (m && BUILDINGS[m[1]] && Number(m[2]) <= BUILDINGS[m[1]]) {
+    return `${m[1]}${m[2]}.${m[3]}`;
+  }
+  return null;
+}
+
+// Lectures use halls; tutorials and labs use building rooms. Expects a normalized room.
+export function roomProblem(type, room) {
+  const isHall = /^H\d+$/.test(room);
+  if (type === 'lecture' && !isHall) {
+    return `lecture rooms must be halls H${HALLS.min}-H${HALLS.max} (got ${room})`;
+  }
+  if (type !== 'lecture' && isHall) {
+    return `${type} rooms must be in building C or D, like C5.201 (got ${room})`;
+  }
+  return null;
+}
+
 const HOURS_FIELD = {
   lecture: 'lectureHours',
   tutorial: 'tutorialHours',
   lab: 'labHours'
 };
+
+// Every lecture, tutorial and lab session lasts 1.5 hours (change this one line if that changes).
+export const SESSION_MINUTES = 90;
+
+// The hours in the curriculum are per week and 2 hours = 1 session
+// (lecture 4 hours -> 2 lectures a week; lecture 2 hours -> 1 lecture a week).
+// A leftover hour counts as a session (3 hours -> 2 sessions).
+export const sessionsFor = (hours) => Math.ceil((hours || 0) / 2);
+
+// "lecture group 1" -> how many weekly meetings (slots) it has, per type + group number.
+function meetingsPerGroup(slots) {
+  const groups = new Map();
+  for (const s of slots) {
+    const key = `${s.type}:${s.groupNumber}`;
+    groups.set(key, [...(groups.get(key) ?? []), s]);
+  }
+  return groups;
+}
 
 export function toMinutes(hhmm) {
   const [h, m] = hhmm.split(':').map(Number);
@@ -21,7 +76,8 @@ export function overlaps(a, b) {
 
 const sameRoom = (a, b) => a.room.trim().toLowerCase() === b.room.trim().toLowerCase();
 
-// Slot types the curriculum allows: a course with 0 lab hours has no lab slots.
+// Slot types the offering allows: with 0 lab hours there are no lab slots.
+// `course` here is the course merged with the offering's hours (see withHours in the controller).
 export function allowedSlotTypes(course) {
   return SLOT_TYPES.filter((t) => (course[HOURS_FIELD[t]] || 0) > 0);
 }
@@ -31,17 +87,31 @@ export function missingSlotTypes(course, slots) {
   return allowedSlotTypes(course).filter((t) => !slots.some((s) => s.type === t));
 }
 
-// Every lecture group needs at least one tutorial and one lab group under it,
-// for each of those types the course has hours for. Used when publishing.
+// Used when publishing. Every group must have all of its weekly sessions, and every
+// lecture group needs at least one tutorial and one lab group under it for each of
+// those types the course has hours for.
 export function incompleteGroups(course, slots) {
   const problems = [];
+
+  for (const [key, meetings] of meetingsPerGroup(slots)) {
+    const [type, group] = key.split(':');
+    const needed = sessionsFor(course[HOURS_FIELD[type]]);
+    if (meetings.length < needed) {
+      problems.push(
+        `${type} group ${group} has ${meetings.length} of ${needed} weekly ${type} sessions ` +
+          `(${course.code} has ${course[HOURS_FIELD[type]]} ${type} hours)`
+      );
+    }
+  }
+
   if ((course.lectureHours || 0) <= 0) return problems;
 
   for (const lecture of slots.filter((s) => s.type === 'lecture')) {
     for (const child of ['tutorial', 'lab']) {
       if ((course[HOURS_FIELD[child]] || 0) <= 0) continue;
       const found = slots.some((s) => s.type === child && s.parentGroup === lecture.groupNumber);
-      if (!found) problems.push(`Lecture group ${lecture.groupNumber} has no ${child} group`);
+      const msg = `Lecture group ${lecture.groupNumber} has no ${child} group`;
+      if (!found && !problems.includes(msg)) problems.push(msg);
     }
   }
   return problems;
@@ -64,7 +134,6 @@ export function validateOfferingRules({ course, term, slots, eligibleGroups }) {
   }
 
   const allowed = allowedSlotTypes(course);
-  const seen = new Set();
 
   slots.forEach((s, i) => {
     const label = `Slot ${i + 1} (${s.type} group ${s.groupNumber})`;
@@ -73,12 +142,10 @@ export function validateOfferingRules({ course, term, slots, eligibleGroups }) {
       errors.push(`${label}: ${course.code} has no ${s.type} hours`);
     }
 
-    const key = `${s.type}:${s.groupNumber}`;
-    if (seen.has(key)) errors.push(`${label}: duplicate ${s.type} group number`);
-    seen.add(key);
-
     if (toMinutes(s.startTime) >= toMinutes(s.endTime)) {
       errors.push(`${label}: start time must be before end time`);
+    } else if (toMinutes(s.endTime) - toMinutes(s.startTime) !== SESSION_MINUTES) {
+      errors.push(`${label}: a session lasts ${SESSION_MINUTES} minutes (like 08:30-10:00)`);
     }
 
     // Group hierarchy: tutorials and labs belong to a lecture group.
@@ -103,12 +170,53 @@ export function validateOfferingRules({ course, term, slots, eligibleGroups }) {
     }
   });
 
+  // A group meets once per session of its weekly hours: 2 hours = 1 meeting, 4 hours = 2.
+  for (const [key, meetings] of meetingsPerGroup(slots)) {
+    const [type, group] = key.split(':');
+    const hours = course[HOURS_FIELD[type]] || 0;
+    const allowedMeetings = sessionsFor(hours);
+    if (hours > 0 && meetings.length > allowedMeetings) {
+      errors.push(
+        `${type} group ${group} has ${meetings.length} meetings, but ${course.code} has ` +
+          `${hours} ${type} hours a week (${allowedMeetings} session${allowedMeetings === 1 ? '' : 's'})`
+      );
+    }
+    const days = meetings.map((m) => m.day);
+    if (new Set(days).size !== days.length) {
+      errors.push(`${type} group ${group} has two meetings on the same day`);
+    }
+    if (new Set(meetings.map((m) => m.maxCapacity)).size > 1) {
+      errors.push(`${type} group ${group}: all its meetings need the same maxCapacity`);
+    }
+    if (new Set(meetings.map((m) => m.parentGroup ?? null)).size > 1) {
+      errors.push(`${type} group ${group}: all its meetings need the same parentGroup`);
+    }
+  }
+
   // Same room used twice at overlapping times inside this offering.
   for (let i = 0; i < slots.length; i++) {
     for (let j = i + 1; j < slots.length; j++) {
       if (overlaps(slots[i], slots[j]) && sameRoom(slots[i], slots[j])) {
         errors.push(
           `Slots ${i + 1} and ${j + 1} use room ${slots[i].room} at overlapping times on ${slots[i].day}`
+        );
+      }
+    }
+  }
+
+  // Students in a lecture group attend the tutorials and labs under it, so those
+  // meetings must not overlap each other (two tutorials under the same lecture are
+  // alternatives for different students, so they may overlap).
+  const family = (x) => (x.type === 'lecture' ? x.groupNumber : x.parentGroup);
+  for (let i = 0; i < slots.length; i++) {
+    for (let j = i + 1; j < slots.length; j++) {
+      const a = slots[i];
+      const b = slots[j];
+      if (family(a) == null || family(a) !== family(b) || a.type === b.type) continue;
+      if (overlaps(a, b)) {
+        errors.push(
+          `${a.type} group ${a.groupNumber} and ${b.type} group ${b.groupNumber} overlap on ${a.day}, ` +
+            `but students of lecture group ${family(a)} attend both`
         );
       }
     }

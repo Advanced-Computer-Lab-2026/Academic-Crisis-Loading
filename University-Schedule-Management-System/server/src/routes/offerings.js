@@ -5,7 +5,11 @@ import {
   createOffering,
   updateOffering,
   publishOffering,
-  deleteOffering
+  unpublishOffering,
+  deleteOffering,
+  addSlot,
+  updateSlot,
+  deleteSlot
 } from '../controllers/offeringController.js';
 
 const router = Router();
@@ -18,6 +22,12 @@ router.get('/:id', getOffering);
 router.post('/', createOffering);
 router.patch('/:id', updateOffering);
 router.patch('/:id/publish', publishOffering);
+router.patch('/:id/unpublish', unpublishOffering);
 router.delete('/:id', deleteOffering);
+
+// One lecture / tutorial / lab group at a time
+router.post('/:id/slots', addSlot);
+router.patch('/:id/slots/:slotId', updateSlot);
+router.delete('/:id/slots/:slotId', deleteSlot);
 
 export default router;

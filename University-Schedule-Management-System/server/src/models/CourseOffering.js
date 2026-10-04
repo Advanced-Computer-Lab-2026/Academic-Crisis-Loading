@@ -35,8 +35,27 @@ slotSchema.virtual('remainingCapacity').get(function () {
 const offeringSchema = new Schema(
   {
     course: { type: Schema.Types.ObjectId, ref: 'Course', required: true },
+    // Copies of the course's code and name, so they are readable in the database.
+    // The controller refreshes them whenever the offering is saved.
+    courseCode: String,
+    courseName: String,
     academicYear: { type: String, required: true, match: /^\d{4}\/\d{4}$/ }, // "2026/2027"
     term: { type: String, enum: TERMS, required: true },
+    // Weekly contact hours for THIS offering (2 hours = 1 session). They live here, not
+    // on the course, because the course only stores its credit hours.
+    // No schema default on purpose: offerings saved before this change have none, and
+    // the controller falls back to the course's hours for those.
+    lectureHours: { type: Number, min: 0 },
+    tutorialHours: { type: Number, min: 0 },
+    labHours: { type: Number, min: 0 },
+    // Where each of the three hour values came from when the offering was saved:
+    // "request" (typed by the admin), "curriculum_hours" (the database collection),
+    // or "course" (the course document, older data). A proof that nothing is made up.
+    hoursSource: {
+      lecture: String,
+      tutorial: String,
+      lab: String
+    },
     instructors: [{ type: Schema.Types.ObjectId, ref: 'User' }],
     // Which major / semester groups may take this offering.
     eligibleGroups: [
