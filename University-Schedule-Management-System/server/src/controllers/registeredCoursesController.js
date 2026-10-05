@@ -6,7 +6,7 @@ const ObjectId = mongoose.Types.ObjectId;
 const idSchema = Joi.string().hex().length(24).required();
 
 // Which registrations a student is allowed to see (used by Req 32 and Req 33)
-function visibleRegistrations(userId, studentType) {
+export function visibleRegistrations(userId, studentType) {
   const filter = { student: new ObjectId(userId) };
   if (studentType === 'advising') {
     // Advising student: normal registrations, plus failed courses only if the advisor agreed

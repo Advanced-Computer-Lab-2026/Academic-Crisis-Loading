@@ -3,16 +3,19 @@ import morgan from 'morgan';
 import cors from 'cors';
 import notificationRoutes from './routes/notifications.js';
 import registeredCoursesRoutes from './routes/registeredCourses.js';
+import scheduleSwapRoutes from './routes/scheduleSwap.js';
+import weeklyScheduleRoutes from './routes/weeklySchedule.js';
 
 const app = express();
 
 app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json());
-app.use('/api/notifications', notificationRoutes);
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/registered-courses', registeredCoursesRoutes);
+app.use('/api/schedule-swap', scheduleSwapRoutes);
+app.use('/api/schedules', weeklyScheduleRoutes);
 
 // Not found
 app.use((req, res) => {
