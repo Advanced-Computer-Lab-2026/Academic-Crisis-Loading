@@ -3,6 +3,8 @@ import morgan from 'morgan';
 import cors from 'cors';
 import listingRoutes from './routes/listings.js';
 import userRoutes from './routes/users.js';
+const authRoutes = require('./routes/authRoutes');
+const scheduleRoutes = require('./routes/scheduleRoutes');
 
 const app = express();
 
@@ -10,10 +12,15 @@ app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json());
 
+
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 app.use('/api/listings', listingRoutes);
 app.use('/api/users', userRoutes);
+
+// New Feature Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/schedule', scheduleRoutes);
 
 // Not found
 app.use((req, res) => {
