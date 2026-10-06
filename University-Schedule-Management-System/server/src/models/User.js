@@ -3,8 +3,16 @@ import mongoose from 'mongoose';
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
-    email: { type: String, required: true, unique: true, lowercase: true },
-    password: { type: String, required: true }
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    password: { type: String, required: true },
+    role: {
+      type: String,
+      enum: ['normal-student', 'advising-student', 'advisor', 'coordinator', 'administrator'],
+      default: 'normal-student'
+    },
+    isActive: { type: Boolean, default: true },
+    // Advising membership is separate from the account and its historical actions.
+    isAdvisingAdvisor: { type: Boolean, default: false }
   },
   { timestamps: true }
 );
