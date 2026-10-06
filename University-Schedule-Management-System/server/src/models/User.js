@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 
-const userSchema = new mongoose.Schema(
+const { Schema } = mongoose;
+
+const userSchema = new Schema(
   {
     fullName: { type: String, required: true },
     email: { type: String, required: true, unique: true, lowercase: true },
@@ -20,9 +22,12 @@ const userSchema = new mongoose.Schema(
     major: String,
     academicStanding: String,
     currentSemester: Number,
-    enrollmentStatus: String
+    enrollmentStatus: String,
+    department: String,
+    phoneNumber: String,
   },
   { timestamps: true }
 );
 
-export const User = mongoose.model('User', userSchema);
+// The guard avoids OverwriteModelError if the model is registered twice.
+export const User = mongoose.models.User || mongoose.model('User', userSchema);
