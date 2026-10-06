@@ -10,6 +10,8 @@ Requirement 11 is a Sprint 1 Coordinator action: add an advisor by GUC email and
 
 Requirement 89 is implemented as a read-only Advising Student wallet view. It shows the balance and refund/payment history; payment processing (91) and financial reversals (102) remain separate requirements.
 
+Requirement 55 is implemented as a read-only transcript view. Advising Students can view their own transcripts; Advisors and Coordinators can view any Advising Student transcript. The API lists attended academic years and returns the selected year's Winter, Spring, Summer, first-makeup and second-makeup results where applicable.
+
 ## Run the backend
 
 From `University-Schedule-Management-System/server`:
@@ -18,13 +20,29 @@ From `University-Schedule-Management-System/server`:
 npm ci
 ```
 
-Copy `.env.example` to `.env`, set `MONGODB_URI` to your intended database, then run:
+Copy `.env.example` to `.env` in the `server` directory and set `MONGODB_URI` to your intended database. The backend loads this file from `server/.env` when it starts.
+
+For a local MongoDB server, the example URI uses the default local address:
+
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017/University_Scheduling_System
+```
+
+For MongoDB Atlas, use the connection string from the cluster's **Connect > Drivers** instructions. Replace the username, password, cluster host and database name with your values:
+
+```env
+MONGODB_URI=mongodb+srv://<database-user>:<encoded-password>@<cluster-host>/<database-name>?retryWrites=true&w=majority
+```
+
+The Atlas database user is separate from your Atlas website login. Add the machine running this backend to the project's **Network Access** IP access list. If the password contains URI-reserved characters (for example `@`, `:`, `/` or `#`), percent-encode them before placing it in the URI. Keep `.env` private and do not commit real credentials.
+
+Then run from the `server` directory:
 
 ```sh
 npm run dev
 ```
 
-The default port is 4000. Startup fails if database configuration or connection fails.
+The default API port is 4000. Startup fails if database configuration or connection fails. If startup reports a server-selection timeout, check that MongoDB is running (for local MongoDB) or that the Atlas IP access list, database user and connection string are correct.
 
 ## Existing account preparation
 
@@ -153,6 +171,17 @@ To test a nonempty history using Compass:
 `student` must be a BSON ObjectId referring to the user's `_id`, not their email or a plain string. Transaction amounts are positive integer piasters and resulting balances are nonnegative integer piasters. Each transaction has at least one related request/payment reference. The model keeps the current balance and ledger in one document; later payment/refund implementations should update both together. This requirement provides **no POST, PATCH or DELETE wallet endpoint**. Manually inserted test transactions are examples, not actual processed payments or refunds.
 
 Set `WALLET_TEST_MODE=false` and restart to restore normal student authentication. The `.env.example` template defaults to false. No frontend wallet screen is included yet; its data is available through the API.
+
+## Requirement 55: select an academic year and view a transcript
+
+By default, the transcript endpoints require a valid login token. Advising Students (including the legacy `advising_student` spelling) can request only their own transcript. Advisors and Coordinators can provide an Advising Student's MongoDB `_id` as `studentId` to view that student's transcript. Other roles receive 403.
+
+To test the transcript logic locally without login, set `TRANSCRIPT_TEST_MODE=true` in `server/.env` and restart the server. This test mode works only for local loopback requests outside production. Include `testRole` and the target `studentId` in requests. Supported test roles are `advising-student`, `advisor` and `coordinator`. Set the flag back to `false` when finished.
+
+1. In test mode, request `GET /api/transcripts/years?testRole=advising-student&studentId=<student-object-id>` to simulate an Advising Student. Use `testRole=advisor` or `testRole=coordinator` to check staff access to that same target student. The response lists the academic years with recorded transcripts.
+2. Select one of those values and request `GET /api/transcripts?testRole=advising-student&studentId=<student-object-id>&academicYear=2025-2026`. Replace the test role to check Advisor or Coordinator access. The response includes the selected academic year and ordered term results. A year without a transcript returns 404.
+
+Transcript records are stored in the `transcript` collection, one per student and academic year. Each record has a BSON ObjectId `student`, an `academicYear` string, and a `terms` array. Terms use `Winter`, `Spring`, `Summer`, `First Makeup`, or `Second Makeup`; each term's results contain `courseCode`, `courseName`, `grade`, and `credits`. The model enforces a unique student/year pair. This read-only requirement does not enter grades or calculate academic results, and no transcript PDF download is included (requirement 56).
 
 ## Verification
 

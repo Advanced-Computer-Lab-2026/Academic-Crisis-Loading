@@ -6,6 +6,7 @@ import userRoutes from './routes/users.js';
 import authRoutes from './routes/auth.js';
 import advisorRoutes from './routes/advisors.js';
 import walletRoutes from './routes/wallet.js';
+import transcriptRoutes from './routes/transcripts.js';
 
 const app = express();
 
@@ -20,6 +21,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/advisors', advisorRoutes);
 app.use('/api/wallet', walletRoutes);
+app.use('/api/transcripts', transcriptRoutes);
 
 // Not found
 app.use((req, res) => {
