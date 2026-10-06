@@ -37,6 +37,54 @@ const academicHistorySchema = Joi.object({
   remainingCourses: Joi.array().items(courseSchema)
 });
 
+const prioritySchema = Joi.number().integer().min(1).max(100);
+const timeSchema = Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+const dayPreferenceSchema = Joi.object({
+  day: Joi.string().trim().min(2).max(20).required(),
+  priority: prioritySchema
+});
+
+const timeRangePreferenceSchema = Joi.object({
+  day: Joi.string().trim().min(2).max(20),
+  start: timeSchema.required(),
+  end: timeSchema.required(),
+  priority: prioritySchema
+});
+
+const groupPreferenceSchema = Joi.object({
+  group: Joi.string().trim().min(1).max(40).required(),
+  courseCode: Joi.string().trim().max(20),
+  priority: prioritySchema
+});
+
+const rankedPreferenceSchema = Joi.object({
+  type: Joi.string()
+    .valid(
+      'preferred-day',
+      'avoided-day',
+      'preferred-time-range',
+      'avoided-time-range',
+      'preferred-group',
+      'desired-day-off',
+      'note'
+    )
+    .required(),
+  value: Joi.string().trim().min(1).max(160).required(),
+  priority: prioritySchema.required()
+});
+
+const schedulingPreferencesSchema = Joi.object({
+  preferredDays: Joi.array().items(dayPreferenceSchema).default([]),
+  avoidedDays: Joi.array().items(dayPreferenceSchema).default([]),
+  preferredTimeRanges: Joi.array().items(timeRangePreferenceSchema).default([]),
+  avoidedTimeRanges: Joi.array().items(timeRangePreferenceSchema).default([]),
+  preferredGroups: Joi.array().items(groupPreferenceSchema).default([]),
+  desiredDaysOff: Joi.array().items(dayPreferenceSchema).default([]),
+  rankedPreferences: Joi.array().items(rankedPreferenceSchema).default([]),
+  note: Joi.string().trim().max(1000).allow('', null)
+});
+
 const createSchema = Joi.object({
   name: Joi.string().min(2).max(60).required(),
   email: Joi.string().email().required(),
@@ -141,6 +189,98 @@ function requesterLookup(req) {
   if (email) return { email: email.trim().toLowerCase() };
 
   return null;
+}
+
+function minutesFromTime(value) {
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function invalidTimeRange(preferences) {
+  const ranges = [
+    ...(preferences.preferredTimeRanges || []),
+    ...(preferences.avoidedTimeRanges || [])
+  ];
+
+  return ranges.find((range) => minutesFromTime(range.start) >= minutesFromTime(range.end));
+}
+
+function advisingPreferencesDeadline() {
+  const raw = process.env.ADVISING_PREFERENCES_DEADLINE;
+  if (!raw) return null;
+
+  const deadline = new Date(raw);
+  return Number.isNaN(deadline.getTime()) ? 'invalid' : deadline;
+}
+
+function schedulingPreferencePolicyNotice() {
+  return (
+    'Scheduling preferences are not guaranteed and cannot override mandatory courses, prerequisites, ' +
+    'published offerings, capacity, timetable-clash rules, credit-hour limits or approved extra-hour rules.'
+  );
+}
+
+function publicSchedulingPreferences(student) {
+  const preferences = student.schedulingPreferences || {};
+  const rankedPreferences = Array.isArray(preferences.rankedPreferences)
+    ? [...preferences.rankedPreferences].sort((a, b) => a.priority - b.priority)
+    : [];
+
+  return {
+    student: {
+      id: student._id.toString(),
+      name: student.name || student.fullName,
+      fullName: student.fullName || student.name,
+      email: student.email,
+      studentId: student.studentId
+    },
+    preferredDays: preferences.preferredDays || [],
+    avoidedDays: preferences.avoidedDays || [],
+    preferredTimeRanges: preferences.preferredTimeRanges || [],
+    avoidedTimeRanges: preferences.avoidedTimeRanges || [],
+    preferredGroups: preferences.preferredGroups || [],
+    desiredDaysOff: preferences.desiredDaysOff || [],
+    rankedPreferences,
+    note: preferences.note || '',
+    submittedAt: preferences.submittedAt || null,
+    updatedAt: preferences.updatedAt || null,
+    policyNotice: schedulingPreferencePolicyNotice()
+  };
+}
+
+async function advisingStudentFromRequest(req) {
+  const requesterCriteria = requesterLookup(req);
+  if (!requesterCriteria) {
+    return { status: 401, message: 'Requester identity is required' };
+  }
+
+  const student = await User.findOne(requesterCriteria);
+  if (!student) return { status: 401, message: 'Requester not found' };
+  if (!ADVISING_STUDENT_ROLES.includes(student.role)) {
+    return { status: 403, message: 'Only advising students can manage scheduling preferences' };
+  }
+
+  return { student };
+}
+
+function deadlineStatus() {
+  const deadline = advisingPreferencesDeadline();
+  if (deadline === 'invalid') {
+    return {
+      status: 500,
+      message: 'ADVISING_PREFERENCES_DEADLINE must be a valid date when configured'
+    };
+  }
+
+  if (deadline && new Date() > deadline) {
+    return {
+      status: 409,
+      message: 'The advising preferences deadline has passed',
+      deadline
+    };
+  }
+
+  return { deadline };
 }
 
 function courseView(course = {}, includeGrade = false) {
@@ -518,6 +658,65 @@ export async function downloadAcademicHistoryPdf(req, res, next) {
       'Content-Length': pdf.length
     });
     res.send(pdf);
+  } catch (err) { next(err); }
+}
+
+// GET /api/users/me/scheduling-preferences
+export async function getMySchedulingPreferences(req, res, next) {
+  try {
+    const result = await advisingStudentFromRequest(req);
+    if (result.status) return res.status(result.status).json({ message: result.message });
+
+    res.json({ schedulingPreferences: publicSchedulingPreferences(result.student) });
+  } catch (err) { next(err); }
+}
+
+// PUT /api/users/me/scheduling-preferences
+export async function upsertMySchedulingPreferences(req, res, next) {
+  try {
+    const studentResult = await advisingStudentFromRequest(req);
+    if (studentResult.status) {
+      return res.status(studentResult.status).json({ message: studentResult.message });
+    }
+
+    const deadline = deadlineStatus();
+    if (deadline.status) {
+      return res.status(deadline.status).json({
+        message: deadline.message,
+        deadline: deadline.deadline || undefined
+      });
+    }
+
+    const { value, error } = schedulingPreferencesSchema.validate(req.body, {
+      abortEarly: false,
+      stripUnknown: true
+    });
+    if (error) return res.status(400).json({ message: error.message });
+
+    const badRange = invalidTimeRange(value);
+    if (badRange) {
+      return res.status(400).json({
+        message: `Time range start must be before end for ${badRange.start}-${badRange.end}`
+      });
+    }
+
+    const now = new Date();
+    const student = studentResult.student;
+    const submittedAt = student.schedulingPreferences?.submittedAt || now;
+
+    student.schedulingPreferences = {
+      ...value,
+      note: value.note || '',
+      submittedAt,
+      updatedAt: now
+    };
+    await student.save();
+
+    res.json({
+      schedulingPreferences: publicSchedulingPreferences(student),
+      deadline: deadline.deadline,
+      message: 'Scheduling preferences saved'
+    });
   } catch (err) { next(err); }
 }
 
