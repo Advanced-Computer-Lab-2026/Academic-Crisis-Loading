@@ -4,10 +4,25 @@ const { Schema } = mongoose;
 
 const userSchema = new Schema(
   {
-    name: { type: String, required: true, trim: true },
+    fullName: { type: String, required: true },
     email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, required: true },
-    role: { type: String, enum: ['admin', 'instructor', 'student'], default: 'student' },
+
+    // added so users.json can be seeded and accounts can be (de)activated
+    role: {
+      type: String,
+      enum: ['advising_student', 'normal_student', 'advisor', 'coordinator', 'administrator'],
+      default: 'advising_student'
+    },
+    isActive: { type: Boolean, default: true },
+    studentId: { type: String, unique: true, sparse: true },
+    studentType: String,
+    gpa: Number,
+    faculty: String,
+    major: String,
+    academicStanding: String,
+    currentSemester: Number,
+    enrollmentStatus: String,
     department: String,
     phoneNumber: String,
   },
