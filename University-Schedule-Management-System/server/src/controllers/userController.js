@@ -85,7 +85,7 @@ function publicUser(u) {
       ? u.assignedAdvisor.toString()
       : null;
 
-  return {
+  const user = {
     id: u._id.toString(),
     name: u.name || u.fullName,
     fullName: u.fullName || u.name,
@@ -95,14 +95,34 @@ function publicUser(u) {
     assignedAdvisor,
     createdAt: u.createdAt
   };
+
+  if (normalizeRole(u.role) === 'advisor') {
+    user.isAdvisingAdvisor = advisorIsActiveInSystem(u);
+  }
+
+  return user;
 }
 
-function publicAdvisor(u) {
-  return { id: u._id.toString(), name: u.name || u.fullName, email: u.email };
+function publicAdvisor(u, includeAdvisingStatus = false) {
+  const advisor = {
+    id: u._id.toString(),
+    name: u.name || u.fullName,
+    email: u.email
+  };
+
+  if (includeAdvisingStatus) {
+    advisor.isAdvisingAdvisor = advisorIsActiveInSystem(u);
+  }
+
+  return advisor;
 }
 
 function normalizeRole(role) {
   return role ? role.replace(/_/g, '-') : '';
+}
+
+function advisorIsActiveInSystem(user) {
+  return normalizeRole(user?.role) === 'advisor' && !user.removedFromAdvisingSystemAt;
 }
 
 function requesterLookup(req) {
@@ -203,7 +223,10 @@ async function academicHistoryForRequest(req) {
 
   const [requester, student] = await Promise.all([
     User.findOne(requesterCriteria),
-    User.findOne(userLookup(req.params.id)).populate('assignedAdvisor', 'name fullName email role')
+    User.findOne(userLookup(req.params.id)).populate(
+      'assignedAdvisor',
+      'name fullName email role removedFromAdvisingSystemAt'
+    )
   ]);
 
   if (!requester) return { status: 401, message: 'Requester not found' };
@@ -402,7 +425,10 @@ export async function getAllUsers(req, res, next) {
 // GET /api/users/:id
 export async function getUser(req, res, next) {
   try {
-    const user = await User.findById(req.params.id).populate('assignedAdvisor', 'name fullName email role');
+    const user = await User.findById(req.params.id).populate(
+      'assignedAdvisor',
+      'name fullName email role removedFromAdvisingSystemAt'
+    );
     if (!user) return res.status(404).json({ message: 'User not found' });
     res.json({ user: publicUser(user) });
   } catch (err) { next(err); }
@@ -444,7 +470,7 @@ export async function updateUser(req, res, next) {
     }
 
     const doc = await User.findByIdAndUpdate(req.params.id, { $set: value }, { new: true, runValidators: true })
-      .populate('assignedAdvisor', 'name fullName email role');
+      .populate('assignedAdvisor', 'name fullName email role removedFromAdvisingSystemAt');
     if (!doc) return res.status(404).json({ message: 'User not found' });
     res.json({ user: publicUser(doc) });
   } catch (err) { next(err); }
@@ -453,7 +479,10 @@ export async function updateUser(req, res, next) {
 // GET /api/users/:id/advisor
 export async function getAssignedAdvisor(req, res, next) {
   try {
-    const user = await User.findOne(userLookup(req.params.id)).populate('assignedAdvisor', 'name email role');
+    const user = await User.findOne(userLookup(req.params.id)).populate(
+      'assignedAdvisor',
+      'name email role removedFromAdvisingSystemAt'
+    );
     if (!user) return res.status(404).json({ message: 'User not found' });
     if (!ADVISING_STUDENT_ROLES.includes(user.role)) {
       return res.status(400).json({ message: 'User is not an advising student' });

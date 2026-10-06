@@ -47,6 +47,8 @@ const userSchema = new mongoose.Schema(
       ],
       default: 'normal-student'
     },
+    isAdvisingAdvisor: { type: Boolean, default: false },
+    removedFromAdvisingSystemAt: { type: Date },
     assignedAdvisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     major: { type: String, trim: true },
     gpa: { type: Number, min: 0, max: 4 },
@@ -61,3 +63,5 @@ const userSchema = new mongoose.Schema(
 );
 
 export const User = mongoose.model('User', userSchema);
+
+
