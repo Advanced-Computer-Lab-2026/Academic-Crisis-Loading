@@ -12,6 +12,9 @@ import courseRoutes from './routes/courses.js';
 
 
 
+import offeringRoutes from './routes/offerings.js';   //admin
+import instructorRoutes from './routes/instructors.js';   //admin
+
 const app = express();
 
 app.use(morgan('dev'));
@@ -29,6 +32,9 @@ app.use('/api/users', userRoutes);
 app.use('/api/courses', courseRoutes);
 
 
+
+app.use('/api/offerings', offeringRoutes);  //admin
+app.use('/api/instructors', instructorRoutes);  //admin
 
 // Not found
 app.use((req, res) => {

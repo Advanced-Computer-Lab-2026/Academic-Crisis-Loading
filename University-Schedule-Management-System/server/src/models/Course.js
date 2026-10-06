@@ -16,7 +16,11 @@ const courseSchema = new mongoose.Schema(
     offeringSeasons: { type: [String], default: [] },
     prerequisites: { type: [String], default: [] } // course codes
   },
-  { timestamps: true }
+  { timestamps: true ,
+    // Change this if your Atlas collection is not literally named "courses".
+    collection: 'courses',
+    autoIndex: false // never create indexes on the shared curriculum data
+  }
 );
 
 export const Course = mongoose.model('Course', courseSchema);
