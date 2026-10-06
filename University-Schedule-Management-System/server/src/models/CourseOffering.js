@@ -56,7 +56,8 @@ const offeringSchema = new Schema(
       tutorial: String,
       lab: String
     },
-    instructors: [String],
+    // References to documents in the "instructors" collection.
+    instructors: [{ type: Schema.Types.ObjectId, ref: 'Instructor' }],
     // Which major / semester groups may take this offering.
     eligibleGroups: [
       new Schema(

@@ -3,6 +3,7 @@ import morgan from 'morgan';
 import cors from 'cors';
 
 import offeringRoutes from './routes/offerings.js';   //admin
+import instructorRoutes from './routes/instructors.js';   //admin
 
 const app = express();
 
@@ -14,6 +15,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 
 app.use('/api/offerings', offeringRoutes);  //admin
+app.use('/api/instructors', instructorRoutes);  //admin
 
 // Not found
 app.use((req, res) => {

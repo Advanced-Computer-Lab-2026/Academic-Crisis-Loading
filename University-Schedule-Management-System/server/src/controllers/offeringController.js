@@ -23,6 +23,7 @@ import {
   ROOM_HELP
 } from '../services/offeringService.js';
 import { CurriculumHours, hoursKey } from '../models/CurriculumHours.js';
+import { Instructor } from '../models/Instructor.js';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const objectId = () => Joi.string().hex().length(24);
@@ -59,6 +60,10 @@ const groupSchema = Joi.object({
 
 const hoursField = () => Joi.number().integer().min(0);
 
+// Instructors are sent by name or by id, e.g. ["Dr. Ahmed", "665f...a1"]. They must exist in
+// the "instructors" collection; the offering stores their ids.
+const instructorNames = () => Joi.array().items(Joi.string().trim().min(1)).unique();
+
 const createSchema = Joi.object({
   course: objectId(),
   courseCode: Joi.string().trim(), // e.g. "CSEN 102"
@@ -69,7 +74,7 @@ const createSchema = Joi.object({
   lectureHours: hoursField(),
   tutorialHours: hoursField(),
   labHours: hoursField(),
-  instructors: Joi.array().items(Joi.string().trim().min(1)).unique().default([]),
+  instructors: instructorNames().default([]),
   eligibleGroups: Joi.array().items(groupSchema).min(1).required(),
   slots: Joi.array().items(slotSchema).min(1).required()
 }).xor('course', 'courseCode');
@@ -79,7 +84,7 @@ const updateSchema = Joi.object({
   lectureHours: hoursField(),
   tutorialHours: hoursField(),
   labHours: hoursField(),
-  instructors: Joi.array().items(Joi.string().trim().min(1)).unique(),
+  instructors: instructorNames(),
   eligibleGroups: Joi.array().items(groupSchema).min(1),
   slots: Joi.array().items(slotSchema).min(1)
 });
@@ -131,7 +136,12 @@ function publicOffering(o) {
       tutorial: sessionsFor(o.tutorialHours),
       lab: sessionsFor(o.labHours)
     },
-    instructors: o.instructors || [],
+    // Populated instructors become small objects; unpopulated ones stay plain ids.
+    instructors: (o.instructors || []).map((i) =>
+      i && i.name
+        ? { id: i._id.toString(), name: i.name }
+        : String(i)
+    ),
     eligibleGroups: o.eligibleGroups.map((g) => ({ major: g.major, semester: g.semester })),
     status: o.status,
     publishedAt: o.publishedAt ?? null,
@@ -163,8 +173,34 @@ const roomErrorsFor = (slots) =>
     .filter(Boolean);
 
 const POPULATE = [
-  { path: 'course', select: 'code name' }
+  { path: 'course', select: 'code name' },
+  { path: 'instructors', select: 'name' }
 ];
+
+// Turns instructors into ids from the "instructors" collection. Each entry can be a name
+// (case-insensitive) or an id, so ["Dr. Ahmed", "665f1c2e8a1b2c3d4e5f6a7b"] both work.
+// Returns { ids, unknown } where unknown lists the entries that were not found.
+async function resolveInstructors(entries = []) {
+  if (!entries.length) return { ids: [], unknown: [] };
+  const isId = (e) => /^[a-f\d]{24}$/i.test(e);
+  const escape = (n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const idEntries = entries.filter(isId);
+  const nameEntries = entries.filter((e) => !isId(e));
+
+  const or = [
+    ...(idEntries.length ? [{ _id: { $in: idEntries } }] : []),
+    ...nameEntries.map((n) => ({ name: { $regex: `^${escape(n)}$`, $options: 'i' } }))
+  ];
+  const found = await Instructor.find({ $or: or }).lean();
+
+  const byId = new Map(found.map((i) => [String(i._id), i._id]));
+  const byName = new Map(found.map((i) => [i.name.trim().toLowerCase(), i._id]));
+  const lookup = (e) => (isId(e) ? byId.get(e.toLowerCase()) : byName.get(e.trim().toLowerCase()));
+
+  const unknown = entries.filter((e) => !lookup(e));
+  const ids = [...new Set(entries.filter((e) => lookup(e)).map((e) => String(lookup(e))))];
+  return { ids, unknown };
+}
 
 const notFound = (res) => res.status(404).json({ message: 'Offering not found' });
 const hasStudents = (o) => o.slots.some((s) => s.assignedCount > 0);
@@ -269,6 +305,12 @@ export async function createOffering(req, res, next) {
       : await Course.findOne({ code: value.courseCode }).lean();
     if (!course) return res.status(404).json({ message: 'Course not found in the curriculum' });
 
+    const { ids: instructorIds, unknown } = await resolveInstructors(value.instructors);
+    if (unknown.length) {
+      return res.status(400).json({ message: `Instructor(s) not found: ${unknown.join(', ')}` });
+    }
+    if (value.instructors) value.instructors = instructorIds;
+
     const planned = await withHours(course, value);
     if (planned.lectureHours + planned.tutorialHours + planned.labHours <= 0) {
       return res.status(400).json({
@@ -347,6 +389,12 @@ export async function updateOffering(req, res, next) {
 
     const offering = await CourseOffering.findById(req.params.id);
     if (!offering) return notFound(res);
+
+    const { ids: instructorIds, unknown } = await resolveInstructors(value.instructors);
+    if (unknown.length) {
+      return res.status(400).json({ message: `Instructor(s) not found: ${unknown.join(', ')}` });
+    }
+    if (value.instructors) value.instructors = instructorIds;
 
     const baseCourse = await Course.findById(offering.course).lean();
     if (!baseCourse) return res.status(404).json({ message: 'Course not found in the curriculum' });
