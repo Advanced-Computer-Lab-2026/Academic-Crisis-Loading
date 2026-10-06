@@ -9,6 +9,8 @@ import termRoutes from './routes/terms.js';
 import deadlineRoutes from './routes/deadlineChecks.js';
 import userRoutes from './routes/users.js';
 import courseRoutes from './routes/courses.js';
+import academicRoutes from './routes/academic.js';
+import advisorRoutes from './routes/advisors.js';
 
 
 
@@ -32,6 +34,8 @@ app.use('/api/deadline-checks', deadlineRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/courses', courseRoutes);
 
+app.use('/api/academic', academicRoutes);
+app.use('/api/advisors', advisorRoutes);
 
 
 app.use('/api/offerings', offeringRoutes);  //admin

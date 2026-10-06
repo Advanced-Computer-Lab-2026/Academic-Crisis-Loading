@@ -14,7 +14,8 @@ const courseSchema = new mongoose.Schema(
     recommendedSemester: { type: Number, required: true, min: 1 },
     recommendedSemesterByMajor: { type: mongoose.Schema.Types.Mixed },
     offeringSeasons: { type: [String], default: [] },
-    prerequisites: { type: [String], default: [] } // course codes
+    prerequisites: { type: [String], default: [] },
+    credits: { type: Number, required: true }// course codes
   },
   { timestamps: true ,
     // Change this if your Atlas collection is not literally named "courses".

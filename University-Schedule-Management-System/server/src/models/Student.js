@@ -8,8 +8,9 @@ import './User.js';
 
 export const STUDENT_ROLES = ['normal_student', 'advising_student'];
 
-const studentSchema = new mongoose.Schema(
+const studentProfileSchema = new mongoose.Schema(
   {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     studentId: { type: String, required: true, trim: true },
     fullName: { type: String, required: true, trim: true },
     email: { type: String, required: true, lowercase: true, trim: true }, // GUC email
@@ -22,9 +23,12 @@ const studentSchema = new mongoose.Schema(
     currentSemester: { type: Number, required: true, min: 1 },
     enrollmentStatus: String,
     isActive: { type: Boolean, default: true },
-    advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    assignedAdvisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     workflowStatus: { type: String, enum: ALL_STATUSES },
     blockingStep: { type: String, default: null },
+    advisingReason: { type: String },
+    pendingRequestType: { type: String },
+    lastUpdate: { type: Date, default: Date.now }
   },
   { timestamps: true, collection: 'users' }
 );
@@ -38,4 +42,4 @@ studentSchema.pre('validate', function (next) {
   next();
 });
 
-export default mongoose.models.Student || mongoose.model('Student', studentSchema);
+export const StudentProfile = mongoose.model('StudentProfile', studentProfileSchema);

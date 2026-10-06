@@ -15,7 +15,10 @@ const userSchema = new Schema(
       required: true,
       },
     isActive: { type: Boolean, default: true },
-    studentId: { type: String, unique: true, sparse: true },
+     studentId: {
+      type: String,
+      match: [/^\d{2}-\d{5}$/, 'Please provide a valid student ID in XX-XXXXX format']
+    },
     studentType: String,
     gpa: Number,
     faculty: String,
