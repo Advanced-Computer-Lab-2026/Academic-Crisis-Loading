@@ -5,6 +5,12 @@ import notificationRoutes from './routes/notifications.js';
 import registeredCoursesRoutes from './routes/registeredCourses.js';
 import scheduleSwapRoutes from './routes/scheduleSwap.js';
 import weeklyScheduleRoutes from './routes/weeklySchedule.js';
+import termRoutes from './routes/terms.js';
+import deadlineRoutes from './routes/deadlineChecks.js';
+import userRoutes from './routes/users.js';
+import courseRoutes from './routes/courses.js';
+
+
 
 const app = express();
 
@@ -16,6 +22,13 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/registered-courses', registeredCoursesRoutes);
 app.use('/api/schedule-swap', scheduleSwapRoutes);
 app.use('/api/schedules', weeklyScheduleRoutes);
+
+app.use('/api/terms', termRoutes);
+app.use('/api/deadline-checks', deadlineRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/courses', courseRoutes);
+
+
 
 // Not found
 app.use((req, res) => {
