@@ -1,16 +1,25 @@
 import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+
+dotenv.config();
 
 export async function connectDB() {
   try {
-    await mongoose.connect("mongodb+srv://mariamboulos80_db_user:Ml7YB49F2ZNyBzBb@cluster0.wespuam.mongodb.net/?appName=Cluster0");
-    console.log("You successfully connected to MongoDB!");
+    if (!process.env.MONGODB_URI) {
+      throw new Error('MONGODB_URI is missing from environment variables');
+    }
+
+    await mongoose.connect(process.env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 10000
+    });
+    console.log('You successfully connected to MongoDB!');
     return mongoose;
   } catch (err) {
-    console.dir(err);
+    console.error('MongoDB connection failed:', err.message);
+    throw err;
   }
 }
 
-// Call this only when your application terminates
 export async function disconnectFromMongoDB() {
   await mongoose.connection.close();
 }

@@ -4,12 +4,14 @@ import {
   getUser,
   createUser,
   updateUser,
-  deleteUser
+  deleteUser,
+  getAssignedAdvisor
 } from '../controllers/userController.js';
 
 const router = Router();
 
 router.get('/', getAllUsers);
+router.get('/:id/advisor', getAssignedAdvisor);
 router.get('/:id', getUser);
 router.post('/', createUser);
 router.patch('/:id', updateUser);
