@@ -4,6 +4,7 @@ import cors from 'cors';
 import listingRoutes from './routes/listings.js';
 import userRoutes from './routes/users.js';
 import academicRoutes from './routes/academic.js';
+import advisorRoutes from './routes/advisors.js';
 
 const app = express();
 
@@ -16,6 +17,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/listings', listingRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/academic', academicRoutes);
+app.use('/api/advisors', advisorRoutes);
 
 // Not found
 app.use((req, res) => {
