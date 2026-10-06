@@ -1,8 +1,9 @@
 import { Router } from 'express';
-import { getAdvisingStudents } from '../controllers/advisorController.js';
+import { getAdvisingStudents, getStudentDetails } from '../controllers/advisorController.js';
 
 const router = Router();
 
 router.get('/students', getAdvisingStudents);
+router.get('/students/:id', getStudentDetails);
 
 export default router;

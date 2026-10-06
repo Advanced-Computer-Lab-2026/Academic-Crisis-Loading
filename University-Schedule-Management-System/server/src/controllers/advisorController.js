@@ -12,17 +12,11 @@ export async function getAdvisingStudents(req, res, next) {
       search
     } = req.query;
 
-    // 1. Build query for StudentProfile
     const profileQuery = {};
     if (advisorId) profileQuery.assignedAdvisor = advisorId;
     if (reason) profileQuery.advisingReason = reason;
     if (status) profileQuery.workflowStatus = status;
     if (requestType) profileQuery.pendingRequestType = requestType;
-
-    // 2. Handle search and major (which are on the User model)
-    // Since we need to filter by User fields, we can either:
-    // a) Find matching User IDs first (simpler for complex searches)
-    // b) Use MongoDB aggregation (more performant for large sets)
 
     let userIds = [];
     if (major || search) {
@@ -63,6 +57,42 @@ export async function getAdvisingStudents(req, res, next) {
     }));
 
     res.json({ students: result });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getStudentDetails(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    const profile = await StudentProfile.findById(id)
+      .populate('user', 'name email studentId major')
+      .populate('assignedAdvisor', 'name')
+      .lean();
+
+    if (!profile) {
+      return res.status(404).json({ message: 'Student profile not found' });
+    }
+
+    res.json({
+      student: {
+        personalInfo: {
+          name: profile.user?.name,
+          email: profile.user?.email,
+          studentId: profile.user?.studentId,
+          major: profile.user?.major,
+        },
+        advisingInfo: {
+          assignedAdvisor: profile.assignedAdvisor?.name,
+          workflowStatus: profile.workflowStatus,
+          advisingReason: profile.advisingReason,
+          pendingRequestType: profile.pendingRequestType,
+          blockingStep: profile.blockingStep,
+          lastUpdate: profile.lastUpdate,
+        },
+      },
+    });
   } catch (err) {
     next(err);
   }
