@@ -1,29 +1,57 @@
 import express from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
-import listingRoutes from './routes/listings.js';
+import notificationRoutes from './routes/notifications.js';
+import registeredCoursesRoutes from './routes/registeredCourses.js';
+import scheduleSwapRoutes from './routes/scheduleSwap.js';
+import weeklyScheduleRoutes from './routes/weeklySchedule.js';
+import termRoutes from './routes/terms.js';
+import deadlineRoutes from './routes/deadlineChecks.js';
 import userRoutes from './routes/users.js';
+import courseRoutes from './routes/courses.js';
 import academicRoutes from './routes/academic.js';
 import advisorRoutes from './routes/advisors.js';
 
-const app = express();
 
+
+import offeringRoutes from './routes/offerings.js';   //admin
+import instructorRoutes from './routes/instructors.js';   //admin
+
+import studentRoutes from './routes/student.js';
+const app = express();
+ 
 app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json());
-
 app.get('/api/health', (req, res) => res.json({ ok: true }));
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/registered-courses', registeredCoursesRoutes);
+app.use('/api/schedule-swap', scheduleSwapRoutes);
+app.use('/api/schedules', weeklyScheduleRoutes);
 
-app.use('/api/listings', listingRoutes);
+app.use('/api/terms', termRoutes);
+app.use('/api/deadline-checks', deadlineRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/courses', courseRoutes);
+
 app.use('/api/academic', academicRoutes);
 app.use('/api/advisors', advisorRoutes);
 
+
+app.use('/api/offerings', offeringRoutes);  //admin
+app.use('/api/instructors', instructorRoutes);  //admin
+
+ 
+app.get('/api/health', (req, res) => res.json({ ok: true }));
+ 
+app.use('/api/students', studentRoutes);
+
+ 
 // Not found
 app.use((req, res) => {
   res.status(404).json({ message: 'Not Found' });
 });
-
+ 
 // Error handler
 app.use((err, req, res, next) => {
   console.error(err);

@@ -1,0 +1,915 @@
+import Joi from 'joi';
+import mongoose from 'mongoose';
+import { Course } from '../models/Course.js';
+import { Term } from '../models/Term.js';
+import {
+  CourseOffering,
+  SLOT_TYPES,
+  DAYS,
+  TERMS,
+  MAJORS,
+  STATUSES
+} from '../models/CourseOffering.js';
+import {
+  validateOfferingRules,
+  findRoomConflicts,
+  findSemesterConflicts,
+  missingSlotTypes,
+  incompleteGroups,
+  schedulesBlockingUnpublish,
+  sessionsFor,
+  normalizeRoom,
+  roomProblem,
+  ROOM_HELP
+} from '../services/offeringService.js';
+import { CurriculumHours, hoursKey } from '../models/CurriculumHours.js';
+import { Instructor } from '../models/Instructor.js';
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const objectId = () => Joi.string().hex().length(24);
+
+const academicYear = Joi.string()
+  .pattern(/^\d{4}\/\d{4}$/)
+  .custom((v, helpers) => {
+    const [a, b] = v.split('/').map(Number);
+    return b === a + 1 ? v : helpers.message('academicYear must look like 2026/2027');
+  });
+
+// Accepts "h3", "c5 201", "C5201", "d1.203" and stores the standard form (H3, C5.201, D1.203).
+const roomField = () =>
+  Joi.string()
+    .trim()
+    .custom((v, helpers) => normalizeRoom(v) ?? helpers.message(ROOM_HELP));
+
+const slotSchema = Joi.object({
+  type: Joi.string().valid(...SLOT_TYPES).required(),
+  groupNumber: Joi.number().integer().min(1).required(),
+  parentGroup: Joi.number().integer().min(1), // lecture group a tutorial/lab belongs to
+  day: Joi.string().valid(...DAYS).required(),
+  startTime: Joi.string().pattern(TIME_RE).required(),
+  endTime: Joi.string().pattern(TIME_RE).required(),
+  room: roomField().required(),
+  maxCapacity: Joi.number().integer().min(1).required()
+  // assignedCount is intentionally NOT accepted: it is system-managed.
+});
+
+const groupSchema = Joi.object({
+  major: Joi.string().valid(...MAJORS).required(),
+  semester: Joi.number().integer().min(1).max(10).required()
+});
+
+const hoursField = () => Joi.number().integer().min(0);
+
+// Instructors are sent by name or by id, e.g. ["Dr. Ahmed", "665f...a1"]. They must exist in
+// the "instructors" collection; the offering stores their ids.
+const instructorNames = () => Joi.array().items(Joi.string().trim().min(1)).unique();
+
+const createSchema = Joi.object({
+  course: objectId(),
+  courseCode: Joi.string().trim(), // e.g. "CSEN 102"
+  academicYear: academicYear.required(),
+  term: Joi.string().valid(...TERMS).required(),
+  // Contact hours are chosen per offering (the course only has credit hours).
+  // Optional: when left out they are read from the curriculum sheet by course code.
+  lectureHours: hoursField(),
+  tutorialHours: hoursField(),
+  labHours: hoursField(),
+  instructors: instructorNames().default([]),
+  eligibleGroups: Joi.array().items(groupSchema).min(1).required(),
+  slots: Joi.array().items(slotSchema).min(1).required()
+}).xor('course', 'courseCode');
+
+// academicYear / term / course are fixed once created (delete and recreate instead).
+const updateSchema = Joi.object({
+  lectureHours: hoursField(),
+  tutorialHours: hoursField(),
+  labHours: hoursField(),
+  instructors: instructorNames(),
+  eligibleGroups: Joi.array().items(groupSchema).min(1),
+  slots: Joi.array().items(slotSchema).min(1)
+});
+
+// The course (credit hours only) merged with the contact hours of one offering.
+// For each of lecture / tutorial / lab the value is, in this order:
+//   1. the one stored on / sent for the offering,
+//   2. the one in the "curriculum_hours" collection for this course code,
+//   3. the one on the course document (older data), else 0.
+const withHours = async (course, hours) => {
+  const row = await CurriculumHours.findOne({ key: hoursKey(course.code) }).lean();
+  const out = { ...course, hoursSource: {} };
+  for (const [type, f] of [['lecture', 'lectureHours'], ['tutorial', 'tutorialHours'], ['lab', 'labHours']]) {
+    if (hours[f] != null) {
+      out[f] = hours[f];
+      out.hoursSource[type] = hours.hoursSource?.[type] ?? 'request';
+    } else if (row && row[f] != null) {
+      out[f] = row[f];
+      out.hoursSource[type] = 'curriculum_hours';
+    } else {
+      out[f] = course[f] ?? 0;
+      out.hoursSource[type] = 'course';
+    }
+  }
+  return out;
+};
+
+function publicOffering(o) {
+  const course = o.course && o.course.code
+    ? { id: o.course._id.toString(), code: o.course.code, name: o.course.name }
+    : o.course?.toString() ?? null;
+
+  return {
+    id: o._id.toString(),
+    course,
+    courseCode: o.courseCode ?? (o.course?.code || null),
+    courseName: o.courseName ?? (o.course?.name || null),
+    academicYear: o.academicYear,
+    term: o.term,
+    hoursSource: o.hoursSource?.lecture
+      ? { lecture: o.hoursSource.lecture, tutorial: o.hoursSource.tutorial, lab: o.hoursSource.lab }
+      : null,
+    lectureHours: o.lectureHours ?? null,
+    tutorialHours: o.tutorialHours ?? null,
+    labHours: o.labHours ?? null,
+    // Meetings per week for each group (2 hours = 1 session).
+    sessionsPerWeek: {
+      lecture: sessionsFor(o.lectureHours),
+      tutorial: sessionsFor(o.tutorialHours),
+      lab: sessionsFor(o.labHours)
+    },
+    // Populated instructors become small objects; unpopulated ones stay plain ids.
+    instructors: (o.instructors || []).map((i) =>
+      i && i.name
+        ? { id: i._id.toString(), name: i.name }
+        : String(i)
+    ),
+    eligibleGroups: o.eligibleGroups.map((g) => ({ major: g.major, semester: g.semester })),
+    status: o.status,
+    publishedAt: o.publishedAt ?? null,
+    slots: o.slots.map((s) => ({
+      id: s._id.toString(),
+      type: s.type,
+      groupNumber: s.groupNumber,
+      parentGroup: s.parentGroup ?? null,
+      day: s.day,
+      startTime: s.startTime,
+      endTime: s.endTime,
+      room: s.room,
+      maxCapacity: s.maxCapacity,
+      assignedCount: s.assignedCount,
+      remainingCapacity: s.maxCapacity - s.assignedCount
+    })),
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt
+  };
+}
+
+// Room rule per slot type: lectures in halls, tutorials and labs in buildings C/D.
+const roomErrorsFor = (slots) =>
+  slots
+    .map((x, i) => {
+      const problem = roomProblem(x.type, x.room);
+      return problem ? `Slot ${i + 1} (${x.type} group ${x.groupNumber}): ${problem}` : null;
+    })
+    .filter(Boolean);
+
+const POPULATE = [
+  { path: 'course', select: 'code name' },
+  { path: 'instructors', select: 'name' }
+];
+
+// Turns instructors into ids from the "instructors" collection. Each entry can be a name
+// (case-insensitive) or an id, so ["Dr. Ahmed", "665f1c2e8a1b2c3d4e5f6a7b"] both work.
+// Returns { ids, unknown } where unknown lists the entries that were not found.
+async function resolveInstructors(entries = []) {
+  if (!entries.length) return { ids: [], unknown: [] };
+  const isId = (e) => /^[a-f\d]{24}$/i.test(e);
+  const escape = (n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const idEntries = entries.filter(isId);
+  const nameEntries = entries.filter((e) => !isId(e));
+
+  const or = [
+    ...(idEntries.length ? [{ _id: { $in: idEntries } }] : []),
+    ...nameEntries.map((n) => ({ name: { $regex: `^${escape(n)}$`, $options: 'i' } }))
+  ];
+  const found = await Instructor.find({ $or: or }).lean();
+
+  const byId = new Map(found.map((i) => [String(i._id), i._id]));
+  const byName = new Map(found.map((i) => [i.name.trim().toLowerCase(), i._id]));
+  const lookup = (e) => (isId(e) ? byId.get(e.toLowerCase()) : byName.get(e.trim().toLowerCase()));
+
+  const unknown = entries.filter((e) => !lookup(e));
+  const ids = [...new Set(entries.filter((e) => lookup(e)).map((e) => String(lookup(e))))];
+  return { ids, unknown };
+}
+
+const notFound = (res) => res.status(404).json({ message: 'Offering not found' });
+const hasStudents = (o) => o.slots.some((s) => s.assignedCount > 0);
+
+// Offerings made before hours were stored on the offering have none. Copy the resolved
+// hours (and where they came from) onto the offering the next time it is saved.
+const backfillHours = (offering, merged) => {
+  if (offering.lectureHours != null && offering.tutorialHours != null && offering.labHours != null) return;
+  offering.lectureHours = merged.lectureHours;
+  offering.tutorialHours = merged.tutorialHours;
+  offering.labHours = merged.labHours;
+  offering.hoursSource = { ...merged.hoursSource };
+};
+
+// Keeps the readable copies of the course code/name on the offering up to date.
+const syncCourseInfo = (offering, course) => {
+  offering.courseCode = course.code;
+  offering.courseName = course.name;
+};
+
+// ---- Academic term helpers (offerings store the year as "2026/2027", terms as "2026-2027") ----
+const offeringFilterForTerm = (term) => ({
+  academicYear: term.academicYear.replace('-', '/'),
+  term: term.season
+});
+const publicTerm = (term) => ({ id: term._id, academicYear: term.academicYear, season: term.season });
+
+// Returns the term, or null after sending the 400 / 404 response.
+async function loadTerm(req, res) {
+  const { termId } = req.params;
+  if (!mongoose.isValidObjectId(termId)) {
+    res.status(400).json({ message: 'Invalid Term ID' });
+    return null;
+  }
+  const term = await Term.findById(termId);
+  if (!term) {
+    res.status(404).json({ message: 'Academic Term not found' });
+    return null;
+  }
+  return term;
+}
+
+// GET /api/offerings/term/:termId
+export async function getOfferingsByTerm(req, res, next) {
+  try {
+    const term = await loadTerm(req, res);
+    if (!term) return;
+
+    const offerings = await CourseOffering.find(offeringFilterForTerm(term))
+      .sort({ createdAt: -1 })
+      .populate(POPULATE);
+
+    res.json({ term: publicTerm(term), offerings: offerings.map(publicOffering) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/offerings?academicYear=&term=&status=&courseCode=
+export async function getAllOfferings(req, res, next) {
+  try {
+    const filter = {};
+    if (req.query.academicYear) filter.academicYear = req.query.academicYear;
+    if (TERMS.includes(req.query.term)) filter.term = req.query.term;
+    if (STATUSES.includes(req.query.status)) filter.status = req.query.status;
+
+    if (req.query.courseCode) {
+      const course = await Course.findOne({ code: req.query.courseCode });
+      if (!course) return res.json({ offerings: [] });
+      filter.course = course._id;
+    }
+
+    const offerings = await CourseOffering.find(filter)
+      .sort({ createdAt: -1 })
+      .populate(POPULATE);
+    res.json({ offerings: offerings.map(publicOffering) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/offerings/:id
+export async function getOffering(req, res, next) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
+    const offering = await CourseOffering.findById(req.params.id).populate(POPULATE);
+    if (!offering) return notFound(res);
+    res.json({ offering: publicOffering(offering) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/offerings  (administrator)
+export async function createOffering(req, res, next) {
+  try {
+    const { value, error } = createSchema.validate(req.body, { abortEarly: false });
+    if (error) return res.status(400).json({ message: error.message });
+
+    const course = value.course
+      ? await Course.findById(value.course).lean()
+      : await Course.findOne({ code: value.courseCode }).lean();
+    if (!course) return res.status(404).json({ message: 'Course not found in the curriculum' });
+
+    const { ids: instructorIds, unknown } = await resolveInstructors(value.instructors);
+    if (unknown.length) {
+      return res.status(400).json({ message: `Instructor(s) not found: ${unknown.join(', ')}` });
+    }
+    if (value.instructors) value.instructors = instructorIds;
+
+    const planned = await withHours(course, value);
+    if (planned.lectureHours + planned.tutorialHours + planned.labHours <= 0) {
+      return res.status(400).json({
+        message:
+          `No lecture/tutorial/lab hours found for ${course.code} in the curriculum_hours collection. ` +
+          'Send lectureHours, tutorialHours and labHours with the offering (at least one above 0).'
+      });
+    }
+
+    const errors = [
+      ...roomErrorsFor(value.slots),
+      ...validateOfferingRules({
+        course: planned,
+        term: value.term,
+        slots: value.slots,
+        eligibleGroups: value.eligibleGroups
+      })
+    ];
+    if (errors.length) return res.status(400).json({ message: errors.join('; '), errors });
+
+    const duplicate = await CourseOffering.findOne({
+      course: course._id,
+      academicYear: value.academicYear,
+      term: value.term
+    });
+    if (duplicate) {
+      return res
+        .status(409)
+        .json({ message: `${course.code} already has an offering for ${value.term} ${value.academicYear}` });
+    }
+
+    const conflicts = [
+      ...(await findRoomConflicts(value)),
+      ...(await findSemesterConflicts({
+        course: planned,
+        academicYear: value.academicYear,
+        term: value.term,
+        slots: value.slots,
+        eligibleGroups: value.eligibleGroups
+      }))
+    ];
+    if (conflicts.length) return res.status(409).json({ message: conflicts.join('; '), errors: conflicts });
+
+    const offering = await CourseOffering.create({
+      course: course._id,
+      courseCode: course.code,
+      courseName: course.name,
+      academicYear: value.academicYear,
+      term: value.term,
+      lectureHours: planned.lectureHours,
+      tutorialHours: planned.tutorialHours,
+      labHours: planned.labHours,
+      hoursSource: planned.hoursSource,
+      instructors: value.instructors,
+      eligibleGroups: value.eligibleGroups,
+      slots: value.slots // status defaults to "draft", assignedCount to 0
+    });
+
+    await offering.populate(POPULATE);
+    res.status(201).json({ offering: publicOffering(offering) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/offerings/:id  (administrator)
+export async function updateOffering(req, res, next) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
+
+    const { value, error } = updateSchema.validate(req.body, {
+      abortEarly: false,
+      stripUnknown: true
+    });
+    if (error) return res.status(400).json({ message: error.message });
+
+    const offering = await CourseOffering.findById(req.params.id);
+    if (!offering) return notFound(res);
+
+    const { ids: instructorIds, unknown } = await resolveInstructors(value.instructors);
+    if (unknown.length) {
+      return res.status(400).json({ message: `Instructor(s) not found: ${unknown.join(', ')}` });
+    }
+    if (value.instructors) value.instructors = instructorIds;
+
+    const baseCourse = await Course.findById(offering.course).lean();
+    if (!baseCourse) return res.status(404).json({ message: 'Course not found in the curriculum' });
+    const current = await withHours(baseCourse, offering);
+    const course = await withHours(baseCourse, {
+      lectureHours: current.lectureHours,
+      tutorialHours: current.tutorialHours,
+      labHours: current.labHours,
+      hoursSource: current.hoursSource,
+      ...value
+    });
+
+    if (value.slots && hasStudents(offering)) {
+      return res
+        .status(409)
+        .json({
+        message:
+          'Slots cannot be replaced while students are assigned to them. ' +
+          'Edit them one at a time with PATCH /api/offerings/:id/slots/:slotId'
+      });
+    }
+
+    const slots = value.slots ?? offering.slots.map((s) => s.toObject());
+    const eligibleGroups = value.eligibleGroups ?? offering.eligibleGroups.map((g) => g.toObject());
+
+    const errors = [
+      ...(value.slots ? roomErrorsFor(value.slots) : []),
+      ...validateOfferingRules({ course, term: offering.term, slots, eligibleGroups })
+    ];
+    if (offering.status === 'published') {
+      const missing = missingSlotTypes(course, slots);
+      if (missing.length) errors.push(`A published offering must keep its ${missing.join(', ')} slot(s)`);
+      errors.push(...incompleteGroups(course, slots));
+    }
+    if (errors.length) return res.status(400).json({ message: errors.join('; '), errors });
+
+    if (value.slots || value.eligibleGroups) {
+      const conflicts = [
+        ...(value.slots
+          ? await findRoomConflicts({
+              academicYear: offering.academicYear,
+              term: offering.term,
+              slots,
+              excludeId: offering._id
+            })
+          : []),
+        ...(await findSemesterConflicts({
+          course,
+          academicYear: offering.academicYear,
+          term: offering.term,
+          slots,
+          eligibleGroups,
+          excludeId: offering._id
+        }))
+      ];
+      if (conflicts.length) return res.status(409).json({ message: conflicts.join('; '), errors: conflicts });
+    }
+
+    Object.assign(offering, value);
+    offering.lectureHours = course.lectureHours;
+    offering.tutorialHours = course.tutorialHours;
+    offering.labHours = course.labHours;
+    offering.hoursSource = {
+      lecture: value.lectureHours != null ? 'request' : course.hoursSource.lecture,
+      tutorial: value.tutorialHours != null ? 'request' : course.hoursSource.tutorial,
+      lab: value.labHours != null ? 'request' : course.hoursSource.lab
+    };
+    syncCourseInfo(offering, baseCourse);
+    await offering.save();
+    await offering.populate(POPULATE);
+
+    res.json({ offering: publicOffering(offering) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// What stops an offering from being published (empty list = ready).
+async function publishProblems(offering) {
+  const baseCourse = await Course.findById(offering.course).lean();
+  if (!baseCourse) return { baseCourse: null, course: null, problems: ['its course is no longer in the curriculum'] };
+  const course = await withHours(baseCourse, offering);
+  const missing = missingSlotTypes(course, offering.slots);
+  const problems = [
+    ...(missing.length ? [`${course.code} still needs at least one ${missing.join(', ')} group`] : []),
+    ...incompleteGroups(course, offering.slots)
+  ];
+  return { baseCourse, course, problems };
+}
+
+// What stops an offering from being unpublished (empty list = allowed).
+async function unpublishBlockers(offering) {
+  const blockers = [];
+  if (hasStudents(offering)) blockers.push('it has assigned students (move or remove them first)');
+  blockers.push(...(await schedulesBlockingUnpublish(offering)));
+  return blockers;
+}
+
+// PATCH /api/offerings/:id/publish  (administrator)
+export async function publishOffering(req, res, next) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
+    const offering = await CourseOffering.findById(req.params.id);
+    if (!offering) return notFound(res);
+    if (offering.status === 'published') {
+      return res.status(409).json({ message: 'Offering is already published' });
+    }
+
+    const { baseCourse, course, problems } = await publishProblems(offering);
+    if (problems.length) {
+      return res.status(400).json({ message: `Cannot publish: ${problems.join('; ')}`, errors: problems });
+    }
+    backfillHours(offering, course);
+
+    syncCourseInfo(offering, baseCourse);
+    offering.status = 'published';
+    offering.publishedAt = new Date();
+    await offering.save();
+    await offering.populate(POPULATE);
+
+    res.json({ offering: publicOffering(offering) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// DELETE /api/offerings/:id  (administrator)
+export async function deleteOffering(req, res, next) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
+    const offering = await CourseOffering.findById(req.params.id);
+    if (!offering) return notFound(res);
+    if (hasStudents(offering)) {
+      const groups = offering.slots
+        .filter((x) => x.assignedCount > 0)
+        .map((x) => `${x.type} group ${x.groupNumber} (${x.assignedCount})`);
+      return res.status(409).json({
+        message:
+          `Cannot delete this offering: students are still assigned to ${groups.join(', ')}. ` +
+          'Move or remove those assignments first.'
+      });
+    }
+
+    await offering.deleteOne();
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Single-slot operations
+// ---------------------------------------------------------------------------
+
+// type, groupNumber and assignedCount are not editable: a group keeps its identity,
+// and the enrollment feature owns the assigned-student count.
+const slotUpdateSchema = Joi.object({
+  parentGroup: Joi.number().integer().min(1),
+  day: Joi.string().valid(...DAYS),
+  startTime: Joi.string().pattern(TIME_RE),
+  endTime: Joi.string().pattern(TIME_RE),
+  room: roomField(),
+  maxCapacity: Joi.number().integer().min(1)
+}).min(1);
+
+// Loads the offering and its (raw) course, or sends the error response and returns null.
+async function loadOffering(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    notFound(res);
+    return null;
+  }
+  const offering = await CourseOffering.findById(req.params.id);
+  if (!offering) {
+    notFound(res);
+    return null;
+  }
+  const course = await Course.findById(offering.course).lean();
+  if (!course) {
+    res.status(404).json({ message: 'Course not found in the curriculum' });
+    return null;
+  }
+  syncCourseInfo(offering, course);
+  const merged = await withHours(course, offering);
+  backfillHours(offering, merged);
+  return { offering, course: merged };
+}
+
+const plainSlots = (offering) => offering.slots.map((x) => x.toObject());
+const plainGroups = (offering) => offering.eligibleGroups.map((g) => g.toObject());
+
+// POST /api/offerings/:id/slots  (administrator): add one lecture/tutorial/lab group
+export async function addSlot(req, res, next) {
+  try {
+    const loaded = await loadOffering(req, res);
+    if (!loaded) return;
+    const { offering, course } = loaded;
+
+    const { value, error } = slotSchema.validate(req.body, { abortEarly: false });
+    if (error) return res.status(400).json({ message: error.message });
+
+    const slots = [...plainSlots(offering), value];
+    const newSlotRoomProblem = roomProblem(value.type, value.room);
+    const errors = [
+      ...(newSlotRoomProblem ? [`${value.type} group ${value.groupNumber}: ${newSlotRoomProblem}`] : []),
+      ...validateOfferingRules({
+        course,
+        term: offering.term,
+        slots,
+        eligibleGroups: plainGroups(offering),
+        allowMissingLecture: true
+      })
+    ];
+    if (offering.status === 'published') errors.push(...incompleteGroups(course, slots));
+    if (errors.length) return res.status(400).json({ message: errors.join('; '), errors });
+
+    const conflicts = [
+      ...(await findRoomConflicts({
+        academicYear: offering.academicYear,
+        term: offering.term,
+        slots: [value],
+        excludeId: offering._id
+      })),
+      ...(await findSemesterConflicts({
+        course,
+        academicYear: offering.academicYear,
+        term: offering.term,
+        slots,
+        eligibleGroups: plainGroups(offering),
+        excludeId: offering._id
+      }))
+    ];
+    if (conflicts.length) return res.status(409).json({ message: conflicts.join('; '), errors: conflicts });
+
+    offering.slots.push(value);
+    await offering.save();
+    await offering.populate(POPULATE);
+    res.status(201).json({ offering: publicOffering(offering) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/offerings/:id/slots/:slotId  (administrator)
+export async function updateSlot(req, res, next) {
+  try {
+    const loaded = await loadOffering(req, res);
+    if (!loaded) return;
+    const { offering, course } = loaded;
+
+    const slot = mongoose.isValidObjectId(req.params.slotId)
+      ? offering.slots.id(req.params.slotId)
+      : null;
+    if (!slot) return res.status(404).json({ message: 'Slot not found' });
+
+    const { value, error } = slotUpdateSchema.validate(req.body, { abortEarly: false });
+    if (error) return res.status(400).json({ message: error.message });
+
+    // The other weekly meetings of the same group. Capacity and parent group belong to the
+    // whole group, so a change to one meeting is applied to all of them.
+    const groupMates = offering.slots.filter(
+      (x) => !x._id.equals(slot._id) && x.type === slot.type && x.groupNumber === slot.groupNumber
+    );
+    const isMate = (x) => groupMates.some((m) => m._id.equals(x._id));
+    const shared = {};
+    if (value.maxCapacity !== undefined) shared.maxCapacity = value.maxCapacity;
+    if (value.parentGroup !== undefined) shared.parentGroup = value.parentGroup;
+
+    // Capacity can never drop below the students already assigned.
+    const assigned = Math.max(slot.assignedCount, ...groupMates.map((x) => x.assignedCount));
+    if (value.maxCapacity !== undefined && value.maxCapacity < assigned) {
+      return res.status(409).json({
+        message:
+          `Capacity cannot be reduced below the assigned-student count ` +
+          `(${assigned} students are assigned to ${slot.type} group ${slot.groupNumber})`
+      });
+    }
+
+    // Rooms are only checked when the admin changes them, so offerings created
+    // before the naming rules can still be edited.
+    if (value.room !== undefined) {
+      const problem = roomProblem(slot.type, value.room);
+      if (problem) return res.status(400).json({ message: `${slot.type} group ${slot.groupNumber}: ${problem}` });
+    }
+
+    const merged = { ...slot.toObject(), ...value };
+    const slots = offering.slots.map((x) =>
+      x._id.equals(slot._id) ? merged : isMate(x) ? { ...x.toObject(), ...shared } : x.toObject()
+    );
+
+    // Timetable conflicts inside the offering (rooms, lecture vs its tutorials/labs)
+    const errors = validateOfferingRules({
+      course,
+      term: offering.term,
+      slots,
+      eligibleGroups: plainGroups(offering),
+      allowMissingLecture: true
+    });
+    if (offering.status === 'published') errors.push(...incompleteGroups(course, slots));
+    if (errors.length) return res.status(409).json({ message: errors.join('; '), errors });
+
+    // Timetable conflicts with other offerings (room already taken)
+    const conflicts = [
+      ...(await findRoomConflicts({
+        academicYear: offering.academicYear,
+        term: offering.term,
+        slots: [merged],
+        excludeId: offering._id
+      })),
+      ...(await findSemesterConflicts({
+        course,
+        academicYear: offering.academicYear,
+        term: offering.term,
+        slots,
+        eligibleGroups: plainGroups(offering),
+        excludeId: offering._id
+      }))
+    ];
+    if (conflicts.length) return res.status(409).json({ message: conflicts.join('; '), errors: conflicts });
+
+    slot.set(value);
+    groupMates.forEach((m) => m.set(shared));
+    await offering.save();
+    await offering.populate(POPULATE);
+    res.json({ offering: publicOffering(offering) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// DELETE /api/offerings/:id/slots/:slotId  (administrator)
+export async function deleteSlot(req, res, next) {
+  try {
+    const loaded = await loadOffering(req, res);
+    if (!loaded) return;
+    const { offering, course } = loaded;
+
+    const slot = mongoose.isValidObjectId(req.params.slotId)
+      ? offering.slots.id(req.params.slotId)
+      : null;
+    if (!slot) return res.status(404).json({ message: 'Slot not found' });
+
+    if (slot.assignedCount > 0) {
+      return res.status(409).json({
+        message:
+          `Cannot delete ${slot.type} group ${slot.groupNumber}: ${slot.assignedCount} student(s) ` +
+          'are assigned to it. Move or remove those assignments first.'
+      });
+    }
+
+    // A published offering must stay complete.
+    if (offering.status === 'published') {
+      const remaining = plainSlots(offering).filter((x) => String(x._id) !== String(slot._id));
+      const missing = missingSlotTypes(course, remaining);
+      const problems = [
+        ...(missing.length ? [`it would leave the offering without any ${missing.join(', ')} group`] : []),
+        ...incompleteGroups(course, remaining)
+      ];
+      if (problems.length) {
+        return res.status(409).json({
+          message: `Cannot delete this group from a published offering: ${problems.join('; ')}`
+        });
+      }
+    }
+
+    const removedId = String(slot._id);
+    offering.slots = offering.slots.filter((x) => String(x._id) !== removedId);
+
+    // Deleting a lecture slot deletes only that slot. If it was the last meeting of its
+    // lecture group, its tutorials and labs stay, and the response warns that the lecture needs to be added.
+    const warnings = incompleteGroups(course, plainSlots(offering)).filter((m) => m.endsWith('needs to be added'));
+
+    await offering.save();
+    await offering.populate(POPULATE);
+    res.json({ offering: publicOffering(offering), ...(warnings.length ? { warnings } : {}) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/offerings/:id/unpublish  (administrator)
+export async function unpublishOffering(req, res, next) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
+    const offering = await CourseOffering.findById(req.params.id);
+    if (!offering) return notFound(res);
+    if (offering.status !== 'published') {
+      return res.status(409).json({ message: 'Offering is not published' });
+    }
+    const blockers = await unpublishBlockers(offering);
+    if (blockers.length) {
+      return res.status(409).json({
+        message: `Cannot unpublish this offering: ${blockers.join('; ')}`,
+        errors: blockers
+      });
+    }
+
+    offering.status = 'draft';
+    offering.publishedAt = undefined;
+    await offering.save();
+    await offering.populate(POPULATE);
+    res.json({ offering: publicOffering(offering) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/offerings/term/:termId/publish
+// Publishes every draft offering of the term. All or nothing: if one offering is not
+// ready, none is published and the response lists what each one is missing.
+export async function publishTermOfferings(req, res, next) {
+  try {
+    const term = await loadTerm(req, res);
+    if (!term) return;
+
+    const filter = offeringFilterForTerm(term);
+    const offerings = await CourseOffering.find(filter);
+    if (!offerings.length) {
+      return res.status(404).json({ message: 'This term has no course offerings' });
+    }
+    const drafts = offerings.filter((o) => o.status !== 'published');
+    if (!drafts.length) {
+      return res.status(409).json({ message: 'All offerings of this term are already published' });
+    }
+
+    const ready = [];
+    const errors = [];
+    for (const offering of drafts) {
+      const { baseCourse, course, problems } = await publishProblems(offering);
+      if (problems.length) {
+        errors.push({
+          offeringId: offering._id.toString(),
+          courseCode: baseCourse?.code ?? offering.courseCode ?? null,
+          problems
+        });
+      } else {
+        ready.push({ offering, baseCourse, course });
+      }
+    }
+    if (errors.length) {
+      return res.status(400).json({
+        message: `Cannot publish the term: ${errors.length} of ${drafts.length} offering(s) are not ready. Nothing was published.`,
+        errors
+      });
+    }
+
+    const now = new Date();
+    for (const { offering, baseCourse, course } of ready) {
+      backfillHours(offering, course);
+      syncCourseInfo(offering, baseCourse);
+      offering.status = 'published';
+      offering.publishedAt = now;
+      await offering.save();
+    }
+
+    const updated = await CourseOffering.find(filter).sort({ createdAt: -1 }).populate(POPULATE);
+    res.json({
+      term: publicTerm(term),
+      publishedCount: ready.length,
+      alreadyPublishedCount: offerings.length - drafts.length,
+      offerings: updated.map(publicOffering)
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/offerings/term/:termId/unpublish
+// Unpublishes every published offering of the term. All or nothing: if one offering has
+// assigned students or is used by an active / processed schedule, none is unpublished.
+export async function unpublishTermOfferings(req, res, next) {
+  try {
+    const term = await loadTerm(req, res);
+    if (!term) return;
+
+    const filter = offeringFilterForTerm(term);
+    const offerings = await CourseOffering.find(filter);
+    if (!offerings.length) {
+      return res.status(404).json({ message: 'This term has no course offerings' });
+    }
+    const published = offerings.filter((o) => o.status === 'published');
+    if (!published.length) {
+      return res.status(409).json({ message: 'No offering of this term is published' });
+    }
+
+    const errors = [];
+    for (const offering of published) {
+      const blockers = await unpublishBlockers(offering);
+      if (blockers.length) {
+        errors.push({
+          offeringId: offering._id.toString(),
+          courseCode: offering.courseCode ?? null,
+          problems: blockers
+        });
+      }
+    }
+    if (errors.length) {
+      return res.status(409).json({
+        message: `Cannot unpublish the term: ${errors.length} of ${published.length} offering(s) are blocked. Nothing was unpublished.`,
+        errors
+      });
+    }
+
+    for (const offering of published) {
+      offering.status = 'draft';
+      offering.publishedAt = undefined;
+      await offering.save();
+    }
+
+    const updated = await CourseOffering.find(filter).sort({ createdAt: -1 }).populate(POPULATE);
+    res.json({
+      term: publicTerm(term),
+      unpublishedCount: published.length,
+      offerings: updated.map(publicOffering)
+    });
+  } catch (err) {
+    next(err);
+  }
+}

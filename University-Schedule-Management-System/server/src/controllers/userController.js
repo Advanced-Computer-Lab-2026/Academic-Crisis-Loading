@@ -4,20 +4,21 @@ import { User } from '../models/User.js';
 import { sendAdvisorAddedEmail, sendAdvisorRemovedEmail } from '../services/emailService.js';
 
 const createSchema = Joi.object({
-  name: Joi.string().min(2).max(60).required(),
+  fullName: Joi.string().min(2).max(60).required(),
   email: Joi.string().email().required(),
   password: Joi.string().min(6).required(),
   role: Joi.string().valid('student', 'advisor', 'admin')
 });
 
 const updateSchema = Joi.object({
-  name: Joi.string().min(2).max(60),
+  fullName: Joi.string().min(2).max(60),
   email: Joi.string().email(),
   role: Joi.string().valid('student', 'advisor', 'admin')
+
 });
 
 function publicUser(u) {
-  return { id: u._id.toString(), name: u.name, email: u.email, createdAt: u.createdAt };
+  return { id: u._id.toString(), fullName: u.fullName, email: u.email, role: u.role, isActive: u.isActive, createdAt: u.createdAt };
 }
 
 // GET /api/users
@@ -47,14 +48,9 @@ export async function createUser(req, res, next) {
     if (existing) return res.status(409).json({ message: 'Email already used' });
 
     const password = await bcrypt.hash(value.password, 10);
-    const user = await User.create({
-      name: value.name,
-      email: value.email,
-      password,
-      role: value.role,
+    const user = await User.create({ fullName: value.fullName, email: value.email, password,role: value.role,
       studentId: value.studentId,
-      major: value.major
-    });
+      major: value.major });
     res.status(201).json({ user: publicUser(user) });
   } catch (err) { next(err); }
 }
@@ -89,5 +85,19 @@ export async function deleteUser(req, res, next) {
     const doc = await User.findByIdAndDelete(req.params.id);
     if (!doc) return res.status(404).json({ message: 'User not found' });
     res.json({ ok: true });
+  } catch (err) { next(err); }
+}
+
+// PATCH /api/users/:id/active   body: { "isActive": false }
+// Deactivating only flips the flag; the user's academic, scheduling and audit history is kept.
+// Your login handler must reject users where isActive === false.
+export async function setUserActive(req, res, next) {
+  try {
+    const { value, error } = Joi.object({ isActive: Joi.boolean().required() }).validate(req.body);
+    if (error) return res.status(400).json({ message: error.message });
+
+    const doc = await User.findByIdAndUpdate(req.params.id, { $set: { isActive: value.isActive } }, { new: true });
+    if (!doc) return res.status(404).json({ message: 'User not found' });
+    res.json({ user: publicUser(doc) });
   } catch (err) { next(err); }
 }
