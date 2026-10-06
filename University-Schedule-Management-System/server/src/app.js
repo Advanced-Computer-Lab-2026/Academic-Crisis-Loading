@@ -15,8 +15,9 @@ import courseRoutes from './routes/courses.js';
 import offeringRoutes from './routes/offerings.js';   //admin
 import instructorRoutes from './routes/instructors.js';   //admin
 
+import studentRoutes from './routes/student.js';
 const app = express();
-
+ 
 app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json());
@@ -36,11 +37,17 @@ app.use('/api/courses', courseRoutes);
 app.use('/api/offerings', offeringRoutes);  //admin
 app.use('/api/instructors', instructorRoutes);  //admin
 
+ 
+app.get('/api/health', (req, res) => res.json({ ok: true }));
+ 
+app.use('/api/students', studentRoutes);
+
+ 
 // Not found
 app.use((req, res) => {
   res.status(404).json({ message: 'Not Found' });
 });
-
+ 
 // Error handler
 app.use((err, req, res, next) => {
   console.error(err);

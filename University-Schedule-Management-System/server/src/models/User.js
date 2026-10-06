@@ -12,8 +12,8 @@ const userSchema = new Schema(
     role: {
       type: String,
       enum: ['advising_student', 'normal_student', 'advisor', 'coordinator', 'administrator'],
-      default: 'advising_student'
-    },
+      required: true,
+      },
     isActive: { type: Boolean, default: true },
     studentId: { type: String, unique: true, sparse: true },
     studentType: String,
@@ -25,6 +25,10 @@ const userSchema = new Schema(
     enrollmentStatus: String,
     department: String,
     phoneNumber: String,
+
+    advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    workflowStatus: String,
+    blockingStep: { type: String, default: null },
   },
   { timestamps: true }
 );
