@@ -1,12 +1,42 @@
 import express from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
+import notificationRoutes from './routes/notifications.js';
+import registeredCoursesRoutes from './routes/registeredCourses.js';
+import scheduleSwapRoutes from './routes/scheduleSwap.js';
+import weeklyScheduleRoutes from './routes/weeklySchedule.js';
+import termRoutes from './routes/terms.js';
+import deadlineRoutes from './routes/deadlineChecks.js';
+import userRoutes from './routes/users.js';
+import courseRoutes from './routes/courses.js';
+
+
+
+import offeringRoutes from './routes/offerings.js';   //admin
+import instructorRoutes from './routes/instructors.js';   //admin
+
 import studentRoutes from './routes/student.js';
 const app = express();
  
 app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json());
+app.get('/api/health', (req, res) => res.json({ ok: true }));
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/registered-courses', registeredCoursesRoutes);
+app.use('/api/schedule-swap', scheduleSwapRoutes);
+app.use('/api/schedules', weeklyScheduleRoutes);
+
+app.use('/api/terms', termRoutes);
+app.use('/api/deadline-checks', deadlineRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/courses', courseRoutes);
+
+
+
+app.use('/api/offerings', offeringRoutes);  //admin
+app.use('/api/instructors', instructorRoutes);  //admin
+
  
 app.get('/api/health', (req, res) => res.json({ ok: true }));
  
@@ -23,6 +53,5 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(err.status || 500).json({ message: err.message || 'Server Error' });
 });
- 
+
 export default app;
- 
