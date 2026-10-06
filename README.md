@@ -12,6 +12,8 @@ Requirement 89 is implemented as a read-only Advising Student wallet view. It sh
 
 Requirement 55 is implemented as a read-only transcript view. Advising Students can view their own transcripts; Advisors and Coordinators can view any Advising Student transcript. The API lists attended academic years and returns the selected year's Winter, Spring, Summer, first-makeup and second-makeup results where applicable.
 
+Requirement 28 is implemented as Coordinator-only creation of standard schedule templates for a major, semester, study group, academic year and term. Templates store course lecture/tutorial/lab meetings and reject overlapping times and duplicate cohort templates.
+
 ## Run the backend
 
 From `University-Schedule-Management-System/server`:
@@ -182,6 +184,48 @@ To test the transcript logic locally without login, set `TRANSCRIPT_TEST_MODE=tr
 2. Select one of those values and request `GET /api/transcripts?testRole=advising-student&studentId=<student-object-id>&academicYear=2025-2026`. Replace the test role to check Advisor or Coordinator access. The response includes the selected academic year and ordered term results. A year without a transcript returns 404.
 
 Transcript records are stored in the `transcript` collection, one per student and academic year. Each record has a BSON ObjectId `student`, an `academicYear` string, and a `terms` array. Terms use `Winter`, `Spring`, `Summer`, `First Makeup`, or `Second Makeup`; each term's results contain `courseCode`, `courseName`, `grade`, and `credits`. The model enforces a unique student/year pair. This read-only requirement does not enter grades or calculate academic results, and no transcript PDF download is included (requirement 56).
+
+## Requirement 28: create a standard schedule template
+
+The Coordinator defines a reusable timetable for a cohort of Normal Students. Major, semester, study group, academic year and term identify the cohort; the sessions specify the course meeting groups that make up its standard weekly schedule. A student assigned to that cohort can later receive a schedule based on this template (requirement 30).
+
+For local Postman testing without login, set `SCHEDULE_TEMPLATE_TEST_MODE=true` in `server/.env` and restart the server. The bypass is limited to loopback requests outside production. Send **POST** `http://localhost:4000/api/schedule-templates` with **Body > raw > JSON**:
+
+```json
+{
+  "academicYear": "2025-2026",
+  "term": "Spring",
+  "major": "MET",
+  "semester": 3,
+  "studyGroup": "1",
+  "sessions": [
+    {
+      "courseCode": "CSEN401",
+      "courseName": "Software Engineering",
+      "activityType": "lecture",
+      "groupNumber": "1",
+      "day": "Sunday",
+      "startTime": "09:00",
+      "endTime": "10:30",
+      "room": "C2.301"
+    },
+    {
+      "courseCode": "CSEN401",
+      "courseName": "Software Engineering",
+      "activityType": "tutorial",
+      "groupNumber": "1",
+      "day": "Tuesday",
+      "startTime": "11:00",
+      "endTime": "12:30",
+      "room": "C2.301"
+    }
+  ]
+}
+```
+
+Supported terms are `Winter`, `Spring` and `Summer`. Use a valid academic year and at least one session; each session needs a course code/name, activity type (`lecture`, `tutorial`, or `lab`), group number, weekday, 24-hour start/end times and room. Expect **201 Created**. Repeating a template for the same academic year, term, major, semester and study group returns **409**. Invalid input or overlapping meetings returns **400**. In normal operation, send a Coordinator Bearer token instead and keep test mode off.
+
+Templates are stored in the `standardscheduletemplates` collection. Course offerings (requirement 23) are not implemented in this repository yet, so template sessions are validated for format and timetable clashes but are not checked against published offering records.
 
 ## Verification
 
