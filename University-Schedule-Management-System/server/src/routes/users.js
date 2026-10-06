@@ -5,13 +5,15 @@ import {
   createUser,
   updateUser,
   deleteUser,
-  getAssignedAdvisor
+  getAssignedAdvisor,
+  getAcademicHistory
 } from '../controllers/userController.js';
 
 const router = Router();
 
 router.get('/', getAllUsers);
 router.get('/:id/advisor', getAssignedAdvisor);
+router.get('/:id/academic-history', getAcademicHistory);
 router.get('/:id', getUser);
 router.post('/', createUser);
 router.patch('/:id', updateUser);
