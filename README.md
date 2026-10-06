@@ -1,4 +1,169 @@
-# Academic-Crisis-Loading
+# University Schedule Management System
 
-Port 4000
-MONGODB_URI=mongodb+srv://mariamboulos80_db_user:Ml7YB49F2ZNyBzBb@cluster0.wespuam.mongodb.net/University_Scheduling_System?appName=Cluster0
+Express/Mongoose backend for the GUC scheduling project. The original user and marketplace listing code provides the coding conventions for the scheduling features.
+
+## Project scope and dependencies
+
+The supplied workbook defines 128 functional requirements across two sprints. The roles are Normal Student, Advising Student, Advisor, Coordinator and Administrator. Sprint 1 establishes accounts, advisor membership and assignment, terms, the course catalogue and offerings, normal-student schedules, academic records and preferences. Sprint 2 builds swaps, advising drafts and approvals, extra-hours settlement, graduation planning, notifications and audit reporting on those foundations. Normal students use processed standard group schedules; advising students follow the draft, review, approval, settlement and processing workflow.
+
+Requirement 11 is a Sprint 1 Coordinator action: add an advisor by GUC email and display the advisor's full name when a valid email is entered. It depends on requirement 1 (login). Requirement 14 is also implemented: assign or reassign an advisor to an advising student, preserving the student's schedule, requests, plans and advisor history. It depends on requirement 11. Requirements 12 (removal), 13 (membership email notifications) and 15 (student-facing assigned-advisor view) remain separate work.
+
+Requirement 89 is implemented as a read-only Advising Student wallet view. It shows the balance and refund/payment history; payment processing (91) and financial reversals (102) remain separate requirements.
+
+## Run the backend
+
+From `University-Schedule-Management-System/server`:
+
+```sh
+npm ci
+```
+
+Copy `.env.example` to `.env`, set `MONGODB_URI` to your intended database, then run:
+
+```sh
+npm run dev
+```
+
+The default port is 4000. Startup fails if database configuration or connection fails.
+
+## Existing account preparation
+
+There is no public sign-up. Accounts must already exist in the MongoDB `users` collection with a full name in `name`, normalized GUC `email`, bcrypt-hashed `password`, `role` and `isActive`. Supported role values are `normal-student`, `advising-student`, `advisor`, `coordinator` and `administrator`. Students use `@student.guc.edu.eg`; staff use `@guc.edu.eg`.
+
+The original User model had no roles. Assign the appropriate roles to existing accounts before using this feature. For example, in mongosh against your chosen database:
+
+```js
+db.users.updateOne(
+  { email: 'coordinator@guc.edu.eg' },
+  { $set: { role: 'coordinator', isActive: true } }
+);
+db.users.updateOne(
+  { email: 'advisor@guc.edu.eg' },
+  { $set: { role: 'advisor', isActive: true, isAdvisingAdvisor: false } }
+);
+```
+
+These examples update existing records; they do not create accounts. Set the actual full name and email for each account. Passwords created by the original user controller are already bcrypt hashes.
+
+`isActive` controls account access. `isAdvisingAdvisor` controls membership in the advising system independently of the account, preserving its identity and history for future removal/reassignment features. Existing advisors without a membership field can be added. Adding an advisor does not change their account activation status.
+
+## Requirement 11 API
+
+1. Log in as an existing active Coordinator: `POST /api/auth/login` with `{ "email": "coordinator@guc.edu.eg", "password": "your-password" }`. The response includes `token`, `expiresAt` and public user information. Send `Authorization: Bearer <token>` on subsequent requests. Sessions expire after eight hours; only a SHA-256 token hash is stored. Current account activation and role are checked on every protected request.
+2. Look up the advisor: `GET /api/advisors/lookup?email=advisor%40guc.edu.eg`. This returns `{ "advisor": { "id": "...", "name": "Advisor Full Name", "email": "advisor@guc.edu.eg", "isAdvisingAdvisor": false } }`. A future client can display `name` before submitting the addition. Lookup does not change membership.
+3. Add the advisor: `POST /api/advisors` with `{ "email": "advisor@guc.edu.eg" }`. This returns HTTP 201 with the same public advisor fields and `isAdvisingAdvisor: true`.
+
+Both advisor endpoints are Coordinator-only. Email input is trimmed and lowercased. Invalid or non-staff GUC emails return 400; missing/invalid/expired sessions return 401; other roles return 403; unknown emails and users whose role is not `advisor` return 404; already-added advisors return 409. A conditional MongoDB update prevents two simultaneous additions from both succeeding. No new account is created, and passwords are never returned.
+
+The original `/api/users` CRUD endpoints now require an authenticated Administrator to prevent public account creation or modification. Their existing payload conventions remain unchanged; they do not accept role or membership changes. The original listings endpoints remain available. This implementation adds the login foundation needed by requirement 11; password reset, logout, profile access and the other account requirements remain separate work.
+
+This repository currently contains a backend only. The full-name display is exposed through the lookup response; a frontend input/display component is not included.
+
+## Requirement 14: assign or reassign an advisor
+
+For your local Postman workflow, keep `ADVISOR_TEST_MODE=true` in `server/.env`, restart the server with `npm run dev`, and select **Authorization > No Auth** in Postman. Remove any manually added Authorization header. This uses the same local Coordinator assumption as requirement 11; no login or token is needed.
+
+Both the student and advisor must already exist in the configured database's **users** collection. The advisor must have `role: "advisor"` and `isAdvisingAdvisor: true`, as set by requirement 11. The student must have `role: "advising-student"` and an email ending in `@student.guc.edu.eg`. The existing team spelling `advising_student` is also supported. Assignment responses use `name`, falling back to the team's `fullName` field when necessary. The canonical format for new accounts remains `name` and `advising-student`.
+
+To prepare an unassigned test student, use Compass **users > Add Data > Insert Document**. Insert this only if the email is not already present:
+
+```json
+{
+  "name": "Test Advising Student",
+  "email": "test.student@student.guc.edu.eg",
+  "password": "$2a$10$msIhxIF5fjX1nO1k1kw55uEu8chH5vX/d4ybq1VCMwFzpBJgYJx8C",
+  "role": "advising-student",
+  "isActive": true
+}
+```
+
+The password is a test bcrypt hash; local assignment testing does not use it. You do not need a separate students or advisors collection.
+
+1. Search for an advising student using **GET** `http://localhost:4000/api/advisors/students/search?q=Test`. Search matches part of the student's name, email or `studentId`, ignores letter case, and returns up to 50 advising students. Copy the email of the student you want from the response. Inspect their current assignment using **GET** `http://localhost:4000/api/advisors/assignments?studentEmail=test.student@student.guc.edu.eg`. An unassigned student returns `assignedAdvisor: null` and an empty `advisorHistory`.
+2. Assign the advisor using **POST** `http://localhost:4000/api/advisors/assignments`. Choose **Body > raw > JSON**:
+
+```json
+{
+  "studentEmail": "test.student@student.guc.edu.eg",
+  "advisorName": "Test Advisor"
+}
+```
+
+Use the full name of the advisor you added through requirement 11. Names are matched exactly, ignoring letter case and trimming surrounding input whitespace; partial names do not assign an advisor. Expect **200 OK** with `student.assignedAdvisor` containing the advisor's ID, full name and GUC email. The response also includes `student.advisorHistory`. You may alternatively send `advisorEmail` instead of `advisorName`, but send exactly one of them. If multiple advising advisors share the name, the request returns **409** and asks you to use the advisor's email; it does not guess or change the assignment.
+
+3. Refresh the student's document in Compass. `assignedAdvisor` now contains the advisor's ObjectId and `advisorHistory` contains one dated entry. Repeating the same POST returns **409** without adding a duplicate history entry.
+4. To test reassignment, create or choose a second existing advisor and add them through requirement 11. Send **PATCH** `http://localhost:4000/api/advisors/assignments` with the same student email and the new advisor's full name (or email). Use the same JSON body format as POST. Expect **200 OK**, the second advisor as the current assignment, and another history entry retaining the first entry. A GET lookup confirms the new assignment and complete history. POST remains supported for existing clients; PATCH uses the same validation, atomic update and history preservation.
+
+Each history entry records `previousAdvisor`, the new `advisor`, advisor name/email snapshots and `assignedAt`. `assignedBy` is null in local test mode because no actual Coordinator identity was supplied; normal authenticated requests record the Coordinator's ObjectId. The assignment and history append are one atomic update on the student's document. It only changes assignment fields and the normal `updatedAt` timestamp: existing schedules, requests, plans, academic information and earlier history remain stored as before. A conflicting assignment update returns **409** rather than overwriting a change made since the student was read.
+
+Invalid or missing student emails, missing or conflicting advisor identifiers and extra payload fields return **400**. Unknown advisors, missing students and normal-student accounts return **404**. Name assignment only considers advisors already added to the advising system. Email assignment to an advisor not yet added returns **409**, as do ambiguous names and repeated assignments. This feature does not create accounts or send notifications. With local test mode off, assignment and student search endpoints require Coordinator authentication.
+
+## Requirement 89: wallet balance and transaction history
+
+An Advising Student can view their wallet balance and transaction history. Each entry includes a refund credit or payment debit, amount, date, related request/payment reference and resulting balance. The response uses EGP and orders history newest first. Storage uses integer piasters: `100` piasters equals EGP `1`.
+
+For the requested local workflow, `WALLET_TEST_MODE=true` in `server/.env` allows **No Auth** Postman testing. Restart the backend, select **Authorization > No Auth**, set **Body > none**, and send:
+
+```text
+GET http://localhost:4000/api/wallet?studentEmail=test.student@student.guc.edu.eg
+```
+
+Replace the email with an existing Advising Student's email in `users`. Both `advising-student` and `advising_student` roles are supported. This wallet test setting is separate from `ADVISOR_TEST_MODE`. It only skips login for local loopback requests outside production. With it off, use an Advising Student's login token and `GET /api/wallet`; students cannot select another student's wallet. Coordinator, Advisor, Administrator and Normal Student accounts cannot access the authenticated wallet view.
+
+You may use the MongoDB user `_id` instead of email: `GET /api/wallet?studentId=6ac16a03150565ddf031618a`. Here `studentId` means the 24-character MongoDB ObjectId, not the academic student ID. Supply either `studentEmail` or `studentId`, not both. Authenticated students may only select their own ID.
+
+An existing student without a wallet record receives **200 OK**, `balance: 0` and `transactions: []`. Viewing does not create a wallet, change funds or invent transactions. An unknown/non-advising test account returns **404**; a missing or invalid test identifier returns **400**.
+
+To test a nonempty history using Compass:
+
+1. Open the same database as the backend, then `users`. Find the Advising Student and copy their `_id` value (24 hexadecimal characters, without `ObjectId(...)`).
+2. Create/open the **wallets** collection. Check whether a wallet whose `student` is that ObjectId already exists; use that record instead of inserting a duplicate.
+3. For a test student without a wallet, select **Add Data > Insert Document > JSON**. Replace `REPLACE_WITH_STUDENT_OBJECT_ID` below with their actual `_id`, then insert this synthetic test data:
+
+```json
+{
+  "student": { "$oid": "REPLACE_WITH_STUDENT_OBJECT_ID" },
+  "balancePiasters": 75000,
+  "transactions": [
+    {
+      "_id": { "$oid": "100000000000000000000001" },
+      "type": "refund",
+      "amountPiasters": 100000,
+      "date": { "$date": "2026-10-07T09:00:00.000Z" },
+      "relatedRequest": "test-refund-request",
+      "relatedPayment": null,
+      "resultingBalancePiasters": 100000
+    },
+    {
+      "_id": { "$oid": "100000000000000000000002" },
+      "type": "payment",
+      "amountPiasters": 25000,
+      "date": { "$date": "2026-10-07T10:00:00.000Z" },
+      "relatedRequest": "test-extra-hours-request",
+      "relatedPayment": "test-payment-reference",
+      "resultingBalancePiasters": 75000
+    }
+  ]
+}
+```
+
+4. Repeat the GET in Postman. Expect **200 OK**, `currency: "EGP"`, `balance: 750`, a newest-first EGP 250 payment debit with resulting balance 750, and an earlier EGP 1,000 refund credit with resulting balance 1,000. Each entry returns its date and related references.
+5. Refresh Compass: repeated reads should leave the wallet unchanged.
+
+`student` must be a BSON ObjectId referring to the user's `_id`, not their email or a plain string. Transaction amounts are positive integer piasters and resulting balances are nonnegative integer piasters. Each transaction has at least one related request/payment reference. The model keeps the current balance and ledger in one document; later payment/refund implementations should update both together. This requirement provides **no POST, PATCH or DELETE wallet endpoint**. Manually inserted test transactions are examples, not actual processed payments or refunds.
+
+Set `WALLET_TEST_MODE=false` and restart to restore normal student authentication. The `.env.example` template defaults to false. No frontend wallet screen is included yet; its data is available through the API.
+
+## Verification
+
+For local Postman testing without login, set `ADVISOR_TEST_MODE=true` in `server/.env` and restart the backend. Select **No Auth** in Postman and remove any manually added Authorization header. Call `GET /api/advisors/lookup?email=an-existing-advisor@guc.edu.eg`, then `POST /api/advisors` with `{ "email": "an-existing-advisor@guc.edu.eg" }`. The lookup returns the advisor's full name; adding returns 201 and `isAdvisingAdvisor: true`. Repeating the addition returns 409. The account must already exist in the configured database's `users` collection with `role: "advisor"`; test mode does not create advisor accounts or bypass validation. Requests still read and update the real configured database.
+
+This mode assumes the local caller is a Coordinator. It applies only to advisor endpoints, only to loopback connections, and is disabled when `NODE_ENV=production`. Set `ADVISOR_TEST_MODE=false` and restart to restore normal login requirements. The example environment file defaults to false.
+
+```sh
+npm test
+```
+
+Tests exercise real HTTP routes, Joi validation, bcrypt login and authorization using isolated User/Session database doubles. They cover name lookup, account preservation, duplicate/concurrent additions, legacy membership fields, email restrictions, credential failures, expiration, inactive accounts, role changes and blocked public account management. Requirement 14 tests also cover initial assignment, reassignment, preserved history and student data, membership restrictions, team field formats, concurrent changes and Mongoose history validation. They do not connect to MongoDB; use the Compass/Postman steps above for live persistence verification.
+
+Requirement 89 tests cover balances and transaction details, currency conversion, chronological ordering, empty wallets, read-only behavior, student ownership, email/ObjectId lookup, role restrictions, local test mode and actual Mongoose monetary/reference validation. The full suite currently contains 49 passing tests.

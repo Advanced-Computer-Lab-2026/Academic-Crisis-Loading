@@ -17,7 +17,7 @@ export async function login(req, res, next) {
     if (error) return res.status(400).json({ message: error.message });
 
     const user = await User.findOne({ email: value.email });
-    const student = user && ['normal-student', 'advising-student'].includes(user.role);
+    const student = user && ['normal-student', 'advising-student', 'advising_student'].includes(user.role);
     const expectedDomain = student ? '@student.guc.edu.eg' : '@guc.edu.eg';
     if (!user || user.isActive !== true || !user.email.endsWith(expectedDomain)
       || !(await bcrypt.compare(value.password, user.password))) {

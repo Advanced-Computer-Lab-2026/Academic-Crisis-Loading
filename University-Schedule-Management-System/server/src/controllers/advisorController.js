@@ -9,7 +9,7 @@ const emailSchema = Joi.object({
 function publicAdvisor(advisor) {
   return {
     id: advisor._id.toString(),
-    name: advisor.name,
+    name: advisor.name || advisor.fullName,
     email: advisor.email,
     isAdvisingAdvisor: advisor.isAdvisingAdvisor === true
   };
