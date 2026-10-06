@@ -5,4 +5,4 @@ const authMiddleware = require('../middleware/authMiddleware');
 
 router.get('/processed-schedule', authMiddleware, scheduleController.getProcessedSchedule);
 
-module.exports = router;
+export default router;

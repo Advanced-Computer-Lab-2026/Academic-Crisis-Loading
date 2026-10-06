@@ -4,6 +4,12 @@ import cors from 'cors';
 import listingRoutes from './routes/listings.js';
 import userRoutes from './routes/users.js';
 
+
+import authRoutes from './routes/authRoutes.js';
+import scheduleRoutes from './routes/scheduleRoutes.js';
+
+dotenv.config();
+
 const app = express();
 
 app.use(morgan('dev'));
@@ -14,6 +20,9 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 app.use('/api/listings', listingRoutes);
 app.use('/api/users', userRoutes);
+
+app.use('/api/auth', authRoutes);
+app.use('/api/schedule', scheduleRoutes);
 
 // Not found
 app.use((req, res) => {

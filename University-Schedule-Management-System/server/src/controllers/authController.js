@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 // Req 1: Login using GUC Email and Password
-exports.login = async (req, res) => {
+export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -24,8 +24,8 @@ exports.login = async (req, res) => {
     if (!isMatch) return res.status(400).json({ message: 'Invalid credentials.' });
 
     const token = jwt.sign(
-      { id: user._id, role: user.role }, 
-      process.env.JWT_SECRET || 'supersecretkey123', 
+      { id: user._id, role: user.role },
+      process.env.JWT_SECRET || 'supersecretkey123',
       { expiresIn: '1d' }
     );
 
@@ -36,7 +36,7 @@ exports.login = async (req, res) => {
 };
 
 // Req 3: Logout
-exports.logout = async (req, res) => {
+export const logout = async (req, res) => {
   res.json({ message: 'Logged out successfully.' });
 };
 
