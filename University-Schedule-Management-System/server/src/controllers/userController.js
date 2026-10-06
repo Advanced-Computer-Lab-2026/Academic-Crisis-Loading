@@ -195,6 +195,202 @@ function isSameUser(a, b) {
   return a && b && a._id.toString() === b._id.toString();
 }
 
+async function academicHistoryForRequest(req) {
+  const requesterCriteria = requesterLookup(req);
+  if (!requesterCriteria) {
+    return { status: 401, message: 'Requester identity is required' };
+  }
+
+  const [requester, student] = await Promise.all([
+    User.findOne(requesterCriteria),
+    User.findOne(userLookup(req.params.id)).populate('assignedAdvisor', 'name fullName email role')
+  ]);
+
+  if (!requester) return { status: 401, message: 'Requester not found' };
+  if (!student) return { status: 404, message: 'User not found' };
+  if (!ADVISING_STUDENT_ROLES.includes(student.role)) {
+    return { status: 400, message: 'User is not an advising student' };
+  }
+
+  const requesterRole = normalizeRole(requester.role);
+  const requesterIsOwnAdvisingStudent =
+    ADVISING_STUDENT_ROLES.includes(requester.role) && isSameUser(requester, student);
+  const requesterCanViewAny = HISTORY_READER_ROLES.includes(requesterRole);
+
+  if (!requesterIsOwnAdvisingStudent && !requesterCanViewAny) {
+    return { status: 403, message: 'Not authorized to view this academic history' };
+  }
+
+  return { academicHistory: publicAcademicHistory(student) };
+}
+
+function pdfText(value) {
+  const text = String(value ?? 'N/A');
+  let hex = 'FEFF';
+  for (let i = 0; i < text.length; i += 1) {
+    hex += text.charCodeAt(i).toString(16).padStart(4, '0');
+  }
+  return `<${hex}>`;
+}
+
+function wrapText(value, maxChars) {
+  const words = String(value ?? 'N/A').split(/\s+/);
+  const lines = [];
+  let current = '';
+
+  for (const word of words) {
+    if (!word) continue;
+
+    if (word.length > maxChars) {
+      if (current) {
+        lines.push(current);
+        current = '';
+      }
+      for (let i = 0; i < word.length; i += maxChars) {
+        lines.push(word.slice(i, i + maxChars));
+      }
+      continue;
+    }
+
+    const next = current ? `${current} ${word}` : word;
+    if (next.length > maxChars && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  }
+
+  if (current) lines.push(current);
+  return lines.length ? lines : ['N/A'];
+}
+
+function courseSummary(course, includeGrade = false) {
+  const pieces = [
+    course.code || 'No code',
+    course.name || 'Untitled course',
+    `${course.creditHours ?? 0} credit hours`
+  ];
+
+  if (includeGrade) {
+    pieces.push(`Grade: ${course.grade || 'N/A'}`);
+  } else {
+    pieces.push(`Prerequisites: ${(course.prerequisites || []).join(', ') || 'None'}`);
+    pieces.push(`Offering: ${course.offeringSeason || 'N/A'}`);
+  }
+
+  return pieces.join(' | ');
+}
+
+function buildTranscriptPdf(history) {
+  const pageWidth = 612;
+  const pageHeight = 792;
+  const margin = 50;
+  const bottom = 48;
+  const pages = [];
+  let commands = [];
+  let y = pageHeight - margin;
+
+  function newPage() {
+    if (commands.length) pages.push(commands.join('\n'));
+    commands = [];
+    y = pageHeight - margin;
+  }
+
+  function addLine(text, { size = 10, bold = false, indent = 0, gap = 14 } = {}) {
+    const maxChars = Math.max(24, Math.floor((pageWidth - margin * 2 - indent) / (size * 0.55)));
+    const lines = wrapText(text, maxChars);
+
+    for (const line of lines) {
+      if (y < bottom) newPage();
+      commands.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${margin + indent} ${y} Td ${pdfText(line)} Tj ET`);
+      y -= gap;
+    }
+  }
+
+  function addBlank(height = 8) {
+    y -= height;
+    if (y < bottom) newPage();
+  }
+
+  function addSection(title, courses, includeGrade = false) {
+    addBlank(8);
+    addLine(title, { size: 13, bold: true, gap: 18 });
+
+    if (!courses.length) {
+      addLine('No courses to display.', { indent: 14 });
+      return;
+    }
+
+    courses.forEach((course, index) => {
+      addLine(`${index + 1}. ${courseSummary(course, includeGrade)}`, { indent: 14 });
+    });
+  }
+
+  addLine('Academic Transcript', { size: 18, bold: true, gap: 24 });
+  addLine(`Student: ${history.student.fullName || history.student.name}`, { bold: true });
+  addLine(`Student ID: ${history.student.studentId || 'N/A'}`);
+  addLine(`Email: ${history.student.email || 'N/A'}`);
+  addLine(`Advisor: ${history.advisor ? history.advisor.name : 'N/A'}`);
+  addBlank();
+  addLine(`Major: ${history.major || 'N/A'}`);
+  addLine(`GPA: ${history.gpa ?? 'N/A'}`);
+  addLine(`Completed Hours: ${history.completedHours ?? 0}`);
+  addLine(`Current Semester: ${history.currentSemester || 'N/A'}`);
+
+  addSection('Completed Courses', history.completedCourses, true);
+  addSection('Current Courses', history.currentCourses);
+  addSection('Remaining Courses', history.remainingCourses);
+
+  if (commands.length) pages.push(commands.join('\n'));
+
+  const objects = [];
+  const addObject = (content) => {
+    objects.push(content);
+    return objects.length;
+  };
+
+  const catalogId = addObject('<< /Type /Catalog /Pages 2 0 R >>');
+  const pagesId = addObject('');
+  const fontId = addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const boldFontId = addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+  const pageIds = [];
+
+  pages.forEach((content) => {
+    const contentId = addObject(`<< /Length ${Buffer.byteLength(content, 'utf8')} >>\nstream\n${content}\nendstream`);
+    const pageId = addObject(
+      `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] ` +
+        `/Resources << /Font << /F1 ${fontId} 0 R /F2 ${boldFontId} 0 R >> >> ` +
+        `/Contents ${contentId} 0 R >>`
+    );
+    pageIds.push(pageId);
+  });
+
+  objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+
+  objects.forEach((object, index) => {
+    offsets.push(Buffer.byteLength(pdf, 'utf8'));
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+
+  const xrefOffset = Buffer.byteLength(pdf, 'utf8');
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i < offsets.length; i += 1) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+  return Buffer.from(pdf, 'utf8');
+}
+
+function transcriptFilename(history) {
+  const identifier = history.student.studentId || history.student.id || 'student';
+  return `transcript-${String(identifier).replace(/[^a-zA-Z0-9-]/g, '-')}.pdf`;
+}
+
 // GET /api/users
 export async function getAllUsers(req, res, next) {
   try {
@@ -273,32 +469,26 @@ export async function getAssignedAdvisor(req, res, next) {
 // GET /api/users/:id/academic-history
 export async function getAcademicHistory(req, res, next) {
   try {
-    const requesterCriteria = requesterLookup(req);
-    if (!requesterCriteria) {
-      return res.status(401).json({ message: 'Requester identity is required' });
-    }
+    const result = await academicHistoryForRequest(req);
+    if (result.status) return res.status(result.status).json({ message: result.message });
 
-    const [requester, student] = await Promise.all([
-      User.findOne(requesterCriteria),
-      User.findOne(userLookup(req.params.id)).populate('assignedAdvisor', 'name fullName email role')
-    ]);
+    res.json({ academicHistory: result.academicHistory });
+  } catch (err) { next(err); }
+}
 
-    if (!requester) return res.status(401).json({ message: 'Requester not found' });
-    if (!student) return res.status(404).json({ message: 'User not found' });
-    if (!ADVISING_STUDENT_ROLES.includes(student.role)) {
-      return res.status(400).json({ message: 'User is not an advising student' });
-    }
+// GET /api/users/:id/academic-history/pdf
+export async function downloadAcademicHistoryPdf(req, res, next) {
+  try {
+    const result = await academicHistoryForRequest(req);
+    if (result.status) return res.status(result.status).json({ message: result.message });
 
-    const requesterRole = normalizeRole(requester.role);
-    const requesterIsOwnAdvisingStudent =
-      ADVISING_STUDENT_ROLES.includes(requester.role) && isSameUser(requester, student);
-    const requesterCanViewAny = HISTORY_READER_ROLES.includes(requesterRole);
-
-    if (!requesterIsOwnAdvisingStudent && !requesterCanViewAny) {
-      return res.status(403).json({ message: 'Not authorized to view this academic history' });
-    }
-
-    res.json({ academicHistory: publicAcademicHistory(student) });
+    const pdf = buildTranscriptPdf(result.academicHistory);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${transcriptFilename(result.academicHistory)}"`,
+      'Content-Length': pdf.length
+    });
+    res.send(pdf);
   } catch (err) { next(err); }
 }
 
