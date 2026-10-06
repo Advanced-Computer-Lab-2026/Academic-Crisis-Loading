@@ -34,7 +34,7 @@ const studentProfileSchema = new mongoose.Schema(
 );
 
 
-studentSchema.pre('validate', function (next) {
+studentProfileSchema.pre('validate', function (next) {
   if (!this.workflowStatus) {
     this.workflowStatus =
       this.studentType === 'advising' ? DEFAULT_ADVISING_STATUS : DEFAULT_NORMAL_STATUS;
@@ -42,4 +42,7 @@ studentSchema.pre('validate', function (next) {
   next();
 });
 
-export const StudentProfile = mongoose.model('StudentProfile', studentProfileSchema);
+const StudentProfile = mongoose.model('StudentProfile', studentProfileSchema);
+
+export default StudentProfile;
+export { StudentProfile };

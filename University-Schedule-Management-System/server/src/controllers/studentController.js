@@ -46,7 +46,7 @@ const describeSearch = (q) => {
 const describeFilters = (query) => {
   const parts = [];
   if (query.studentType) parts.push(`student type = ${query.studentType}`);
-  if (query.advisor) parts.push('the selected advisor');
+  if (query.assignedAdvisor) parts.push('the selected advisor');
   if (query.major) parts.push(`major = ${query.major}`);
   if (query.currentSemester) parts.push(`semester = ${query.currentSemester}`);
   if (query.academicStanding) parts.push(`academic standing = ${query.academicStanding}`);
@@ -66,7 +66,7 @@ export const getAllStudents = async (req, res) => {
     const {
       q,
       studentType,
-      advisor,
+      assignedAdvisor,
       major,
       currentSemester,
       academicStanding,
@@ -90,11 +90,11 @@ export const getAllStudents = async (req, res) => {
       filter.studentType = studentType;
     }
 
-    if (advisor) {
-      if (!mongoose.isValidObjectId(advisor)) {
-        return res.status(400).json({ message: 'Invalid advisor id' });
+    if (assignedAdvisor) {
+      if (!mongoose.isValidObjectId(assignedAdvisor)) {
+        return res.status(400).json({ message: 'Invalid assigned advisor id' });
       }
-      filter.advisor = advisor;
+      filter.assignedAdvisor = assignedAdvisor;
     }
 
     if (major) {
@@ -142,7 +142,7 @@ export const getAllStudents = async (req, res) => {
         major: s.major,
         currentSemester: s.currentSemester,
         academicStanding: s.academicStanding ?? null,
-        advisor: s.studentType === 'advising' ? s.advisor : null,
+        assignedAdvisor: s.studentType === 'advising' ? s.assignedAdvisor : null,
         workflowStatus: wf.workflowStatus,
         blockingStep: wf.blockingStep,
         lastUpdate: wf.lastUpdate,
@@ -212,7 +212,7 @@ export const getStudentById = async (req, res) => {
       currentSemester: student.currentSemester,
       academicStanding: student.academicStanding ?? null,
       enrollmentStatus: student.enrollmentStatus ?? null,
-      advisor: student.studentType === 'advising' ? student.advisor : null,
+      assignedAdvisor: student.studentType === 'advising' ? student.assignedAdvisor : null,
       workflowStatus: wf.workflowStatus,
       blockingStep: wf.blockingStep,
       accountStatus: student.isActive === false ? 'inactive' : 'active',

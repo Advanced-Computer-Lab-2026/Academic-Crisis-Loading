@@ -1,4 +1,4 @@
-import { StudentProfile } from '../models/Student.js';
+import StudentProfile from '../models/Student.js';
 import { User } from '../models/User.js';
 
 export async function getAdvisingStudents(req, res, next) {
