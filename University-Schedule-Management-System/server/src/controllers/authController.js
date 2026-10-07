@@ -1,6 +1,7 @@
 import User from '../models/User.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 
 // Req 1: Self-registration disabled per rules, but endpoint structured properly
 export const register = async (req, res) => {
@@ -78,19 +79,31 @@ export const logout = async (req, res) => {
 export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: 'User not found.' });
 
+    // 1. Check if user exists
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ message: 'User with this email does not exist.' });
+    }
+
+    // 2. Generate a 6-digit OTP code
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    user.resetOtp = await bcrypt.hash(otp, 10);
-    user.resetOtpExpires = Date.now() + 10 * 60 * 1000;
+
+    // 3. Save OTP and expiration (e.g., 10 mins) to user document
+    user.resetOtp = otp;
+user.resetOtpExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
     await user.save();
 
-    console.log(`[OTP SENT TO ${email}]: ${otp}`);
+    // (Optional) Send email if configured...
 
-    res.json({ message: 'One-time password (OTP) sent to your GUC email.' });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+    // 4. Return OTP in Postman response message
+    return res.status(200).json({
+      message: 'OTP sent successfully.',
+      otp: otp // <--- Returned here for Postman testing
+    });
+
+  } catch (error) {
+    return res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
 
@@ -104,8 +117,9 @@ export const resetPassword = async (req, res) => {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
 
-    const isValid = await bcrypt.compare(otp, user.resetOtp);
-    if (!isValid) return res.status(400).json({ message: 'Invalid OTP.' });
+    if (user.resetOtp !== String(otp)) {
+  return res.status(400).json({ message: 'Invalid OTP.' });
+}
 
     user.password = await bcrypt.hash(newPassword, 10);
     user.resetOtp = undefined;

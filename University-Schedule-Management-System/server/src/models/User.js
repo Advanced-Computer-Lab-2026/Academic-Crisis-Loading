@@ -38,6 +38,16 @@ const userSchema = new mongoose.Schema(
       default: true,
     },
 
+    // --- Password Reset (OTP) Fields ---
+    resetOtp: {
+      type: String,
+      default: null,
+    },
+    resetOtpExpires: {
+      type: Date,
+      default: null,
+    },
+
     // --- Student-Specific Profile Fields ---
     studentId: {
       type: String,
