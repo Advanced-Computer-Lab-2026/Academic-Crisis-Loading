@@ -1,11 +1,14 @@
 import mongoose from 'mongoose';
-import Student, { STUDENT_ROLES } from '../models/Student.js';
+import * as StudentModule from '../models/Student.js';
 import Workflow from '../models/Workflow.js';
 import {
   ALL_STATUSES,
   DEFAULT_NORMAL_STATUS,
   DEFAULT_ADVISING_STATUS,
 } from '../models/Workflow.js';
+
+const Student = StudentModule.default ?? StudentModule.StudentProfile ?? StudentModule.Student;
+const STUDENT_ROLES = ['normal_student', 'advising_student'];
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -63,6 +66,17 @@ const describeFilters = (query) => {
 };
 export const getAllStudents = async (req, res) => {
   try {
+    const ALLOWED_FILTERS = [
+      'q', 'studentType', 'assignedAdvisor', 'major', 'currentSemester',
+      'academicStanding', 'workflowStatus', 'blockingStep', 'accountStatus',
+    ];
+    const unknown = Object.keys(req.query).filter((k) => !ALLOWED_FILTERS.includes(k));
+    if (unknown.length) {
+      return res.status(400).json({
+        message: `Unsupported filter: ${unknown.join(', ')}. Allowed filters: ${ALLOWED_FILTERS.join(', ')}`,
+      });
+    }
+
     const {
       q,
       studentType,
@@ -110,7 +124,7 @@ export const getAllStudents = async (req, res) => {
     }
     
     if (academicStanding) {
-      filter.academicStanding = academicStanding;
+      filter.academicStanding = new RegExp(`^${escapeRegex(academicStanding.trim())}$`, 'i');
     }
 
     if (workflowStatus && !ALL_STATUSES.includes(workflowStatus)) {
@@ -125,7 +139,7 @@ export const getAllStudents = async (req, res) => {
     }
 
     const students = await Student.find(filter)
-      .populate('advisor', 'fullName email')
+      .populate('assignedAdvisor', 'fullName email')
       .sort({ fullName: 1 })
       .lean();
 
@@ -145,6 +159,7 @@ export const getAllStudents = async (req, res) => {
         assignedAdvisor: s.studentType === 'advising' ? s.assignedAdvisor : null,
         workflowStatus: wf.workflowStatus,
         blockingStep: wf.blockingStep,
+        accountStatus: s.isActive === false ? 'inactive' : 'active',
         lastUpdate: wf.lastUpdate,
       };
     });
@@ -188,7 +203,7 @@ export const getStudentById = async (req, res) => {
     }
 
     const student = await Student.findOne({ _id: id, ...STUDENT_ONLY })
-      .populate('advisor', 'fullName email')
+      .populate('assignedAdvisor', 'fullName email')
       .lean();
 
     if (!student) {
