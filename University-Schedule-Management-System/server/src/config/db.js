@@ -1,4 +1,7 @@
 import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+
+dotenv.config();
 
 export async function connectDB() {
   try {
@@ -9,11 +12,11 @@ const cols = await mongoose.connection.db.listCollections().toArray();
 console.log('Collections:', cols.map((c) => c.name));
     return mongoose;
   } catch (err) {
-    console.dir(err);
+    console.error('MongoDB connection failed:', err.message);
+    throw err;
   }
 }
 
-// Call this only when your application terminates
 export async function disconnectFromMongoDB() {
   await mongoose.connection.close();
 }
