@@ -1,5 +1,4 @@
 import Joi from 'joi';
-<<<<<<< HEAD
 import { User } from '../models/User.js';
 
 const emailSchema = Joi.object({
@@ -53,7 +52,6 @@ export async function addAdvisor(req, res, next) {
     next(err);
   }
 }
-=======
 import mongoose from 'mongoose';
 import { User } from '../models/User.js';
 
@@ -147,4 +145,3 @@ export async function removeAdvisor(req, res, next) {
 
 
 
->>>>>>> submit/update-preference-schedule
