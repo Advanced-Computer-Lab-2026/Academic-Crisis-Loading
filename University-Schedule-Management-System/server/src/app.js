@@ -10,7 +10,12 @@ import deadlineRoutes from './routes/deadlineChecks.js';
 import userRoutes from './routes/users.js';
 import courseRoutes from './routes/courses.js';
 import academicRoutes from './routes/academic.js';
+import authRoutes from './routes/auth.js';
 import advisorRoutes from './routes/advisors.js';
+import walletRoutes from './routes/wallet.js';
+import transcriptRoutes from './routes/transcripts.js';
+import scheduleTemplateRoutes from './routes/scheduleTemplates.js';
+import studentRoutes from './routes/student.js';
 
 
 
@@ -33,9 +38,14 @@ app.use('/api/terms', termRoutes);
 app.use('/api/deadline-checks', deadlineRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/courses', courseRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/advisors', advisorRoutes);
+app.use('/api/wallet', walletRoutes);
+app.use('/api/transcripts', transcriptRoutes);
+app.use('/api/schedule-templates', scheduleTemplateRoutes);
+app.use('/api/students', studentRoutes);
 
 app.use('/api/academic', academicRoutes);
-app.use('/api/advisors', advisorRoutes);
 
 
 app.use('/api/offerings', offeringRoutes);  //admin

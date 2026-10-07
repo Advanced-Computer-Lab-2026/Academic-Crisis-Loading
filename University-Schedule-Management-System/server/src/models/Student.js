@@ -21,6 +21,7 @@ const studentProfileSchema = new mongoose.Schema(
     gpa: Number,
     academicStanding: String,
     currentSemester: { type: Number, required: true, min: 1 },
+    studyGroup: { type: String, trim: true, default: null },
     enrollmentStatus: String,
     isActive: { type: Boolean, default: true },
     assignedAdvisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
