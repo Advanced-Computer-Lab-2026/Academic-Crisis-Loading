@@ -125,7 +125,7 @@ const schedulingPreferencesSchema = new mongoose.Schema(
   { _id: false }
 );
 
-const userSchema = new mongoose.Schema(
+const userSchema = new Schema(
   {
     name: { type: String, required: true },
     fullName: { type: String },
@@ -136,8 +136,6 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: [
         'normal-student',
-        'normal_student',
-        'advising-student',
         'advising_student',
         'advisor',
         'coordinator',
@@ -158,11 +156,24 @@ const userSchema = new mongoose.Schema(
     academicHistory: academicHistorySchema,
     schedulingPreferences: schedulingPreferencesSchema,
     isActive: { type: Boolean, default: true },
-    advisorHistory: { type: [advisorHistorySchema], default: [] }
+    advisorHistory: { type: [advisorHistorySchema], default: [] },
+    workflowStatus: String,
+    blockingStep: { type: String, default: null },
+    faculty: String,
+    academicStanding: String,
+    enrollmentStatus: String,
+    department: String,
+    phoneNumber: String,
+    isActive: { type: Boolean, default: true },
+     studentId: {
+      type: String,
+      match: [/^\d{2}-\d{5}$/, 'Please provide a valid student ID in XX-XXXXX format']
+    },
+    studentType: String,
+      
   },
   { timestamps: true }
 );
 
-export const User = mongoose.model('User', userSchema);
-
-
+// The guard avoids OverwriteModelError if the model is registered twice.
+export const User = mongoose.models.User || mongoose.model('User', userSchema);
