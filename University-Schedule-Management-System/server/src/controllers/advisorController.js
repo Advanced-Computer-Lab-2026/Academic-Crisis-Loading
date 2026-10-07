@@ -1,66 +1,111 @@
-import StudentProfile from '../models/Student.js';
-import { User } from '../models/User.js';
-import Joi from 'joi';
 import mongoose from 'mongoose';
+import Joi from 'joi';
+import * as StudentModule from '../models/Student.js';
 import { User } from '../models/User.js';
+import { ALL_STATUSES } from '../models/Workflow.js';
+import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
 
+// Same lookup studentController uses, so both files agree on the model.
+const Student = StudentModule.default ?? StudentModule.StudentProfile ?? StudentModule.Student;
+const STUDENT_ROLES = ['normal_student', 'advising_student'];
+const STUDENT_ONLY = { role: { $in: STUDENT_ROLES } };
 
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// GET /api/advisors/students
+// Students are user documents (studentId, fullName, major ... live on the document itself),
+// so there is no populate('user').
 export async function getAdvisingStudents(req, res, next) {
   try {
-    const {
-      advisorId,
-      major,
-      reason,
-      status,
-      requestType,
-      search
-    } = req.query;
+    const { advisorId, major, reason, status, requestType, search } = req.query;
 
-    const profileQuery = {};
-    if (advisorId) profileQuery.assignedAdvisor = advisorId;
-    if (reason) profileQuery.advisingReason = reason;
-    if (status) profileQuery.workflowStatus = status;
-    if (requestType) profileQuery.pendingRequestType = requestType;
-
-    let userIds = [];
-    if (major || search) {
-      const userQuery = {};
-      if (major) userQuery.major = major;
-      if (search) {
-        const searchRegex = new RegExp(search, 'i');
-        userQuery.$or = [
-          { studentId: { $regex: searchRegex } },
-          { name: { $regex: searchRegex } },
-          { email: { $regex: searchRegex } }
-        ];
-      }
-      const matchingUsers = await User.find({ $and: [userQuery] }).select('_id').lean();
-      userIds = matchingUsers.map(u => u._id);
+    if (advisorId && !mongoose.isValidObjectId(advisorId)) {
+      return res.status(400).json({ message: 'Invalid advisor id' });
+    }
+    if (status && !ALL_STATUSES.includes(status)) {
+      return res.status(400).json({ message: 'Invalid status' });
     }
 
-    if (userIds.length > 0 || (major || search)) {
-      profileQuery.user = { $in: userIds };
+    const filter = { ...STUDENT_ONLY, studentType: 'advising' };
+    if (advisorId) filter.assignedAdvisor = advisorId;
+    if (major) filter.major = new RegExp(`^${escapeRegex(major.trim())}$`, 'i');
+    if (reason) filter.advisingReason = reason;
+    if (requestType) filter.pendingRequestType = requestType;
+    if (search && search.trim()) {
+      const rx = new RegExp(escapeRegex(search.trim()), 'i');
+      filter.$or = [{ studentId: rx }, { fullName: rx }, { email: rx }];
     }
 
-    const students = await StudentProfile.find(profileQuery)
-      .populate('user', 'name email studentId major')
-      .populate('assignedAdvisor', 'name')
+    const students = await Student.find(filter)
+      .populate('assignedAdvisor', 'fullName')
+      .sort({ fullName: 1 })
       .lean();
 
-    const result = students.map(s => ({
-      studentId: s.user?.studentId,
-      studentName: s.user?.name,
-      studentEmail: s.user?.email,
-      major: s.user?.major,
-      assignedAdvisor: s.assignedAdvisor?.name,
-      workflowStatus: s.workflowStatus,
-      advisingReason: s.advisingReason,
-      pendingRequestType: s.pendingRequestType,
-      blockingStep: s.blockingStep,
-      lastUpdate: s.lastUpdate
-    }));
+    const wfMap = await latestWorkflowByStudent(students.map((s) => s._id));
 
-    res.json({ students: result });
+    let result = students.map((s) => {
+      const wf = calculateWorkflow(s, wfMap.get(String(s._id)));
+      return {
+        id: s._id,
+        studentId: s.studentId,
+        fullName: s.fullName,
+        studentEmail: s.email,
+        major: s.major,
+        assignedAdvisor: s.assignedAdvisor?.fullName ?? null,
+        workflowStatus: wf.workflowStatus,
+        advisingReason: s.advisingReason ?? null,
+        pendingRequestType: s.pendingRequestType ?? null,
+        blockingStep: wf.blockingStep,
+        lastUpdate: wf.lastUpdate
+      };
+    });
+
+    // workflowStatus is calculated, so it is filtered after the calculation
+    if (status) result = result.filter((r) => r.workflowStatus === status);
+
+    res.json({ count: result.length, students: result });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/advisors/students/:id
+export async function getStudentDetails(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ message: 'Invalid student id' });
+    }
+
+    const s = await Student.findOne({ _id: id, ...STUDENT_ONLY })
+      .populate('assignedAdvisor', 'fullName')
+      .lean();
+    if (!s) return res.status(404).json({ message: 'Student profile not found' });
+
+    const wf = calculateWorkflow(s, (await latestWorkflowByStudent([s._id])).get(String(s._id)));
+
+    res.json({
+      student: {
+        personalInfo: {
+          name: s.fullName,
+          email: s.email,
+          studentId: s.studentId,
+          major: s.major
+        },
+        advisingInfo: {
+          assignedAdvisor: s.assignedAdvisor?.fullName ?? null,
+          workflowStatus: wf.workflowStatus,
+          advisingReason: s.advisingReason ?? null,
+          pendingRequestType: s.pendingRequestType ?? null,
+          blockingStep: wf.blockingStep,
+          lastUpdate: wf.lastUpdate
+        }
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+}
 
 const emailSchema = Joi.object({
   email: Joi.string().trim().lowercase().email()
@@ -91,41 +136,6 @@ export async function lookupAdvisor(req, res, next) {
   }
 }
 
-export async function getStudentDetails(req, res, next) {
-  try {
-    const { id } = req.params;
-
-    const profile = await StudentProfile.findById(id)
-      .populate('user', 'name email studentId major')
-      .populate('assignedAdvisor', 'name')
-      .lean();
-
-    if (!profile) {
-      return res.status(404).json({ message: 'Student profile not found' });
-    }
-
-    res.json({
-      student: {
-        personalInfo: {
-          name: profile.user?.name,
-          email: profile.user?.email,
-          studentId: profile.user?.studentId,
-          major: profile.user?.major,
-        },
-        advisingInfo: {
-          assignedAdvisor: profile.assignedAdvisor?.name,
-          workflowStatus: profile.workflowStatus,
-          advisingReason: profile.advisingReason,
-          pendingRequestType: profile.pendingRequestType,
-          blockingStep: profile.blockingStep,
-          lastUpdate: profile.lastUpdate,
-        },
-      },
-    });
-  } catch (err) {
-    next(err);
-  }
-}
 export async function addAdvisor(req, res, next) {
   try {
     const { value, error } = emailSchema.validate(req.body, { abortEarly: false });
@@ -148,6 +158,7 @@ export async function addAdvisor(req, res, next) {
     next(err);
   }
 }
+
 const removeAdvisorSchema = Joi.object({
   email: Joi.string().email().trim().lowercase().required()
 });
@@ -235,4 +246,3 @@ export async function removeAdvisor(req, res, next) {
     });
   } catch (err) { next(err); }
 }
-

@@ -22,7 +22,6 @@ import studentRoutes from './routes/student.js';
 import offeringRoutes from './routes/offerings.js';   //admin
 import instructorRoutes from './routes/instructors.js';   //admin
 
-import studentRoutes from './routes/student.js';
 const app = express();
  
 app.use(morgan('dev'));
@@ -54,7 +53,6 @@ app.use('/api/instructors', instructorRoutes);  //admin
  
 app.get('/api/health', (req, res) => res.json({ ok: true }));
  
-app.use('/api/students', studentRoutes);
 
  
 // Not found

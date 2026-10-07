@@ -10,29 +10,7 @@ const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const STUDENT_ONLY = { role: { $in: STUDENT_ROLES } };
 
-const latestWorkflowByStudent = async (studentIds) => {
-  if (!studentIds.length) return new Map();
-  const rows = await Workflow.aggregate([
-    { $match: { student: { $in: studentIds } } },
-    { $sort: { createdAt: -1, _id: -1 } },
-    {
-      $group: {
-        _id: '$student',
-        toStatus: { $first: '$toStatus' },
-        blockingStep: { $first: '$blockingStep' },
-        createdAt: { $first: '$createdAt' },
-      },
-    },
-  ]);
-  return new Map(rows.map((r) => [String(r._id), r]));
-};
 
-const calculateWorkflow = (s, wf) => ({
-  workflowStatus:
-    wf?.toStatus ?? (s.studentType === 'advising' ? DEFAULT_ADVISING_STATUS : DEFAULT_NORMAL_STATUS),
-  blockingStep: wf ? wf.blockingStep ?? null : null,
-  lastUpdate: wf && wf.createdAt > s.updatedAt ? wf.createdAt : s.updatedAt,
-});
 
 
 const describeSearch = (q) => {

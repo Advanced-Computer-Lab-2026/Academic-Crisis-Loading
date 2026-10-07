@@ -125,7 +125,7 @@ const schedulingPreferencesSchema = new mongoose.Schema(
   { _id: false }
 );
 
-const userSchema = new Schema(
+const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
     fullName: { type: String },
