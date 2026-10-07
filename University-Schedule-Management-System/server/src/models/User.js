@@ -1,37 +1,40 @@
 import mongoose from 'mongoose';
 
-const advisorHistorySchema = new mongoose.Schema(
-  {
-    previousAdvisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    advisorName: { type: String, required: true },
-    advisorEmail: { type: String, required: true },
-    assignedAt: { type: Date, required: true },
-    assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
-  },
-  { _id: false }
-);
+const { Schema } = mongoose;
 
-const userSchema = new mongoose.Schema(
+const userSchema = new Schema(
   {
-    name: { type: String, required: true },
-    // Some existing team database records use fullName instead of name.
-    fullName: { type: String },
-    studentId: { type: String },
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    fullName: { type: String, required: true },
+    email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, required: true },
+
+    // added so users.json can be seeded and accounts can be (de)activated
     role: {
       type: String,
-      enum: ['normal-student', 'advising-student', 'advising_student', 'advisor', 'coordinator', 'administrator'],
-      default: 'normal-student'
-    },
+      enum: ['advising_student', 'normal_student', 'advisor', 'coordinator', 'administrator'],
+      required: true,
+      },
     isActive: { type: Boolean, default: true },
-    // Advising membership is separate from the account and its historical actions.
-    isAdvisingAdvisor: { type: Boolean, default: false },
-    assignedAdvisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    advisorHistory: { type: [advisorHistorySchema], default: [] }
+     studentId: {
+      type: String,
+      match: [/^\d{2}-\d{5}$/, 'Please provide a valid student ID in XX-XXXXX format']
+    },
+    studentType: String,
+    gpa: Number,
+    faculty: String,
+    major: String,
+    academicStanding: String,
+    currentSemester: Number,
+    enrollmentStatus: String,
+    department: String,
+    phoneNumber: String,
+
+    advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    workflowStatus: String,
+    blockingStep: { type: String, default: null },
   },
   { timestamps: true }
 );
 
-export const User = mongoose.model('User', userSchema);
+// The guard avoids OverwriteModelError if the model is registered twice.
+export const User = mongoose.models.User || mongoose.model('User', userSchema);

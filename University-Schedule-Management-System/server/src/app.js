@@ -1,13 +1,13 @@
 import express from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
-import listingRoutes from './routes/listings.js';
 import userRoutes from './routes/users.js';
 import authRoutes from './routes/auth.js';
 import advisorRoutes from './routes/advisors.js';
 import walletRoutes from './routes/wallet.js';
 import transcriptRoutes from './routes/transcripts.js';
 import scheduleTemplateRoutes from './routes/scheduleTemplates.js';
+import studentRoutes from './routes/student.js';
 
 const app = express();
 
@@ -17,13 +17,13 @@ app.use(express.json());
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-app.use('/api/listings', listingRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/advisors', advisorRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/transcripts', transcriptRoutes);
 app.use('/api/schedule-templates', scheduleTemplateRoutes);
+app.use('/api/students', studentRoutes);
 
 // Not found
 app.use((req, res) => {

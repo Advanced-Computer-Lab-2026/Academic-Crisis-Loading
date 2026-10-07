@@ -18,12 +18,21 @@ const templateSchema = new mongoose.Schema({
   semester: { type: Number, required: true, min: 1, max: 20, validate: Number.isInteger },
   studyGroup: { type: String, required: true, trim: true },
   sessions: { type: [sessionSchema], required: true, validate: value => value.length > 0 },
-  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
 }, { timestamps: true });
 
 templateSchema.index(
   { academicYear: 1, term: 1, major: 1, semester: 1, studyGroup: 1 },
   { unique: true }
 );
+
+// added a static method to find the latest template for a given group, major, semester, academic year, and term
+templateSchema.statics.findForGroup = function ({ major, semester, studyGroup, academicYear, term }) {
+  const filter = { major: String(major).trim().toUpperCase(), semester, studyGroup: String(studyGroup).trim() };
+  if (academicYear) filter.academicYear = academicYear;
+  if (term) filter.term = term;
+  return this.findOne(filter).sort({ createdAt: -1 });
+};
 
 export const StandardScheduleTemplate = mongoose.model('StandardScheduleTemplate', templateSchema);
