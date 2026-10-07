@@ -8,7 +8,6 @@ import advisorRoutes from './routes/advisors.js';
 import walletRoutes from './routes/wallet.js';
 import transcriptRoutes from './routes/transcripts.js';
 import scheduleTemplateRoutes from './routes/scheduleTemplates.js';
-import advisorRoutes from './routes/advisors.js';
 
 const app = express();
 
@@ -23,7 +22,6 @@ app.use('/api/advisors', advisorRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/transcripts', transcriptRoutes);
 app.use('/api/schedule-templates', scheduleTemplateRoutes);
-app.use('/api/advisors', advisorRoutes);
 
 // Not found
 app.use((req, res) => {res.status(404).json({ message: 'Not Found' });});

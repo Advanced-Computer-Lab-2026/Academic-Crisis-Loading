@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { lookupAdvisor, addAdvisor } from '../controllers/advisorController.js';
+import { lookupAdvisor, addAdvisor, removeAdvisor } from '../controllers/advisorController.js';
 import { advisorAccess } from '../middleware/advisorAccess.js';
 import { getAdvisorAssignment, assignAdvisor, searchAdvisingStudents } from '../controllers/advisorAssignmentController.js';
-import { removeAdvisor } from '../controllers/advisorController.js';
 
 const router = Router();
 

@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import mongoose from 'mongoose';
 import { User } from '../models/User.js';
 
 const emailSchema = Joi.object({
@@ -52,8 +53,6 @@ export async function addAdvisor(req, res, next) {
     next(err);
   }
 }
-import mongoose from 'mongoose';
-import { User } from '../models/User.js';
 
 const removeAdvisorSchema = Joi.object({
   email: Joi.string().email().trim().lowercase().required()
@@ -85,7 +84,7 @@ function normalizeRole(role) {
   return role ? role.replace(/_/g, '-') : '';
 }
 
-function publicAdvisor(user, unassignedStudentsCount = 0) {
+function removedAdvisorResponse(user, unassignedStudentsCount = 0) {
   return {
     id: user._id.toString(),
     name: user.name || user.fullName,
@@ -137,7 +136,7 @@ export async function removeAdvisor(req, res, next) {
     );
 
     res.json({
-      advisor: publicAdvisor(advisor, unassignment.modifiedCount || 0),
+      advisor: removedAdvisorResponse(advisor, unassignment.modifiedCount || 0),
       message: 'Advisor removed from the advising system'
     });
   } catch (err) { next(err); }
