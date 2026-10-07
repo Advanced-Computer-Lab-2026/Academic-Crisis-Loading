@@ -1,4 +1,4 @@
-import User from '../models/User.js';
+import { User } from '../models/User.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
@@ -18,7 +18,7 @@ export const register = async (req, res) => {
       fullName: name,
       email,
       password: hashedPassword,
-      role: role || 'normal_student',
+      role: role || 'normal-student',
     });
 
     res.status(201).json({ message: 'User registered successfully', userId: user._id });
@@ -41,7 +41,6 @@ export const login = async (req, res) => {
     const user = await User.findOne({ email });
     if (!user) return res.status(400).json({ message: 'Invalid credentials.' });
 
-    // FIXED: Check boolean isActive property from DB
     if (user.isActive === false) {
       return res.status(403).json({ message: 'Account deactivated. Login blocked.' });
     }
@@ -83,7 +82,7 @@ export const forgotPassword = async (req, res) => {
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     user.resetOtp = await bcrypt.hash(otp, 10);
-    user.resetOtpExpires = Date.now() + 10 * 60 * 1000;
+    user.resetOtpExpires = new Date(Date.now() + 10 * 60 * 1000);
     await user.save();
 
     console.log(`[OTP SENT TO ${email}]: ${otp}`);
@@ -100,16 +99,16 @@ export const resetPassword = async (req, res) => {
     const { email, otp, newPassword } = req.body;
     const user = await User.findOne({ email });
 
-    if (!user || !user.resetOtp || user.resetOtpExpires < Date.now()) {
+    if (!user || !user.resetOtp || !user.resetOtpExpires || user.resetOtpExpires < Date.now()) {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
 
-    const isValid = await bcrypt.compare(otp, user.resetOtp);
+    const isValid = await bcrypt.compare(String(otp), user.resetOtp);
     if (!isValid) return res.status(400).json({ message: 'Invalid OTP.' });
 
     user.password = await bcrypt.hash(newPassword, 10);
-    user.resetOtp = undefined;
-    user.resetOtpExpires = undefined;
+    user.resetOtp = null;
+    user.resetOtpExpires = null;
     await user.save();
 
     res.json({ message: 'Password reset successful. You can now log in.' });

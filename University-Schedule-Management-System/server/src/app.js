@@ -16,7 +16,7 @@ import deadlineRoutes from './routes/deadlineChecks.js';
 import userRoutes from './routes/users.js';
 import courseRoutes from './routes/courses.js';
 import academicRoutes from './routes/academic.js';
-import authRoutes from './routes/auth.js';
+//import authRoutes from './routes/auth.js';
 import advisorRoutes from './routes/advisors.js';
 import walletRoutes from './routes/wallet.js';
 import transcriptRoutes from './routes/transcripts.js';
