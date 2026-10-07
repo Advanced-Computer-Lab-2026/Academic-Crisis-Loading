@@ -1,6 +1,12 @@
 import express from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
+import dotenv from 'dotenv';
+
+import authRoutes from './routes/authRoutes.js';
+import scheduleRoutes from './routes/scheduleRoutes.js';
+
+dotenv.config();
 import notificationRoutes from './routes/notifications.js';
 import registeredCoursesRoutes from './routes/registeredCourses.js';
 import scheduleSwapRoutes from './routes/scheduleSwap.js';
@@ -10,7 +16,7 @@ import deadlineRoutes from './routes/deadlineChecks.js';
 import userRoutes from './routes/users.js';
 import courseRoutes from './routes/courses.js';
 import academicRoutes from './routes/academic.js';
-import authRoutes from './routes/auth.js';
+//import authRoutes from './routes/auth.js';
 import advisorRoutes from './routes/advisors.js';
 import walletRoutes from './routes/wallet.js';
 import transcriptRoutes from './routes/transcripts.js';
@@ -33,9 +39,11 @@ app.use('/api/registered-courses', registeredCoursesRoutes);
 app.use('/api/schedule-swap', scheduleSwapRoutes);
 app.use('/api/schedules', weeklyScheduleRoutes);
 
+
+
+app.use('/api/schedule', scheduleRoutes);
 app.use('/api/terms', termRoutes);
 app.use('/api/deadline-checks', deadlineRoutes);
-app.use('/api/users', userRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/advisors', advisorRoutes);
@@ -45,7 +53,6 @@ app.use('/api/schedule-templates', scheduleTemplateRoutes);
 app.use('/api/students', studentRoutes);
 
 app.use('/api/academic', academicRoutes);
-
 
 app.use('/api/offerings', offeringRoutes);  //admin
 app.use('/api/instructors', instructorRoutes);  //admin

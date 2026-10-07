@@ -2,37 +2,15 @@ import mongoose from 'mongoose';
 
 const advisorHistorySchema = new mongoose.Schema(
   {
-    previousAdvisor: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      default: null
-    },
-    advisor: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: true
-    },
-    advisorName: {
-      type: String,
-      required: true
-    },
-    advisorEmail: {
-      type: String,
-      required: true
-    },
-    assignedAt: {
-      type: Date,
-      required: true
-    },
-    assignedBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      default: null
-    }
+    previousAdvisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    advisorName: { type: String, required: true },
+    advisorEmail: { type: String, required: true },
+    assignedAt: { type: Date, required: true },
+    assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
   },
   { _id: false }
 );
-
 
 const courseHistorySchema = new mongoose.Schema(
   {
@@ -131,7 +109,12 @@ const userSchema = new mongoose.Schema(
     fullName: { type: String },
     email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, required: true },
-    studentId: { type: String, unique: true, sparse: true },
+    studentId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      match: [/^\d{2}-\d{5}$/, 'Please provide a valid student ID in XX-XXXXX format']
+    },
     role: {
       type: String,
       enum: [
@@ -143,9 +126,25 @@ const userSchema = new mongoose.Schema(
       ],
       default: 'normal-student'
     },
+    isActive: { type: Boolean, default: true },
+
+    // --- Password Reset (OTP) ---
+    resetOtp: { type: String, default: null },
+    resetOtpExpires: { type: Date, default: null },
+
+    // --- Schedule ---
+    schedule: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    scheduleStatus: { type: String, default: null },
+
+    // --- Advising ---
     isAdvisingAdvisor: { type: Boolean, default: false },
     removedFromAdvisingSystemAt: { type: Date },
     assignedAdvisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    advisorHistory: { type: [advisorHistorySchema], default: [] },
+
+    // --- Academic ---
+    studentType: String,
     major: { type: String, trim: true },
     gpa: { type: Number, min: 0, max: 4 },
     completedHours: { type: Number, min: 0 },
@@ -155,36 +154,21 @@ const userSchema = new mongoose.Schema(
     remainingCourses: [courseHistorySchema],
     academicHistory: academicHistorySchema,
     schedulingPreferences: schedulingPreferencesSchema,
-    isActive: { type: Boolean, default: true },
-    advisorHistory: { type: [advisorHistorySchema], default: [] },
-    workflowStatus: String,
-    blockingStep: { type: String, default: null },
     faculty: String,
+    department: String,
     academicStanding: String,
     enrollmentStatus: String,
-    department: String,
-    phoneNumber: String,
-    isActive: { type: Boolean, default: true },
-     studentId: {
-      type: String,
-      match: [/^\d{2}-\d{5}$/, 'Please provide a valid student ID in XX-XXXXX format']
-    },
-    studentType: String,
-    gpa: Number,
-    faculty: String,
-    major: String,
-    academicStanding: String,
-    currentSemester: Number,
-    enrollmentStatus: String,
-    department: String,
     phoneNumber: String,
 
-    advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    // --- Workflow ---
     workflowStatus: String,
-    blockingStep: { type: String, default: null },
+    blockingStep: { type: String, default: null }
   },
   { timestamps: true }
 );
 
 // The guard avoids OverwriteModelError if the model is registered twice.
-export const User = mongoose.models.User || mongoose.model('User', userSchema);
+const User = mongoose.models.User || mongoose.model('User', userSchema);
+
+export { User };
+export default User;

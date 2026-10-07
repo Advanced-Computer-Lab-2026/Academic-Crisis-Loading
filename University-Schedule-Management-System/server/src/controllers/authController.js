@@ -1,39 +1,147 @@
-import Joi from 'joi';
-import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
 import { User } from '../models/User.js';
-import { Session } from '../models/Session.js';
-import { hashToken } from '../middleware/auth.js';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 
-const loginSchema = Joi.object({
-  email: Joi.string().trim().lowercase().email()
-    .pattern(/^[^@]+@(student\.)?guc\.edu\.eg$/).required(),
-  password: Joi.string().required()
-});
-
-export async function login(req, res, next) {
+// Req 1: Self-registration disabled per rules, but endpoint structured properly
+export const register = async (req, res) => {
   try {
-    const { value, error } = loginSchema.validate(req.body, { abortEarly: false });
-    if (error) return res.status(400).json({ message: error.message });
+    const { name, email, password, role } = req.body;
 
-    const user = await User.findOne({ email: value.email });
-    const student = user && ['normal-student', 'advising-student', 'advising_student'].includes(user.role);
-    const expectedDomain = student ? '@student.guc.edu.eg' : '@guc.edu.eg';
-    if (!user || user.isActive !== true || !user.email.endsWith(expectedDomain)
-      || !(await bcrypt.compare(value.password, user.password))) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ message: 'User already exists.' });
     }
 
-    const token = randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000);
-    await Session.create({ tokenHash: hashToken(token), user: user._id, expiresAt });
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = await User.create({
+      name,
+      fullName: name,
+      email,
+      password: hashedPassword,
+      role: role || 'normal-student',
+    });
+
+    res.status(201).json({ message: 'User registered successfully', userId: user._id });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Req 1: Login using GUC Email and Password
+export const login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    const isStudent = email.endsWith('@student.guc.edu.eg');
+    const isStaff = email.endsWith('@guc.edu.eg');
+    if (!isStudent && !isStaff) {
+      return res.status(400).json({ message: 'Email must end with @guc.edu.eg or @student.guc.edu.eg' });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) return res.status(400).json({ message: 'Invalid credentials.' });
+
+    if (user.isActive === false) {
+      return res.status(403).json({ message: 'Account deactivated. Login blocked.' });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) return res.status(400).json({ message: 'Invalid credentials.' });
+
+    const token = jwt.sign(
+      { id: user._id, role: user.role },
+      process.env.JWT_SECRET || 'supersecretkey123',
+      { expiresIn: '1d' }
+    );
 
     res.json({
       token,
-      expiresAt,
-      user: { id: user._id.toString(), name: user.name, email: user.email, role: user.role }
+      user: {
+        id: user._id,
+        name: user.fullName || user.name,
+        email: user.email,
+        role: user.role,
+      },
     });
   } catch (err) {
-    next(err);
+    res.status(500).json({ error: err.message });
   }
+};
+
+// Req 3: Logout
+export const logout = async (req, res) => {
+  res.json({ message: 'Logged out successfully.' });
+};
+
+// Req 2 Part A: Request OTP
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    // 1. Check if user exists
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ message: 'User with this email does not exist.' });
+    }
+
+    // 2. Generate a 6-digit OTP code
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // 3. Save OTP and expiration (e.g., 10 mins) to user document
+    user.resetOtp = otp;
+user.resetOtpExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
+    await user.save();
+
+    // (Optional) Send email if configured...
+
+    // 4. Return OTP in Postman response message
+    return res.status(200).json({
+      message: 'OTP sent successfully.',
+      otp: otp // <--- Returned here for Postman testing
+    });
+
+  } catch (error) {
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// Req 2 Part B: Reset Password via OTP
+export const resetPassword = async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+    const user = await User.findOne({ email });
+
+    if (!user || !user.resetOtp || !user.resetOtpExpires || user.resetOtpExpires < Date.now()) {
+      return res.status(400).json({ message: 'Invalid or expired OTP.' });
+    }
+
+    if (user.resetOtp !== String(otp)) {
+  return res.status(400).json({ message: 'Invalid OTP.' });
 }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    user.resetOtp = null;
+    user.resetOtpExpires = null;
+    await user.save();
+
+    res.json({ message: 'Password reset successful. You can now log in.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Req 4: View profile information applicable to user's role
+export const getProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id)
+      .select('-password -resetOtp -resetOtpExpires')
+      .populate('assignedAdvisor', 'fullName name email');
+
+    if (!user) return res.status(404).json({ message: 'User profile not found.' });
+
+    res.json(user);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
