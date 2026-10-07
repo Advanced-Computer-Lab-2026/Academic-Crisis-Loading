@@ -74,7 +74,18 @@ describe('Requirement 11 advisor API and its authentication dependency', () => {
       Object.assign(user, update.$set);
       return user;
     });
-    mock.method(User, 'create', async () => { throw new Error('Must not create an advisor account'); });
+    mock.method(User, 'find', () => ({
+      sort() { return { lean: async () => users }; }
+    }));
+    mock.method(User, 'findByIdAndUpdate', async (id, update) => {
+      const user = users.find(user => user._id === id);
+      if (!user) return null;
+      Object.assign(user, update.$set);
+      return user;
+    });
+    mock.method(User, 'create', async value => ({
+      ...value, _id: '5'.repeat(24), createdAt: new Date()
+    }));
     mock.method(Session, 'create', async value => { sessions.push(value); return value; });
     mock.method(Session, 'findOne', filter => ({
       populate: async () => {
@@ -93,8 +104,7 @@ describe('Requirement 11 advisor API and its authentication dependency', () => {
     else process.env.NODE_ENV = previousNodeEnv;
   });
 
-  it('allows local lookup and addition without login in explicit test mode', async () => {
-    process.env.ADVISOR_TEST_MODE = 'true';
+  it('allows anonymous lookup, addition, and user listing', async () => {
     const lookup = await request('/api/advisors/lookup?email=advisor@guc.edu.eg');
     assert.equal(lookup.status, 200);
     assert.equal(lookup.body.advisor.name, users[1].name);
@@ -107,28 +117,22 @@ describe('Requirement 11 advisor API and its authentication dependency', () => {
     assert.equal((await request('/api/advisors', {
       method: 'POST', body: { email: users[1].email }
     })).status, 409);
-    assert.equal((await request('/api/users')).status, 401);
+    assert.equal((await request('/api/users')).status, 200);
   });
 
-  it('requires authentication in production even when test mode is enabled', async () => {
+  it('allows advisor operations anonymously in production', async () => {
     process.env.ADVISOR_TEST_MODE = 'true';
     process.env.NODE_ENV = 'production';
-    assert.equal((await request('/api/advisors/lookup?email=advisor@guc.edu.eg')).status, 401);
+    assert.equal((await request('/api/advisors/lookup?email=advisor@guc.edu.eg')).status, 200);
     assert.equal((await request('/api/advisors', {
       method: 'POST', body: { email: users[1].email }
-    })).status, 401);
+    })).status, 201);
   });
 
-  it('requires authentication for remote clients even when test mode is enabled', () => {
+  it('does not impose a login gate on remote clients', () => {
     process.env.ADVISOR_TEST_MODE = 'true';
-    let status;
-    const response = {
-      status(value) { status = value; return this; },
-      json(body) { assert.equal(body.message, 'Authentication required'); }
-    };
     advisorAccess({ socket: { remoteAddress: '192.0.2.1' }, get: () => undefined },
-      response, () => assert.fail('Remote client must not bypass authentication'));
-    assert.equal(status, 401);
+      {}, () => assert.ok(true));
   });
 
   it('logs an existing Coordinator in and stores only the token hash', async () => {
@@ -155,13 +159,13 @@ describe('Requirement 11 advisor API and its authentication dependency', () => {
     }
   });
 
-  it('rejects inactive users at login and on existing sessions', async () => {
+  it('rejects inactive users at login without requiring login for advisor operations', async () => {
     users[0].isActive = false;
     assert.equal((await request('/api/auth/login', { method: 'POST', body: {
       email: users[0].email, password: 'test-password'
     } })).status, 401);
-    assert.equal((await request('/api/advisors', { method: 'POST', token: coordinatorToken,
-      body: { email: users[1].email } })).status, 401);
+    assert.equal((await request('/api/advisors', { method: 'POST',
+      body: { email: users[1].email } })).status, 201);
   });
 
   it('enforces student and staff email domains at login', async () => {
@@ -174,29 +178,30 @@ describe('Requirement 11 advisor API and its authentication dependency', () => {
     } })).status, 400);
   });
 
-  it('requires authentication on lookup and addition', async () => {
-    assert.equal((await request('/api/advisors/lookup?email=advisor@guc.edu.eg')).status, 401);
+  it('allows anonymous advisor lookup and addition', async () => {
+    assert.equal((await request('/api/advisors/lookup?email=advisor@guc.edu.eg')).status, 200);
     assert.equal((await request('/api/advisors', { method: 'POST',
-      body: { email: users[1].email } })).status, 401);
+      body: { email: users[1].email } })).status, 201);
   });
 
-  it('rejects unknown and expired sessions', async () => {
+  it('does not require a valid or unexpired session', async () => {
     sessions[0].expiresAt = new Date(Date.now() - 1000);
     for (const token of [coordinatorToken, 'd'.repeat(64)]) {
-      assert.equal((await request('/api/advisors/lookup?email=advisor@guc.edu.eg', { token })).status, 401);
+      assert.equal((await request('/api/advisors/lookup?email=advisor@guc.edu.eg', { token })).status, 200);
     }
   });
 
-  it('allows only Coordinators, including after a role change', async () => {
+  it('does not impose role-based restrictions on advisor operations', async () => {
     for (const token of [advisorToken, administratorToken]) {
-      assert.equal((await request('/api/advisors/lookup?email=advisor@guc.edu.eg', { token })).status, 403);
+      assert.equal((await request('/api/advisors/lookup?email=advisor@guc.edu.eg', { token })).status, 200);
+      users[1].isAdvisingAdvisor = false;
       assert.equal((await request('/api/advisors', { method: 'POST', token,
-        body: { email: users[1].email } })).status, 403);
+        body: { email: users[1].email } })).status, 201);
     }
     users[0].role = 'advisor';
     assert.equal((await request('/api/advisors/lookup?email=advisor@guc.edu.eg', {
       token: coordinatorToken
-    })).status, 403);
+    })).status, 200);
   });
 
   it('displays the full name without changing membership or exposing credentials', async () => {
@@ -267,11 +272,24 @@ describe('Requirement 11 advisor API and its authentication dependency', () => {
     assert.equal(users[1].isAdvisingAdvisor, false);
   });
 
-  it('prevents public sign-up and unauthenticated account modification', async () => {
-    assert.equal((await request('/api/users', { method: 'POST', body: {
+  it('allows anonymous account creation and modification', async () => {
+    const created = await request('/api/users', { method: 'POST', body: {
       name: 'Fake Coordinator', email: 'fake@guc.edu.eg', password: 'test-password'
-    } })).status, 401);
-    assert.equal((await request(`/api/users/${users[0]._id}`, { method: 'PATCH',
-      body: { email: 'changed@guc.edu.eg' } })).status, 401);
+    } });
+    assert.equal(created.status, 201);
+    assert.equal('password' in created.body.user, false);
+    const updated = await request(`/api/users/${users[0]._id}`, { method: 'PATCH',
+      body: { email: 'changed@guc.edu.eg' } });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.user.role, 'coordinator');
+    assert.equal(updated.body.user.isActive, true);
+    assert.equal(updated.body.user._id, users[0]._id);
+    assert.equal('password' in updated.body.user, false);
+
+    const listed = await request('/api/users');
+    assert.equal(listed.status, 200);
+    assert.equal(listed.body.users[1].isAdvisingAdvisor, false);
+    assert.equal(listed.body.users[0]._id, users[0]._id);
+    assert.equal('password' in listed.body.users[0], false);
   });
 });

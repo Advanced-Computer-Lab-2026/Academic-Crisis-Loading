@@ -57,7 +57,7 @@ export async function createStandardScheduleTemplate(req, res, next) {
 
     const template = await StandardScheduleTemplate.create({
       ...value,
-      createdBy: req.scheduleTemplateTestMode ? null : req.user._id
+      createdBy: null
     });
     res.status(201).json({ template });
   } catch (err) {
