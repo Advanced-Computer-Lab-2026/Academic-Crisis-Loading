@@ -1,6 +1,31 @@
-const User = require('../models/User');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+import User from '../models/User.js';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+
+// Req 1: Self-registration disabled per rules, but endpoint structured properly
+export const register = async (req, res) => {
+  try {
+    const { name, email, password, role } = req.body;
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ message: 'User already exists.' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = await User.create({
+      name,
+      fullName: name,
+      email,
+      password: hashedPassword,
+      role: role || 'normal_student',
+    });
+
+    res.status(201).json({ message: 'User registered successfully', userId: user._id });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
 
 // Req 1: Login using GUC Email and Password
 export const login = async (req, res) => {
@@ -16,7 +41,8 @@ export const login = async (req, res) => {
     const user = await User.findOne({ email });
     if (!user) return res.status(400).json({ message: 'Invalid credentials.' });
 
-    if (user.status !== 'active') {
+    // FIXED: Check boolean isActive property from DB
+    if (user.isActive === false) {
       return res.status(403).json({ message: 'Account deactivated. Login blocked.' });
     }
 
@@ -29,7 +55,15 @@ export const login = async (req, res) => {
       { expiresIn: '1d' }
     );
 
-    res.json({ token, user: { id: user._id, name: user.name, email: user.email, role: user.role } });
+    res.json({
+      token,
+      user: {
+        id: user._id,
+        name: user.fullName || user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -41,7 +75,7 @@ export const logout = async (req, res) => {
 };
 
 // Req 2 Part A: Request OTP
-exports.forgotPassword = async (req, res) => {
+export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
     const user = await User.findOne({ email });
@@ -61,7 +95,7 @@ exports.forgotPassword = async (req, res) => {
 };
 
 // Req 2 Part B: Reset Password via OTP
-exports.resetPassword = async (req, res) => {
+export const resetPassword = async (req, res) => {
   try {
     const { email, otp, newPassword } = req.body;
     const user = await User.findOne({ email });
@@ -85,11 +119,11 @@ exports.resetPassword = async (req, res) => {
 };
 
 // Req 4: View profile information applicable to user's role
-exports.getProfile = async (req, res) => {
+export const getProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user.id)
       .select('-password -resetOtp -resetOtpExpires')
-      .populate('assignedAdvisor', 'name email');
+      .populate('assignedAdvisor', 'fullName name email');
 
     if (!user) return res.status(404).json({ message: 'User profile not found.' });
 

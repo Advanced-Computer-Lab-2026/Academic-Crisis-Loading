@@ -1,8 +1,10 @@
-const express = require('express');
-const router = express.Router();
-const scheduleController = require('../controllers/scheduleController');
-const authMiddleware = require('../middleware/authMiddleware');
+import express from 'express';
+import { protect } from '../middleware/authMiddleware.js';
+import * as scheduleController from '../controllers/scheduleController.js';
 
-router.get('/processed-schedule', authMiddleware, scheduleController.getProcessedSchedule);
+const router = express.Router();
+
+// Protected Schedule Endpoint (Req 31 & Req 49)
+router.get('/processed', protect, scheduleController.getProcessedSchedule);
 
 export default router;
