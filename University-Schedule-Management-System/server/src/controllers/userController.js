@@ -14,7 +14,9 @@ const updateSchema = Joi.object({
 });
 
 function publicUser(u) {
-  return { id: u._id.toString(), name: u.name, email: u.email, createdAt: u.createdAt };
+  const user = typeof u.toObject === 'function' ? u.toObject() : u;
+  const { password, ...attributes } = user;
+  return { ...attributes, id: user._id.toString() };
 }
 
 // GET /api/users

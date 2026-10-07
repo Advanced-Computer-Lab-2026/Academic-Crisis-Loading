@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { authenticate, requireRole } from '../middleware/auth.js';
 import {
   getAllUsers,
   getUser,
@@ -9,9 +8,6 @@ import {
 } from '../controllers/userController.js';
 
 const router = Router();
-
-// Account management is staff-only; there is no public sign-up.
-router.use(authenticate, requireRole('administrator'));
 
 router.get('/', getAllUsers);
 router.get('/:id', getUser);

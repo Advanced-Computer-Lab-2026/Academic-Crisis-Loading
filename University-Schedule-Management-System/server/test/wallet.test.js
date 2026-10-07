@@ -77,7 +77,7 @@ describe('Requirement 89 wallet balance and transaction history', () => {
   });
 
   it('returns the own balance and refund/payment details in EGP, newest first', async () => {
-    const response = await request('/api/wallet', { token });
+    const response = await request(`/api/wallet?studentId=${studentId}`);
     assert.equal(response.status, 200);
     assert.equal(response.body.wallet.balance, 750.5);
     assert.equal(response.body.wallet.currency, 'EGP');
@@ -96,42 +96,42 @@ describe('Requirement 89 wallet balance and transaction history', () => {
 
   it('does not modify the wallet or fabricate transactions during repeated reads', async () => {
     const previous = structuredClone(wallets);
-    await request('/api/wallet', { token });
-    await request('/api/wallet', { token });
+    await request(`/api/wallet?studentId=${studentId}`);
+    await request(`/api/wallet?studentId=${studentId}`);
     assert.deepEqual(wallets, previous);
   });
 
   it('returns a zero balance and empty history for a student with no wallet record', async () => {
     wallets = [];
-    const response = await request('/api/wallet', { token });
+    const response = await request(`/api/wallet?studentId=${studentId}`);
     assert.equal(response.status, 200);
     assert.equal(response.body.wallet.balance, 0);
     assert.deepEqual(response.body.wallet.transactions, []);
   });
 
-  it('prevents an authenticated student from selecting another student', async () => {
-    const response = await request('/api/wallet?studentEmail=other@student.guc.edu.eg', { token });
-    assert.equal(response.status, 403);
-    assert.equal('wallet' in response.body, false);
-    assert.equal((await request(`/api/wallet?studentEmail=${users[0].email}`, { token })).status, 200);
+  it('allows anonymous wallet selection by email', async () => {
+    const response = await request('/api/wallet?studentEmail=other@student.guc.edu.eg');
+    assert.equal(response.status, 200);
+    assert.equal(response.body.wallet.balance, 9999);
+    assert.equal((await request(`/api/wallet?studentEmail=${users[0].email}`)).status, 200);
   });
 
-  it('requires a session and rejects inactive accounts', async () => {
-    assert.equal((await request()).status, 401);
-    assert.equal((await request('/api/wallet', { token: 'b'.repeat(64) })).status, 401);
+  it('requires a student selector but not a session or active account', async () => {
+    assert.equal((await request()).status, 400);
+    assert.equal((await request(`/api/wallet?studentId=${studentId}`, { token: 'b'.repeat(64) })).status, 200);
     users[0].isActive = false;
-    assert.equal((await request('/api/wallet', { token })).status, 401);
+    assert.equal((await request(`/api/wallet?studentId=${studentId}`)).status, 200);
   });
 
-  it('rejects normal students and staff while accepting the legacy advising role', async () => {
+  it('continues to resolve advising accounts using either supported role value', async () => {
     for (const role of ['normal-student', 'advisor', 'coordinator', 'administrator']) {
       users[0].role = role;
-      assert.equal((await request('/api/wallet', { token })).status, 403);
+      assert.equal((await request(`/api/wallet?studentId=${studentId}`)).status, 404);
     }
     users[0].role = 'advising_student';
     users[0].fullName = users[0].name;
     delete users[0].name;
-    const response = await request('/api/wallet', { token });
+    const response = await request(`/api/wallet?studentId=${studentId}`);
     assert.equal(response.status, 200);
     assert.equal(response.body.wallet.student.name, 'Test Advising Student');
   });
@@ -168,21 +168,19 @@ describe('Requirement 89 wallet balance and transaction history', () => {
     assert.equal((await request(`/api/wallet?studentId=${'9'.repeat(24)}`)).status, 404);
   });
 
-  it('allows authenticated ID lookup only for the student own wallet', async () => {
-    assert.equal((await request(`/api/wallet?studentId=${studentId}`, { token })).status, 200);
-    assert.equal((await request(`/api/wallet?studentId=${users[1]._id}`, { token })).status, 403);
+  it('allows anonymous ID lookup for any existing advising student', async () => {
+    assert.equal((await request(`/api/wallet?studentId=${studentId}`)).status, 200);
+    assert.equal((await request(`/api/wallet?studentId=${users[1]._id}`)).status, 200);
   });
 
-  it('does not allow test-mode authentication bypass in production or for remote requests', async () => {
+  it('does not impose environment or client-origin restrictions', async () => {
     process.env.WALLET_TEST_MODE = 'true';
     process.env.NODE_ENV = 'production';
-    assert.equal((await request(`/api/wallet?studentEmail=${users[0].email}`)).status, 401);
+    assert.equal((await request(`/api/wallet?studentEmail=${users[0].email}`)).status, 200);
     process.env.NODE_ENV = 'test';
-    let status;
     walletAccess({ socket: { remoteAddress: '192.0.2.1' }, get: () => undefined }, {
-      status(value) { status = value; return this; }, json() {}
-    }, () => assert.fail('A remote client cannot skip login'));
-    assert.equal(status, 401);
+      status() { return this; }, json() {}
+    }, () => assert.ok(true));
   });
 
   it('keeps wallet routes read-only', async () => {

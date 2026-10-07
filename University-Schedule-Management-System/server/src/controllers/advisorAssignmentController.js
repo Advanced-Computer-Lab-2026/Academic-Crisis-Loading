@@ -128,8 +128,7 @@ export async function assignAdvisor(req, res, next) {
           advisorName: advisor.name || advisor.fullName,
           advisorEmail: advisor.email,
           assignedAt: new Date(),
-          // Local test mode assumes a Coordinator without inventing an identity.
-          assignedBy: req.user._id || null
+          assignedBy: null
         } }
       },
       { new: true, runValidators: true }
