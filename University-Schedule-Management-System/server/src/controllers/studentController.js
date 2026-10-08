@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import * as StudentModule from '../models/Student.js';
 import { ALL_STATUSES } from '../models/Workflow.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
+import { userFilter, resolveUserId } from '../utils/resolveRef.js';
 
 const Student = StudentModule.default ?? StudentModule.StudentProfile ?? StudentModule.Student;
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
@@ -79,10 +80,11 @@ export const getAllStudents = async (req, res) => {
     }
 
     if (assignedAdvisor) {
-      if (!mongoose.isValidObjectId(assignedAdvisor)) {
-        return res.status(400).json({ message: 'Invalid assigned advisor id' });
+      const advisorId = await resolveUserId(assignedAdvisor, { role: 'advisor' });
+      if (!advisorId) {
+        return res.status(404).json({ message: 'Advisor not found' });
       }
-      filter.assignedAdvisor = assignedAdvisor;
+      filter.assignedAdvisor = advisorId;
     }
 
     if (major) {
@@ -171,13 +173,12 @@ export const getAllStudents = async (req, res) => {
 
 export const getStudentById = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    if (!mongoose.isValidObjectId(id)) {
+    const ref = userFilter(req.params.id);
+    if (!ref) {
       return res.status(400).json({ message: 'Invalid student id' });
     }
 
-    const student = await Student.findOne({ _id: id, ...STUDENT_ONLY })
+    const student = await Student.findOne({ ...ref, ...STUDENT_ONLY })
       .populate('assignedAdvisor', 'fullName email')
       .lean();
 

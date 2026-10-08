@@ -1,9 +1,8 @@
-import Joi from 'joi';
 import mongoose from 'mongoose';
 import { Registration } from '../models/Registration.js';
+import { findUserByRef } from '../utils/resolveRef.js';
 
 const ObjectId = mongoose.Types.ObjectId;
-const userIdSchema = Joi.string().hex().length(24).required();
 
 const norm = (v) => (v === null || v === undefined ? null : Number(v));
 
@@ -30,24 +29,19 @@ function pickSlot(slots, type, group) {
 // Standard schedule groups (same term) whose course set exactly matches the student's registered courses.
 export async function getEligibleSwapGroups(req, res, next) {
   try {
-    const { error, value: userId } = userIdSchema.validate(req.query.userId);
-
-    if (error) {
+    if (!req.query.userId) {
       return res.status(400).json({ message: 'userId is required' });
     }
 
     const db = mongoose.connection.db;
 
-    const user = await db
-      .collection('users')
-      .findOne(
-        { _id: new ObjectId(userId) },
-        { projection: { studentType: 1 } }
-      );
+    const user = await findUserByRef(req.query.userId, {}, { _id: 1, studentType: 1 });
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
+
+    const userId = user._id.toString();
 
     if (user.studentType === 'advising') {
       return res.status(403).json({

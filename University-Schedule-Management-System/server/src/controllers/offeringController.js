@@ -24,6 +24,7 @@ import {
 } from '../services/offeringService.js';
 import { CurriculumHours, hoursKey } from '../models/CurriculumHours.js';
 import { Instructor } from '../models/Instructor.js';
+import { termFilter } from '../utils/resolveRef.js';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const objectId = () => Joi.string().hex().length(24);
@@ -177,6 +178,49 @@ const POPULATE = [
   { path: 'instructors', select: 'name' }
 ];
 
+const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
+
+// :id can be an offering's Mongo id OR a course code such as "CSEN 102".
+// With a course code, add ?academicYear=2026/2027&term=Fall when the course has several offerings.
+// Returns { offering } or { error: { status, message } }.
+async function findOfferingByRef(req, { populate = false } = {}) {
+  const ref = String(req.params.id ?? '').trim();
+  const notFoundErr = { error: { status: 404, message: 'Offering not found' } };
+  if (!ref) return notFoundErr;
+
+  if (OBJECT_ID_RE.test(ref)) {
+    const q = CourseOffering.findById(ref);
+    const offering = await (populate ? q.populate(POPULATE) : q);
+    return offering ? { offering } : notFoundErr;
+  }
+
+  const course = await Course.findOne({ code: ref }).select('_id').lean();
+  if (!course) return notFoundErr;
+
+  const filter = { course: course._id };
+  if (req.query.academicYear) filter.academicYear = String(req.query.academicYear);
+  if (TERMS.includes(req.query.term)) filter.term = req.query.term;
+
+  let q = CourseOffering.find(filter).sort({ createdAt: -1 }).limit(10);
+  if (populate) q = q.populate(POPULATE);
+  const found = await q;
+  if (!found.length) return notFoundErr;
+  if (found.length > 1) {
+    return {
+      error: {
+        status: 409,
+        message: `${ref} has more than one offering (${found
+          .map((o) => `${o.academicYear} ${o.term}`)
+          .join(', ')}). Add academicYear and term to choose one.`
+      }
+    };
+  }
+  return { offering: found[0] };
+}
+
+const sendRefError = (res, found) =>
+  res.status(found.error.status).json({ message: found.error.message });
+
 // Turns instructors into ids from the "instructors" collection. Each entry can be a name
 // (case-insensitive) or an id, so ["Dr. Ahmed", "665f1c2e8a1b2c3d4e5f6a7b"] both work.
 // Returns { ids, unknown } where unknown lists the entries that were not found.
@@ -230,12 +274,12 @@ const publicTerm = (term) => ({ id: term._id, academicYear: term.academicYear, s
 
 // Returns the term, or null after sending the 400 / 404 response.
 async function loadTerm(req, res) {
-  const { termId } = req.params;
-  if (!mongoose.isValidObjectId(termId)) {
-    res.status(400).json({ message: 'Invalid Term ID' });
+  const filter = termFilter(req.params.termId);
+  if (!filter) {
+    res.status(400).json({ message: 'Use a term id or the form 2025-2026-Fall' });
     return null;
   }
-  const term = await Term.findById(termId);
+  const term = await Term.findOne(filter);
   if (!term) {
     res.status(404).json({ message: 'Academic Term not found' });
     return null;
@@ -285,9 +329,9 @@ export async function getAllOfferings(req, res, next) {
 // GET /api/offerings/:id
 export async function getOffering(req, res, next) {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
-    const offering = await CourseOffering.findById(req.params.id).populate(POPULATE);
-    if (!offering) return notFound(res);
+    const found = await findOfferingByRef(req, { populate: true });
+    if (found.error) return sendRefError(res, found);
+    const { offering } = found;
     res.json({ offering: publicOffering(offering) });
   } catch (err) {
     next(err);
@@ -379,16 +423,15 @@ export async function createOffering(req, res, next) {
 // PATCH /api/offerings/:id  (administrator)
 export async function updateOffering(req, res, next) {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
-
     const { value, error } = updateSchema.validate(req.body, {
       abortEarly: false,
       stripUnknown: true
     });
     if (error) return res.status(400).json({ message: error.message });
 
-    const offering = await CourseOffering.findById(req.params.id);
-    if (!offering) return notFound(res);
+    const found = await findOfferingByRef(req);
+    if (found.error) return sendRefError(res, found);
+    const { offering } = found;
 
     const { ids: instructorIds, unknown } = await resolveInstructors(value.instructors);
     if (unknown.length) {
@@ -496,9 +539,9 @@ async function unpublishBlockers(offering) {
 // PATCH /api/offerings/:id/publish  (administrator)
 export async function publishOffering(req, res, next) {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
-    const offering = await CourseOffering.findById(req.params.id);
-    if (!offering) return notFound(res);
+    const found = await findOfferingByRef(req);
+    if (found.error) return sendRefError(res, found);
+    const { offering } = found;
     if (offering.status === 'published') {
       return res.status(409).json({ message: 'Offering is already published' });
     }
@@ -524,9 +567,9 @@ export async function publishOffering(req, res, next) {
 // DELETE /api/offerings/:id  (administrator)
 export async function deleteOffering(req, res, next) {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
-    const offering = await CourseOffering.findById(req.params.id);
-    if (!offering) return notFound(res);
+    const found = await findOfferingByRef(req);
+    if (found.error) return sendRefError(res, found);
+    const { offering } = found;
     if (hasStudents(offering)) {
       const groups = offering.slots
         .filter((x) => x.assignedCount > 0)
@@ -562,15 +605,12 @@ const slotUpdateSchema = Joi.object({
 
 // Loads the offering and its (raw) course, or sends the error response and returns null.
 async function loadOffering(req, res) {
-  if (!mongoose.isValidObjectId(req.params.id)) {
-    notFound(res);
+  const found = await findOfferingByRef(req);
+  if (found.error) {
+    sendRefError(res, found);
     return null;
   }
-  const offering = await CourseOffering.findById(req.params.id);
-  if (!offering) {
-    notFound(res);
-    return null;
-  }
+  const { offering } = found;
   const course = await Course.findById(offering.course).lean();
   if (!course) {
     res.status(404).json({ message: 'Course not found in the curriculum' });
@@ -777,9 +817,9 @@ export async function deleteSlot(req, res, next) {
 // PATCH /api/offerings/:id/unpublish  (administrator)
 export async function unpublishOffering(req, res, next) {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
-    const offering = await CourseOffering.findById(req.params.id);
-    if (!offering) return notFound(res);
+    const found = await findOfferingByRef(req);
+    if (found.error) return sendRefError(res, found);
+    const { offering } = found;
     if (offering.status !== 'published') {
       return res.status(409).json({ message: 'Offering is not published' });
     }

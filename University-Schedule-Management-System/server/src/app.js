@@ -51,6 +51,7 @@ app.use('/api/wallet', walletRoutes);
 app.use('/api/transcripts', transcriptRoutes);
 app.use('/api/schedule-templates', scheduleTemplateRoutes);
 app.use('/api/students', studentRoutes);
+app.use('/api/users', userRoutes);
 
 app.use('/api/academic', academicRoutes);
 

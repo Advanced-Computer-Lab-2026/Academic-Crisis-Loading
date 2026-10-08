@@ -82,6 +82,7 @@ export const login = async (req, res) => {
       token,
       user: {
         id: user._id,
+        studentId: user.studentId ?? null,
         name: user.fullName || user.name,
         email: user.email,
         role: user.role,
