@@ -4,6 +4,9 @@ import AdvisorAssignments from './AdvisorAssignments.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
 import WalletPage from './WalletPage.jsx';
 import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
+import CreateOfferingPage from './CreateOfferingPage.jsx';
+import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
+import UpdateOfferingPage from './UpdateOfferingPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
 
 const fmt=value=>JSON.stringify(value,null,2);
@@ -41,7 +44,7 @@ function ActionForm({action,user,base,token,index,clearStamp,onSuccess}){
   if(action.upload){if(!file)throw Error('Choose a CSV file to continue.');const form=new FormData();form.append('file',file);opts.body=form;}else if(hasBody){headers['Content-Type']='application/json';opts.body=JSON.stringify(body);}
   const response=await fetch(`${base.replace(/\/$/,'')}${path}${query.size?`?${query}`:''}`,opts);const type=response.headers.get('content-type')||'';
   if(response.ok&&type.includes('application/pdf')){const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='academic-history.pdf';link.click();URL.revokeObjectURL(url);setResult({ok:true,downloaded:true,data:null});}
-  else{const data=type.includes('application/json')?await response.json():await response.text();setResult({ok:response.ok,status:response.status,data,successMessage:response.ok?action.successMessage:null});if(response.ok&&action.refreshSiblingResults)onSuccess?.(index);}
+  else{const data=type.includes('application/json')?await response.json():await response.text();let shown=data,message=response.ok?action.successMessage:null;if(response.ok&&action.summaryOnly&&data&&typeof data==='object'){const done=data.publishedCount??data.unpublishedCount;if(done!==undefined){const word=data.publishedCount!==undefined?'published':'unpublished';message=`${done} offering${done===1?'':'s'} ${word}.`+(data.alreadyPublishedCount?` ${data.alreadyPublishedCount} already published.`:'');shown=null;}}setResult({ok:response.ok,status:response.status,data:shown,successMessage:message});if(response.ok&&action.refreshSiblingResults)onSuccess?.(index);}
  }catch(error){setResult({ok:false,status:0,data:error.message});}finally{setBusy(false);}}
  const printResult=result?.ok&&typeof result.data==='object'&&!result.downloaded;
  return <article className="action-card"><div className="action-card-head"><div className="action-symbol">{action.method==='GET'?'⌕':action.method==='DELETE'?'−':'＋'}</div><div><h2>{actionTitle(action)}</h2><p>{action.help}</p></div></div><form onSubmit={submit}><div className="field-grid">{action.fields.map(field=><FormField key={field.key} field={field} value={values[field.key]} onChange={value=>setValues(old=>({...old,[field.key]:value}))}/>)}{action.upload&&<label className="form-field span-2"><span>Course catalogue file<i className="required-mark">CSV</i></span><input type="file" accept=".csv,text/csv" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}</div><button className={`action-submit ${action.method==='DELETE'?'danger-button':''}`} disabled={busy}>{busy?'Please wait…':buttonTitle(action)}</button></form><ResultPanel result={result} onPrint={printResult?()=>window.print():null}/></article>;
