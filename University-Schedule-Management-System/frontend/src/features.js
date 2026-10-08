@@ -1,0 +1,114 @@
+const field=(key,label,where='query',type='text',extra={})=>({key,label,where,type,...extra});
+const q=(key,label,extra={})=>field(key,label,'query','text',extra);
+const p=(key,label,extra={})=>field(key,label,'path','text',extra);
+const b=(key,label,type='text',extra={})=>field(key,label,'body',type,extra);
+const action=(method,path,help,fields=[],extra={})=>({method,path,help,fields,...extra});
+const feature=(id,title,actions=[],note='',status='')=>({id,title,actions,note,status});
+
+export const commonFeatures=[
+ feature(4,'My profile',[action('GET','/api/auth/profile','Load the authenticated profile, including the fields returned for this account role.')]),
+ feature(5,'Notifications',[
+  action('GET','/api/notifications','List your notifications. Set unread to true to show unread items only.',[q('userId','User ID',{defaultUserId:true}),q('unread','Unread only',{type:'select',options:['','true','false']})]),
+  action('PATCH','/api/notifications/:id/read','Mark one notification as read.',[p('id','Notification ID'),b('userId','User ID','text',{defaultUserId:true})]),
+  action('PATCH','/api/notifications/read-all','Mark all your notifications as read.',[b('userId','User ID','text',{defaultUserId:true})])
+ ])
+];
+
+const mySchedule=feature(31,'My weekly schedule',[action('GET','/api/schedule/processed','View your schedule when it is available for the current term.')]);
+const staffSchedule=feature(31,'Student weekly schedule',[action('GET','/api/schedules/:studentId','View a student’s weekly schedule. Enter their student ID below.',[p('studentId','Student ID'),q('viewerId','Your viewer ID',{defaultUserId:true})])]);
+
+const students=feature(6,'Student directory, search and filters',[
+ action('GET','/api/students','List, search and filter students. Combine supported filters as needed.',[
+  q('q','Search ID, name, or email'),q('studentType','Student type',{type:'select',options:['','normal','advising']}),q('assignedAdvisor','Assigned advisor MongoDB ID'),q('major','Major'),q('currentSemester','Current semester',{type:'number'}),q('academicStanding','Academic standing'),q('workflowStatus','Workflow status'),q('blockingStep','Blocking step (use none for no blocker)'),q('accountStatus','Account status',{type:'select',options:['','active','inactive']})
+ ]),
+ action('GET','/api/students/:id','Open student details by MongoDB ID.',[p('id','Student MongoDB ID')])
+]);
+
+const advisorManagement=feature(11,'Advisor membership',[
+ action('GET','/api/advisors/lookup','Look up an existing advisor; response shows full name before adding.',[q('email','Advisor GUC email',{type:'email'})]),
+ action('POST','/api/advisors','Add an existing advisor to the advising system.',[b('email','Advisor GUC email','email')]),
+ action('DELETE','/api/advisors','Remove advisor membership. Backend requires Coordinator identity; viewerEmail is prefilled.',[q('viewerEmail','Coordinator email',{type:'email',defaultUserEmail:true}),b('email','Advisor GUC email','email')])
+]);
+
+const assignment=feature(14,'Advisor assignment and reassignment',[
+ action('GET','/api/advisors/students/search','Search advising students by part of name, email or student ID.',[q('q','Search text',{required:true})]),
+ action('GET','/api/advisors/assignments','View the current advisor and complete assignment history.',[q('studentEmail','Advising student email',{type:'email',required:true})]),
+ action('POST','/api/advisors/assignments','Assign an advisor. Use exactly one of advisorName or advisorEmail.',[b('studentEmail','Advising student email','email'),b('advisorName','Advisor full name'),b('advisorEmail','Advisor GUC email','email')]),
+ action('PATCH','/api/advisors/assignments','Reassign an advisor while preserving history. Use exactly one of advisorName or advisorEmail.',[b('studentEmail','Advising student email','email'),b('advisorName','Advisor full name'),b('advisorEmail','Advisor GUC email','email')])
+]);
+
+const academicHistory=feature(54,'Academic history',[],'Academic history is currently unavailable for this account.','unavailable');
+const transcript=feature(55,'Transcript by academic year',[
+ action('GET','/api/transcripts/years','List transcript years for the advising student.',[q('studentId','Student MongoDB ID',{type:'text',required:true,defaultUserId:true})]),
+ action('GET','/api/transcripts','View Winter, Spring, Summer and makeup results for one academic year.',[q('studentId','Student MongoDB ID',{required:true,defaultUserId:true}),q('academicYear','Academic year, e.g. 2025-2026',{required:true})])
+]);
+const preferenceView=feature(58,'Submitted scheduling preferences',[action('GET','/api/academic/students/:id/preferences','View the latest submitted preferences and priority order.',[p('id','Student MongoDB ID')])]);
+const mandatory=feature(61,'Mandatory course candidates',[action('GET','/api/academic/students/:id/mandatory-courses','View failed and unattended courses flagged as mandatory candidates.',[p('id','Student MongoDB ID')])]);
+
+export const dashboards={
+ 'normal-student':[
+  ...commonFeatures,mySchedule,
+  feature(32,'Registered courses and credit hours',[action('GET','/api/registered-courses','List your registered courses and total credit hours.',[q('userId','Your user ID',{required:true,defaultUserId:true})])]),
+  feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one course.',[p('courseId','Course MongoDB ID'),q('userId','Your user ID',{required:true,defaultUserId:true})])]),
+  feature(34,'Eligible whole-schedule swap groups',[action('GET','/api/schedule-swap/groups','View eligible destination groups. The API checks the exact registered-course set.',[q('userId','Your user ID',{required:true,defaultUserId:true})])]),
+  feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial')
+ ],
+ 'advising-student':[
+  ...commonFeatures,
+  feature(15,'Assigned advisor',[],'Assigned advisor information is currently unavailable for this account.','unavailable'),
+  mySchedule,
+  feature(32,'Registered courses and credit hours',[action('GET','/api/registered-courses','List your registered courses and total credit hours.',[q('userId','Your user ID',{required:true,defaultUserId:true})])]),
+  feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one course.',[p('courseId','Course MongoDB ID'),q('userId','Your user ID',{required:true,defaultUserId:true})])]),
+  feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),
+  academicHistory,transcript,
+  feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Your user MongoDB ID',{required:true,defaultUserId:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF.','partial'),
+  feature(57,'Scheduling preferences',[],'Scheduling preferences are currently unavailable for this account.','unavailable'),
+  feature(89,'Wallet balance and transaction history',[action('GET','/api/wallet','View EGP balance and transaction history. This requirement is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true}),q('studentId','Your MongoDB user ID')])])
+ ],
+ advisor:[
+  ...commonFeatures,
+  feature(13,'Advising membership email notice',[],'The server triggers membership emails during Coordinator add/remove actions.','indirect'),staffSchedule,
+  feature(50,'Advising student list',[action('GET','/api/advisors/students','List advising students with status and assigned advisor.',[q('search','Search name, email or student ID'),q('advisorId','Advisor MongoDB ID'),q('major','Major'),q('reason','Advising reason'),q('status','Workflow status'),q('requestType','Pending request type')])]),
+  feature(51,'Search advising students',[action('GET','/api/advisors/students','Search by student ID, full name or GUC email.',[q('search','Search text')])]),
+  feature(52,'Filter advising students',[action('GET','/api/advisors/students','Combine advisor, major, reason, status and pending-request filters.',[q('advisorId','Advisor MongoDB ID'),q('major','Major'),q('reason','Advising reason'),q('status','Workflow status'),q('requestType','Pending request type')])]),
+  feature(53,'Advising student details',[action('GET','/api/advisors/students/:id','View details for a selected advising student.',[p('id','Student MongoDB ID')])]),
+  academicHistory,transcript,
+  feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF.','partial'),
+  preferenceView,mandatory
+ ],
+ coordinator:[
+  ...commonFeatures,students,advisorManagement,assignment,
+  feature(28,'Create normal-student schedule template',[action('POST','/api/schedule-templates','Create a cohort template with at least one non-overlapping session.',[
+   b('academicYear','Academic year (YYYY-YYYY)'),b('term','Term','select',{options:['Winter','Spring','Summer']}),b('major','Major'),b('semester','Semester','number'),b('studyGroup','Study group'),b('sessions','Sessions (JSON array)','json',{placeholder:'[{"courseCode":"CSEN401","courseName":"Course name","activityType":"lecture","groupNumber":"1","day":"Sunday","startTime":"09:00","endTime":"10:30","room":"C2.301"}]'})
+  ])]),
+  feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions for the selected cohort template.',[
+   p('academicYear','Academic year (YYYY-YYYY)'),p('term','Term'),p('major','Major'),p('semester','Semester'),p('studyGroup','Study group'),b('sessions','Replacement sessions (JSON array)','json',{placeholder:'[{"courseCode":"CSEN401","courseName":"Course name","activityType":"lecture","groupNumber":"1","day":"Sunday","startTime":"09:00","endTime":"10:30","room":"C2.301"}]'})
+  ])]),
+  feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student MongoDB ID'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory
+ ],
+ administrator:[
+  ...commonFeatures,students,
+  feature(10,'Activate/deactivate account',[],'Account activation is currently unavailable. Please contact your system administrator.','unavailable'),
+  feature(16,'Create academic term',[action('POST','/api/terms','Create a term and its registration/advising dates.',[
+   b('academicYear','Academic year (YYYY-YYYY)'),b('season','Season','select',{options:['Winter','Spring','Summer','Fall']}),b('termStart','Term starts','text'),b('termEnd','Term ends','text'),b('teachingStart','Teaching starts','text'),b('teachingEnd','Teaching ends','text'),b('advisingDeadline','Advising deadline','text'),b('swapDeadline','Swap deadline','text')
+  ])]),
+  feature(17,'Update academic term',[action('PATCH','/api/terms/:id','Update term dates or season. Supply ISO date strings.',[p('id','Term MongoDB ID'),b('academicYear','Academic year'),b('season','Season'),b('termStart','Term starts'),b('termEnd','Term ends'),b('teachingStart','Teaching starts'),b('teachingEnd','Teaching ends'),b('advisingDeadline','Advising deadline'),b('swapDeadline','Swap deadline')])]),
+  feature(18,'Create course',[action('POST','/api/courses','Create a catalogue course. Prerequisites must already exist.',[
+   b('code','Course code'),b('name','Course name'),b('creditHours','Credit hours','number'),b('lectureHours','Lecture hours','number'),b('tutorialHours','Tutorial hours','number'),b('labHours','Lab hours','number'),b('courseType','Course type','select',{options:['core','elective','huma']}),b('faculty','Faculty'),b('majors','Majors (comma-separated)','array'),b('recommendedSemester','Recommended semester','number'),b('offeringSeasons','Offering seasons (comma-separated)','array'),b('prerequisites','Prerequisites (comma-separated)','array')
+  ])]),
+  feature(19,'Course catalogue',[action('GET','/api/courses','Search/filter catalogue courses.',[q('q','Search'),q('courseType','Course type'),q('faculty','Faculty'),q('major','Major'),q('semester','Semester'),q('season','Season')]),action('GET','/api/courses/:id','View one course by MongoDB ID.',[p('id','Course MongoDB ID')])]),
+  feature(20,'Update course',[action('PATCH','/api/courses/:id','Update course fields (the course code cannot change).',[p('id','Course MongoDB ID'),b('name','Course name'),b('creditHours','Credit hours','number'),b('courseType','Course type','select',{options:['core','elective','huma']}),b('faculty','Faculty'),b('majors','Majors (comma-separated)','array'),b('recommendedSemester','Recommended semester','number'),b('offeringSeasons','Offering seasons (comma-separated)','array'),b('prerequisites','Prerequisites (comma-separated)','array')])]),
+  feature(21,'Delete course',[action('DELETE','/api/courses/:id','Delete a course by MongoDB ID.',[p('id','Course MongoDB ID')])]),
+  feature(22,'Create course offering',[action('POST','/api/offerings','Create an offering and its time slots.',[
+   b('courseCode','Course code (or choose course ID)'),b('course','Course MongoDB ID (or choose course code)'),b('academicYear','Academic year (YYYY/YYYY)'),b('term','Term','select',{options:['Winter','Spring','Summer','Fall']}),b('eligibleGroups','Eligible groups (JSON array)','json',{placeholder:'[{"major":"MET","semester":3}]'}),b('slots','Lecture/tutorial/lab slots (JSON array)','json',{placeholder:'[{"type":"lecture","groupNumber":1,"day":"Sunday","startTime":"09:00","endTime":"10:30","room":"C5.201","maxCapacity":30}]'}),b('instructors','Instructor names or IDs (JSON array)','json')
+  ])]),
+  feature(23,'Course offerings list and details',[action('GET','/api/offerings','Filter offerings by term/year/status/course.',[q('academicYear','Academic year (YYYY/YYYY)'),q('term','Term'),q('status','Status'),q('courseCode','Course code')]),action('GET','/api/offerings/term/:termId','List offerings for a term.',[p('termId','Term MongoDB ID')]),action('GET','/api/offerings/:id','View offering details and slots.',[p('id','Offering MongoDB ID')])]),
+  feature(25,'Update offering or slots',[action('PATCH','/api/offerings/:id','Update offering metadata, eligible groups, instructors or slots.',[p('id','Offering MongoDB ID'),b('lectureHours','Lecture hours','number'),b('tutorialHours','Tutorial hours','number'),b('labHours','Lab hours','number'),b('eligibleGroups','Eligible groups (JSON array)','json'),b('slots','Replacement slots (JSON array)','json'),b('instructors','Instructor names or IDs (JSON array)','json')]),action('POST','/api/offerings/:id/slots','Add a lecture/tutorial/lab slot.',[p('id','Offering MongoDB ID'),b('type','Activity type','select',{options:['lecture','tutorial','lab']}),b('groupNumber','Group number','number'),b('parentGroup','Parent lecture group (optional)','number'),b('day','Day'),b('startTime','Start time (HH:MM)'),b('endTime','End time (HH:MM)'),b('room','Room'),b('maxCapacity','Maximum capacity','number')]),action('PATCH','/api/offerings/:id/slots/:slotId','Update a slot.',[p('id','Offering ID'),p('slotId','Slot ID'),b('day','Day'),b('startTime','Start time'),b('endTime','End time'),b('room','Room'),b('maxCapacity','Maximum capacity','number')])]),
+  feature(26,'Delete offering or slot',[action('DELETE','/api/offerings/:id','Delete offering.',[p('id','Offering MongoDB ID')]),action('DELETE','/api/offerings/:id/slots/:slotId','Delete an offering slot.',[p('id','Offering ID'),p('slotId','Slot ID')])]),
+  feature(27,'Publish/unpublish offerings for a term',[action('PATCH','/api/offerings/term/:termId/publish','Publish all offerings for a term.',[p('termId','Term MongoDB ID')]),action('PATCH','/api/offerings/term/:termId/unpublish','Unpublish all offerings for a term.',[p('termId','Term MongoDB ID')])]),staffSchedule,
+  feature(128,'Import course catalogue CSV',[action('POST','/api/courses/import','Upload a CSV with the required course columns.',[],{upload:true})])
+ ]
+};
+
+export const roleNames={'normal-student':'Normal Student','advising-student':'Advising Student',advisor:'Advisor',coordinator:'Coordinator',administrator:'Administrator'};
+export function normalizeRole(role){const r=String(role||'').toLowerCase();return ({normal_student:'normal-student',advising_student:'advising-student',admin:'administrator'})[r]||r;}

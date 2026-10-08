@@ -1,8 +1,0 @@
-$kind: http-request
-name: http://localhost:4000/api/notifications
-description: ""
-url: http://localhost:4000/api/notifications?userId=6ac15fe3bdddbd41b56b6a13
-method: GET
-queryParams:
-  userId: 6ac15fe3bdddbd41b56b6a13
-order: 1791117036821

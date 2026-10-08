@@ -9,21 +9,27 @@ dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
 async function createTestCoordinator() {
   try {
     if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is required');
+    const email = process.env.TEST_COORDINATOR_EMAIL?.trim().toLowerCase();
+    const plainPassword = process.env.TEST_COORDINATOR_PASSWORD;
+    if (!email || !plainPassword) {
+      throw new Error('TEST_COORDINATOR_EMAIL and TEST_COORDINATOR_PASSWORD are required');
+    }
+    const name = process.env.TEST_COORDINATOR_NAME?.trim() || email.split('@')[0];
     await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
 
-    const password = await bcrypt.hash('farida123', 10);
+    const password = await bcrypt.hash(plainPassword, 10);
     const user = await User.findOneAndUpdate(
-      { email: 'farida.khattab@guc.edu.eg' },
+      { email },
       {
         $set: { password, role: 'coordinator', isActive: true },
-        $setOnInsert: { name: 'Farida Khattab' }
+        $setOnInsert: { name }
       },
       { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
     );
 
     const saved = await User.findById(user._id);
     if (!saved || saved.role !== 'coordinator' || !saved.isActive
-      || !(await bcrypt.compare('farida123', saved.password))) {
+      || !(await bcrypt.compare(plainPassword, saved.password))) {
       throw new Error('Coordinator verification failed');
     }
     console.log(`Coordinator ready: ${saved.email} (role: ${saved.role}, active: ${saved.isActive})`);
