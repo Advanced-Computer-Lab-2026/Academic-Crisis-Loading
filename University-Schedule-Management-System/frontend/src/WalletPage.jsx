@@ -1,0 +1,30 @@
+import {useCallback, useEffect, useState} from 'react';
+
+const money=value=>new Intl.NumberFormat('en-EG',{style:'currency',currency:'EGP',minimumFractionDigits:2}).format(Number(value)||0);
+const dateTime=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':new Intl.DateTimeFormat('en-EG',{dateStyle:'medium',timeStyle:'short'}).format(date);};
+const niceType=value=>String(value||'Transaction').replace(/[_-]+/g,' ').replace(/\b\w/g,char=>char.toUpperCase());
+
+export default function WalletPage({base,token,user}){
+ const [wallet,setWallet]=useState(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [reload,setReload]=useState(0);
+ const loadWallet=useCallback(async()=>{
+  if(!user?.email){setError('Your signed-in account email is unavailable. Please sign in again.');setLoading(false);return;}
+  setLoading(true);setError('');
+  try{const query=new URLSearchParams({studentEmail:user.email});const response=await fetch(`${base.replace(/\/$/,'')}/api/wallet?${query}`,{headers:token?{Authorization:`Bearer ${token}`}:{}});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t load your wallet. Please try again.');setWallet(data.wallet||data);}
+  catch(err){setWallet(null);setError(err.message||'We couldn’t load your wallet. Please try again.');}
+  finally{setLoading(false);}
+ },[base,token,user?.email]);
+ useEffect(()=>{loadWallet();},[loadWallet,reload]);
+ const transactions=wallet?.transactions||[];
+ return <section className="wallet-page">
+  <div className="feature-view-head"><div><div className="breadcrumb">University services <span>›</span> Student wallet</div><h1>My wallet</h1><p>View your EGP balance and transaction history.</p></div><span className="status-chip">Read only</span></div>
+  {error&&<div className="notice error-notice wallet-error" role="alert"><span className="notice-icon">!</span><div><b>We couldn’t load your wallet</b><p>{error}</p><button type="button" className="quiet-button" onClick={()=>setReload(value=>value+1)}>Try again</button></div></div>}
+  {loading?<div className="wallet-loading" role="status"><span className="transcript-spinner"/><span>Loading your wallet…</span></div>:wallet&&<>
+   <section className="wallet-overview"><div className="wallet-balance"><div className="wallet-balance-top"><span className="wallet-icon">EGP</span><span className="wallet-label">AVAILABLE BALANCE</span></div><strong>{money(wallet.balance)}</strong><div className="wallet-owner"><span>{wallet.student?.name||user?.name||'Advising student'}</span><span>{wallet.student?.email||user?.email}</span></div></div>
+    <div className="wallet-summary"><span className="wallet-summary-icon">↗</span><div><span>Account currency</span><b>{wallet.currency||'EGP'}</b></div><div className="wallet-summary-rule"/><div><span>Recorded activity</span><b>{transactions.length} {transactions.length===1?'transaction':'transactions'}</b></div></div>
+   </section>
+   <section className="wallet-history"><header><div><span className="wallet-eyebrow">ACCOUNT ACTIVITY</span><h2>Transaction history</h2><p>Your wallet activity, with the newest transactions first.</p></div><button type="button" className="quiet-button" onClick={()=>setReload(value=>value+1)}>Refresh</button></header>
+    {transactions.length?<div className="wallet-table-wrap"><table className="wallet-table"><thead><tr><th>Transaction</th><th>Date</th><th>Amount</th><th>Balance after</th></tr></thead><tbody>{transactions.map((transaction,index)=>{const credit=transaction.direction==='credit';return <tr key={transaction.id||index}><td><div className="wallet-transaction"><span className={`wallet-transaction-icon ${credit?'credit':''}`}>{credit?'↙':'↗'}</span><div><b>{niceType(transaction.type)}</b><small>{transaction.relatedRequest?`Request ${transaction.relatedRequest}`:transaction.relatedPayment?`Payment ${transaction.relatedPayment}`:'Wallet activity'}</small></div></div></td><td>{dateTime(transaction.date)}</td><td><b className={credit?'wallet-credit':'wallet-debit'}>{credit?'+':'−'}{money(transaction.amount)}</b></td><td>{money(transaction.resultingBalance)}</td></tr>})}</tbody></table></div>:<div className="wallet-empty"><span>↗</span><b>No transactions yet</b><p>Your wallet activity will appear here when transactions are recorded.</p></div>}
+   </section>
+  </>}
+ </section>;
+}

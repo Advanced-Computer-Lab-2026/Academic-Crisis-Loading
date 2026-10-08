@@ -25,9 +25,9 @@ const students=feature(6,'Student directory, search and filters',[
 ]);
 
 const advisorManagement=feature(11,'Advisor membership',[
- action('GET','/api/advisors/lookup','Look up an existing advisor; response shows full name before adding.',[q('email','Advisor GUC email',{type:'email'})]),
- action('POST','/api/advisors','Add an existing advisor to the advising system.',[b('email','Advisor GUC email','email')]),
- action('DELETE','/api/advisors','Remove advisor membership. Backend requires Coordinator identity; viewerEmail is prefilled.',[q('viewerEmail','Coordinator email',{type:'email',defaultUserEmail:true}),b('email','Advisor GUC email','email')])
+ action('GET','/api/advisors/lookup','Look up an existing advisor; response shows full name before adding.',[q('email','Advisor GUC email',{type:'email'})],{refreshSiblingResults:true}),
+ action('POST','/api/advisors','Add an existing advisor to the advising system.',[b('email','Advisor GUC email','email')],{refreshSiblingResults:true,successMessage:'Advisor is successfully added to the advising system.'}),
+ action('DELETE','/api/advisors','Remove an advisor from the advising system.',[b('email','Advisor email','email')],{viewerEmailFromUser:true,refreshSiblingResults:true,successMessage:'Advisor is successfully removed from the advising system.'})
 ]);
 
 const assignment=feature(14,'Advisor assignment and reassignment',[
@@ -39,8 +39,8 @@ const assignment=feature(14,'Advisor assignment and reassignment',[
 
 const academicHistory=feature(54,'Academic history',[],'Academic history is currently unavailable for this account.','unavailable');
 const transcript=feature(55,'Transcript by academic year',[
- action('GET','/api/transcripts/years','List transcript years for the advising student.',[q('studentId','Student MongoDB ID',{type:'text',required:true,defaultUserId:true})]),
- action('GET','/api/transcripts','View Winter, Spring, Summer and makeup results for one academic year.',[q('studentId','Student MongoDB ID',{required:true,defaultUserId:true}),q('academicYear','Academic year, e.g. 2025-2026',{required:true})])
+ action('GET','/api/transcripts/years','Find transcript years using the student’s university ID.',[q('studentId','Student ID',{type:'text',required:true})]),
+ action('GET','/api/transcripts','View Winter, Spring, Summer and makeup results for one academic year.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year, e.g. 2025-2026',{required:true})])
 ]);
 const preferenceView=feature(58,'Submitted scheduling preferences',[action('GET','/api/academic/students/:id/preferences','View the latest submitted preferences and priority order.',[p('id','Student MongoDB ID')])]);
 const mandatory=feature(61,'Mandatory course candidates',[action('GET','/api/academic/students/:id/mandatory-courses','View failed and unattended courses flagged as mandatory candidates.',[p('id','Student MongoDB ID')])]);
@@ -55,15 +55,15 @@ export const dashboards={
  ],
  'advising-student':[
   ...commonFeatures,
-  feature(15,'Assigned advisor',[],'Assigned advisor information is currently unavailable for this account.','unavailable'),
+  feature(15,'Assigned advisor',[],'View the advisor assigned to your account, or see whether you currently have no assignment.'),
   mySchedule,
   feature(32,'Registered courses and credit hours',[action('GET','/api/registered-courses','List your registered courses and total credit hours.',[q('userId','Your user ID',{required:true,defaultUserId:true})])]),
   feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one course.',[p('courseId','Course MongoDB ID'),q('userId','Your user ID',{required:true,defaultUserId:true})])]),
   feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),
-  academicHistory,transcript,
-  feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Your user MongoDB ID',{required:true,defaultUserId:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF.','partial'),
+  academicHistory,feature(55,'My transcript',transcript.actions,'View your transcript and choose another academic year if needed.'),
+  feature(56,'Print or save my transcript',[action('GET','/api/transcripts','Load your transcript and print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'Your own transcript is loaded automatically. You can print or save it as a PDF.','partial'),
   feature(57,'Scheduling preferences',[],'Scheduling preferences are currently unavailable for this account.','unavailable'),
-  feature(89,'Wallet balance and transaction history',[action('GET','/api/wallet','View EGP balance and transaction history. This requirement is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true}),q('studentId','Your MongoDB user ID')])])
+  feature(89,'My wallet',[action('GET','/api/wallet','View your wallet balance and transaction history. This service is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true})])])
  ],
  advisor:[
   ...commonFeatures,

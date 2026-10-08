@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 const advisorHistorySchema = new mongoose.Schema(
   {
     previousAdvisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    previousAdvisorName: { type: String, default: null },
+    previousAdvisorEmail: { type: String, default: null },
     advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     advisorName: { type: String, required: true },
     advisorEmail: { type: String, required: true },

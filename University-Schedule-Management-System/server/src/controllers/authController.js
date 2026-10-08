@@ -1,7 +1,30 @@
 import { User } from '../models/User.js';
+import Student from '../models/Student.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+
+const STUDENT_ROLES = ['normal_student', 'advising_student'];
+
+async function findPasswordAccount(email) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!normalizedEmail) return null;
+
+  // Student profile documents can share the users collection, but credentials
+  // belong to the linked User account. Resolve that account before falling back
+  // to a directly stored User document.
+  const profile = await Student.findOne({
+    email: normalizedEmail,
+    role: { $in: STUDENT_ROLES },
+    user: { $exists: true }
+  }).select('user');
+  if (profile?.user) {
+    const account = await User.findById(profile.user);
+    if (account) return account;
+  }
+
+  return User.findOne({ email: normalizedEmail, password: { $exists: true } });
+}
 
 // Req 1: Self-registration disabled per rules, but endpoint structured properly
 export const register = async (req, res) => {
@@ -77,10 +100,10 @@ export const logout = async (req, res) => {
 // Req 2 Part A: Request OTP
 export const forgotPassword = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
 
-    // 1. Check if user exists
-    const user = await User.findOne({ email });
+    // Resolve the credential-bearing account for student profiles as well as staff.
+    const user = await findPasswordAccount(email);
     if (!user) {
       return res.status(404).json({ message: 'User with this email does not exist.' });
     }
@@ -88,10 +111,13 @@ export const forgotPassword = async (req, res) => {
     // 2. Generate a 6-digit OTP code
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // 3. Save OTP and expiration (e.g., 10 mins) to user document
-    user.resetOtp = otp;
-user.resetOtpExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
-    await user.save();
+    // Update only reset fields so legacy student documents do not fail unrelated
+    // required-field validation when the reset code is saved.
+    const resetOtpExpires = new Date(Date.now() + 10 * 60 * 1000);
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { resetOtp: otp, resetOtpExpires } }
+    );
 
     // (Optional) Send email if configured...
 
@@ -109,8 +135,9 @@ user.resetOtpExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
 // Req 2 Part B: Reset Password via OTP
 export const resetPassword = async (req, res) => {
   try {
-    const { email, otp, newPassword } = req.body;
-    const user = await User.findOne({ email });
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const { otp, newPassword } = req.body;
+    const user = await findPasswordAccount(email);
 
     if (!user || !user.resetOtp || !user.resetOtpExpires || user.resetOtpExpires < Date.now()) {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
@@ -120,10 +147,18 @@ export const resetPassword = async (req, res) => {
   return res.status(400).json({ message: 'Invalid OTP.' });
 }
 
-    user.password = await bcrypt.hash(newPassword, 10);
-    user.resetOtp = null;
-    user.resetOtpExpires = null;
-    await user.save();
+    const password = await bcrypt.hash(newPassword, 10);
+    const updated = await User.updateOne(
+      {
+        _id: user._id,
+        resetOtp: String(otp),
+        resetOtpExpires: { $gte: new Date() }
+      },
+      { $set: { password, resetOtp: null, resetOtpExpires: null } }
+    );
+    if (!updated.modifiedCount) {
+      return res.status(400).json({ message: 'Invalid or expired OTP.' });
+    }
 
     res.json({ message: 'Password reset successful. You can now log in.' });
   } catch (err) {

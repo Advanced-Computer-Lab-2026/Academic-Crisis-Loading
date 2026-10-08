@@ -52,6 +52,8 @@ function publicStudentAssignment(student, advisor) {
     } : null,
     advisorHistory: (student.advisorHistory || []).map(entry => ({
       previousAdvisor: entry.previousAdvisor ? entry.previousAdvisor.toString() : null,
+      previousAdvisorName: entry.previousAdvisorName || null,
+      previousAdvisorEmail: entry.previousAdvisorEmail || null,
       advisor: entry.advisor.toString(),
       advisorName: entry.advisorName,
       advisorEmail: entry.advisorEmail,
@@ -116,6 +118,7 @@ export async function assignAdvisor(req, res, next) {
     }
 
     const previousAdvisor = student.assignedAdvisor || null;
+    const previousAdvisorRecord = previousAdvisor ? await User.findById(previousAdvisor) : null;
     // Update only assignment fields. Appending history and changing the advisor
     // happen together, without overwriting schedules, requests or plans.
     const updated = await User.findOneAndUpdate(
@@ -124,6 +127,8 @@ export async function assignAdvisor(req, res, next) {
         $set: { assignedAdvisor: advisor._id },
         $push: { advisorHistory: {
           previousAdvisor,
+          previousAdvisorName: previousAdvisorRecord?.name || previousAdvisorRecord?.fullName || null,
+          previousAdvisorEmail: previousAdvisorRecord?.email || null,
           advisor: advisor._id,
           advisorName: advisor.name || advisor.fullName,
           advisorEmail: advisor.email,

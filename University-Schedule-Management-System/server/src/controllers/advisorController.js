@@ -144,7 +144,11 @@ export async function addAdvisor(req, res, next) {
     // Conditional update ensures simultaneous additions cannot both succeed.
     const advisor = await User.findOneAndUpdate(
       { email: value.email, role: 'advisor', isAdvisingAdvisor: { $ne: true } },
-      { $set: { isAdvisingAdvisor: true } },
+      {
+        $set: { isAdvisingAdvisor: true },
+        // Clear an earlier removal marker when membership is restored.
+        $unset: { removedFromAdvisingSystemAt: 1 }
+      },
       { new: true, runValidators: true }
     );
     if (!advisor) {
@@ -196,7 +200,7 @@ function removedAdvisorResponse(user, unassignedStudentsCount = 0) {
     fullName: user.fullName || user.name,
     email: user.email,
     role: user.role,
-    isAdvisingAdvisor: !user.removedFromAdvisingSystemAt,
+    isAdvisingAdvisor: user.isAdvisingAdvisor === true,
     unassignedStudentsCount
   };
 }
@@ -227,7 +231,7 @@ export async function removeAdvisor(req, res, next) {
     if (!advisor || normalizeRole(advisor.role) !== 'advisor') {
       return res.status(404).json({ message: 'Advisor not found' });
     }
-    if (advisor.removedFromAdvisingSystemAt) {
+    if (advisor.isAdvisingAdvisor !== true) {
       return res.status(409).json({ message: 'Advisor is already removed from the advising system' });
     }
 

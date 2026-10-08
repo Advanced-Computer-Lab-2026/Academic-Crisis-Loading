@@ -2,15 +2,17 @@ import Joi from 'joi';
 import { User } from '../models/User.js';
 import { Transcript } from '../models/Transcript.js';
 
-const studentIdSchema = Joi.string().hex().length(24);
+const studentIdSchema = Joi.string().trim().min(1).max(32).pattern(/^[A-Za-z0-9-]+$/);
 const yearSchema = Joi.string().trim().min(1).max(20);
 const advisingRoles = ['advising-student', 'advising_student'];
 
 async function resolveStudent(rawStudentId) {
   if (!rawStudentId) return { invalid: true };
-  const { error } = studentIdSchema.validate(rawStudentId);
+  const { error, value: studentId } = studentIdSchema.validate(rawStudentId);
   if (error) return { invalid: true };
-  const student = await User.findOne({ _id: rawStudentId, role: { $in: advisingRoles } })
+  const isMongoId = /^[a-f\d]{24}$/i.test(studentId);
+  const lookup = isMongoId ? { _id: studentId } : { studentId };
+  const student = await User.findOne({ ...lookup, role: { $in: advisingRoles } })
     .select('_id name fullName email studentId');
   return { student: student || null };
 }
@@ -25,7 +27,7 @@ export async function getTranscriptYears(req, res, next) {
       .distinct('academicYear');
     years.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
     res.json({
-      student: { id: resolved.student._id.toString(), name: resolved.student.name || resolved.student.fullName, email: resolved.student.email },
+      student: { id: resolved.student._id.toString(), studentId: resolved.student.studentId, name: resolved.student.name || resolved.student.fullName, email: resolved.student.email },
       academicYears: years
     });
   } catch (err) {
@@ -48,7 +50,7 @@ export async function getTranscript(req, res, next) {
 
     res.json({
       transcript: {
-        student: { id: resolved.student._id.toString(), name: resolved.student.name || resolved.student.fullName, email: resolved.student.email },
+        student: { id: resolved.student._id.toString(), studentId: resolved.student.studentId, name: resolved.student.name || resolved.student.fullName, email: resolved.student.email },
         academicYear: transcript.academicYear,
         terms: terms.map(term => ({
           term: term.term,
