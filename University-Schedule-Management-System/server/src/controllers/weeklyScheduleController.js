@@ -9,10 +9,39 @@ const idSchema = Joi.string().hex().length(24).required();
 // Role values stored on staff users. Change these if your users use different names.
 const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
 
-// An advising student only sees their schedule once it is review-ready or processed.
-// Stored on the student's user document as `scheduleStatus`:
-//   'draft' | 'ready_for_student_review' | 'processed'   (missing = 'draft')
-const STUDENT_VISIBLE_STATUSES = ['ready_for_student_review', 'processed'];
+// The status is read straight from the student's user document (`workflowStatus`).
+const NORMAL_STATUSES = [
+  'Schedule Assigned',
+  'Swap Request Open',
+  'Swap Completed',
+  'Swap Withdrawn',
+  'Swap Expired'
+];
+
+const ADVISING_STATUSES = [
+  'Not Started',
+  'Draft',
+  'Ready for Student Review',
+  'Change Request Pending',
+  'Pending Approval',
+  'Awaiting Payment Choice',
+  'Deferred to Next Installment',
+  'Ready to Process',
+  'Processed',
+  'Reopened'
+];
+
+const DEFAULT_NORMAL_STATUS = 'Schedule Assigned';
+const DEFAULT_ADVISING_STATUS = 'Not Started';
+
+// Normal students always see their schedule.
+// An advising student only sees it once the advisor has sent it for review:
+//   hidden : 'Not Started', 'Draft', 'Reopened'   (advisor still building or reworking it)
+//   visible: every other advising status
+const HIDDEN_FROM_ADVISING_STUDENT = ['Not Started', 'Draft', 'Reopened'];
+const VISIBLE_TO_ADVISING_STUDENT = ADVISING_STATUSES.filter(
+  (st) => !HIDDEN_FROM_ADVISING_STUDENT.includes(st)
+);
 
 const WEEK_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
@@ -30,7 +59,7 @@ export async function getWeeklySchedule(req, res, next) {
 
     const student = await users.findOne(
       { _id: new ObjectId(studentId) },
-      { projection: { studentType: 1, scheduleStatus: 1 } }
+      { projection: { studentType: 1, workflowStatus: 1 } }
     );
     if (!student) return res.status(404).json({ message: 'Student not found' });
 
@@ -43,10 +72,11 @@ export async function getWeeklySchedule(req, res, next) {
     }
 
     const isAdvising = student.studentType === 'advising';
-    const status = isAdvising ? student.scheduleStatus || 'draft' : 'processed';
+    const status =
+      student.workflowStatus || (isAdvising ? DEFAULT_ADVISING_STATUS : DEFAULT_NORMAL_STATUS);
 
-    // Incomplete drafts stay hidden from the student themselves
-    if (isSelf && isAdvising && !STUDENT_VISIBLE_STATUSES.includes(status)) {
+    // Incomplete drafts stay hidden from the advising student themselves
+    if (isSelf && isAdvising && !VISIBLE_TO_ADVISING_STUDENT.includes(status)) {
       return res.json({ available: false, message: 'Your schedule is not available yet' });
     }
 
