@@ -50,6 +50,7 @@ function publicCourse(c) {
     code: c.code,
     name: c.name,
     creditHours: c.creditHours,
+    credits: c.credits,
     lectureHours: c.lectureHours,
     tutorialHours: c.tutorialHours,
     labHours: c.labHours,
@@ -88,7 +89,8 @@ export async function createCourse(req, res, next) {
     const existing = await Course.findOne({ code: value.code });
     if (existing) return res.status(409).json({ message: 'Course code already exists' });
 
-    const course = await Course.create(value);
+    // The Course model also requires `credits`; keep it equal to creditHours.
+    const course = await Course.create({ ...value, credits: value.creditHours });
     res.status(201).json({ course: publicCourse(course) });
   } catch (err) { next(err); }
 }
@@ -114,6 +116,7 @@ export async function updateCourse(req, res, next) {
     }
 
     Object.assign(course, value);
+    if (value.creditHours != null) course.credits = value.creditHours;
     await course.save();
     res.json({ course: publicCourse(course) });
   } catch (err) { next(err); }
@@ -241,6 +244,22 @@ export async function importCourses(req, res, next) {
       }
     }
 
+    // 3b) run every row through the Course model's own validation too. bulkWrite below
+    //     skips model validators, so without this a row missing a model-required field
+    //     (e.g. `credits`) would be saved silently and reported as a success.
+    if (!rowErrors.length) {
+      for (const p of parsed) {
+        const modelError = new Course({ ...p.value, credits: p.value.creditHours }).validateSync();
+        if (modelError) {
+          rowErrors.push({
+            row: p.rowNo,
+            code: p.value.code,
+            errors: Object.values(modelError.errors).map((e) => e.message)
+          });
+        }
+      }
+    }
+
     // all-or-nothing
     if (rowErrors.length) {
       rowErrors.sort((a, b) => a.row - b.row);
@@ -255,15 +274,23 @@ export async function importCourses(req, res, next) {
     const existing = await Course.find({ code: { $in: codes } }).select('code').lean();
     const existingSet = new Set(existing.map((e) => e.code));
 
-    await Course.bulkWrite(
+    const writeResult = await Course.bulkWrite(
       parsed.map((p) => ({
         updateOne: {
           filter: { code: p.value.code },
-          update: { $set: p.value },
+          update: { $set: { ...p.value, credits: p.value.creditHours } },
           upsert: true
         }
       }))
     );
+
+    // Only report success if the database really wrote every row.
+    const written = (writeResult?.upsertedCount ?? 0) + (writeResult?.matchedCount ?? 0);
+    if (written !== parsed.length) {
+      return res.status(500).json({
+        message: `Import incomplete: only ${written} of ${parsed.length} rows were written. Check the data and try again.`
+      });
+    }
 
     res.status(201).json({
       message: 'Import successful',

@@ -1,9 +1,8 @@
-import Joi from 'joi';
 import mongoose from 'mongoose';
 import { Registration } from '../models/Registration.js';
+import { findUserByRef, resolveCourseId } from '../utils/resolveRef.js';
 
 const ObjectId = mongoose.Types.ObjectId;
-const idSchema = Joi.string().hex().length(24).required();
 
 // Which registrations a student is allowed to see (used by Req 32 and Req 33)
 export function visibleRegistrations(userId, studentType) {
@@ -22,14 +21,12 @@ export function visibleRegistrations(userId, studentType) {
 // GET /api/registered-courses?userId=...
 export async function getMyRegisteredCourses(req, res, next) {
   try {
-    const { error, value: userId } = idSchema.validate(req.query.userId);
-    if (error) return res.status(400).json({ message: 'userId is required' });
+    if (!req.query.userId) return res.status(400).json({ message: 'userId is required' });
 
     const db = mongoose.connection.db;
-    const user = await db
-      .collection('users')
-      .findOne({ _id: new ObjectId(userId) }, { projection: { studentType: 1 } });
+    const user = await findUserByRef(req.query.userId, {}, { _id: 1, studentType: 1 });
     if (!user) return res.status(404).json({ message: 'User not found' });
+    const userId = user._id.toString();
 
     const registrations = await Registration.find(visibleRegistrations(userId, user.studentType));
     const courseIds = registrations.map((r) => r.course);
@@ -57,21 +54,21 @@ export async function getMyRegisteredCourses(req, res, next) {
 // Details of the lecture, tutorial and lab the student is assigned to for one registered course.
 export async function getRegisteredCourseDetails(req, res, next) {
   try {
-    const { error: userError, value: userId } = idSchema.validate(req.query.userId);
-    if (userError) return res.status(400).json({ message: 'userId is required' });
-    const { error: courseError, value: courseId } = idSchema.validate(req.params.courseId);
-    if (courseError) return res.status(400).json({ message: 'Invalid course id' });
+    if (!req.query.userId) return res.status(400).json({ message: 'userId is required' });
 
     const db = mongoose.connection.db;
-    const user = await db
-      .collection('users')
-      .findOne({ _id: new ObjectId(userId) }, { projection: { studentType: 1 } });
+    const user = await findUserByRef(req.query.userId, {}, { _id: 1, studentType: 1 });
     if (!user) return res.status(404).json({ message: 'User not found' });
+    const userId = user._id.toString();
+
+    // course can be a Mongo id OR a course code like "CSEN 102"
+    const courseId = await resolveCourseId(req.params.courseId);
+    if (!courseId) return res.status(404).json({ message: 'Course not found' });
 
     // The course must be one of this student's visible registered courses
     const registration = await Registration.findOne({
       ...visibleRegistrations(userId, user.studentType),
-      course: new ObjectId(courseId)
+      course: courseId
     });
     if (!registration) {
       return res.status(404).json({ message: 'This is not one of your registered courses' });
@@ -79,13 +76,13 @@ export async function getRegisteredCourseDetails(req, res, next) {
 
     const course = await db
       .collection('courses')
-      .findOne({ _id: new ObjectId(courseId) }, { projection: { code: 1, name: 1, creditHours: 1 } });
+      .findOne({ _id: courseId }, { projection: { code: 1, name: 1, creditHours: 1 } });
     if (!course) return res.status(404).json({ message: 'Course not found' });
 
     // Most recently created published offering of this course
     const [offering] = await db
       .collection('courseofferings')
-      .find({ course: new ObjectId(courseId), status: 'published' })
+      .find({ course: courseId, status: 'published' })
       .sort({ createdAt: -1 })
       .limit(1)
       .toArray();

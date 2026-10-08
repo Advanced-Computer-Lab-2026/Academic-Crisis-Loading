@@ -2,6 +2,7 @@ import Joi from 'joi';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { User } from '../models/User.js';
+import { userFilter } from '../utils/resolveRef.js';
 import { sendAdvisorAddedEmail, sendAdvisorRemovedEmail } from '../services/emailService.js';
 
 const ROLES = [
@@ -558,7 +559,10 @@ export async function getAllUsers(req, res, next) {
 // GET /api/users/:id
 export async function getUser(req, res, next) {
   try {
-    const user = await User.findById(req.params.id).populate(
+    const filter = userFilter(req.params.id);
+    if (!filter) return res.status(400).json({ message: 'Invalid user id' });
+
+    const user = await User.findOne(filter).populate(
       'assignedAdvisor',
       'name fullName email role removedFromAdvisingSystemAt'
     );
@@ -597,7 +601,9 @@ export async function updateUser(req, res, next) {
     const { value, error } = updateSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
     if (error) return res.status(400).json({ message: error.message });
 
-    const oldDoc = await User.findById(req.params.id);
+    const filter = userFilter(req.params.id);
+    if (!filter) return res.status(400).json({ message: 'Invalid user id' });
+    const oldDoc = await User.findOne(filter);
     if (!oldDoc) return res.status(404).json({ message: 'User not found' });
 
     /*const doc = await User.findByIdAndUpdate(req.params.id, { $set: value }, { new: true, runValidators: true });*/
@@ -605,9 +611,9 @@ export async function updateUser(req, res, next) {
     // Role change notification logic
     if (value.role && oldDoc.role !== value.role) {
       if (value.role === 'advisor') {
-        sendAdvisorAddedEmail(doc.email, doc.name).catch(err => console.error('Email Error:', err));
+        sendAdvisorAddedEmail(oldDoc.email, oldDoc.name).catch(err => console.error('Email Error:', err));
       } else if (oldDoc.role === 'advisor') {
-        sendAdvisorRemovedEmail(doc.email, doc.name).catch(err => console.error('Email Error:', err));
+        sendAdvisorRemovedEmail(oldDoc.email, oldDoc.name).catch(err => console.error('Email Error:', err));
       }
     }
 
@@ -618,7 +624,7 @@ export async function updateUser(req, res, next) {
       }
     }
 
-    const doc = await User.findByIdAndUpdate(req.params.id, { $set: value }, { new: true, runValidators: true })
+    const doc = await User.findByIdAndUpdate(oldDoc._id, { $set: value }, { new: true, runValidators: true })
       .populate('assignedAdvisor', 'name fullName email role removedFromAdvisingSystemAt');
     if (!doc) return res.status(404).json({ message: 'User not found' });
     res.json({ user: publicUser(doc) });
@@ -732,7 +738,9 @@ export async function upsertMySchedulingPreferences(req, res, next) {
 // DELETE /api/users/:id
 export async function deleteUser(req, res, next) {
   try {
-    const doc = await User.findByIdAndDelete(req.params.id);
+    const filter = userFilter(req.params.id);
+    if (!filter) return res.status(400).json({ message: 'Invalid user id' });
+    const doc = await User.findOneAndDelete(filter);
     if (!doc) return res.status(404).json({ message: 'User not found' });
     res.json({ ok: true });
   } catch (err) { next(err); }
@@ -746,7 +754,9 @@ export async function setUserActive(req, res, next) {
     const { value, error } = Joi.object({ isActive: Joi.boolean().required() }).validate(req.body);
     if (error) return res.status(400).json({ message: error.message });
 
-    const doc = await User.findByIdAndUpdate(req.params.id, { $set: { isActive: value.isActive } }, { new: true });
+    const filter = userFilter(req.params.id);
+    if (!filter) return res.status(400).json({ message: 'Invalid user id' });
+    const doc = await User.findOneAndUpdate(filter, { $set: { isActive: value.isActive } }, { new: true });
     if (!doc) return res.status(404).json({ message: 'User not found' });
     res.json({ user: publicUser(doc) });
   } catch (err) { next(err); }

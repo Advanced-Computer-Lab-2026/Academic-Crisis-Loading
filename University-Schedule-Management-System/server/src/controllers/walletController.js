@@ -1,11 +1,12 @@
 import Joi from 'joi';
 import { User } from '../models/User.js';
 import { Wallet } from '../models/Wallet.js';
+import { userFilter } from '../utils/resolveRef.js';
 
 const querySchema = Joi.object({
   studentEmail: Joi.string().trim().lowercase().email()
     .pattern(/^[^@]+@student\.guc\.edu\.eg$/),
-  studentId: Joi.string().trim().lowercase().hex().length(24)
+  studentId: Joi.string().trim().min(1).max(32).pattern(/^[A-Za-z0-9-]+$/)
 }).oxor('studentEmail', 'studentId');
 const advisingRoles = ['advising-student', 'advising_student'];
 
@@ -18,7 +19,7 @@ export async function getWallet(req, res, next) {
       return res.status(400).json({ message: 'studentEmail or studentId is required' });
     }
     const student = await User.findOne({
-      ...(value.studentId ? { _id: value.studentId } : { email: value.studentEmail }),
+      ...(value.studentId ? userFilter(value.studentId) : { email: value.studentEmail }),
       role: { $in: advisingRoles }
     });
     if (!student) return res.status(404).json({ message: 'Advising student not found' });
