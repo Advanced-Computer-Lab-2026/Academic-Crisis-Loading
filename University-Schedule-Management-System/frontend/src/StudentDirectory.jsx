@@ -1,24 +1,31 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 
 const WORKFLOW=['Schedule Assigned','Swap Request Open','Swap Completed','Swap Withdrawn','Swap Expired','Not Started','Draft','Ready for Student Review','Change Request Pending','Pending Approval','Awaiting Payment Choice','Deferred to Next Installment','Ready to Process','Processed','Reopened'];
-const EMPTY={q:'',studentType:'',major:'',currentSemester:'',academicStanding:'',workflowStatus:'',blockingStep:'',accountStatus:''};
+const EMPTY={q:'',studentType:'',assignedAdvisor:'',major:'',currentSemester:'',academicStanding:'',workflowStatus:'',blockingStep:'',accountStatus:''};
 const api=async(base,path,token)=>{const r=await fetch(`${base.replace(/\/$/,'')}${path}`,{headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw Error(d.message||'Request failed');return d;};
 const uniq=(list,key)=>[...new Set(list.map(s=>s[key]).filter(v=>v!==null&&v!==undefined&&v!==''))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
+const merge=(fixed,list)=>[...new Set([...fixed,...list])].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
 const cap=v=>String(v).replace(/\b\w/g,c=>c.toUpperCase());
 
 export default function StudentDirectory({base,token}){
  const [filters,setFilters]=useState(EMPTY);const [students,setStudents]=useState([]);const [all,setAll]=useState([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');
  const [selected,setSelected]=useState(null);const [details,setDetails]=useState(null);const [detailError,setDetailError]=useState('');const version=useRef(0);
 
- useEffect(()=>{api(base,'/api/students',token).then(d=>setAll(d.students||[])).catch(()=>{});},[base,token]);
+ useEffect(()=>{const load=()=>api(base,'/api/students',token).then(d=>setAll(d.students||[])).catch(()=>{});load();const t=setInterval(load,5000);window.addEventListener('focus',load);return()=>{clearInterval(t);window.removeEventListener('focus',load);};},[base,token]);
  useEffect(()=>{const id=++version.current;setLoading(true);setError('');const qs=new URLSearchParams(Object.entries(filters).filter(([,v])=>v));
-  const t=setTimeout(()=>api(base,`/api/students${qs.size?`?${qs}`:''}`,token).then(d=>id===version.current&&setStudents(d.students||[])).catch(e=>id===version.current&&setError(e.message)).finally(()=>id===version.current&&setLoading(false)),filters.q?300:0);
+  const t=setTimeout(()=>{api(base,'/api/students',token).then(d=>setAll(d.students||[])).catch(()=>{});return api(base,`/api/students${qs.size?`?${qs}`:''}`,token).then(d=>id===version.current&&setStudents(d.students||[])).catch(e=>id===version.current&&setError(e.message)).finally(()=>id===version.current&&setLoading(false));},filters.q?300:0);
   return()=>clearTimeout(t);},[filters,base,token]);
 
  const options=useMemo(()=>({
-  studentType:['normal','advising'],major:uniq(all,'major'),currentSemester:uniq(all,'currentSemester'),academicStanding:uniq(all,'academicStanding'),
-  workflowStatus:WORKFLOW,blockingStep:['none',...uniq(all,'blockingStep')],accountStatus:['active','inactive']}),[all]);
- const dropdowns=[['studentType','Student type'],['major','Major'],['currentSemester','Current semester'],['academicStanding','Academic standing'],['workflowStatus','Workflow status'],['blockingStep','Blocking step'],['accountStatus','Account status']];
+  studentType:['normal','advising'],
+  assignedAdvisor:[...new Map(all.filter(s=>s.assignedAdvisor?._id).map(s=>[s.assignedAdvisor._id,{value:s.assignedAdvisor._id,label:s.assignedAdvisor.fullName}])).values()].sort((a,b)=>a.label.localeCompare(b.label)),
+  major:merge(['CSEN','DMET','Undeclared'],uniq(all,'major')),
+  currentSemester:merge([1,2,3,4,5,6,7,8,9,10],uniq(all,'currentSemester')),
+  academicStanding:uniq(all,'academicStanding'),
+  workflowStatus:[...WORKFLOW,...uniq(all,'workflowStatus').filter(x=>!WORKFLOW.includes(x))],
+  blockingStep:['none',...uniq(all,'blockingStep')],
+  accountStatus:['active','inactive']}),[all]);
+ const dropdowns=[['studentType','Student type'],['assignedAdvisor','Assigned advisor'],['major','Major'],['currentSemester','Current semester'],['academicStanding','Academic standing'],['workflowStatus','Workflow status'],['blockingStep','Blocking step'],['accountStatus','Account status']];
  const set=(key,value)=>setFilters(f=>({...f,[key]:value}));
 
  async function choose(student){setSelected(student);setDetails(null);setDetailError('');try{setDetails(await api(base,`/api/students/${encodeURIComponent(student.id)}`,token));}catch(e){setDetailError(e.message);}}
@@ -30,7 +37,7 @@ export default function StudentDirectory({base,token}){
   <section className="student-picker" style={{marginTop:20}}>
    <label className="student-search"><span aria-hidden="true">⌕</span><input aria-label="Search students" placeholder="Search by student ID, full name or GUC email" value={filters.q} onChange={e=>set('q',e.target.value)}/></label>
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:12}}>
-    {dropdowns.map(([key,label])=><label key={key} className="form-field"><span>{label}</span><select value={filters[key]} onChange={e=>set(key,e.target.value)}><option value="">All</option>{options[key].map(o=><option key={o} value={o}>{['studentType','accountStatus'].includes(key)||o==='none'?cap(o):o}</option>)}</select></label>)}
+    {dropdowns.map(([key,label])=><label key={key} className="form-field"><span>{label}</span><select value={filters[key]} onChange={e=>set(key,e.target.value)}><option value="">All</option>{options[key].map(o=>{const v=o.value??o;return <option key={v} value={v}>{o.label??(['studentType','accountStatus'].includes(key)||o==='none'?cap(o):o)}</option>;})}</select></label>)}
    </div>
    <div className="picker-head" style={{marginTop:14}}><p>{loading?'Loading…':`${students.length} student${students.length===1?'':'s'}`}</p><button className="quiet-button" onClick={()=>setFilters(EMPTY)}>Clear filters</button></div>
   </section>

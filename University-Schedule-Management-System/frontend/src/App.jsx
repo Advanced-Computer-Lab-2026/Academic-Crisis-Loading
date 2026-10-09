@@ -13,6 +13,7 @@ import DeleteOfferingPage from './DeleteOfferingPage.jsx';
 import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
 import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
 import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
+import CourseCataloguePage from './CourseCataloguePage.jsx';
 
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -230,6 +231,8 @@ return (
         <UpdateOfferingPage base={base} token={token} />
         ) : selected && selected.title === 'Delete offering or slot' ? (
           <DeleteOfferingPage base={base} token={token} />
+        ) : selected && role === 'administrator' && selected.id === 19 ? (
+          <CourseCataloguePage base={base} token={token} />
         ) : selected && selected.id === 6 ? (
           <StudentDirectory base={base} token={token} />
         ) : selected &&

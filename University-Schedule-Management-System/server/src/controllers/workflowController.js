@@ -21,8 +21,8 @@ export const latestWorkflowByStudent = async (studentIds) => {
 
 export const calculateWorkflow = (s, wf) => ({
   workflowStatus:
-    wf?.toStatus ?? (s.studentType === 'advising' ? DEFAULT_ADVISING_STATUS : DEFAULT_NORMAL_STATUS),
-  blockingStep: wf ? wf.blockingStep ?? null : null,
+    wf?.toStatus ?? s.workflowStatus ?? (s.studentType === 'advising' ? DEFAULT_ADVISING_STATUS : DEFAULT_NORMAL_STATUS),
+  blockingStep: wf ? wf.blockingStep ?? null : s.blockingStep ?? null,
   lastUpdate: wf && wf.createdAt > s.updatedAt ? wf.createdAt : s.updatedAt,
 });
 

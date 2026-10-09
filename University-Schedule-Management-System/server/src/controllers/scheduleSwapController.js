@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Registration } from '../models/Registration.js';
+import { Term } from '../models/Term.js';
 import { findUserByRef } from '../utils/resolveRef.js';
 
 const ObjectId = mongoose.Types.ObjectId;
@@ -94,9 +95,33 @@ export async function getEligibleSwapGroups(req, res, next) {
     // The student's term is taken from the newest published offering.
     const { academicYear, term } = publishedOfferings[0];
 
+    // Swap deadline check. Terms are stored with academicYear + season,
+    // and the year may be saved as 2025-2026 or 2025/2026.
+    const yearText = String(academicYear);
+    const termDoc = await Term.findOne({
+      academicYear: { $in: [yearText.replace('/', '-'), yearText.replace('-', '/')] },
+      season: term
+    });
+
+    if (!termDoc) {
+      return res.status(404).json({ message: 'Term not found' });
+    }
+
+    if (!termDoc.swapDeadline) {
+      return res.status(500).json({
+        message: 'swapDeadline is not set for this term'
+      });
+    }
+
+    if (new Date() > termDoc.swapDeadline) {
+      return res.status(403).json({
+        message: 'The swap deadline for this term has passed'
+      });
+    }
 
     const candidates = await db
-    .collection('schedule-groups')      .find({
+      .collection('schedule-groups')
+      .find({
         academicYear,
         term,
         status: 'published'
