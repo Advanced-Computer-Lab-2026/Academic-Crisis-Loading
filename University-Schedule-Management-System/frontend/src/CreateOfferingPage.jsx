@@ -22,7 +22,7 @@ function plus90(time) {
 
 export default function CreateOfferingPage({base, token}) {
   const [courseCode, setCourseCode] = useState('');
-  const [academicYear, setAcademicYear] = useState('2026/2027');
+  const [academicYear, setAcademicYear] = useState('2026-2027');
   const [term, setTerm] = useState('Winter');
   const [hours, setHours] = useState({lectureHours: '', tutorialHours: '', labHours: ''});
   const [groups, setGroups] = useState([emptyGroup()]);
@@ -114,7 +114,8 @@ export default function CreateOfferingPage({base, token}) {
           <label className="form-field"><span>Course code<i className="required-mark">Required</i></span>
             <input required value={courseCode} placeholder="CSEN 102" onChange={e => setCourseCode(e.target.value)}/></label>
           <label className="form-field"><span>Academic year<i className="required-mark">Required</i></span>
-            <input required value={academicYear} placeholder="2026/2027" onChange={e => setAcademicYear(e.target.value)}/></label>
+            <input required value={academicYear} placeholder="2027-2028" pattern="\d{4}\s*[/\-]\s*\d{4}" title="Use the form 2027-2028 or 2027/2028" onChange={e => setAcademicYear(e.target.value)}/>
+            <small className="muted">Write it as 2027-2028 or 2027/2028.</small></label>
           <label className="form-field"><span>Term<i className="required-mark">Required</i></span>
             <select value={term} onChange={e => setTerm(e.target.value)}>{TERMS.map(t => <option key={t}>{t}</option>)}</select></label>
           <div/>

@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 
+const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
 const TYPE_ORDER = {lecture: 0, tutorial: 1, lab: 2};
 const DAY_ORDER = {Saturday: 0, Sunday: 1, Monday: 2, Tuesday: 3, Wednesday: 4, Thursday: 5};
 const cap = value => String(value || '').replace(/^\w/, c => c.toUpperCase());
@@ -87,7 +88,8 @@ export function Modal({onClose, children}) {
 }
 
 export default function OfferingsBrowserPage({base, token}) {
-  const [termId, setTermId] = useState('');
+  const [year, setYear] = useState('');
+  const [season, setSeason] = useState('Winter');
   const [offerings, setOfferings] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -99,10 +101,12 @@ export default function OfferingsBrowserPage({base, token}) {
 
   async function load(event) {
     event.preventDefault();
-    if (!termId.trim()) return setError('Please enter the term ID.');
+    // 2027-2028 and 2027/2028 are the same year; the term route uses the dash form.
+    const match = /^(\d{4})\s*[-/]\s*(\d{4})$/.exec(year.trim());
+    if (!match || Number(match[2]) !== Number(match[1]) + 1) return setError('Please enter the academic year like 2027-2028 (or 2027/2028).');
     setBusy(true); setError(''); setSelected(null);
     try {
-      const response = await fetch(api(`/api/offerings/term/${encodeURIComponent(termId.trim())}`), {headers});
+      const response = await fetch(api(`/api/offerings/term/${encodeURIComponent(`${match[1]}-${match[2]}-${season}`)}`), {headers});
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw Error(data.message || data.error || 'We couldn’t load the offerings.');
       setOfferings(data.offerings || []);
@@ -128,14 +132,16 @@ export default function OfferingsBrowserPage({base, token}) {
     <div className="feature-view-head"><div>
       <div className="breadcrumb">University services <span>›</span> Course offerings</div>
       <h1>Course offerings</h1>
-      <p>Choose a term to see its offerings, then select one to view all of its details and slots.</p>
+      <p>Enter an academic year and season to see the term's offerings, then select one to view all of its details and slots.</p>
     </div></div>
 
     <div className="action-stack"><article className="action-card">
       <form onSubmit={load}>
         <div className="field-grid">
-          <label className="form-field"><span>Term ID<i className="required-mark">Required</i></span>
-            <input required value={termId} placeholder="Term MongoDB ID" onChange={e => setTermId(e.target.value)}/></label>
+          <label className="form-field"><span>Academic year<i className="required-mark">Required</i></span>
+            <input required value={year} placeholder="2027-2028" onChange={e => setYear(e.target.value)}/></label>
+          <label className="form-field"><span>Season<i className="required-mark">Required</i></span>
+            <select value={season} onChange={e => setSeason(e.target.value)}>{SEASONS.map(s => <option key={s}>{s}</option>)}</select></label>
         </div>
         <button className="action-submit" disabled={busy}>{busy ? 'Please wait…' : 'Load offerings'}</button>
       </form>

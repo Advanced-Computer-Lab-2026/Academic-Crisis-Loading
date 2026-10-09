@@ -29,12 +29,17 @@ import { termFilter } from '../utils/resolveRef.js';
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const objectId = () => Joi.string().hex().length(24);
 
+// Academic years can be typed as "2027-2028" or "2027/2028". Offerings store the "/" form.
+const YEAR_RE = /^(\d{4})\s*[-/]\s*(\d{4})$/;
+const normalizeYear = (v) => {
+  const m = YEAR_RE.exec(String(v ?? '').trim());
+  return m && Number(m[2]) === Number(m[1]) + 1 ? `${m[1]}/${m[2]}` : null;
+};
+const YEAR_HELP = 'academicYear must look like 2027-2028 (or 2027/2028)';
+
 const academicYear = Joi.string()
-  .pattern(/^\d{4}\/\d{4}$/)
-  .custom((v, helpers) => {
-    const [a, b] = v.split('/').map(Number);
-    return b === a + 1 ? v : helpers.message('academicYear must look like 2026/2027');
-  });
+  .trim()
+  .custom((v, helpers) => normalizeYear(v) ?? helpers.message(YEAR_HELP));
 
 // Accepts "h3", "c5 201", "C5201", "d1.203" and stores the standard form (H3, C5.201, D1.203).
 const roomField = () =>
@@ -198,8 +203,17 @@ async function findOfferingByRef(req, { populate = false } = {}) {
   if (!course) return notFoundErr;
 
   const filter = { course: course._id };
-  if (req.query.academicYear) filter.academicYear = String(req.query.academicYear);
-  if (TERMS.includes(req.query.term)) filter.term = req.query.term;
+  if (req.query.academicYear) {
+    const year = normalizeYear(req.query.academicYear);
+    if (!year) return { error: { status: 400, message: YEAR_HELP } };
+    filter.academicYear = year;
+  }
+  if (req.query.term) {
+    if (!TERMS.includes(req.query.term)) {
+      return { error: { status: 400, message: `term must be one of ${TERMS.join(', ')}` } };
+    }
+    filter.term = req.query.term;
+  }
 
   let q = CourseOffering.find(filter).sort({ createdAt: -1 }).limit(10);
   if (populate) q = q.populate(POPULATE);
@@ -267,16 +281,18 @@ const syncCourseInfo = (offering, course) => {
 
 // ---- Academic term helpers (offerings store the year as "2026/2027", terms as "2026-2027") ----
 const offeringFilterForTerm = (term) => ({
-  academicYear: term.academicYear.replace('-', '/'),
+  academicYear: normalizeYear(term.academicYear) ?? term.academicYear,
   term: term.season
 });
 const publicTerm = (term) => ({ id: term._id, academicYear: term.academicYear, season: term.season });
 
 // Returns the term, or null after sending the 400 / 404 response.
 async function loadTerm(req, res) {
-  const filter = termFilter(req.params.termId);
+  // "2027/2028-Fall" is treated the same as "2027-2028-Fall".
+  const ref = String(req.params.termId ?? '').trim().replace(/^(\d{4})\s*\/\s*(\d{4})/, '$1-$2');
+  const filter = termFilter(ref);
   if (!filter) {
-    res.status(400).json({ message: 'Use a term id or the form 2025-2026-Fall' });
+    res.status(400).json({ message: 'Use a term id or the form 2027-2028-Fall (2027/2028-Fall also works)' });
     return null;
   }
   const term = await Term.findOne(filter);
@@ -307,7 +323,11 @@ export async function getOfferingsByTerm(req, res, next) {
 export async function getAllOfferings(req, res, next) {
   try {
     const filter = {};
-    if (req.query.academicYear) filter.academicYear = req.query.academicYear;
+    if (req.query.academicYear) {
+      const year = normalizeYear(req.query.academicYear);
+      if (!year) return res.status(400).json({ message: YEAR_HELP });
+      filter.academicYear = year;
+    }
     if (TERMS.includes(req.query.term)) filter.term = req.query.term;
     if (STATUSES.includes(req.query.status)) filter.status = req.query.status;
 

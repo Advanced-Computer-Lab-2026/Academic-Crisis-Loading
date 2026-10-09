@@ -61,7 +61,173 @@ export default function App(){
 
  if(!user)return <div className="login-shell"><div className="login-box"><div className="logo"><span>US</span><div><b>University Schedule</b><small>Management System</small></div></div>{!recovery?<><div className="login-kicker">UNIVERSITY SERVICES</div><h1>Welcome back</h1><p>Sign in to continue to your stakeholder workspace.</p><form onSubmit={signIn}><label>Email address<input type="email" autoComplete="username" required placeholder="name@guc.edu.eg" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button></form><button className="text-button" onClick={()=>{setRecovery(true);setResetSent(false);setResetMessage('');}}>Forgot password?</button>{authError&&<div className="error-banner" role="alert">{authError}</div>}<div className="login-hint">Use the account details provided by your university.</div></>:<><button className="text-button back-button" onClick={()=>{setRecovery(false);setResetMessage('');}}>← Back to sign in</button><div className="login-kicker">ACCOUNT RECOVERY</div><h1>{resetSent?'Create a new password':'Reset your password'}</h1><p>{resetSent?'Enter the code sent to your email and choose a new password.':'We’ll send a one-time code to your university email.'}</p><form onSubmit={sendReset}><label>Email address<input type="email" required value={resetEmail} onChange={e=>setResetEmail(e.target.value)}/></label>{resetSent&&<><label>One-time code<input required value={resetOtp} onChange={e=>setResetOtp(e.target.value)}/></label><label>New password<input type="password" required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label></>}<button className="primary-button" disabled={busy}>{busy?'Please wait…':resetSent?'Update password':'Send reset code'}</button></form>{resetCode&&<div className="verification-code"><span>Your verification code</span><b>{resetCode}</b></div>}{resetMessage&&<div className={`notice ${resetError?'error-notice':'success-notice'}`} role="status">{resetMessage}</div>}</>}</div></div>;
 
- return <div className="app-shell"><header className="top-header"><div className="logo"><span>US</span><div><b>University Schedule</b><small>Student and academic services</small></div></div><div className="account-area"><div className="account-details"><b>{user.name||user.fullName}</b><small>{roleNames[role]} · {user.email}</small></div><button className="secondary-button" onClick={()=>setActive('profile')}>My profile</button><button className="logout-button" disabled={busy} onClick={signOut}>Sign out</button></div></header><div className="page-layout"><aside className="sidebar"><div className="sidebar-title">Workspace</div><button className={`side-link ${active==='home'?'chosen':''}`} onClick={()=>setActive('home')}><span className="nav-icon">⌂</span>Overview</button>{features.map((item,index)=><button key={`${item.id}-${index}`} className={`side-link ${active===String(item.id)?'chosen':''}`} onClick={()=>setActive(String(item.id))}><span className="nav-icon">{['◷','▤','◎','◇','□'][index%5]}</span><span>{item.title}</span></button>)}</aside><main className="workspace">{active==='home'?<><section className="welcome-card"><div><div className="eyebrow">{roleNames[role]}</div><h1>Welcome, {user.name||user.fullName||'there'}</h1><p>Access the services available in your university workspace.</p></div><div className="welcome-mark">US</div></section><h2 className="section-heading">Your services</h2><div className="home-grid">{features.map((item,index)=><button key={`${item.id}-${index}`} className="home-feature" onClick={()=>setActive(String(item.id))}><span className="service-icon">{['◷','▤','◎','◇','□'][index%5]}</span><b>{item.title}</b><small>{item.status==='indirect'?'Handled automatically':item.status==='unavailable'?'Currently unavailable':'Open service'}</small><span className="service-arrow">›</span></button>)}</div></>:active==='profile'?<FeatureView item={commonFeatures[0]} user={user} token={token} base={base}/>:selected&&selected.id===6?<StudentDirectory base={base} token={token}/>:selected&&role==='coordinator'&&selected.id===14?<AdvisorAssignments base={base} token={token}/>:selected&&role==='advising-student'&&selected.id===15?<AssignedAdvisorPage base={base} token={token} user={user}/>:selected&&role==='advising-student'&&selected.id===89?<WalletPage base={base} token={token} user={user}/>:selected&&(selected.id===55||selected.id===56)?<TranscriptPage item={selected} base={base} token={token} user={user} selfView={role==='advising-student'}/>:selected?<FeatureView item={selected} user={user} token={token} base={base}/>:<section className="not-found"><h2>Service unavailable</h2><p>This service is not available for the current account.</p><button className="secondary-button" onClick={()=>setActive('home')}>Back to overview</button></section>}<footer>University Schedule Management System <span>·</span> {roleNames[role]} workspace</footer></main></div></div>;
-}
+return (
+  <div className="app-shell">
+    <header className="top-header">
+      <div className="logo">
+        <span>US</span>
+        <div>
+          <b>University Schedule</b>
+          <small>Student and academic services</small>
+        </div>
+      </div>
+
+      <div className="account-area">
+        <div className="account-details">
+          <b>{user.name || user.fullName}</b>
+          <small>{roleNames[role]} · {user.email}</small>
+        </div>
+        <button
+          className="secondary-button"
+          onClick={() => setActive('profile')}
+        >
+          My profile
+        </button>
+        <button
+          className="logout-button"
+          disabled={busy}
+          onClick={signOut}
+        >
+          Sign out
+        </button>
+      </div>
+    </header>
+
+    <div className="page-layout">
+      <aside className="sidebar">
+        <div className="sidebar-title">Workspace</div>
+
+        <button
+          className={`side-link ${active === 'home' ? 'chosen' : ''}`}
+          onClick={() => setActive('home')}
+        >
+          <span className="nav-icon">⌂</span>Overview
+        </button>
+
+        {features.map((item, index) => (
+          <button
+            key={`${item.id}-${index}`}
+            className={`side-link ${
+              active === String(item.id) ? 'chosen' : ''
+            }`}
+            onClick={() => setActive(String(item.id))}
+          >
+            <span className="nav-icon">
+              {['◷', '▤', '◎', '◇', '□'][index % 5]}
+            </span>
+            <span>{item.title}</span>
+          </button>
+        ))}
+      </aside>
+
+      <main className="workspace">
+        {active === 'home' ? (
+          <>
+            <section className="welcome-card">
+              <div>
+                <div className="eyebrow">{roleNames[role]}</div>
+                <h1>
+                  Welcome, {user.name || user.fullName || 'there'}
+                </h1>
+                <p>
+                  Access the services available in your university workspace.
+                </p>
+              </div>
+              <div className="welcome-mark">US</div>
+            </section>
+
+            <h2 className="section-heading">Your services</h2>
+
+            <div className="home-grid">
+              {features.map((item, index) => (
+                <button
+                  key={`${item.id}-${index}`}
+                  className="home-feature"
+                  onClick={() => setActive(String(item.id))}
+                >
+                  <span className="service-icon">
+                    {['◷', '▤', '◎', '◇', '□'][index % 5]}
+                  </span>
+                  <b>{item.title}</b>
+                  <small>
+                    {item.status === 'indirect'
+                      ? 'Handled automatically'
+                      : item.status === 'unavailable'
+                      ? 'Currently unavailable'
+                      : 'Open service'}
+                  </small>
+                  <span className="service-arrow">›</span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : active === 'profile' ? (
+          <FeatureView
+            item={commonFeatures[0]}
+            user={user}
+            token={token}
+            base={base}
+          />
+        ) : selected && role === 'coordinator' && selected.id === 14 ? (
+          <AdvisorAssignments base={base} token={token} />
+        ) : selected &&
+          role === 'advising-student' &&
+          selected.id === 15 ? (
+          <AssignedAdvisorPage
+            base={base}
+            token={token}
+            user={user}
+          />
+        ) : selected &&
+          role === 'advising-student' &&
+          selected.id === 89 ? (
+          <WalletPage base={base} token={token} user={user} />
+        ) : selected &&
+          role === 'administrator' &&
+          selected.id === 22 ? (
+          <CreateOfferingPage base={base} token={token} />
+        ) : selected && selected.id === 23 ? (
+          <OfferingsBrowserPage base={base} token={token} />
+        ) : selected && selected.id === 25 ? (
+          <UpdateOfferingPage base={base} token={token} />
+        ) : selected && selected.id === 6 ? (
+          <StudentDirectory base={base} token={token} />
+        ) : selected &&
+          (selected.id === 55 || selected.id === 56) ? (
+          <TranscriptPage
+            item={selected}
+            base={base}
+            token={token}
+            user={user}
+            selfView={role === 'advising-student'}
+          />
+        ) : selected ? (
+          <FeatureView
+            item={selected}
+            user={user}
+            token={token}
+            base={base}
+          />
+        ) : (
+          <section className="not-found">
+            <h2>Service unavailable</h2>
+            <p>This service is not available for the current account.</p>
+            <button
+              className="secondary-button"
+              onClick={() => setActive('home')}
+            >
+              Back to overview
+            </button>
+          </section>
+        )}
+
+        <footer>
+          University Schedule Management System <span>·</span>{' '}
+          {roleNames[role]} workspace
+        </footer>
+      </main>
+    </div>
+  </div>
+);}
 
 function FeatureView({item,user,token,base}){const [clearStamp,setClearStamp]=useState(null);return <section className="feature-view"><div className="feature-view-head"><div><div className="breadcrumb">University services <span>›</span> {item.title}</div><h1>{item.title}</h1><p>{item.note||'Manage and review your university information.'}</p></div><span className={`status-chip ${item.status||''}`}>{item.status==='partial'?'Limited service':item.status==='indirect'?'Automatic service':item.actions.length?'Available':'Unavailable'}</span></div>{item.actions.length?<div className="action-stack">{item.actions.map((action,index)=><ActionForm key={`${item.id}-${index}`} action={action} user={user} base={base} token={token} index={index} clearStamp={clearStamp} onSuccess={source=>setClearStamp({index:source,time:Date.now()})}/>)}</div>:<div className="empty-feature"><div className="empty-icon">{item.status==='indirect'?'✓':'!'}</div><div><b>{item.status==='indirect'?'This happens automatically':item.status==='unavailable'?'This service is not available yet':'No service available'}</b><p>{item.status==='indirect'?'This happens when the related advisor membership is updated.':'This service is currently unavailable. Please contact your administrator.'}</p></div></div>}</section>}
