@@ -5,17 +5,13 @@ import { useEffect, useMemo, useState } from 'react';
 //
 // Loads the student's own weekly schedule from the existing
 // GET /api/schedules/:studentId?viewerId=... endpoint, shows it as a
-// timetable, and lets the student print it (or save as PDF) or download it as CSV.
-
-function csvCell(value) {
-  const text = String(value ?? '');
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
+// timetable, and lets the student print it or download it as a PDF.
 
 export default function ProcessedSchedulePage({ base, token, user }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [downloading, setDownloading] = useState(false);
 
   // The API accepts a student ID (61-10007), an email, or a Mongo id.
   const ref = user?.studentId || user?.email || user?.id || '';
@@ -60,7 +56,7 @@ export default function ProcessedSchedulePage({ base, token, user }) {
     };
   }, [ref, base, token]);
 
-  // Flat list of sessions, in week order (used for the table and the CSV file).
+  // Flat list of sessions, in week order (used for the table and the empty check).
   const rows = useMemo(
     () => (data?.week || []).flatMap((d) => d.sessions.map((s) => ({ ...s, day: d.day }))),
     [data]
@@ -83,29 +79,86 @@ export default function ProcessedSchedulePage({ base, token, user }) {
     window.print();
   }
 
-  function handleDownload() {
-    const header = ['Day', 'Start', 'End', 'Course code', 'Course name', 'Type', 'Group', 'Room'];
-    const lines = [header, ...rows.map((r) => [
-      r.day,
-      r.startTime,
-      r.endTime,
-      r.courseCode,
-      r.courseName,
-      r.type,
-      r.groupNumber,
-      r.room
-    ])];
-    // \uFEFF makes Excel open the file with the correct encoding
-    const csv = '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `schedule-${String(data?.studentCode || ref).replace(/[^\w-]+/g, '_')}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+  async function handleDownload() {
+    setDownloading(true);
+    try {
+      // Loaded only when needed so the PDF library does not slow down the rest of the app
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable')
+      ]);
+
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+
+      // Header band
+      doc.setFillColor(32, 59, 131);
+      doc.rect(0, 0, pageWidth, 26, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.text('Weekly Schedule', 14, 13);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.text('University Schedule Management - Lectures, tutorials and labs', 14, 20);
+
+      // Student details
+      doc.setTextColor(40, 50, 70);
+      doc.setFontSize(10);
+      const details = [
+        `Student: ${studentName}`,
+        `Student ID: ${data?.studentCode || user?.studentId || '-'}`,
+        `Email: ${user?.email || '-'}`,
+        `Status: ${data?.status || '-'}`,
+        `Days off: ${data?.daysOff?.length ? data.daysOff.join(', ') : 'None'}`
+      ];
+      doc.text(details.slice(0, 3).join('     '), 14, 35);
+      doc.text(details.slice(3).join('     '), 14, 41);
+
+      // Timetable (one row per session, day-off rows included)
+      const body = [];
+      (data?.week || []).forEach((d) => {
+        if (d.sessions.length === 0) {
+          body.push([d.day, { content: 'Day off', colSpan: 5, styles: { fontStyle: 'italic', textColor: [130, 140, 160] } }]);
+        } else {
+          d.sessions.forEach((x, i) => {
+            body.push([
+              i === 0 ? d.day : '',
+              `${x.startTime} - ${x.endTime}`,
+              `${x.courseCode || ''} ${x.courseName || ''}`.trim(),
+              String(x.type || '').replace(/^./, (c) => c.toUpperCase()),
+              x.groupNumber ?? '',
+              x.room || '-'
+            ]);
+          });
+        }
+      });
+
+      autoTable(doc, {
+        startY: 47,
+        head: [['Day', 'Time', 'Course', 'Type', 'Group', 'Room']],
+        body,
+        theme: 'grid',
+        headStyles: { fillColor: [53, 89, 173], textColor: 255 },
+        styles: { fontSize: 9, cellPadding: 2.5 },
+        didDrawPage: () => {
+          doc.setFontSize(8);
+          doc.setTextColor(150);
+          doc.text(
+            `Generated ${new Date().toLocaleDateString()}`,
+            14,
+            doc.internal.pageSize.getHeight() - 8
+          );
+        }
+      });
+
+      const fileId = String(data?.studentCode || ref).replace(/[^\w-]+/g, '_');
+      doc.save(`schedule-${fileId}.pdf`);
+    } catch (err) {
+      setError('We couldn’t create the PDF. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
   }
 
   return (
@@ -114,7 +167,7 @@ export default function ProcessedSchedulePage({ base, token, user }) {
         <div>
           <div className="breadcrumb">University services › Print or save processed schedule</div>
           <h1>Print or save processed schedule</h1>
-          <p>Print your weekly schedule, save it as a PDF, or download it as a spreadsheet file.</p>
+          <p>Print your weekly schedule or download it as a PDF file.</p>
         </div>
         <span className="status-chip">Schedule</span>
       </div>
@@ -159,9 +212,9 @@ export default function ProcessedSchedulePage({ base, token, user }) {
                 type="button"
                 className="quiet-button"
                 onClick={handleDownload}
-                disabled={!hasSessions}
+                disabled={!hasSessions || downloading}
               >
-                Download (CSV)
+                {downloading ? 'Creating PDF…' : 'Download PDF'}
               </button>
               <button
                 type="button"
@@ -169,7 +222,7 @@ export default function ProcessedSchedulePage({ base, token, user }) {
                 onClick={handlePrint}
                 disabled={!hasSessions}
               >
-                Print or save as PDF
+                Print
               </button>
             </div>
           </div>

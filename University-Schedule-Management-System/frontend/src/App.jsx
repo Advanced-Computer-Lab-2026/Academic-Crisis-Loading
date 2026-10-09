@@ -265,6 +265,8 @@ if (featureId === 4 && response.ok && data && typeof data === 'object') {
   if (!shown.scheduleStatus && shown.workflowStatus) {
     shown.scheduleStatus = shown.workflowStatus;
   }
+  // Every user sees a Major card: use the department when no major is stored (e.g. advisors)
+if (!shown.major) shown.major = shown.department || '—';
   [
     'completedCourses', 'currentCourses', 'remainingCourses',
     'academicHistory', 'gpa',
