@@ -18,7 +18,7 @@ export default function AdvisorAssignments({base,token}){
 
  async function chooseStudent(student){const version=++selectionVersion.current;setSelected(student);setDetails(null);setAssignment(null);setDetailError('');setFeedback(null);setAdvisorEmail('');setHistoryOpen(false);setDetailLoading(true);try{
   const [detailData,assignmentData]=await Promise.all([
-   request(base,`/api/students/${encodeURIComponent(student.id)}`,token),
+   request(base,`/api/students/${encodeURIComponent(student.studentId||student.id)}`,token),
    request(base,`/api/advisors/assignments?studentEmail=${encodeURIComponent(student.email)}`,token)
   ]);if(version!==selectionVersion.current)return;setDetails(detailData.student||detailData);setAssignment(assignmentData.student||assignmentData);
  }catch(error){if(version===selectionVersion.current)setDetailError(errorText(error));}finally{if(version===selectionVersion.current)setDetailLoading(false);}}
@@ -32,7 +32,7 @@ export default function AdvisorAssignments({base,token}){
   try{
    const [assignmentData,detailData,listData]=await Promise.all([
     request(base,`/api/advisors/assignments?studentEmail=${encodeURIComponent(studentEmail)}`,token),
-    request(base,`/api/students/${encodeURIComponent(selected.id)}`,token),
+    request(base,`/api/students/${encodeURIComponent(selected.studentId||selected.id)}`,token),
     request(base,'/api/students?studentType=advising',token)
    ]);
    const persisted=assignmentData.student||assignmentData;setAssignment(persisted);setDetails(detailData.student||detailData);

@@ -1,5 +1,6 @@
 import Joi from 'joi';
 import { Term } from '../models/Term.js';
+import { termFilter } from '../utils/resolveRef.js';
 
 const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
 const date = () => Joi.date().iso();
@@ -82,7 +83,9 @@ export async function getAllTerms(req, res, next) {
 // GET /api/terms/:id
 export async function getTerm(req, res, next) {
   try {
-    const term = await Term.findById(req.params.id);
+    const filter = termFilter(req.params.id);
+    if (!filter) return res.status(400).json({ message: 'Use a term id or the form 2025-2026-Fall' });
+    const term = await Term.findOne(filter);
     if (!term) return res.status(404).json({ message: 'Term not found' });
     res.json({ term: publicTerm(term) });
   } catch (err) { next(err); }
@@ -94,7 +97,9 @@ export async function updateTerm(req, res, next) {
     const { value, error } = updateSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
     if (error) return res.status(400).json({ message: error.message });
 
-    const term = await Term.findById(req.params.id);
+    const filter = termFilter(req.params.id);
+    if (!filter) return res.status(400).json({ message: 'Use a term id or the form 2025-2026-Fall' });
+    const term = await Term.findOne(filter);
     if (!term) return res.status(404).json({ message: 'Term not found' });
 
     // validate the merged result, not just the patch

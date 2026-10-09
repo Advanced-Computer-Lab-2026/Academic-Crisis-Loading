@@ -4,6 +4,7 @@ import * as StudentModule from '../models/Student.js';
 import { User } from '../models/User.js';
 import { ALL_STATUSES } from '../models/Workflow.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
+import { userFilter, resolveUserId } from '../utils/resolveRef.js';
 
 // Same lookup studentController uses, so both files agree on the model.
 const Student = StudentModule.default ?? StudentModule.StudentProfile ?? StudentModule.Student;
@@ -19,15 +20,16 @@ export async function getAdvisingStudents(req, res, next) {
   try {
     const { advisorId, major, reason, status, requestType, search } = req.query;
 
-    if (advisorId && !mongoose.isValidObjectId(advisorId)) {
-      return res.status(400).json({ message: 'Invalid advisor id' });
-    }
     if (status && !ALL_STATUSES.includes(status)) {
       return res.status(400).json({ message: 'Invalid status' });
     }
 
     const filter = { ...STUDENT_ONLY, studentType: 'advising' };
-    if (advisorId) filter.assignedAdvisor = advisorId;
+    if (advisorId) {
+      const resolvedAdvisor = await resolveUserId(advisorId, { role: 'advisor' });
+      if (!resolvedAdvisor) return res.status(404).json({ message: 'Advisor not found' });
+      filter.assignedAdvisor = resolvedAdvisor;
+    }
     if (major) filter.major = new RegExp(`^${escapeRegex(major.trim())}$`, 'i');
     if (reason) filter.advisingReason = reason;
     if (requestType) filter.pendingRequestType = requestType;
@@ -72,12 +74,12 @@ export async function getAdvisingStudents(req, res, next) {
 // GET /api/advisors/students/:id
 export async function getStudentDetails(req, res, next) {
   try {
-    const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) {
+    const ref = userFilter(req.params.id);
+    if (!ref) {
       return res.status(400).json({ message: 'Invalid student id' });
     }
 
-    const s = await Student.findOne({ _id: id, ...STUDENT_ONLY })
+    const s = await Student.findOne({ ...ref, ...STUDENT_ONLY })
       .populate('assignedAdvisor', 'fullName')
       .lean();
     if (!s) return res.status(404).json({ message: 'Student profile not found' });

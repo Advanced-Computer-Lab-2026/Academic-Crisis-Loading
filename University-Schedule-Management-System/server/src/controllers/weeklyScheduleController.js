@@ -1,10 +1,9 @@
-import Joi from 'joi';
 import mongoose from 'mongoose';
 import { Registration } from '../models/Registration.js';
 import { visibleRegistrations } from './registeredCoursesController.js';
+import { findUserByRef } from '../utils/resolveRef.js';
 
 const ObjectId = mongoose.Types.ObjectId;
-const idSchema = Joi.string().hex().length(24).required();
 
 // Role values stored on staff users. Change these if your users use different names.
 const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
@@ -49,26 +48,19 @@ const WEEK_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thur
 // Weekly calendar (with days off) of a student's lectures, tutorials and labs.
 export async function getWeeklySchedule(req, res, next) {
   try {
-    const { error: studentError, value: studentId } = idSchema.validate(req.params.studentId);
-    if (studentError) return res.status(400).json({ message: 'Invalid student id' });
-    const { error: viewerError, value: viewerId } = idSchema.validate(req.query.viewerId);
-    if (viewerError) return res.status(400).json({ message: 'viewerId is required' });
+    if (!req.query.viewerId) return res.status(400).json({ message: 'viewerId is required' });
 
     const db = mongoose.connection.db;
-    const users = db.collection('users');
 
-    const student = await users.findOne(
-      { _id: new ObjectId(studentId) },
-      { projection: { studentType: 1, workflowStatus: 1 } }
-    );
+    // studentId and viewerId can each be a student ID, an email or a Mongo id
+    const student = await findUserByRef(req.params.studentId, {}, { studentType: 1, scheduleStatus: 1, studentId: 1 });
     if (!student) return res.status(404).json({ message: 'Student not found' });
+    const studentId = student._id.toString();
 
-    const isSelf = viewerId === studentId;
-    if (!isSelf) {
-      const viewer = await users.findOne({ _id: new ObjectId(viewerId) }, { projection: { role: 1 } });
-      if (!viewer || !STAFF_ROLES.includes(viewer.role)) {
-        return res.status(403).json({ message: 'You are not allowed to view this schedule' });
-      }
+    const viewer = await findUserByRef(req.query.viewerId, {}, { role: 1 });
+    const isSelf = Boolean(viewer) && String(viewer._id) === studentId;
+    if (!isSelf && (!viewer || !STAFF_ROLES.includes(viewer.role))) {
+      return res.status(403).json({ message: 'You are not allowed to view this schedule' });
     }
 
     const isAdvising = student.studentType === 'advising';
@@ -138,7 +130,7 @@ export async function getWeeklySchedule(req, res, next) {
     }));
     const daysOff = week.filter((d) => d.sessions.length === 0).map((d) => d.day);
 
-    const body = { available: true, studentId, status, week, daysOff };
+    const body = { available: true, studentId, studentCode: student.studentId ?? null, status, week, daysOff };
     if (sessions.length === 0) body.message = 'No lectures, tutorials or labs are scheduled yet';
     res.json(body);
   } catch (err) { next(err); }

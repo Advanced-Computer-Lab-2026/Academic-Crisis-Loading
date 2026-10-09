@@ -1,0 +1,42 @@
+import {useEffect, useMemo, useRef, useState} from 'react';
+
+const WORKFLOW=['Schedule Assigned','Swap Request Open','Swap Completed','Swap Withdrawn','Swap Expired','Not Started','Draft','Ready for Student Review','Change Request Pending','Pending Approval','Awaiting Payment Choice','Deferred to Next Installment','Ready to Process','Processed','Reopened'];
+const EMPTY={q:'',studentType:'',major:'',currentSemester:'',academicStanding:'',workflowStatus:'',blockingStep:'',accountStatus:''};
+const api=async(base,path,token)=>{const r=await fetch(`${base.replace(/\/$/,'')}${path}`,{headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw Error(d.message||'Request failed');return d;};
+const uniq=(list,key)=>[...new Set(list.map(s=>s[key]).filter(v=>v!==null&&v!==undefined&&v!==''))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
+const cap=v=>String(v).replace(/\b\w/g,c=>c.toUpperCase());
+
+export default function StudentDirectory({base,token}){
+ const [filters,setFilters]=useState(EMPTY);const [students,setStudents]=useState([]);const [all,setAll]=useState([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');
+ const [selected,setSelected]=useState(null);const [details,setDetails]=useState(null);const [detailError,setDetailError]=useState('');const version=useRef(0);
+
+ useEffect(()=>{api(base,'/api/students',token).then(d=>setAll(d.students||[])).catch(()=>{});},[base,token]);
+ useEffect(()=>{const id=++version.current;setLoading(true);setError('');const qs=new URLSearchParams(Object.entries(filters).filter(([,v])=>v));
+  const t=setTimeout(()=>api(base,`/api/students${qs.size?`?${qs}`:''}`,token).then(d=>id===version.current&&setStudents(d.students||[])).catch(e=>id===version.current&&setError(e.message)).finally(()=>id===version.current&&setLoading(false)),filters.q?300:0);
+  return()=>clearTimeout(t);},[filters,base,token]);
+
+ const options=useMemo(()=>({
+  studentType:['normal','advising'],major:uniq(all,'major'),currentSemester:uniq(all,'currentSemester'),academicStanding:uniq(all,'academicStanding'),
+  workflowStatus:WORKFLOW,blockingStep:['none',...uniq(all,'blockingStep')],accountStatus:['active','inactive']}),[all]);
+ const dropdowns=[['studentType','Student type'],['major','Major'],['currentSemester','Current semester'],['academicStanding','Academic standing'],['workflowStatus','Workflow status'],['blockingStep','Blocking step'],['accountStatus','Account status']];
+ const set=(key,value)=>setFilters(f=>({...f,[key]:value}));
+
+ async function choose(student){setSelected(student);setDetails(null);setDetailError('');try{setDetails(await api(base,`/api/students/${encodeURIComponent(student.id)}`,token));}catch(e){setDetailError(e.message);}}
+ const d=details||selected;
+ const facts=d?[['Student ID',d.studentId],['Student type',cap(d.studentType||'')],['Major',d.major],['Current semester',d.currentSemester],['Academic standing',d.academicStanding],['Workflow status',d.workflowStatus],['Blocking step',d.blockingStep],['Account status',cap(d.accountStatus||'')],['Assigned advisor',d.assignedAdvisor?.fullName],['Last update',d.lastUpdate?new Date(d.lastUpdate).toLocaleString():null]]:[];
+
+ return <section className="advisor-workflow">
+  <div className="feature-view-head"><div><div className="breadcrumb">University services <span>›</span> Student directory</div><h1>Student directory</h1><p>Search and filter GUC students, then select one to open their details.</p></div></div>
+  <section className="student-picker" style={{marginTop:20}}>
+   <label className="student-search"><span aria-hidden="true">⌕</span><input aria-label="Search students" placeholder="Search by student ID, full name or GUC email" value={filters.q} onChange={e=>set('q',e.target.value)}/></label>
+   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:12}}>
+    {dropdowns.map(([key,label])=><label key={key} className="form-field"><span>{label}</span><select value={filters[key]} onChange={e=>set(key,e.target.value)}><option value="">All</option>{options[key].map(o=><option key={o} value={o}>{['studentType','accountStatus'].includes(key)||o==='none'?cap(o):o}</option>)}</select></label>)}
+   </div>
+   <div className="picker-head" style={{marginTop:14}}><p>{loading?'Loading…':`${students.length} student${students.length===1?'':'s'}`}</p><button className="quiet-button" onClick={()=>setFilters(EMPTY)}>Clear filters</button></div>
+  </section>
+  <div className="advisor-workflow-grid">
+   <section className="student-picker">{error?<div className="notice error-notice"><span className="notice-icon">!</span><div>{error}</div></div>:students.length?<div className="student-list">{students.map(s=><button key={s.id} className={`student-row ${selected?.id===s.id?'selected':''}`} onClick={()=>choose(s)}><span className="student-avatar">{(s.fullName||'?').split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase()}</span><span className="student-row-info"><b>{s.fullName}</b><small>{s.studentId} · {s.major} · Sem {s.currentSemester}</small></span><span className="assignment-indicator">{s.workflowStatus}</span></button>)}</div>:<div className="workflow-state">{loading?'Loading students…':'No students match these filters.'}</div>}</section>
+   <section className="student-detail-panel">{!selected?<div className="detail-placeholder"><span className="placeholder-icon">◎</span><h2>Select a student</h2><p>Student details will appear here.</p></div>:<><div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{d.fullName}</h2><p>{d.email}</p></div></div>{detailError&&<div className="notice error-notice"><span className="notice-icon">!</span><div>{detailError}</div></div>}<div className="student-facts">{facts.map(([k,v])=><div key={k}><span>{k}</span><b>{v===null||v===undefined||v===''?'—':v}</b></div>)}</div></>}</section>
+  </div>
+ </section>;
+}

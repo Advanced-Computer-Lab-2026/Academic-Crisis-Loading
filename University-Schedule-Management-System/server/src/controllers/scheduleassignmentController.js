@@ -2,16 +2,18 @@ import mongoose from 'mongoose';
 import * as StudentModule from '../models/Student.js';
 import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js';
 import { recordWorkflowAction } from './workflowController.js';
+import { userFilter } from '../utils/resolveRef.js';
 
 const Student = StudentModule.default ?? StudentModule.StudentProfile ?? StudentModule.Student;
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
-async function loadNormalStudent(id, res) {
-  if (!mongoose.isValidObjectId(id)) {
+async function loadNormalStudent(ref, res) {
+  const filter = userFilter(ref);
+  if (!filter) {
     res.status(400).json({ message: 'Invalid student id' });
     return null;
   }
-  const student = await Student.findOne({ _id: id, role: { $in: ['normal_student', 'advising_student'] } });
+  const student = await Student.findOne({ ...filter, role: { $in: ['normal_student', 'advising_student'] } });
   if (!student) {
     res.status(404).json({ message: 'Student not found' });
     return null;

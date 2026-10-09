@@ -1,12 +1,14 @@
 import { StudentCourse } from '../models/StudentCourse.js';
 import { StudentPreference } from '../models/StudentPreference.js';
+import { resolveUserId } from '../utils/resolveRef.js';
 
 export async function getMandatoryCourses(req, res, next) {
   try {
-    const { id } = req.params;
+    const studentId = await resolveUserId(req.params.id);
+    if (!studentId) return res.status(404).json({ message: 'Student not found' });
 
     const mandatoryCourses = await StudentCourse.find({
-      student: id,
+      student: studentId,
       status: { $in: ['failed', 'unattended'] },
       hasApprovedRemoval: false
     })
@@ -28,9 +30,10 @@ export async function getMandatoryCourses(req, res, next) {
 
 export async function getStudentPreferences(req, res, next) {
   try {
-    const { id } = req.params;
+    const studentId = await resolveUserId(req.params.id);
+    if (!studentId) return res.status(404).json({ message: 'Student not found' });
 
-    const preference = await StudentPreference.findOne({ student: id })
+    const preference = await StudentPreference.findOne({ student: studentId })
       .sort({ updatedAt: -1 })
       .lean();
 
