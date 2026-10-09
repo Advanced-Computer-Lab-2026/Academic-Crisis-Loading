@@ -31,7 +31,7 @@ function FormField({field,value,onChange}){if(field.hidden)return null;const com
 function actionTitle(action){const first=String(action.help||'').split(/[.!?]/)[0].trim();return first?first.charAt(0).toUpperCase()+first.slice(1):'Update information';}
 function buttonTitle(action){if(action.method==='GET')return action.fields.some(field=>field.key==='q'||field.key==='search')?'Search':'Load information';if(action.method==='POST')return action.upload?'Import file':/assign/i.test(action.help)?'Assign advisor':/add/i.test(action.help)?'Add advisor':/create/i.test(action.help)?'Create':'Submit';if(action.method==='DELETE')return 'Remove';return 'Save changes';}
 
-function ActionForm({action,user,base,token,index,clearStamp,onSuccess}){
+function ActionForm({action,user,base,token,index,clearStamp,onSuccess, featureId}){
  const init=useMemo(()=>Object.fromEntries(action.fields.map(field=>[field.key,fieldInitial(field,user)])),[action,user]);
  const [values,setValues]=useState(init);const [result,setResult]=useState(null);const [busy,setBusy]=useState(false);const [file,setFile]=useState(null);
  useEffect(()=>{if(clearStamp&&clearStamp.index!==index)setResult(null);},[clearStamp,index]);
@@ -47,8 +47,28 @@ function ActionForm({action,user,base,token,index,clearStamp,onSuccess}){
   if(response.ok&&type.includes('application/pdf')){const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='academic-history.pdf';link.click();URL.revokeObjectURL(url);setResult({ok:true,downloaded:true,data:null});}
   else{const data=type.includes('application/json')?await response.json():await response.text();let shown=data,message=response.ok?action.successMessage:null;if(response.ok&&action.summaryOnly&&data&&typeof data==='object'){const done=data.publishedCount??data.unpublishedCount;if(done!==undefined){const word=data.publishedCount!==undefined?'published':'unpublished';message=`${done} offering${done===1?'':'s'} ${word}.`+(data.alreadyPublishedCount?` ${data.alreadyPublishedCount} already published.`:'');shown=null;}}setResult({ok:response.ok,status:response.status,data:shown,successMessage:message});if(response.ok&&action.refreshSiblingResults)onSuccess?.(index);}
  }catch(error){setResult({ok:false,status:0,data:error.message});}finally{setBusy(false);}}
- const printResult=result?.ok&&typeof result.data==='object'&&!result.downloaded;
- return <article className="action-card"><div className="action-card-head"><div className="action-symbol">{action.method==='GET'?'⌕':action.method==='DELETE'?'−':'＋'}</div><div><h2>{actionTitle(action)}</h2><p>{action.help}</p></div></div><form onSubmit={submit}><div className="field-grid">{action.fields.map(field=><FormField key={field.key} field={field} value={values[field.key]} onChange={value=>setValues(old=>({...old,[field.key]:value}))}/>)}{action.upload&&<label className="form-field span-2"><span>Course catalogue file<i className="required-mark">CSV</i></span><input type="file" accept=".csv,text/csv" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}</div><button className={`action-submit ${action.method==='DELETE'?'danger-button':''}`} disabled={busy}>{busy?'Please wait…':buttonTitle(action)}</button></form><ResultPanel result={result} onPrint={printResult?()=>window.print():null}/></article>;
+ return (
+    <article className="action-card">
+      <div className="action-card-head">
+        <div className="action-symbol">{action.method === 'GET' ? '⌕' : action.method === 'DELETE' ? '−' : '＋'}</div>
+        <div><h2>{actionTitle(action)}</h2><p>{action.help}</p></div>
+      </div>
+      <form onSubmit={submit}>
+        <div className="field-grid">
+          {action.fields.map(field => <FormField key={field.key} field={field} value={values[field.key]} onChange={value => setValues(old => ({ ...old, [field.key]: value }))} />)}
+          {action.upload && <label className="form-field span-2"><span>Course catalogue file<i className="required-mark">CSV</i></span><input type="file" accept=".csv,text/csv" onChange={e => setFile(e.target.files?.[0] || null)} /></label>}
+        </div>
+        <button className={`action-submit ${action.method === 'DELETE' ? 'danger-button' : ''}`} disabled={busy}>{busy ? 'Please wait…' : buttonTitle(action)}</button>
+      </form>
+
+      {/* Hide print button on Feature 31 ("My weekly schedule") */}
+      <ResultPanel 
+        result={result} 
+        onPrint={printResult ? () => window.print() : null} 
+        showPrint={featureId !== 31} 
+      />
+    </article>
+  );
 }
 
 export default function App(){
@@ -233,4 +253,45 @@ return (
   </div>
 );}
 
-function FeatureView({item,user,token,base}){const [clearStamp,setClearStamp]=useState(null);return <section className="feature-view"><div className="feature-view-head"><div><div className="breadcrumb">University services <span>›</span> {item.title}</div><h1>{item.title}</h1><p>{item.note||'Manage and review your university information.'}</p></div><span className={`status-chip ${item.status||''}`}>{item.status==='partial'?'Limited service':item.status==='indirect'?'Automatic service':item.actions.length?'Available':'Unavailable'}</span></div>{item.actions.length?<div className="action-stack">{item.actions.map((action,index)=><ActionForm key={`${item.id}-${index}`} action={action} user={user} base={base} token={token} index={index} clearStamp={clearStamp} onSuccess={source=>setClearStamp({index:source,time:Date.now()})}/>)}</div>:<div className="empty-feature"><div className="empty-icon">{item.status==='indirect'?'✓':'!'}</div><div><b>{item.status==='indirect'?'This happens automatically':item.status==='unavailable'?'This service is not available yet':'No service available'}</b><p>{item.status==='indirect'?'This happens when the related advisor membership is updated.':'This service is currently unavailable. Please contact your administrator.'}</p></div></div>}</section>}
+function FeatureView({ item, user, token, base }) {
+  const [clearStamp, setClearStamp] = useState(null);
+  return (
+    <section className="feature-view">
+      <div className="feature-view-head">
+        <div>
+          <div className="breadcrumb">University services <span>›</span> {item.title}</div>
+          <h1>{item.title}</h1>
+          <p>{item.note || 'Manage and review your university information.'}</p>
+        </div>
+        <span className={`status-chip ${item.status || ''}`}>
+          {item.status === 'partial' ? 'Limited service' : item.status === 'indirect' ? 'Automatic service' : item.actions.length ? 'Available' : 'Unavailable'}
+        </span>
+      </div>
+      {item.actions.length ? (
+        <div className="action-stack">
+          {item.actions.map((action, index) => (
+            <ActionForm 
+              key={`${item.id}-${index}`} 
+              action={action} 
+              user={user} 
+              base={base} 
+              token={token} 
+              index={index} 
+              clearStamp={clearStamp} 
+              onSuccess={source => setClearStamp({ index: source, time: Date.now() })}
+              featureId={item.id} 
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="empty-feature">
+          <div className="empty-icon">{item.status === 'indirect' ? '✓' : '!'}</div>
+          <div>
+            <b>{item.status === 'indirect' ? 'This happens automatically' : item.status === 'unavailable' ? 'This service is not available yet' : 'No service available'}</b>
+            <p>{item.status === 'indirect' ? 'This happens when the related advisor membership is updated.' : 'This service is currently unavailable. Please contact your administrator.'}</p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
