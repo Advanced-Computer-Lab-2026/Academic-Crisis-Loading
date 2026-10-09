@@ -101,7 +101,8 @@ function SlotRow({slot, msg, busy, onSave}) {
   </div>;
 }
 
-export default function UpdateOfferingPage({base, token}) {
+// Used as a whole screen, or embedded in the offering pop-up (embedded + initialOfferingId).
+export default function UpdateOfferingPage({base, token, initialOfferingId = '', embedded = false, onOfferingChange}) {
   const [offerings, setOfferings] = useState(null);
   const [listError, setListError] = useState('');
   const [available, setAvailable] = useState([]);
@@ -130,7 +131,8 @@ export default function UpdateOfferingPage({base, token}) {
   }
 
   useEffect(() => {
-    getJson('/api/offerings').then(d => setOfferings(d.offerings || [])).catch(e => setListError(e.message));
+    if (!embedded) getJson('/api/offerings').then(d => setOfferings(d.offerings || [])).catch(e => setListError(e.message));
+    if (initialOfferingId) choose(initialOfferingId);
     getJson('/api/instructors').then(d => setAvailable(d.instructors || [])).catch(e => setInstructorError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, token]);
@@ -140,6 +142,7 @@ export default function UpdateOfferingPage({base, token}) {
     setOffering(o);
     if (resetForm) setForm(toForm(o));
     setOfferings(list => (list || []).map(x => (x.id === o.id ? o : x)));
+    onOfferingChange?.(o);
   }
 
   async function choose(id) {
@@ -151,7 +154,7 @@ export default function UpdateOfferingPage({base, token}) {
     try {
       const data = await getJson(`/api/offerings/${encodeURIComponent(id)}`);
       if (current.current === id && data.offering) applyOffering(data.offering, true);
-    } catch { /* keep the data from the list */ }
+    } catch (err) { if (embedded) setListError(err.message); }
   }
 
   async function send(method, path, body) {
@@ -217,15 +220,16 @@ export default function UpdateOfferingPage({base, token}) {
   const nameOf = id => available.find(x => x.id === id)?.name || id;
   const label = o => `${o.courseCode || 'Course'} — ${o.academicYear} ${o.term} (${o.status})`;
 
-  return <section className="feature-view">
-    <div className="feature-view-head"><div>
+  return <section className={embedded ? 'update-embedded' : 'feature-view'}>
+    {!embedded && <div className="feature-view-head"><div>
       <div className="breadcrumb">University services <span>›</span> Update offering or slots</div>
       <h1>Update offering or slots</h1>
       <p>Choose an offering, then change its details or edit, add and save its slots.</p>
-    </div></div>
+    </div></div>}
 
     <div className="action-stack">
-      <article className="action-card">
+      {embedded && !offering && (listError ? <Notice msg={{ok: false, message: listError}}/> : <p className="muted">Loading…</p>)}
+      {!embedded && <article className="action-card">
         <div className="field-grid">
           <label className="form-field span-2"><span>Offering<i className="required-mark">Required</i></span>
             <select value={selectedId} onChange={e => choose(e.target.value)}>
@@ -234,7 +238,7 @@ export default function UpdateOfferingPage({base, token}) {
             </select></label>
         </div>
         {listError && <section className="result-panel"><Notice msg={{ok: false, message: listError}}/></section>}
-      </article>
+      </article>}
 
       {offering && form && <>
         <article className="action-card">

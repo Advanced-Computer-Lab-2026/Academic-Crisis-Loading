@@ -1,6 +1,9 @@
 import {useEffect, useState} from 'react';
+import UpdateOfferingPage from './UpdateOfferingPage.jsx';
 
-const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
+// Must match the backend (models/CourseOffering.js).
+const TERMS = ['Winter', 'Spring', 'Summer'];
+
 const TYPE_ORDER = {lecture: 0, tutorial: 1, lab: 2};
 const DAY_ORDER = {Saturday: 0, Sunday: 1, Monday: 2, Tuesday: 3, Wednesday: 4, Thursday: 5};
 const cap = value => String(value || '').replace(/^\w/, c => c.toUpperCase());
@@ -12,6 +15,11 @@ const when = value => {
 };
 const instructorNames = list => (list || []).map(i => (typeof i === 'object' ? i.name : i)).join(', ') || '—';
 const hoursText = (hours, sessions) => (hours === null || hours === undefined ? '—' : `${hours} h${sessions ? ` · ${sessions}/week` : ''}`);
+
+// Slots with students assigned can't be deleted, so they're shown but can't be picked.
+const slotLabel = s =>
+  `${cap(s.type)} group ${s.groupNumber} — ${s.day} ${s.startTime}–${s.endTime} · ${s.room}` +
+  (s.assignedCount > 0 ? ` — ${s.assignedCount} student${s.assignedCount === 1 ? '' : 's'} assigned, can’t be deleted` : '');
 
 function sortedSlots(slots) {
   return [...(slots || [])].sort((a, b) =>
@@ -38,7 +46,7 @@ export function OfferingList({offerings, onOpen}) {
   </section>;
 }
 
-export function OfferingDetails({offering, loading}) {
+export function OfferingDetails({offering, loading, actions = null}) {
   const slots = sortedSlots(offering.slots);
   const pairs = [
     ['Academic year', offering.academicYear],
@@ -57,6 +65,7 @@ export function OfferingDetails({offering, loading}) {
         <p className="muted">Offering ID: {offering.id}{loading ? ' · refreshing…' : ''}</p></div>
       <span className={`pill ${offering.status}`}>{cap(offering.status)}</span>
     </div>
+    {actions}
     <div className="data-cards offering-pairs">{pairs.map(([label, value]) =>
       <div className="data-card data-pair" key={label}><span>{label}</span><b>{dash(value)}</b></div>)}</div>
 
@@ -87,26 +96,60 @@ export function Modal({onClose, children}) {
   </div>;
 }
 
+// Shown after the single Delete button is pressed: choose the whole offering or one slot.
+function DeletePanel({offering, busy, error, onBack, onDeleteOffering, onDeleteSlot}) {
+  const [scope, setScope] = useState('offering'); // 'offering' | 'slot'
+  const [slotId, setSlotId] = useState('');
+  const slots = sortedSlots(offering.slots);
+  const canSubmit = scope === 'offering' || !!slotId;
+
+  return <>
+    <button type="button" className="quiet-button" onClick={onBack}>← Back to details</button>
+    <div className="offering-detail-head"><h2 id="offering-modal-title">Delete from {offering.courseCode} <span>·</span> {offering.academicYear} {offering.term}</h2></div>
+    <form onSubmit={e => { e.preventDefault(); scope === 'offering' ? onDeleteOffering() : onDeleteSlot(slotId); }}>
+      <div className="field-grid">
+        <label className="form-field span-2"><span>What do you want to delete?<i className="required-mark">Required</i></span>
+          <select value={scope} onChange={e => { setScope(e.target.value); setSlotId(''); }}>
+            <option value="offering">The whole offering (with all of its slots)</option>
+            <option value="slot">One slot of this offering</option>
+          </select></label>
+        {scope === 'slot' && <label className="form-field span-2"><span>Slot<i className="required-mark">Required</i></span>
+          <select value={slotId} onChange={e => setSlotId(e.target.value)}>
+            <option value="">{slots.length ? 'Choose a slot' : 'This offering has no slots'}</option>
+            {slots.map(s => <option key={s.id} value={s.id} disabled={s.assignedCount > 0}>{slotLabel(s)}</option>)}
+          </select></label>}
+      </div>
+      <button className="action-submit danger-button" disabled={busy || !canSubmit}>{busy ? 'Please wait…' : 'Delete'}</button>
+    </form>
+    {error && <div className="notice error-notice" role="alert" style={{marginTop: '16px'}}><span className="notice-icon">!</span><div><b>We couldn’t complete that request</b><p>{error}</p></div></div>}
+  </>;
+}
+
 export default function OfferingsBrowserPage({base, token}) {
-  const [year, setYear] = useState('');
-  const [season, setSeason] = useState('Winter');
+  const [academicYear, setAcademicYear] = useState('');
+  const [term, setTerm] = useState('');
   const [offerings, setOfferings] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [modalError, setModalError] = useState('');
+  const [modalNotice, setModalNotice] = useState('');
+  const [notice, setNotice] = useState('');
 
   const api = path => `${base.replace(/\/$/, '')}${path}`;
   const headers = token ? {Authorization: `Bearer ${token}`} : {};
 
+  // The backend accepts the year as 2026/2027 or 2026-2027 and explains it if it is not valid.
   async function load(event) {
     event.preventDefault();
-    // 2027-2028 and 2027/2028 are the same year; the term route uses the dash form.
-    const match = /^(\d{4})\s*[-/]\s*(\d{4})$/.exec(year.trim());
-    if (!match || Number(match[2]) !== Number(match[1]) + 1) return setError('Please enter the academic year like 2027-2028 (or 2027/2028).');
-    setBusy(true); setError(''); setSelected(null);
+    setBusy(true); setError(''); setSelected(null); setNotice('');
     try {
-      const response = await fetch(api(`/api/offerings/term/${encodeURIComponent(`${match[1]}-${match[2]}-${season}`)}`), {headers});
+      const query = new URLSearchParams({academicYear: academicYear.trim(), term});
+      const response = await fetch(api(`/api/offerings?${query}`), {headers});
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw Error(data.message || data.error || 'We couldn’t load the offerings.');
       setOfferings(data.offerings || []);
@@ -119,7 +162,7 @@ export default function OfferingsBrowserPage({base, token}) {
 
   // Show the row's data straight away, then refresh it with the full record.
   async function open(offering) {
-    setSelected(offering); setRefreshing(true);
+    setSelected(offering); setEditing(false); setDeleteOpen(false); setModalError(''); setModalNotice(''); setRefreshing(true);
     try {
       const response = await fetch(api(`/api/offerings/${encodeURIComponent(offering.id)}`), {headers});
       const data = await response.json().catch(() => ({}));
@@ -128,29 +171,95 @@ export default function OfferingsBrowserPage({base, token}) {
     finally { setRefreshing(false); }
   }
 
+  const closeModal = () => { setSelected(null); setEditing(false); setDeleteOpen(false); setModalError(''); setModalNotice(''); };
+  // Keep the list and the open offering in step with edits made in the update form.
+  const changed = o => { setOfferings(list => (list || []).map(x => (x.id === o.id ? o : x))); setSelected(o); };
+
+  async function removeOffering() {
+    const target = selected;
+    const name = `${target.courseCode} — ${target.academicYear} ${target.term}`;
+    if (!window.confirm(`Delete the whole offering ${name}? This change may not be reversible.`)) return;
+    setDeleting(true); setModalError('');
+    try {
+      const response = await fetch(api(`/api/offerings/${encodeURIComponent(target.id)}`), {method: 'DELETE', headers});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || data.error || 'Please try again.');
+      setOfferings(list => (list || []).filter(x => x.id !== target.id));
+      closeModal();
+      setNotice(`Deleted ${name}.`);
+    } catch (err) {
+      setModalError(err.message);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function removeSlot(slotId) {
+    const target = selected;
+    const slot = (target.slots || []).find(s => s.id === slotId);
+    if (!slot) return setModalError('Please choose a slot.');
+    if (!window.confirm(`Delete ${slotLabel(slot)}? This change may not be reversible.`)) return;
+    setDeleting(true); setModalError('');
+    try {
+      const response = await fetch(api(`/api/offerings/${encodeURIComponent(target.id)}/slots/${encodeURIComponent(slot.id)}`), {method: 'DELETE', headers});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || data.error || 'Please try again.');
+      if (data.offering) changed(data.offering);
+      setDeleteOpen(false);
+      setModalNotice(['Slot deleted.', ...(data.warnings || [])].join(' '));
+    } catch (err) {
+      setModalError(err.message);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const actionBar = <>
+    <div style={{display: 'flex', gap: '10px', flexWrap: 'wrap', margin: '0 0 18px'}}>
+      <button type="button" className="quiet-button" onClick={() => { setEditing(true); setModalError(''); setModalNotice(''); }}>Update offering</button>
+      <button type="button" className="quiet-button" style={{color: '#a8403d', borderColor: '#e6c4c2'}} onClick={() => { setDeleteOpen(true); setModalError(''); setModalNotice(''); }}>Delete</button>
+    </div>
+    {modalNotice && <div className="notice success-notice" style={{marginBottom: '16px'}}><span className="notice-icon">✓</span><div><b>{modalNotice}</b></div></div>}
+  </>;
+
   return <section className="feature-view">
     <div className="feature-view-head"><div>
       <div className="breadcrumb">University services <span>›</span> Course offerings</div>
       <h1>Course offerings</h1>
-      <p>Enter an academic year and season to see the term's offerings, then select one to view all of its details and slots.</p>
+      <p>Enter an academic year and choose a term to see its offerings, then select one to view all of its details and slots.</p>
     </div></div>
 
     <div className="action-stack"><article className="action-card">
       <form onSubmit={load}>
         <div className="field-grid">
           <label className="form-field"><span>Academic year<i className="required-mark">Required</i></span>
-            <input required value={year} placeholder="2027-2028" onChange={e => setYear(e.target.value)}/></label>
-          <label className="form-field"><span>Season<i className="required-mark">Required</i></span>
-            <select value={season} onChange={e => setSeason(e.target.value)}>{SEASONS.map(s => <option key={s}>{s}</option>)}</select></label>
+            <input required value={academicYear} placeholder="2026/2027 or 2026-2027" onChange={e => setAcademicYear(e.target.value)}/></label>
+          <label className="form-field"><span>Term<i className="required-mark">Required</i></span>
+            <select required value={term} onChange={e => setTerm(e.target.value)}>
+              <option value="">Choose a term</option>{TERMS.map(t => <option key={t}>{t}</option>)}
+            </select></label>
         </div>
         <button className="action-submit" disabled={busy}>{busy ? 'Please wait…' : 'Load offerings'}</button>
       </form>
       {error && <section className="result-panel"><div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div><b>We couldn’t complete that request</b><p>{error}</p></div></div></section>}
+      {notice && <section className="result-panel"><div className="notice success-notice"><span className="notice-icon">✓</span><div><b>{notice}</b></div></div></section>}
       {offerings && <section className="result-panel">
         {offerings.length ? <OfferingList offerings={offerings} onOpen={open}/> : <p className="muted">This term has no course offerings.</p>}
       </section>}
     </article></div>
 
-    {selected && <Modal onClose={() => setSelected(null)}><OfferingDetails offering={selected} loading={refreshing}/></Modal>}
+    {selected && <Modal onClose={closeModal}>
+      {editing
+        ? <>
+            <button type="button" className="quiet-button" onClick={() => setEditing(false)}>← Back to details</button>
+            <div className="offering-detail-head"><h2 id="offering-modal-title">Update {selected.courseCode} <span>·</span> {selected.courseName}</h2></div>
+            <UpdateOfferingPage embedded base={base} token={token} initialOfferingId={selected.id} onOfferingChange={changed}/>
+          </>
+        : deleteOpen
+          ? <DeletePanel offering={selected} busy={deleting} error={modalError}
+              onBack={() => { setDeleteOpen(false); setModalError(''); }}
+              onDeleteOffering={removeOffering} onDeleteSlot={removeSlot}/>
+          : <OfferingDetails offering={selected} loading={refreshing} actions={actionBar}/>}
+    </Modal>}
   </section>;
 }
