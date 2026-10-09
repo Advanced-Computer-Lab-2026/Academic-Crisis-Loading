@@ -15,8 +15,8 @@ export const commonFeatures=[
  ])
 ];
 
-const mySchedule=feature(31,'My weekly schedule',[action('GET','/api/schedule/processed','View your schedule when it is available for the current term.')]);
-const staffSchedule=feature(31,'Student weekly schedule',[action('GET','/api/schedules/:studentId','View a student’s weekly schedule. Enter their student ID below.',[p('studentId','Student ID'),q('viewerId','Your student ID or email',{defaultUserId:true})])]);
+const mySchedule=feature(31,'My weekly schedule',[action('GET','/api/schedules/:studentId','View your weekly schedule for the current term.',[p('studentId','Student ID',{defaultUserId:true,hidden:true}),q('viewerId','Your viewer ID',{defaultUserId:true,hidden:true})])]);
+const staffSchedule=feature(31,'Student weekly schedule',[action('GET','/api/schedules/:studentId','View a student’s weekly schedule. Enter their student ID below.',[p('studentId','Student ID'),q('viewerId','Your viewer ID',{defaultUserId:true})])]);
 
 const students=feature(6,'Student directory, search and filters',[
  action('GET','/api/students','List, search and filter students. Combine supported filters as needed.',[
