@@ -254,6 +254,23 @@ function ActionForm({
         const data = type.includes('application/json') ? await response.json() : await response.text();
         let shown = data,
           message = response.ok ? action.successMessage : null;
+         // My profile (feature 4): readable advisor name + schedule status, no grades
+if (featureId === 4 && response.ok && data && typeof data === 'object') {
+  const adv = data.assignedAdvisor;
+  const advName = adv && (adv.fullName || adv.name);
+  shown = { ...data };
+  if (advName) {
+    shown.advisor = adv.email ? `${advName} (${adv.email})` : advName;
+  }
+  if (!shown.scheduleStatus && shown.workflowStatus) {
+    shown.scheduleStatus = shown.workflowStatus;
+  }
+  [
+    'completedCourses', 'currentCourses', 'remainingCourses',
+    'academicHistory', 'gpa',
+    'advisorHistory', 'schedule', 'schedulingPreferences', 'assignedAdvisor'
+  ].forEach((key) => delete shown[key]);
+} 
         if (response.ok && action.summaryOnly && data && typeof data === 'object') {
           const done = data.publishedCount ?? data.unpublishedCount;
           if (done !== undefined) {
