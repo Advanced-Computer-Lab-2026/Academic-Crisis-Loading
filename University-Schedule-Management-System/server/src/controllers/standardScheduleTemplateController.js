@@ -91,7 +91,7 @@ export async function updateStandardScheduleTemplate(req, res, next) {
       {
         $set: {
           sessions: body.sessions,
-          updatedBy: req.scheduleTemplateTestMode ? null : req.user._id
+          updatedBy: req.user?._id ?? null
         }
       },
       { new: true, runValidators: true }

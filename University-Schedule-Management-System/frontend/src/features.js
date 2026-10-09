@@ -5,6 +5,15 @@ const b=(key,label,type='text',extra={})=>field(key,label,'body',type,extra);
 const action=(method,path,help,fields=[],extra={})=>({method,path,help,fields,...extra});
 const feature=(id,title,actions=[],note='',status='')=>({id,title,actions,note,status});
 const termRef=prefix=>[p(prefix+'Year','Academic year (e.g. 2025-2026 or 2025/2026)'),field(prefix+'Season','Season','path','select',{options:['Winter','Spring','Summer','Fall']})];
+const thisYear=new Date().getFullYear();
+const academicYears=Array.from({length:6},(_,i)=>`${thisYear-2+i}-${thisYear-1+i}`);
+const templateFields=(where)=>[
+ field('academicYear','Academic year (YYYY-YYYY)',where,'select',{options:academicYears,rawOptions:true}),
+ field('term','Term',where,'select',{options:['Winter','Spring','Summer']}),
+ field('major','Major',where,'select',{options:['CSEN','DMET'],rawOptions:true}),
+ field('semester','Semester',where,'select',{options:Array.from({length:10},(_,i)=>String(i+1)),rawOptions:true}),
+ field('studyGroup','Study group',where)
+];
 
 export const commonFeatures=[
  feature(4,'My profile',[action('GET','/api/auth/profile','Load the authenticated profile, including the fields returned for this account role.')]),
@@ -80,10 +89,10 @@ export const dashboards={
  coordinator:[
   ...commonFeatures,students,advisorManagement,assignment,
   feature(28,'Create normal-student schedule template',[action('POST','/api/schedule-templates','Create a cohort template with at least one non-overlapping session.',[
-   b('academicYear','Academic year (YYYY-YYYY)'),b('term','Term','select',{options:['Winter','Spring','Summer']}),b('major','Major'),b('semester','Semester','number'),b('studyGroup','Study group'),b('sessions','Sessions (JSON array)','json',{placeholder:'[{"courseCode":"CSEN401","courseName":"Course name","activityType":"lecture","groupNumber":"1","day":"Sunday","startTime":"09:00","endTime":"10:30","room":"C2.301"}]'})
+   ...templateFields('body'),b('sessions','Sessions','sessions')
   ])]),
   feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions for the selected cohort template.',[
-   p('academicYear','Academic year (YYYY-YYYY)'),p('term','Term'),p('major','Major'),p('semester','Semester'),p('studyGroup','Study group'),b('sessions','Replacement sessions (JSON array)','json',{placeholder:'[{"courseCode":"CSEN401","courseName":"Course name","activityType":"lecture","groupNumber":"1","day":"Sunday","startTime":"09:00","endTime":"10:30","room":"C2.301"}]'})
+   ...templateFields('path'),b('sessions','Replacement sessions','sessions')
   ])]),
   feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory
  ],
