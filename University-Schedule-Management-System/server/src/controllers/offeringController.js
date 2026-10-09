@@ -16,6 +16,7 @@ import {
   findSemesterConflicts,
   missingSlotTypes,
   incompleteGroups,
+  hoursProblems,
   schedulesBlockingUnpublish,
   sessionsFor,
   normalizeRoom,
@@ -28,6 +29,17 @@ import { termFilter } from '../utils/resolveRef.js';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const objectId = () => Joi.string().hex().length(24);
+
+// Finds a course by its code, ignoring upper/lower case and spaces, so "csen102", "CSEN 102"
+// and "csen 102" all find the course saved as "CSEN 102". Returns a query (chain .lean() etc.).
+const findCourseByCode = (code) => {
+  const compact = String(code ?? '').replace(/\s+/g, '');
+  const pattern = compact
+    .split('')
+    .map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('\\s*');
+  return Course.findOne({ code: { $regex: `^${pattern}$`, $options: 'i' } });
+};
 
 // Academic years can be typed as "2027-2028" or "2027/2028". Offerings store the "/" form.
 const YEAR_RE = /^(\d{4})\s*[-/]\s*(\d{4})$/;
@@ -199,7 +211,7 @@ async function findOfferingByRef(req, { populate = false } = {}) {
     return offering ? { offering } : notFoundErr;
   }
 
-  const course = await Course.findOne({ code: ref }).select('_id').lean();
+  const course = await findCourseByCode(ref).select('_id').lean();
   if (!course) return notFoundErr;
 
   const filter = { course: course._id };
@@ -332,7 +344,7 @@ export async function getAllOfferings(req, res, next) {
     if (STATUSES.includes(req.query.status)) filter.status = req.query.status;
 
     if (req.query.courseCode) {
-      const course = await Course.findOne({ code: req.query.courseCode });
+      const course = await findCourseByCode(req.query.courseCode);
       if (!course) return res.json({ offerings: [] });
       filter.course = course._id;
     }
@@ -366,7 +378,7 @@ export async function createOffering(req, res, next) {
 
     const course = value.course
       ? await Course.findById(value.course).lean()
-      : await Course.findOne({ code: value.courseCode }).lean();
+      : await findCourseByCode(value.courseCode).lean();
     if (!course) return res.status(404).json({ message: 'Course not found in the curriculum' });
 
     const { ids: instructorIds, unknown } = await resolveInstructors(value.instructors);
@@ -390,7 +402,8 @@ export async function createOffering(req, res, next) {
         course: planned,
         term: value.term,
         slots: value.slots,
-        eligibleGroups: value.eligibleGroups
+        eligibleGroups: value.eligibleGroups,
+        allowMissingLecture: true
       })
     ];
     if (errors.length) return res.status(400).json({ message: errors.join('; '), errors });
@@ -485,13 +498,8 @@ export async function updateOffering(req, res, next) {
 
     const errors = [
       ...(value.slots ? roomErrorsFor(value.slots) : []),
-      ...validateOfferingRules({ course, term: offering.term, slots, eligibleGroups })
+      ...validateOfferingRules({ course, term: offering.term, slots, eligibleGroups, allowMissingLecture: true })
     ];
-    if (offering.status === 'published') {
-      const missing = missingSlotTypes(course, slots);
-      if (missing.length) errors.push(`A published offering must keep its ${missing.join(', ')} slot(s)`);
-      errors.push(...incompleteGroups(course, slots));
-    }
     if (errors.length) return res.status(400).json({ message: errors.join('; '), errors });
 
     if (value.slots || value.eligibleGroups) {
@@ -543,6 +551,7 @@ async function publishProblems(offering) {
   const missing = missingSlotTypes(course, offering.slots);
   const problems = [
     ...(missing.length ? [`${course.code} still needs at least one ${missing.join(', ')} group`] : []),
+    ...hoursProblems(course, offering.slots),
     ...incompleteGroups(course, offering.slots)
   ];
   return { baseCourse, course, problems };
@@ -667,7 +676,6 @@ export async function addSlot(req, res, next) {
         allowMissingLecture: true
       })
     ];
-    if (offering.status === 'published') errors.push(...incompleteGroups(course, slots));
     if (errors.length) return res.status(400).json({ message: errors.join('; '), errors });
 
     const conflicts = [
@@ -752,7 +760,6 @@ export async function updateSlot(req, res, next) {
       eligibleGroups: plainGroups(offering),
       allowMissingLecture: true
     });
-    if (offering.status === 'published') errors.push(...incompleteGroups(course, slots));
     if (errors.length) return res.status(409).json({ message: errors.join('; '), errors });
 
     // Timetable conflicts with other offerings (room already taken)
@@ -802,21 +809,6 @@ export async function deleteSlot(req, res, next) {
           `Cannot delete ${slot.type} group ${slot.groupNumber}: ${slot.assignedCount} student(s) ` +
           'are assigned to it. Move or remove those assignments first.'
       });
-    }
-
-    // A published offering must stay complete.
-    if (offering.status === 'published') {
-      const remaining = plainSlots(offering).filter((x) => String(x._id) !== String(slot._id));
-      const missing = missingSlotTypes(course, remaining);
-      const problems = [
-        ...(missing.length ? [`it would leave the offering without any ${missing.join(', ')} group`] : []),
-        ...incompleteGroups(course, remaining)
-      ];
-      if (problems.length) {
-        return res.status(409).json({
-          message: `Cannot delete this group from a published offering: ${problems.join('; ')}`
-        });
-      }
     }
 
     const removedId = String(slot._id);

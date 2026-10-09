@@ -8,6 +8,7 @@ import CreateOfferingPage from './CreateOfferingPage.jsx';
 import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
 import UpdateOfferingPage from './UpdateOfferingPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
+import DeleteOfferingPage from './DeleteOfferingPage.jsx';
 
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -189,7 +190,9 @@ return (
         ) : selected && selected.id === 23 ? (
           <OfferingsBrowserPage base={base} token={token} />
         ) : selected && selected.id === 25 ? (
-          <UpdateOfferingPage base={base} token={token} />
+        <UpdateOfferingPage base={base} token={token} />
+        ) : selected && selected.title === 'Delete offering or slot' ? (
+          <DeleteOfferingPage base={base} token={token} />
         ) : selected && selected.id === 6 ? (
           <StudentDirectory base={base} token={token} />
         ) : selected &&

@@ -125,7 +125,33 @@ export function incompleteGroups(course, slots) {
   return problems;
 }
 
+// Checks that depend on the course's weekly hours: slot types the course has no hours for,
+// and groups with more meetings than the hours allow. They are NOT run while an offering is
+// being created or edited (so slots can be added, changed and deleted in any order); they run
+// when the offering is published, together with incompleteGroups / missingSlotTypes.
+export function hoursProblems(course, slots) {
+  const problems = [];
+  const allowed = allowedSlotTypes(course);
+  for (const [key, meetings] of meetingsPerGroup(slots)) {
+    const [type, group] = key.split(':');
+    if (!allowed.includes(type)) {
+      problems.push(`${type} group ${group}: ${course.code} has no ${type} hours`);
+      continue;
+    }
+    const hours = course[HOURS_FIELD[type]] || 0;
+    const allowedMeetings = sessionsFor(hours);
+    if (meetings.length > allowedMeetings) {
+      problems.push(
+        `${type} group ${group} has ${meetings.length} meetings, but ${course.code} has ` +
+          `${hours} ${type} hours a week (${allowedMeetings} session${allowedMeetings === 1 ? '' : 's'})`
+      );
+    }
+  }
+  return problems;
+}
+
 // Pure validation, no DB. Returns a list of human-readable errors.
+// It does not look at how many sessions the hours require: see hoursProblems / incompleteGroups.
 // allowMissingLecture: slot edits are still allowed while a tutorial's / lab's lecture group
 // has been deleted. Publishing is what insists that the lecture is added again.
 export function validateOfferingRules({
@@ -149,14 +175,8 @@ export function validateOfferingRules({
     }
   }
 
-  const allowed = allowedSlotTypes(course);
-
   slots.forEach((s, i) => {
     const label = `Slot ${i + 1} (${s.type} group ${s.groupNumber})`;
-
-    if (!allowed.includes(s.type)) {
-      errors.push(`${label}: ${course.code} has no ${s.type} hours`);
-    }
 
     if (toMinutes(s.startTime) >= toMinutes(s.endTime)) {
       errors.push(`${label}: start time must be before end time`);
@@ -172,16 +192,19 @@ export function validateOfferingRules({
     if (s.type === 'lecture') {
       if (s.parentGroup != null) errors.push(`${label}: a lecture group cannot have a parent group`);
     } else if (courseHasLectures) {
-      // If the curriculum says this course has lectures, then the offering MUST have them and slots must link to them.
-      if (!hasLecturesInOffering) {
-        errors.push(`${label}: this course requires lectures, but no lecture group is defined in this offering`);
-      } else if (s.parentGroup == null) {
+      // The curriculum says this course has lectures, so tutorials and labs link to a lecture group.
+      // Whether that lecture group exists yet is only enforced when publishing (allowMissingLecture).
+      if (s.parentGroup == null) {
         errors.push(`${label}: must belong to a lecture group (set parentGroup)`);
       } else {
         const parent = slots.find((x) => x.type === 'lecture' && x.groupNumber === s.parentGroup);
         if (!parent) {
           if (!allowMissingLecture) {
-            errors.push(`${label}: lecture group ${s.parentGroup} does not exist in this offering`);
+            errors.push(
+              hasLecturesInOffering
+                ? `${label}: lecture group ${s.parentGroup} does not exist in this offering`
+                : `${label}: this course requires lectures, but no lecture group is defined in this offering`
+            );
           }
         } else if (s.maxCapacity > parent.maxCapacity) {
           errors.push(
@@ -198,17 +221,16 @@ export function validateOfferingRules({
   // A group meets once per session of its weekly hours: 2 hours = 1 meeting, 4 hours = 2.
   for (const [key, meetings] of meetingsPerGroup(slots)) {
     const [type, group] = key.split(':');
-    const hours = course[HOURS_FIELD[type]] || 0;
-    const allowedMeetings = sessionsFor(hours);
-    if (hours > 0 && meetings.length > allowedMeetings) {
-      errors.push(
-        `${type} group ${group} has ${meetings.length} meetings, but ${course.code} has ` +
-          `${hours} ${type} hours a week (${allowedMeetings} session${allowedMeetings === 1 ? '' : 's'})`
-      );
-    }
-    const days = meetings.map((m) => m.day);
-    if (new Set(days).size !== days.length) {
-      errors.push(`${type} group ${group} has two meetings on the same day`);
+    // Two meetings of one group may be on the same day, but not at overlapping times.
+    for (let i = 0; i < meetings.length; i++) {
+      for (let j = i + 1; j < meetings.length; j++) {
+        if (overlaps(meetings[i], meetings[j])) {
+          errors.push(
+            `${type} group ${group} has two meetings that overlap on ${meetings[i].day} ` +
+              `(${meetings[i].startTime}-${meetings[i].endTime} and ${meetings[j].startTime}-${meetings[j].endTime})`
+          );
+        }
+      }
     }
     if (new Set(meetings.map((m) => m.maxCapacity)).size > 1) {
       errors.push(`${type} group ${group}: all its meetings need the same maxCapacity`);
