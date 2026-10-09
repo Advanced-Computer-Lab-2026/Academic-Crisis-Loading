@@ -47,7 +47,7 @@ const assignment=feature(14,'Advisor assignment and reassignment',[
  action('PATCH','/api/advisors/assignments','Reassign an advisor while preserving history. Use exactly one of advisorName or advisorEmail.',[b('studentEmail','Advising student email','email'),b('advisorName','Advisor full name'),b('advisorEmail','Advisor GUC email','email')])
 ]);
 
-const academicHistory=feature(54,'Academic history',[],'Academic history is currently unavailable for this account.','unavailable');
+const academicHistory=feature(54,'Academic history',[],'View completed, current and remaining courses, along with the student’s advising and academic summary.');
 const transcript=feature(55,'Transcript by academic year',[
  action('GET','/api/transcripts/years','Find transcript years using the student’s university ID.',[q('studentId','Student ID',{type:'text',required:true})]),
  action('GET','/api/transcripts','View Winter, Spring, Summer and makeup results for one academic year.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year, e.g. 2025-2026',{required:true})])
@@ -58,8 +58,8 @@ const mandatory=feature(61,'Mandatory course candidates',[action('GET','/api/aca
 export const dashboards={
  'normal-student':[
   ...commonFeatures,mySchedule,
-  feature(32,'Registered courses and credit hours',[action('GET','/api/registered-courses','List your registered courses and total credit hours.',[q('userId','Your student ID or email',{required:true,defaultUserId:true})])]),
-  feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one course.',[p('courseId','Course code (e.g. CSEN 102)'),q('userId','Your student ID or email',{required:true,defaultUserId:true})])]),
+  feature(32,'Registered courses and credit hours',[action('GET','/api/registered-courses','List your registered courses and total credit hours.')]),
+  feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one of your registered courses.',[p('courseId','Course code (e.g. CSEN 102)')])]),
   feature(34,'Eligible whole-schedule swap groups',[action('GET','/api/schedule-swap/groups','View eligible destination groups. The API checks the exact registered-course set.',[q('userId','Your student ID or email',{required:true,defaultUserId:true})])]),
   feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial')
  ],
@@ -67,12 +67,12 @@ export const dashboards={
   ...commonFeatures,
   feature(15,'Assigned advisor',[],'View the advisor assigned to your account, or see whether you currently have no assignment.'),
   mySchedule,
-  feature(32,'Registered courses and credit hours',[action('GET','/api/registered-courses','List your registered courses and total credit hours.',[q('userId','Your student ID or email',{required:true,defaultUserId:true})])]),
-  feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one course.',[p('courseId','Course code (e.g. CSEN 102)'),q('userId','Your student ID or email',{required:true,defaultUserId:true})])]),
+  feature(32,'Registered courses and credit hours',[action('GET','/api/registered-courses','List your registered courses and total credit hours.')]),
+  feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one of your registered courses.',[p('courseId','Course code (e.g. CSEN 102)')])]),
   feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),
   academicHistory,feature(55,'My transcript',transcript.actions,'View your transcript and choose another academic year if needed.'),
   feature(56,'Print or save my transcript',[action('GET','/api/transcripts','Load your transcript and print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'Your own transcript is loaded automatically. You can print or save it as a PDF.','partial'),
-  feature(57,'Scheduling preferences',[],'Scheduling preferences are currently unavailable for this account.','unavailable'),
+  feature(57,'Scheduling preferences',[],'Submit or update your ranked scheduling preferences before the advising deadline.'),
   feature(89,'My wallet',[action('GET','/api/wallet','View your wallet balance and transaction history. This service is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true})])])
  ],
  advisor:[

@@ -1,11 +1,19 @@
 import { Router } from 'express';
-import { getTranscript, getTranscriptYears } from '../controllers/transcriptController.js';
-import { transcriptAccess } from '../middleware/transcriptAccess.js';
+import {
+  downloadAllTranscriptsPdf,
+  getAllTranscriptYears,
+  getAllTranscripts,
+  getTranscript,
+  getTranscriptYears
+} from '../controllers/transcriptController.js';
+import { staffTranscriptAccess, transcriptAccess } from '../middleware/transcriptAccess.js';
 
 const router = Router();
 
-router.use(transcriptAccess);
-router.get('/years', getTranscriptYears);
-router.get('/', getTranscript);
+router.get('/all/years', transcriptAccess, staffTranscriptAccess, getAllTranscriptYears);
+router.get('/all/pdf', transcriptAccess, staffTranscriptAccess, downloadAllTranscriptsPdf);
+router.get('/all', transcriptAccess, staffTranscriptAccess, getAllTranscripts);
+router.get('/years', transcriptAccess, getTranscriptYears);
+router.get('/', transcriptAccess, getTranscript);
 
 export default router;

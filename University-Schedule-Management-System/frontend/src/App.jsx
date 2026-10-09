@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {commonFeatures,dashboards,normalizeRole,roleNames} from './features.js';
 import AdvisorAssignments from './AdvisorAssignments.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
+import AcademicHistoryPage from './AcademicHistoryPage.jsx';
 import WalletPage from './WalletPage.jsx';
 import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
 import CreateOfferingPage from './CreateOfferingPage.jsx';
@@ -9,6 +10,9 @@ import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
 import UpdateOfferingPage from './UpdateOfferingPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
 import DeleteOfferingPage from './DeleteOfferingPage.jsx';
+import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
+import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
+import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
 
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -209,6 +213,14 @@ return (
           selected.id === 89 ? (
           <WalletPage base={base} token={token} user={user} />
         ) : selected &&
+          role === 'advising-student' &&
+          selected.id === 57 ? (
+          <SchedulingPreferencesPage base={base} token={token} />
+        ) : selected &&
+          selected.id === 58 &&
+          ['advisor', 'coordinator'].includes(role) ? (
+          <SubmittedPreferencesPage base={base} token={token} />
+        ) : selected &&
           role === 'administrator' &&
           selected.id === 22 ? (
           <CreateOfferingPage base={base} token={token} />
@@ -220,6 +232,19 @@ return (
           <DeleteOfferingPage base={base} token={token} />
         ) : selected && selected.id === 6 ? (
           <StudentDirectory base={base} token={token} />
+        ) : selected &&
+          [32, 33].includes(selected.id) &&
+          ['normal-student', 'advising-student'].includes(role) ? (
+          <RegisteredCoursesPage base={base} token={token} itemId={selected.id} />
+        ) : selected &&
+          selected.id === 54 &&
+          ['advising-student', 'advisor', 'coordinator'].includes(role) ? (
+          <AcademicHistoryPage
+            base={base}
+            token={token}
+            user={user}
+            selfView={role === 'advising-student'}
+          />
         ) : selected &&
           (selected.id === 55 || selected.id === 56) ? (
           <TranscriptPage

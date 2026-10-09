@@ -2,6 +2,7 @@ import Joi from 'joi';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { User } from '../models/User.js';
+import { Term } from '../models/Term.js';
 import { userFilter } from '../utils/resolveRef.js';
 import { sendAdvisorAddedEmail, sendAdvisorRemovedEmail } from '../services/emailService.js';
 
@@ -168,6 +169,9 @@ function advisorIsActiveInSystem(user) {
 }
 
 function requesterLookup(req) {
+  const authenticatedId = req.user?.id || req.user?._id;
+  if (authenticatedId) return userLookup(authenticatedId);
+
   const id =
     req.get('x-user-id') ||
     req.get('x-requester-id') ||
@@ -199,12 +203,25 @@ function invalidTimeRange(preferences) {
   return ranges.find((range) => minutesFromTime(range.start) >= minutesFromTime(range.end));
 }
 
-function advisingPreferencesDeadline() {
+async function advisingPreferencesDeadline() {
   const raw = process.env.ADVISING_PREFERENCES_DEADLINE;
-  if (!raw) return null;
+  if (raw) {
+    const deadline = new Date(raw);
+    return Number.isNaN(deadline.getTime()) ? 'invalid' : deadline;
+  }
 
-  const deadline = new Date(raw);
-  return Number.isNaN(deadline.getTime()) ? 'invalid' : deadline;
+  const now = new Date();
+  const upcomingTerm = await Term.findOne({ advisingDeadline: { $gte: now } })
+    .sort({ advisingDeadline: 1 })
+    .select('advisingDeadline')
+    .lean();
+  if (upcomingTerm) return upcomingTerm.advisingDeadline;
+
+  const latestTerm = await Term.findOne({})
+    .sort({ advisingDeadline: -1 })
+    .select('advisingDeadline')
+    .lean();
+  return latestTerm?.advisingDeadline || null;
 }
 
 function schedulingPreferencePolicyNotice() {
@@ -257,8 +274,7 @@ async function advisingStudentFromRequest(req) {
   return { student };
 }
 
-function deadlineStatus() {
-  const deadline = advisingPreferencesDeadline();
+function deadlineStatus(deadline) {
   if (deadline === 'invalid') {
     return {
       status: 500,
@@ -266,7 +282,14 @@ function deadlineStatus() {
     };
   }
 
-  if (deadline && new Date() > deadline) {
+  if (!deadline) {
+    return {
+      status: 503,
+      message: 'No advising deadline is configured. Contact your coordinator before submitting preferences.'
+    };
+  }
+
+  if (new Date() > deadline) {
     return {
       status: 409,
       message: 'The advising preferences deadline has passed',
@@ -682,7 +705,17 @@ export async function getMySchedulingPreferences(req, res, next) {
     const result = await advisingStudentFromRequest(req);
     if (result.status) return res.status(result.status).json({ message: result.message });
 
-    res.json({ schedulingPreferences: publicSchedulingPreferences(result.student) });
+    const deadline = deadlineStatus(await advisingPreferencesDeadline());
+    if (deadline.status && deadline.status !== 409 && deadline.status !== 503) {
+      return res.status(deadline.status).json({ message: deadline.message });
+    }
+
+    res.json({
+      schedulingPreferences: publicSchedulingPreferences(result.student),
+      deadline: deadline.deadline || null,
+      canEdit: !deadline.status,
+      deadlineMessage: deadline.message || null
+    });
   } catch (err) { next(err); }
 }
 
@@ -694,7 +727,7 @@ export async function upsertMySchedulingPreferences(req, res, next) {
       return res.status(studentResult.status).json({ message: studentResult.message });
     }
 
-    const deadline = deadlineStatus();
+    const deadline = deadlineStatus(await advisingPreferencesDeadline());
     if (deadline.status) {
       return res.status(deadline.status).json({
         message: deadline.message,

@@ -3,10 +3,11 @@ import {
   getMyRegisteredCourses,
   getRegisteredCourseDetails
 } from '../controllers/registeredCoursesController.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
-router.get('/', getMyRegisteredCourses);
-router.get('/:courseId', getRegisteredCourseDetails);
+router.get('/', protect, getMyRegisteredCourses);
+router.get('/:courseId', protect, getRegisteredCourseDetails);
 
 export default router;

@@ -18,17 +18,50 @@ export function visibleRegistrations(userId, studentType) {
   return filter;
 }
 
-// GET /api/registered-courses?userId=...
+const STUDENT_ROLES = ['normal-student', 'normal_student', 'advising-student', 'advising_student'];
+const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
+
+function normalizedRole(role) {
+  return String(role || '').replace(/_/g, '-');
+}
+
+async function getRequestedStudent(req) {
+  const viewerRef = req.user?.id || req.user?._id;
+  if (!viewerRef) return { error: { status: 401, message: 'Authentication required' } };
+
+  const viewer = await findUserByRef(viewerRef, {}, { _id: 1, role: 1, studentType: 1 });
+  if (!viewer) return { error: { status: 401, message: 'Authenticated user not found' } };
+
+  const viewerRole = normalizedRole(viewer.role);
+  let student = viewer;
+  if (!STUDENT_ROLES.includes(viewerRole)) {
+    if (!STAFF_ROLES.includes(viewerRole)) {
+      return { error: { status: 403, message: 'You are not allowed to view registered courses' } };
+    }
+    if (req.query.userId) {
+      student = await findUserByRef(req.query.userId, {}, { _id: 1, role: 1, studentType: 1 });
+      if (!student) return { error: { status: 404, message: 'Student not found' } };
+    }
+    if (!STUDENT_ROLES.includes(normalizedRole(student.role))) {
+      return { error: { status: 400, message: 'Registered courses are available for student accounts only' } };
+    }
+  }
+
+  const role = normalizedRole(student.role);
+  const studentType = student.studentType || (role.startsWith('advising-') ? 'advising' : 'normal');
+  return { student: { id: student._id.toString(), studentType } };
+}
+
+// GET /api/registered-courses (students see only themselves)
 export async function getMyRegisteredCourses(req, res, next) {
   try {
-    if (!req.query.userId) return res.status(400).json({ message: 'userId is required' });
+    const resolved = await getRequestedStudent(req);
+    if (resolved.error) return res.status(resolved.error.status).json({ message: resolved.error.message });
 
     const db = mongoose.connection.db;
-    const user = await findUserByRef(req.query.userId, {}, { _id: 1, studentType: 1 });
-    if (!user) return res.status(404).json({ message: 'User not found' });
-    const userId = user._id.toString();
+    const { id: userId, studentType } = resolved.student;
 
-    const registrations = await Registration.find(visibleRegistrations(userId, user.studentType));
+    const registrations = await Registration.find(visibleRegistrations(userId, studentType));
     const courseIds = registrations.map((r) => r.course);
     const courses = courseIds.length
       ? await db.collection('courses').find({ _id: { $in: courseIds } }).sort({ code: 1 }).toArray()
@@ -50,16 +83,15 @@ export async function getMyRegisteredCourses(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// GET /api/registered-courses/:courseId?userId=...
+// GET /api/registered-courses/:courseId (students can only request their own details)
 // Details of the lecture, tutorial and lab the student is assigned to for one registered course.
 export async function getRegisteredCourseDetails(req, res, next) {
   try {
-    if (!req.query.userId) return res.status(400).json({ message: 'userId is required' });
+    const resolved = await getRequestedStudent(req);
+    if (resolved.error) return res.status(resolved.error.status).json({ message: resolved.error.message });
 
     const db = mongoose.connection.db;
-    const user = await findUserByRef(req.query.userId, {}, { _id: 1, studentType: 1 });
-    if (!user) return res.status(404).json({ message: 'User not found' });
-    const userId = user._id.toString();
+    const { id: userId, studentType } = resolved.student;
 
     // course can be a Mongo id OR a course code like "CSEN 102"
     const courseId = await resolveCourseId(req.params.courseId);
@@ -67,7 +99,7 @@ export async function getRegisteredCourseDetails(req, res, next) {
 
     // The course must be one of this student's visible registered courses
     const registration = await Registration.findOne({
-      ...visibleRegistrations(userId, user.studentType),
+      ...visibleRegistrations(userId, studentType),
       course: courseId
     });
     if (!registration) {

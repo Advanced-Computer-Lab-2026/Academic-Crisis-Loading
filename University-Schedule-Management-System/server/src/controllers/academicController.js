@@ -1,6 +1,7 @@
+import mongoose from 'mongoose';
 import { StudentCourse } from '../models/StudentCourse.js';
-import { StudentPreference } from '../models/StudentPreference.js';
 import { resolveUserId } from '../utils/resolveRef.js';
+import { User } from '../models/User.js';
 
 export async function getMandatoryCourses(req, res, next) {
   try {
@@ -30,24 +31,79 @@ export async function getMandatoryCourses(req, res, next) {
 
 export async function getStudentPreferences(req, res, next) {
   try {
-    const studentId = await resolveUserId(req.params.id);
-    if (!studentId) return res.status(404).json({ message: 'Student not found' });
+    const userId = await resolveUserId(req.params.id);
+    if (!userId) return res.status(404).json({ message: 'Student not found' });
 
-    const preference = await StudentPreference.findOne({ student: studentId })
-      .sort({ updatedAt: -1 })
+    const student = await User.findById(userId)
+      .select('name fullName studentId email major faculty currentSemester studentType role schedulingPreferences')
       .lean();
-
-    if (!preference) {
-      return res.json({
-        message: 'No preferences submitted',
-        preferences: []
-      });
+    if (!student) return res.status(404).json({ message: 'Student not found' });
+    if (!['advising-student', 'advising_student'].includes(student.role)) {
+      return res.status(400).json({ message: 'Student is not an advising student' });
     }
 
+    const preferences = student.schedulingPreferences || {};
+    const courseCodes = [...new Set((preferences.preferredGroups || [])
+      .map(item => String(item.courseCode || '').trim())
+      .filter(Boolean))];
+    const courses = courseCodes.length
+      ? await mongoose.connection.db
+        .collection('courses')
+        .find(
+          { $or: [{ code: { $in: courseCodes } }, { courseCode: { $in: courseCodes } }] },
+          { projection: { code: 1, name: 1, courseCode: 1, courseName: 1 } }
+        )
+        .toArray()
+      : [];
+    const courseNames = new Map();
+    for (const course of courses) {
+      const code = course.code || course.courseCode;
+      if (code) courseNames.set(String(code).toUpperCase(), course.name || course.courseName || null);
+    }
+
+    const studentDetails = {
+      studentId: student.studentId || null,
+      name: student.fullName || student.name || null,
+      email: student.email || null,
+      major: student.major || null,
+      faculty: student.faculty || null,
+      currentSemester: student.currentSemester || null
+    };
+    const simpleDays = entries => (entries || [])
+      .map(({ day, priority }) => ({ day, priority }))
+      .sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity));
+    const timeRanges = entries => (entries || [])
+      .map(({ day, start, end, priority }) => ({ day: day || null, start, end, priority }))
+      .sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity));
+
     res.json({
-      studentId: preference.student,
-      lastUpdate: preference.updatedAt,
-      preferences: preference.preferences.sort((a, b) => a.priority - b.priority)
+      student: studentDetails,
+      preferences: {
+        preferredDays: simpleDays(preferences.preferredDays),
+        avoidedDays: simpleDays(preferences.avoidedDays),
+        preferredTimeRanges: timeRanges(preferences.preferredTimeRanges),
+        avoidedTimeRanges: timeRanges(preferences.avoidedTimeRanges),
+        preferredGroups: (preferences.preferredGroups || [])
+          .map(({ group, courseCode, priority }) => ({
+            group,
+            courseCode: courseCode || null,
+            courseName: courseCode
+              ? courseNames.get(String(courseCode).toUpperCase()) || 'Course name unavailable'
+              : null,
+            priority
+          }))
+          .sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity)),
+        desiredDaysOff: simpleDays(preferences.desiredDaysOff),
+        rankedPreferences: (preferences.rankedPreferences || [])
+          .map(({ type, value, priority }) => ({ type, value, priority }))
+          .sort((a, b) => a.priority - b.priority),
+        note: preferences.note || '',
+        submittedAt: preferences.submittedAt || null,
+        updatedAt: preferences.updatedAt || null,
+        policyNotice:
+          'Preferences are not guaranteed and cannot override mandatory courses, prerequisites, published offerings, capacity, timetable-clash rules, credit-hour limits or approved extra-hour rules.'
+      },
+      message: preferences.submittedAt ? undefined : 'No preferences submitted'
     });
   } catch (err) {
     next(err);
