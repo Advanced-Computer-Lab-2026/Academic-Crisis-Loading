@@ -53,7 +53,7 @@ export async function getWeeklySchedule(req, res, next) {
     const db = mongoose.connection.db;
 
     // studentId and viewerId can each be a student ID, an email or a Mongo id
-    const student = await findUserByRef(req.params.studentId, {}, { studentType: 1, scheduleStatus: 1, studentId: 1 });
+    const student = await findUserByRef(req.params.studentId, {}, { studentType: 1, scheduleStatus: 1, workflowStatus: 1, studentId: 1 });
     if (!student) return res.status(404).json({ message: 'Student not found' });
     const studentId = student._id.toString();
 

@@ -39,3 +39,41 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 @media(max-width:520px){.modal{padding:20px 16px}}
 .slot-label{display:block;padding:10px 0;font-size:12px;color:#26354e}
 .row-msg{grid-column:1/-1}
+
+
+
+/* ===== Req 49: Print or save processed schedule ===== */
+.schedule-page{width:100%}
+.schedule-notice{max-width:700px;margin-top:20px}
+.schedule-notice p{margin:4px 0 0}
+.schedule-document{margin-top:22px;padding:0 25px 17px;border:1px solid #e2e7f0;border-radius:15px;background:#fff;box-shadow:0 7px 24px #24324d08}
+.schedule-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 -25px;padding:14px 25px;border-bottom:1px solid #ebedf2;border-radius:15px 15px 0 0;background:#f8f9fc}
+.schedule-toolbar>div:first-child{display:grid;gap:4px}
+.schedule-toolbar b{color:#2f4057;font-size:12px}
+.schedule-toolbar small{color:#8791a1;font-size:10px}
+.schedule-actions{display:flex;align-items:center;gap:10px}
+.schedule-actions .quiet-button{margin-left:0;padding:10px 14px;font-size:11px}
+.schedule-actions .schedule-print{margin:0;min-width:0}
+.schedule-actions button:disabled{opacity:.5;cursor:not-allowed}
+.schedule-banner{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:0 -25px;padding:25px 28px;background:linear-gradient(115deg,#203b83,#3559ad);color:#fff}
+.schedule-banner h2{margin:7px 0 4px;font:800 22px Manrope}
+.schedule-banner p{margin:0;color:#e1e8ff;font-size:10px}
+.schedule-student{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:18px 0;border-bottom:1px solid #ebedf2}
+.schedule-student>div{display:grid;gap:5px;min-width:0}
+.schedule-student span{color:#8993a3;font-size:7px;font-weight:700;letter-spacing:.1em}
+.schedule-student b{overflow-wrap:anywhere;color:#35435b;font-size:11px}
+.schedule-table-wrap{margin-top:18px}
+.schedule-table td,.schedule-table th{white-space:nowrap}
+.schedule-table td:nth-child(3){white-space:normal}
+.schedule-table .day-off-row td{background:#fafbfe;color:#8a93a2;font-style:italic}
+.schedule-empty{padding:26px 0;text-align:center}
+.schedule-footer{margin:18px 0 0}
+@media(max-width:650px){.schedule-toolbar{flex-direction:column;align-items:stretch}.schedule-actions{flex-direction:column}.schedule-actions button{width:100%}.schedule-document{padding:0 13px 14px}.schedule-toolbar,.schedule-banner{margin:0 -13px}}
+@media print{
+  .schedule-page .feature-view-head,.schedule-toolbar{display:none!important}
+  .schedule-document{margin:0;padding:0;border:0;border-radius:0;box-shadow:none}
+  .schedule-banner{margin:0;border-radius:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .schedule-table-wrap{overflow:visible;border:0}
+  .schedule-table tr{break-inside:avoid}
+  .schedule-footer{display:flex!important}
+}
