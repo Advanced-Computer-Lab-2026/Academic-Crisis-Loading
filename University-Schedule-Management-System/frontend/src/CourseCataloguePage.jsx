@@ -5,6 +5,13 @@ const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
 
 const codeOf = (p) => (p && typeof p === 'object' ? p.code || p._id : p);
 const listText = (arr) => (Array.isArray(arr) ? arr.map(codeOf).join(', ') : '');
+const display = (value) => (value === null || value === undefined || value === '' ? '-' : value);
+const objectText = (value) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
+  return Object.entries(value)
+    .map(([key, val]) => `${key}: ${val}`)
+    .join(', ');
+};
 const toArray = (text) =>
   String(text || '')
     .split(',')
@@ -42,6 +49,8 @@ export default function CourseCataloguePage({ base, token }) {
   const [editingCode, setEditingCode] = useState(null);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [selectedCourse, setSelectedCourse] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
 
   async function load(currentFilters = filters) {
     setLoading(true);
@@ -115,6 +124,7 @@ export default function CourseCataloguePage({ base, token }) {
         setNotice({ ok: false, text: data.message || 'Could not update the course.' });
       } else {
         setNotice({ ok: true, text: `Course ${editingCode} updated.` });
+        if (selectedCourse?.code === editingCode) setSelectedCourse(data.course);
         cancelEdit();
         load();
       }
@@ -140,10 +150,43 @@ export default function CourseCataloguePage({ base, token }) {
       } else {
         setNotice({ ok: true, text: `Course ${course.code} deleted.` });
         if (editingCode === course.code) cancelEdit();
+        if (selectedCourse?.code === course.code) setSelectedCourse(null);
         load();
       }
     } catch (err) {
       setNotice({ ok: false, text: err.message });
+    }
+  }
+
+  async function openCourseDetails(course) {
+    const identifier = course.code || course.id;
+    if (!identifier) return;
+
+    setNotice(null);
+    setSelectedCourse(course);
+    setDetailsLoading(true);
+    try {
+      const res = await fetch(`${api}/api/courses/${encodeURIComponent(identifier)}`, {
+        headers: authHeaders
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setNotice({ ok: false, text: data.message || 'Could not load the course details.' });
+      } else {
+        setSelectedCourse(data.course || course);
+      }
+    } catch (err) {
+      setNotice({ ok: false, text: err.message });
+    } finally {
+      setDetailsLoading(false);
+    }
+  }
+
+  function openCourseFromKeyboard(e, course) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openCourseDetails(course);
     }
   }
 
@@ -219,6 +262,82 @@ export default function CourseCataloguePage({ base, token }) {
         </span>
       </div>
 
+      {selectedCourse && (
+        <section className="action-card" style={{ marginTop: 16 }}>
+          <div className="action-card-head">
+            <div className="action-symbol">i</div>
+            <div>
+              <h2>{display(selectedCourse.code)} - {display(selectedCourse.name)}</h2>
+              <p>{detailsLoading ? 'Loading course details...' : 'Course details from the catalogue.'}</p>
+            </div>
+            <button
+              type="button"
+              className="secondary-button"
+              style={{ marginLeft: 'auto' }}
+              onClick={() => setSelectedCourse(null)}
+            >
+              Close
+            </button>
+          </div>
+          <div className="data-cards">
+            <div className="data-card data-pair">
+              <span>Code</span>
+              <b>{display(selectedCourse.code)}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Name</span>
+              <b>{display(selectedCourse.name)}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Credit hours</span>
+              <b>{display(selectedCourse.creditHours)}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Course type</span>
+              <b>{display(selectedCourse.courseType)}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Faculty</span>
+              <b>{display(selectedCourse.faculty)}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Majors</span>
+              <b>{listText(selectedCourse.majors) || '-'}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Recommended semester</span>
+              <b>{display(selectedCourse.recommendedSemester)}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Offering seasons</span>
+              <b>{listText(selectedCourse.offeringSeasons) || '-'}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Prerequisites</span>
+              <b>{listText(selectedCourse.prerequisites) || '-'}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Lecture hours</span>
+              <b>{display(selectedCourse.lectureHours)}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Tutorial hours</span>
+              <b>{display(selectedCourse.tutorialHours)}</b>
+            </div>
+            <div className="data-card data-pair">
+              <span>Lab hours</span>
+              <b>{display(selectedCourse.labHours)}</b>
+            </div>
+            {objectText(selectedCourse.recommendedSemesterByMajor) && (
+              <div className="data-card data-pair">
+                <span>Recommended semester by major</span>
+                <b>{objectText(selectedCourse.recommendedSemesterByMajor)}</b>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       {courses.length === 0 && !loading ? (
         <p className="muted">No courses match your search.</p>
       ) : (
@@ -233,12 +352,20 @@ export default function CourseCataloguePage({ base, token }) {
                 <th>Faculty</th>
                 <th>Majors</th>
                 <th>Semester</th>
+                <th>Offering seasons</th>
+                <th>Prerequisites</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {courses.map((c) => (
-                <tr key={c._id || c.code}>
+                <tr
+                  key={c._id || c.code}
+                  tabIndex={0}
+                  onClick={() => openCourseDetails(c)}
+                  onKeyDown={(e) => openCourseFromKeyboard(e, c)}
+                  style={{ cursor: 'pointer' }}
+                >
                   <td>{c.code}</td>
                   <td>{c.name}</td>
                   <td>{c.creditHours ?? '—'}</td>
@@ -246,18 +373,26 @@ export default function CourseCataloguePage({ base, token }) {
                   <td>{c.faculty ?? '—'}</td>
                   <td>{listText(c.majors) || '—'}</td>
                   <td>{c.recommendedSemester ?? '—'}</td>
+                  <td>{listText(c.offeringSeasons) || '-'}</td>
+                  <td>{listText(c.prerequisites) || '-'}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <button
                       type="button"
                       className="secondary-button"
-                      onClick={() => startEdit(c)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        startEdit(c);
+                      }}
                     >
                       Edit
                     </button>{' '}
                     <button
                       type="button"
                       className="secondary-button danger-button"
-                      onClick={() => removeCourse(c)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeCourse(c);
+                      }}
                     >
                       Delete
                     </button>

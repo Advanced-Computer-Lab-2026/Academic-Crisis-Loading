@@ -4,7 +4,7 @@ import {normalizeRole, roleNames} from './features.js';
 const HIDDEN = new Set([
   'password', 'resetOtp', 'resetOtpExpires', '__v', 'schedule',
   'academicHistory', 'completedCourses', 'currentCourses', 'remainingCourses',
-  'schedulingPreferences', 'advisorHistory'
+  'schedulingPreferences', 'advisorHistory', 'advisor'
 ]);
 
 const LABELS = {
@@ -26,6 +26,8 @@ const LABELS = {
   enrollmentStatus: 'Enrollment status',
   completedHours: 'Completed hours',
   assignedAdvisor: 'Assigned advisor',
+  assignedAdvisorName: 'Assigned advisor name',
+  assignedAdvisorEmail: 'Assigned advisor email',
   workflowStatus: 'Workflow status',
   blockingStep: 'Blocking step',
   scheduleStatus: 'Schedule status',
@@ -37,8 +39,8 @@ const PRIORITY = [
   'name', 'fullName', 'email', 'studentId', 'role', 'isActive',
   'isAdvisingAdvisor', 'faculty', 'department', 'phoneNumber', 'major', 'gpa',
   'currentSemester', 'studentType', 'academicStanding', 'enrollmentStatus',
-  'completedHours', 'assignedAdvisor', 'workflowStatus', 'blockingStep',
-  'scheduleStatus', 'createdAt', 'updatedAt'
+  'completedHours', 'assignedAdvisorName', 'assignedAdvisorEmail',
+  'scheduleStatus', 'workflowStatus', 'blockingStep', 'createdAt', 'updatedAt'
 ];
 
 function titleCase(value) {
@@ -69,19 +71,57 @@ function readable(value) {
   return String(value);
 }
 
+function isStudentProfile(profile) {
+  const role = normalizeRole(profile?.role);
+  return role === 'normal-student' || role === 'advising-student';
+}
+
+function isAdvisingStudentProfile(profile) {
+  return normalizeRole(profile?.role) === 'advising-student' || profile?.studentType === 'advising';
+}
+
+function preparedProfile(profile) {
+  if (!profile || typeof profile !== 'object') return profile;
+  const prepared = {...profile};
+  const advisor = profile.assignedAdvisor;
+
+  if (advisor && typeof advisor === 'object') {
+    prepared.assignedAdvisorName = advisor.fullName || advisor.name || '';
+    prepared.assignedAdvisorEmail = advisor.email || '';
+  }
+
+  delete prepared.assignedAdvisor;
+  delete prepared.advisor;
+
+  if (isStudentProfile(prepared) && !prepared.scheduleStatus) {
+    prepared.scheduleStatus = prepared.workflowStatus || (isAdvisingStudentProfile(prepared) ? 'Not Started' : 'Schedule Assigned');
+  }
+
+  return prepared;
+}
+
+function shouldShowField(profile, key) {
+  if (HIDDEN.has(key) || key === '_id' || key === 'id') return false;
+  if (key === 'isAdvisingAdvisor') return normalizeRole(profile?.role) === 'advisor';
+  if (key === 'assignedAdvisorName' || key === 'assignedAdvisorEmail') return isAdvisingStudentProfile(profile);
+  if (key === 'scheduleStatus') return isStudentProfile(profile);
+  return true;
+}
+
 function profileFields(profile) {
   if (!profile || typeof profile !== 'object') return [];
+  const displayProfile = preparedProfile(profile);
   const seen = new Set();
   const keys = [
-    ...PRIORITY.filter((key) => profile[key] !== undefined && profile[key] !== null && profile[key] !== ''),
-    ...Object.keys(profile).filter((key) => !PRIORITY.includes(key) && !HIDDEN.has(key) && key !== '_id' && key !== 'id')
+    ...PRIORITY.filter((key) => displayProfile[key] !== undefined && displayProfile[key] !== null && displayProfile[key] !== ''),
+    ...Object.keys(displayProfile).filter((key) => !PRIORITY.includes(key) && shouldShowField(displayProfile, key))
   ];
   return keys.filter((key) => {
     if (seen.has(key)) return false;
     seen.add(key);
-    return true;
+    return shouldShowField(displayProfile, key);
   }).map((key) => {
-    let value = profile[key];
+    let value = displayProfile[key];
     if (key === 'role') value = roleNames[normalizeRole(value)] || value;
     if (key === 'isActive') value = value ? 'Active' : 'Deactivated';
     if (key === 'isAdvisingAdvisor') value = value ? 'Yes' : 'No';

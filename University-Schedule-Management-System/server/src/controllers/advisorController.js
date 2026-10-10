@@ -243,11 +243,13 @@ function removedAdvisorResponse(user, unassignedStudentsCount = 0) {
 export async function removeAdvisor(req, res, next) {
   try {
     const requesterCriteria = requesterLookup(req);
-    if (!requesterCriteria) {
+    if (!requesterCriteria && !req.user?.id && !req.user?._id) {
       return res.status(401).json({ message: 'Requester identity is required' });
     }
 
-    const requester = await User.findOne(requesterCriteria);
+    const requester = req.user?.id || req.user?._id
+      ? await User.findById(req.user.id || req.user._id)
+      : await User.findOne(requesterCriteria);
     if (!requester) return res.status(401).json({ message: 'Requester not found' });
     if (normalizeRole(requester.role) !== 'coordinator') {
       return res.status(403).json({ message: 'Only coordinators can remove advisors' });

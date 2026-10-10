@@ -182,10 +182,13 @@ function SessionsEditor({field,value,onChange,base,token}){
   <button type="button" className="secondary-button" style={{justifySelf:'start'}} onClick={()=>onChange([...rows,{...emptySession}])}>+ Add session</button></div>;
 }
 
-function FormField({field,value,onChange,base,token}){if(field.hidden)return null;if(field.type==='sessions')return <SessionsEditor field={field} value={value} onChange={onChange} base={base} token={token}/>;const common={value:value??'',onChange:e=>onChange(field.type==='checkbox'?e.target.checked:e.target.value),required:Boolean(field.required),placeholder:field.placeholder||''};const label=<span>{friendlyField(field.label)}{field.required&&<i className="required-mark">Required</i>}</span>;const dateFields=['termStart','termEnd','teachingStart','teachingEnd','advisingDeadline','swapDeadline'];return <label className={`form-field ${field.type==='textarea'||field.type==='json'?'span-2':''}`}>{label}{field.type==='textarea'||field.type==='json'?<textarea {...common} rows={field.type==='json'?5:3} spellCheck="false"/>:field.type==='select'||field.type==='boolean-select'?<select {...common}><option value="">Choose an option</option>{(field.options||[]).filter(Boolean).map(option=><option key={option} value={option}>{field.rawOptions?option:titleCase(option)}</option>)}</select>:field.type==='checkbox'?<input type="checkbox" checked={Boolean(value)} onChange={common.onChange}/>:<input type={dateFields.includes(field.key)?'date':['email','number'].includes(field.type)?field.type:'text'} {...common}/>}</label>}
+function FormField({field,value,onChange,base,token,values}){if(field.hidden)return null;if(field.type==='sessions')return <SessionsEditor field={field} value={value} onChange={onChange} base={base} token={token}/>;const common={value:value??'',onChange:e=>onChange(field.type==='checkbox'?e.target.checked:e.target.value),required:Boolean(field.required),placeholder:field.placeholder||''};const label=<span>{friendlyField(field.label)}{field.required&&<i className="required-mark">Required</i>}</span>;const bounds=termDateFields.includes(field.key)?academicYearBounds(values?.academicYear||values?.currentYear):null;return <label className={`form-field ${field.type==='textarea'||field.type==='json'?'span-2':''}`}>{label}{field.type==='textarea'||field.type==='json'?<textarea {...common} rows={field.type==='json'?5:3} spellCheck="false"/>:field.type==='select'||field.type==='boolean-select'?<select {...common}><option value="">Choose an option</option>{(field.options||[]).filter(Boolean).map(option=><option key={option} value={option}>{field.rawOptions?option:titleCase(option)}</option>)}</select>:field.type==='checkbox'?<input type="checkbox" checked={Boolean(value)} onChange={common.onChange}/>:<input type={termDateFields.includes(field.key)?'date':['email','number'].includes(field.type)?field.type:'text'} min={bounds?.min} max={bounds?.max} {...common}/>}</label>}
 
 function actionTitle(action){const first=String(action.help||'').split(/[.!?]/)[0].trim();return first?first.charAt(0).toUpperCase()+first.slice(1):'Update information';}
 function buttonTitle(action){if(action.method==='GET')return action.fields.some(field=>field.key==='q'||field.key==='search')?'Search':'Load information';if(action.method==='POST')return action.upload?'Import file':/assign/i.test(action.help)?'Assign advisor':/add/i.test(action.help)?'Add advisor':/create/i.test(action.help)?'Create':'Submit';if(action.method==='DELETE')return 'Remove';return 'Save changes';}
+const termDateFields=['termStart','termEnd','teachingStart','teachingEnd','advisingDeadline','swapDeadline'];
+function academicYearBounds(year){const match=/^(\d{4})-(\d{4})$/.exec(String(year||'').trim());if(!match)return null;const start=Number(match[1]);const end=Number(match[2]);if(end!==start+1)return null;return {min:`${start}-01-01`,max:`${end}-12-31`};}
+function validateTermDates(values){if(!values||!termDateFields.some(key=>values[key]))return null;const academicYear=values.academicYear||values.currentYear;const bounds=academicYearBounds(academicYear);if(!bounds)return 'Academic year must use consecutive years, like 2029-2030.';for(const key of termDateFields){const value=values[key];if(value&&(value<bounds.min||value>bounds.max))return `${friendlyField(key)} must be between ${bounds.min} and ${bounds.max}.`;}if(values.termStart&&values.termEnd&&values.termStart>=values.termEnd)return 'Term starts must be before term ends.';if(values.teachingStart&&values.teachingEnd&&values.teachingStart>=values.teachingEnd)return 'Teaching starts must be before teaching ends.';if(values.termStart&&values.termEnd&&values.teachingStart&&(values.teachingStart<values.termStart||values.teachingStart>values.termEnd))return 'Teaching starts must fall within the term.';if(values.termStart&&values.termEnd&&values.teachingEnd&&(values.teachingEnd<values.termStart||values.teachingEnd>values.termEnd))return 'Teaching ends must fall within the term.';for(const key of ['advisingDeadline','swapDeadline']){if(values.termStart&&values.termEnd&&values[key]&&(values[key]<values.termStart||values[key]>values.termEnd))return `${friendlyField(key)} must fall within the term.`;}return null;}
 
 function ActionForm({
   action,
@@ -220,6 +223,9 @@ function ActionForm({
     setBusy(true);
     setResult(null);
     try {
+      const termDateError = validateTermDates(values);
+      if (termDateError) throw Error(termDateError);
+
       let path = action.path.replace(/:([A-Za-z0-9_]+)/g, (_, key) => {
         const value = values[key];
         if (value === undefined || value === '') throw Error(`Please enter ${key}.`);
@@ -357,6 +363,7 @@ if (!shown.major) shown.major = shown.department || '—';
               onChange={(value) =>
                 setValues((old) => ({ ...old, [field.key]: value }))
               }
+              values={values}
             />
           ))}
           {action.upload && (
@@ -507,7 +514,12 @@ return (
             base={base}
           />
         ) : selected && selected.id === 5 ? (
-          <NotificationsPage base={base} token={token} />
+          <NotificationsPage
+            base={base}
+            token={token}
+            user={user}
+            onOpen={setActive}
+          />
         ) : selected && role === 'coordinator' && selected.id === 14 ? (
           <AdvisorAssignments base={base} token={token} />
         ) : selected &&

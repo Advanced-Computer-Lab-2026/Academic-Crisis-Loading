@@ -4,6 +4,14 @@ import { termFilter } from '../utils/resolveRef.js';
 
 const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
 const date = () => Joi.date().iso();
+const DATE_FIELDS = [
+  'termStart',
+  'termEnd',
+  'teachingStart',
+  'teachingEnd',
+  'advisingDeadline',
+  'swapDeadline'
+];
 
 const createSchema = Joi.object({
   academicYear: Joi.string().pattern(/^\d{4}-\d{4}$/).required(), // "2025-2026"
@@ -29,6 +37,20 @@ const updateSchema = Joi.object({
 
 // Cross-field rules on the full set of dates
 function checkDateOrder(t) {
+  const yearMatch = /^(\d{4})-(\d{4})$/.exec(t.academicYear || '');
+  if (!yearMatch) return 'academicYear must use the form YYYY-YYYY';
+  const startYear = Number(yearMatch[1]);
+  const endYear = Number(yearMatch[2]);
+  if (endYear !== startYear + 1) return 'academicYear must cover consecutive years, for example 2029-2030';
+
+  const yearStart = new Date(Date.UTC(startYear, 0, 1));
+  const yearEnd = new Date(Date.UTC(endYear, 11, 31, 23, 59, 59, 999));
+  for (const f of DATE_FIELDS) {
+    if (t[f] < yearStart || t[f] > yearEnd) {
+      return `${f} must fall within academic year ${t.academicYear}`;
+    }
+  }
+
   if (t.termStart >= t.termEnd) return 'termStart must be before termEnd';
   if (t.teachingStart >= t.teachingEnd) return 'teachingStart must be before teachingEnd';
   if (t.teachingStart < t.termStart || t.teachingEnd > t.termEnd)

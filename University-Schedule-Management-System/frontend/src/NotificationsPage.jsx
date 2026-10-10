@@ -1,86 +1,116 @@
-import { useEffect, useState } from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
+
+function userRef(user) {
+  return user?.id || user?._id || user?.studentId || user?.email || '';
+}
+
+function formatTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', {dateStyle: 'medium', timeStyle: 'short'}).format(date);
+}
+
+function targetFor(notification) {
+  const text = `${notification.type || ''} ${notification.title || ''} ${notification.message || ''}`.toLowerCase();
+  if (/wallet|payment|refund|balance/.test(text)) return '89';
+  if (/transcript/.test(text)) return '55';
+  if (/academic history|history/.test(text)) return '54';
+  if (/advisor/.test(text)) return '15';
+  if (/schedule draft|preference/.test(text)) return '62';
+  if (/schedule|registered course|registration/.test(text)) return '49';
+  if (/profile|account/.test(text)) return 'profile';
+  return null;
+}
 
 async function request(base, path, token, options = {}) {
   const response = await fetch(`${base.replace(/\/$/, '')}${path}`, {
     ...options,
     headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...options.headers,
-    },
+      ...(token ? {Authorization: `Bearer ${token}`} : {}),
+      ...(options.body ? {'Content-Type': 'application/json'} : {}),
+      ...options.headers
+    }
   });
-  const type = response.headers.get('content-type') || '';
-  const data = type.includes('application/json') ? await response.json() : await response.text();
-  if (!response.ok) throw Error(data?.message || data?.error || 'We could not complete that request.');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error(data.message || data.error || 'Request failed');
   return data;
 }
 
-function timeAgo(date) {
-  const d = new Date(date);
-  const secs = Math.floor((Date.now() - d) / 1000);
-  if (secs < 60) return 'just now';
-  const mins = Math.floor(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
-}
-
-export default function Notifications({ base, token }) {
+export default function NotificationsPage({base, token, user, onOpen}) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [busyId, setBusyId] = useState('');
+  const id = useMemo(() => userRef(user), [user]);
 
-  const userId = token ? undefined : ''; // Use defaultUserId logic if needed
-
-  async function loadNotifications() {
+  const load = useCallback(async () => {
+    if (!id) return;
     setLoading(true);
     setError('');
     try {
-      const data = await request(base, '/api/notifications?unread=' + (unreadOnly ? 'true' : 'false'), token);
+      const query = new URLSearchParams({userId: id});
+      if (unreadOnly) query.set('unread', 'true');
+      const data = await request(base, `/api/notifications?${query}`, token);
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
-    } catch (e) {
-      setError(e.message);
+    } catch (err) {
+      setError(err.message || 'We could not load your notifications.');
     } finally {
       setLoading(false);
     }
-  }
+  }, [base, id, token, unreadOnly]);
 
   useEffect(() => {
-    loadNotifications();
-  }, [base, token, unreadOnly]);
+    load();
+  }, [load]);
 
-  async function markAsRead(id) {
+  async function markOneRead(notification) {
+    if (notification.isRead) return notification;
+    const data = await request(base, `/api/notifications/${notification.id}/read`, token, {
+      method: 'PATCH',
+      body: JSON.stringify({userId: id})
+    });
+    const updated = data.notification || {...notification, isRead: true, readAt: new Date().toISOString()};
+    setNotifications((items) => items.map((item) => item.id === notification.id ? updated : item));
+    setUnreadCount((count) => Math.max(0, count - 1));
+    return updated;
+  }
+
+  async function openNotification(notification) {
+    setBusyId(notification.id);
+    setError('');
     try {
-      await request(base, `/api/notifications/${id}/read`, token, {
-        method: 'PATCH',
-        body: JSON.stringify({}),
-      });
-      setNotifications((prev) =>
-        prev.map((n) =>
-          n.id === id ? { ...n, isRead: true, readAt: new Date().toISOString() } : n
-        )
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
-    } catch (e) {
-      setError(e.message);
+      await markOneRead(notification);
+      const target = targetFor(notification);
+      if (target && onOpen) onOpen(target);
+    } catch (err) {
+      setError(err.message || 'We could not open that notification.');
+    } finally {
+      setBusyId('');
     }
   }
 
-  async function markAllAsRead() {
+  async function markAllRead() {
+    setBusyId('all');
+    setError('');
     try {
       await request(base, '/api/notifications/read-all', token, {
         method: 'PATCH',
-        body: JSON.stringify({}),
+        body: JSON.stringify({userId: id})
       });
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setNotifications((items) => items.map((item) => ({
+        ...item,
+        isRead: true,
+        readAt: item.readAt || new Date().toISOString()
+      })));
       setUnreadCount(0);
-    } catch (e) {
-      setError(e.message);
+    } catch (err) {
+      setError(err.message || 'We could not mark notifications as read.');
+    } finally {
+      setBusyId('');
     }
   }
 
@@ -88,78 +118,86 @@ export default function Notifications({ base, token }) {
     <section className="notifications-page">
       <div className="feature-view-head">
         <div>
-          <div className="breadcrumb">University services › Notifications</div>
+          <div className="breadcrumb">University services <span>&rsaquo;</span> Notifications</div>
           <h1>Notifications</h1>
-          <p>Your recent system notifications and updates.</p>
+          <p>Review updates from your university workspace.</p>
         </div>
-        <span className="status-chip">{unreadCount > 0 ? `${unreadCount} unread` : 'All read'}</span>
+        <span className="status-chip">{unreadCount} unread</span>
       </div>
 
       <div className="notification-controls">
         <button
           type="button"
-          className={`unread-filter-button ${unreadOnly ? 'active' : ''}`}
+          className={`unread-filter-button ${!unreadOnly ? 'active' : ''}`}
           onClick={() => setUnreadOnly(false)}
         >
-          All notifications
+          All
         </button>
         <button
           type="button"
           className={`unread-filter-button ${unreadOnly ? 'active' : ''}`}
           onClick={() => setUnreadOnly(true)}
         >
-          Unread only ({unreadCount})
+          Unread
         </button>
         <button
           type="button"
-          className="quiet-button"
-          onClick={markAllAsRead}
-          disabled={unreadCount === 0 || loading}
+          className="mark-read-button"
+          disabled={!unreadCount || busyId === 'all'}
+          onClick={markAllRead}
         >
-          Mark all as read
+          {busyId === 'all' ? 'Marking...' : 'Mark all as read'}
         </button>
       </div>
 
-      {loading ? (
-        <div className="workflow-state">Loading notifications…</div>
-      ) : error ? (
-        <div className="notice error-notice">
+      {error && (
+        <div className="notice error-notice" role="alert">
           <span className="notice-icon">!</span>
           <div>{error}</div>
         </div>
-      ) : notifications.length === 0 ? (
-        <div className="workflow-state">
-          {unreadOnly ? 'No unread notifications.' : 'No notifications yet.'}
+      )}
+
+      {loading ? (
+        <div className="empty-feature">Loading notifications...</div>
+      ) : notifications.length ? (
+        <div className="notification-list">
+          {notifications.map((notification) => {
+            const target = targetFor(notification);
+            return (
+              <button
+                key={notification.id}
+                type="button"
+                className={`notification-item ${notification.isRead ? '' : 'unread'}`}
+                style={{width: '100%', textAlign: 'left', cursor: busyId === notification.id ? 'wait' : 'pointer'}}
+                disabled={busyId === notification.id}
+                onClick={() => openNotification(notification)}
+                title={target ? 'Open related service' : 'Mark as read'}
+              >
+                <div className="notification-content">
+                  <div className="notification-header">
+                    <span className="notification-type">{notification.type || 'general'}</span>
+                    <span className="notification-time">{formatTime(notification.createdAt)}</span>
+                  </div>
+                  <h3>{notification.title}</h3>
+                  <p>{notification.message}</p>
+                  <small>{notification.isRead ? 'Read' : target ? 'Click to open' : 'Click to mark as read'}</small>
+                </div>
+                {!notification.isRead && (
+                  <span className="mark-read-button" aria-hidden="true">
+                    New
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       ) : (
-        <div className="notification-list">
-          {notifications.map((n) => (
-            <article
-              key={n.id}
-              className={`notification-item ${n.isRead ? '' : 'unread'}`}
-            >
-              <div className="notification-content">
-                <div className="notification-header">
-                  <span className="notification-type">{n.type}</span>
-                  <span className="notification-time">{timeAgo(n.createdAt)}</span>
-                </div>
-                <h3>{n.title}</h3>
-                <p>{n.message}</p>
-                {n.readAt && <small>Read {new Date(n.readAt).toLocaleString()}</small>}
-              </div>
-              {!n.isRead && (
-                <button
-                  type="button"
-                  className="mark-read-button"
-                  onClick={() => markAsRead(n.id)}
-                  disabled={loading}
-                  title="Mark as read"
-                >
-                  Mark as read
-                </button>
-              )}
-            </article>
-          ))}
+        <div className="empty-feature">
+          <div className="empty-icon">!</div>
+          <div>
+            <b>No notifications</b>
+            <p>You do not have any notifications to review right now.</p>
+          </div>
         </div>
       )}
     </section>
