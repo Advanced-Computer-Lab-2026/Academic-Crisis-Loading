@@ -20,6 +20,7 @@ import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
 import CourseCataloguePage from './CourseCataloguePage.jsx';
 import ProfilePage from './ProfilePage.jsx';
 
+import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const friendlyField=value=>String(value).replace(/MongoDB/gi,'').replace(/\(JSON array\)/gi,'').replace(/\(comma-separated\)/gi,'').replace(/\s+/g,' ').trim().replace(/\s*\(optional\)/gi,'');
@@ -29,11 +30,130 @@ function responseRows(data){if(Array.isArray(data))return data; if(!data||typeof
 function readable(value){if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Yes':'No';if(Array.isArray(value))return value.map(readable).join(', ');if(typeof value==='object')return Object.entries(value).map(([key,item])=>`${titleCase(key)}: ${readable(item)}`).join(' · ');return String(value);}
 function DataValue({label,value}){if(Array.isArray(value))return <section className="data-card" key={label}><h3>{titleCase(label)}</h3>{value.length?<ul className="result-list">{value.map((item,index)=><li key={item?.id||item?._id||index}>{item&&typeof item==='object'?<DataValue label={item.name||item.title||`Item ${index+1}`} value={item}/>:readable(item)}</li>)}</ul>:<p className="muted">Nothing to show yet.</p>}</section>;if(value&&typeof value==='object')return <section className="data-card" key={label}><h3>{titleCase(label)}</h3><div className="data-cards">{Object.entries(value).map(([key,nested])=><DataValue key={key} label={key} value={nested}/>)}</div></section>;return <div className="data-card data-pair" key={label}><span>{titleCase(label)}</span><b>{readable(value)}</b></div>}
 function friendlyError(result){const data=result.data;const message=typeof data==='string'?data:data?.message||data?.error||'Please try again.';if(result.status===403&&/schedule has not been finalized/i.test(message))return 'Your schedule is not available yet. It will appear here once it has been finalized.';if(result.status===401)return 'Your session has expired. Please sign in again.';if(result.status===404)return 'We couldn’t find that information. Check the details and try again.';return message;}
-function ResultPanel({result,onPrint}){if(!result)return null;if(!result.ok)return <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div><b>We couldn’t complete that request</b><p>{friendlyError(result)}</p>{Array.isArray(result.data?.missingColumns)&&<p>Missing column(s): {result.data.missingColumns.join(', ')}</p>}{Array.isArray(result.data?.rowErrors)&&<ul className="result-list">{result.data.rowErrors.slice(0,50).map((item,i)=><li key={i}>Row {item.row}{item.code?` (${item.code})`:''}: {(item.errors||[]).join('; ')}</li>)}</ul>}</div></div>;
- const rows=responseRows(result.data);const cols=rows?.length?[...new Set(rows.flatMap(row=>row&&typeof row==='object'?Object.keys(row):['value']))]:[];const message=result.successMessage||(result.data&&typeof result.data==='object'&&(result.data.message||result.data.notice));const advisor=result.data?.advisor;const advisorName=advisor?.name||advisor?.fullName;
- return <section className="result-panel" aria-live="polite">{message&&<div className="notice success-notice"><span className="notice-icon">✓</span><div><b>{message}</b>{advisorName&&<p>Advisor: {advisorName}</p>}</div></div>}{result.downloaded?<div className="notice success-notice"><span className="notice-icon">✓</span><div>Your file has been downloaded.</div></div>:null}
-  {rows?.length?<>{result.data&&typeof result.data==='object'&&!Array.isArray(result.data)&&<div className="data-cards">{Object.entries(result.data).filter(([key,value])=>!['message','notice','success'].includes(key)&&(value===null||typeof value!=='object')).map(([key,value])=><DataValue key={key} label={key} value={value}/>)}</div>}<div className="result-heading"><h3>Results</h3><span>{rows.length} {rows.length===1?'item':'items'}</span>{onPrint&&<button type="button" className="quiet-button" onClick={onPrint}>Print or save</button>}</div><div className="data-table-wrap"><table className="data-table"><thead><tr>{cols.map(col=><th key={col}>{titleCase(col)}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={row?.id||row?._id||index}>{cols.map(col=><td key={col}>{readable(row&&typeof row==='object'?row[col]:row)}</td>)}</tr>)}</tbody></table></div></>:!message&&!result.downloaded&&result.data&&typeof result.data==='object'?<div className="data-cards">{Object.entries(result.data).filter(([key])=>!['message','notice','success'].includes(key)).map(([key,value])=><DataValue key={key} label={key} value={value}/>)}</div>:!message&&!result.downloaded&&typeof result.data==='string'?<div className="notice success-notice"><span className="notice-icon">✓</span><div>{result.data}</div></div>:null}
- </section>;
+function ResultPanel({ result, onPrint, showPrint = true }) {
+  if (!result) return null;
+  if (!result.ok)
+    return (
+      <div className="notice error-notice" role="alert">
+        <span className="notice-icon">!</span>
+        <div>
+          <b>We couldn’t complete that request</b>
+          <p>{friendlyError(result)}</p>
+          {Array.isArray(result.data?.missingColumns) && (
+            <p>Missing column(s): {result.data.missingColumns.join(', ')}</p>
+          )}
+          {Array.isArray(result.data?.rowErrors) && (
+            <ul className="result-list">
+              {result.data.rowErrors.slice(0, 50).map((item, i) => (
+                <li key={i}>
+                  Row {item.row}
+                  {item.code ? ` (${item.code})` : ''}:{' '}
+                  {(item.errors || []).join('; ')}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    );
+
+  const rows = responseRows(result.data);
+  const cols = rows?.length
+    ? [...new Set(rows.flatMap((row) => (row && typeof row === 'object' ? Object.keys(row) : ['value'])))]
+    : [];
+  const message =
+    result.successMessage ||
+    (result.data &&
+      typeof result.data === 'object' &&
+      (result.data.message || result.data.notice));
+  const advisor = result.data?.advisor;
+  const advisorName = advisor?.name || advisor?.fullName;
+
+  return (
+    <section className="result-panel" aria-live="polite">
+      {message && (
+        <div className="notice success-notice">
+          <span className="notice-icon">✓</span>
+          <div>
+            <b>{message}</b>
+            {advisorName && <p>Advisor: {advisorName}</p>}
+          </div>
+        </div>
+      )}
+      {result.downloaded ? (
+        <div className="notice success-notice">
+          <span className="notice-icon">✓</span>
+          <div>Your file has been downloaded.</div>
+        </div>
+      ) : null}
+
+      {rows?.length ? (
+        <>
+          {result.data &&
+            typeof result.data === 'object' &&
+            !Array.isArray(result.data) && (
+              <div className="data-cards">
+                {Object.entries(result.data)
+                  .filter(
+                    ([key, value]) =>
+                      !['message', 'notice', 'success'].includes(key) &&
+                      (value === null || typeof value !== 'object')
+                  )
+                  .map(([key, value]) => (
+                    <DataValue key={key} label={key} value={value} />
+                  ))}
+              </div>
+            )}
+          <div className="result-heading">
+            <h3>Results</h3>
+            <span>
+              {rows.length} {rows.length === 1 ? 'item' : 'items'}
+            </span>
+            {showPrint && onPrint && (
+              <button type="button" className="quiet-button" onClick={onPrint}>
+                Print or save
+              </button>
+            )}
+          </div>
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  {cols.map((col) => (
+                    <th key={col}>{titleCase(col)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => (
+                  <tr key={row?.id || row?._id || index}>
+                    {cols.map((col) => (
+                      <td key={col}>
+                        {readable(row && typeof row === 'object' ? row[col] : row)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : !message && !result.downloaded && result.data && typeof result.data === 'object' ? (
+        <div className="data-cards">
+          {Object.entries(result.data)
+            .filter(([key]) => !['message', 'notice', 'success'].includes(key))
+            .map(([key, value]) => (
+              <DataValue key={key} label={key} value={value} />
+            ))}
+        </div>
+      ) : !message && !result.downloaded && typeof result.data === 'string' ? (
+        <div className="notice success-notice">
+          <span className="notice-icon">✓</span>
+          <div>{result.data}</div>
+        </div>
+      ) : null}
+    </section>
+  );
 }
 
 const emptySession={courseCode:'',courseName:'',activityType:'lecture',groupNumber:'',day:'Sunday',startTime:'',endTime:'',room:''};
@@ -66,24 +186,206 @@ function FormField({field,value,onChange,base,token}){if(field.hidden)return nul
 function actionTitle(action){const first=String(action.help||'').split(/[.!?]/)[0].trim();return first?first.charAt(0).toUpperCase()+first.slice(1):'Update information';}
 function buttonTitle(action){if(action.method==='GET')return action.fields.some(field=>field.key==='q'||field.key==='search')?'Search':'Load information';if(action.method==='POST')return action.upload?'Import file':/assign/i.test(action.help)?'Assign advisor':/add/i.test(action.help)?'Add advisor':/create/i.test(action.help)?'Create':'Submit';if(action.method==='DELETE')return 'Remove';return 'Save changes';}
 
-function ActionForm({action,user,base,token,index,clearStamp,onSuccess}){
- const init=useMemo(()=>Object.fromEntries(action.fields.map(field=>[field.key,fieldInitial(field,user)])),[action,user]);
- const [values,setValues]=useState(init);const [result,setResult]=useState(null);const [busy,setBusy]=useState(false);const [file,setFile]=useState(null);
- useEffect(()=>{if(clearStamp&&clearStamp.index!==index)setResult(null);},[clearStamp,index]);
- async function submit(event){event.preventDefault();if(action.method==='DELETE'&&!window.confirm('Remove this item? This change may not be reversible.'))return;setBusy(true);setResult(null);try{
-  let path=action.path.replace(/:([A-Za-z0-9_]+)/g,(_,key)=>{const value=values[key];if(value===undefined||value==='')throw Error(`Please enter ${key}.`);return encodeURIComponent(String(value));});
-  const query=new URLSearchParams();if(action.viewerEmailFromUser&&user?.email)query.set('viewerEmail',user.email);const body={};let hasBody=false;
-  for(const field of action.fields){let value=values[field.key];if(value===''||value===undefined||value===null)continue;if(field.where==='path')continue;if(field.where==='query'){query.set(field.key,String(value));continue;}if(field.where==='body'){
-   if(field.type==='number')value=Number(value);else if(field.type==='array')value=String(value).split(',').map(x=>x.trim()).filter(Boolean);else if(field.type==='json'){try{value=JSON.parse(value);}catch{throw Error(`Please check the format in “${field.label}”.`);}}else if(field.type==='boolean-select')value=value==='true';body[field.key]=value;hasBody=true;
-  }}
-  const headers={};if(token)headers.Authorization=`Bearer ${token}`;const opts={method:action.method,headers};
-  if(action.upload){if(!file)throw Error('Choose a CSV file to continue.');const form=new FormData();form.append('file',file);opts.body=form;}else if(hasBody){headers['Content-Type']='application/json';opts.body=JSON.stringify(body);}
-  const response=await fetch(`${base.replace(/\/$/,'')}${path}${query.size?`?${query}`:''}`,opts);const type=response.headers.get('content-type')||'';
-  if(response.ok&&type.includes('application/pdf')){const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='academic-history.pdf';link.click();URL.revokeObjectURL(url);setResult({ok:true,downloaded:true,data:null});}
-  else{const data=type.includes('application/json')?await response.json():await response.text();let shown=data,message=response.ok?action.successMessage:null;if(response.ok&&action.summaryOnly&&data&&typeof data==='object'){const done=data.publishedCount??data.unpublishedCount;if(done!==undefined){const word=data.publishedCount!==undefined?'published':'unpublished';message=`${done} offering${done===1?'':'s'} ${word}.`+(data.alreadyPublishedCount?` ${data.alreadyPublishedCount} already published.`:'');shown=null;}}setResult({ok:response.ok,status:response.status,data:shown,successMessage:message});if(response.ok&&action.refreshSiblingResults)onSuccess?.(index);}
- }catch(error){setResult({ok:false,status:0,data:error.message});}finally{setBusy(false);}}
- const printResult=result?.ok&&typeof result.data==='object'&&!result.downloaded;
- return <article className="action-card"><div className="action-card-head"><div className="action-symbol">{action.method==='GET'?'⌕':action.method==='DELETE'?'−':'＋'}</div><div><h2>{actionTitle(action)}</h2><p>{action.help}</p></div></div><form onSubmit={submit}><div className="field-grid">{action.fields.map(field=><FormField key={field.key} field={field} base={base} token={token} value={values[field.key]} onChange={value=>setValues(old=>({...old,[field.key]:value}))}/>)}{action.upload&&<label className="form-field span-2"><span>Course catalogue file<i className="required-mark">CSV</i></span><input type="file" accept=".csv,text/csv" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}</div><button className={`action-submit ${action.method==='DELETE'?'danger-button':''}`} disabled={busy}>{busy?'Please wait…':buttonTitle(action)}</button></form><ResultPanel result={result} onPrint={printResult?()=>window.print():null}/></article>;
+function ActionForm({
+  action,
+  user,
+  base,
+  token,
+  index,
+  clearStamp,
+  onSuccess,
+  featureId,
+}) {
+  const init = useMemo(
+    () => Object.fromEntries(action.fields.map((field) => [field.key, fieldInitial(field, user)])),
+    [action, user]
+  );
+  const [values, setValues] = useState(init);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(null);
+
+  useEffect(() => {
+    if (clearStamp && clearStamp.index !== index) setResult(null);
+  }, [clearStamp, index]);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (
+      action.method === 'DELETE' &&
+      !window.confirm('Remove this item? This change may not be reversible.')
+    )
+      return;
+    setBusy(true);
+    setResult(null);
+    try {
+      let path = action.path.replace(/:([A-Za-z0-9_]+)/g, (_, key) => {
+        const value = values[key];
+        if (value === undefined || value === '') throw Error(`Please enter ${key}.`);
+        return encodeURIComponent(String(value));
+      });
+      const query = new URLSearchParams();
+      if (action.viewerEmailFromUser && user?.email) query.set('viewerEmail', user.email);
+      const body = {};
+      let hasBody = false;
+
+      for (const field of action.fields) {
+        let value = values[field.key];
+        if (value === '' || value === undefined || value === null) continue;
+        if (field.where === 'path') continue;
+        if (field.where === 'query') {
+          query.set(field.key, String(value));
+          continue;
+        }
+        if (field.where === 'body') {
+          if (field.type === 'number') value = Number(value);
+          else if (field.type === 'array')
+            value = String(value)
+              .split(',')
+              .map((x) => x.trim())
+              .filter(Boolean);
+          else if (field.type === 'json') {
+            try {
+              value = JSON.parse(value);
+            } catch {
+              throw Error(`Please check the format in “${field.label}”.`);
+            }
+          } else if (field.type === 'boolean-select') value = value === 'true';
+          body[field.key] = value;
+          hasBody = true;
+        }
+      }
+
+      const headers = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const opts = { method: action.method, headers };
+
+      if (action.upload) {
+        if (!file) throw Error('Choose a CSV file to continue.');
+        const form = new FormData();
+        form.append('file', file);
+        opts.body = form;
+      } else if (hasBody) {
+        headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+
+      const response = await fetch(
+        `${base.replace(/\/$/, '')}${path}${query.size ? `?${query}` : ''}`,
+        opts
+      );
+      const type = response.headers.get('content-type') || '';
+
+      if (response.ok && type.includes('application/pdf')) {
+        const blob = await response.blob(),
+          url = URL.createObjectURL(blob),
+          link = document.createElement('a');
+        link.href = url;
+        link.download = 'academic-history.pdf';
+        link.click();
+        URL.revokeObjectURL(url);
+        setResult({ ok: true, downloaded: true, data: null });
+      } else {
+        const data = type.includes('application/json') ? await response.json() : await response.text();
+        let shown = data,
+          message = response.ok ? action.successMessage : null;
+         // My profile (feature 4): readable advisor name + schedule status, no grades
+if (featureId === 4 && response.ok && data && typeof data === 'object') {
+  const adv = data.assignedAdvisor;
+  const advName = adv && (adv.fullName || adv.name);
+  shown = { ...data };
+  if (advName) {
+    shown.advisor = adv.email ? `${advName} (${adv.email})` : advName;
+  }
+  if (!shown.scheduleStatus && shown.workflowStatus) {
+    shown.scheduleStatus = shown.workflowStatus;
+  }
+  // Every user sees a Major card: use the department when no major is stored (e.g. advisors)
+if (!shown.major) shown.major = shown.department || '—';
+  [
+    'completedCourses', 'currentCourses', 'remainingCourses',
+    'academicHistory', 'gpa',
+    'advisorHistory', 'schedule', 'schedulingPreferences', 'assignedAdvisor'
+  ].forEach((key) => delete shown[key]);
+} 
+        if (response.ok && action.summaryOnly && data && typeof data === 'object') {
+          const done = data.publishedCount ?? data.unpublishedCount;
+          if (done !== undefined) {
+            const word = data.publishedCount !== undefined ? 'published' : 'unpublished';
+            message =
+              `${done} offering${done === 1 ? '' : 's'} ${word}.` +
+              (data.alreadyPublishedCount ? ` ${data.alreadyPublishedCount} already published.` : '');
+            shown = null;
+          }
+        }
+        setResult({
+          ok: response.ok,
+          status: response.status,
+          data: shown,
+          successMessage: message,
+        });
+        if (response.ok && action.refreshSiblingResults) onSuccess?.(index);
+      }
+    } catch (error) {
+      setResult({ ok: false, status: 0, data: error.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const printResult = result?.ok && typeof result.data === 'object' && !result.downloaded;
+
+  return (
+    <article className="action-card">
+      <div className="action-card-head">
+        <div className="action-symbol">
+          {action.method === 'GET' ? '⌕' : action.method === 'DELETE' ? '−' : '＋'}
+        </div>
+        <div>
+          <h2>{actionTitle(action)}</h2>
+          <p>{action.help}</p>
+        </div>
+      </div>
+      <form onSubmit={submit}>
+        <div className="field-grid">
+          {action.fields.map((field) => (
+            <FormField
+              key={field.key}
+              field={field}
+              value={values[field.key]}
+              onChange={(value) =>
+                setValues((old) => ({ ...old, [field.key]: value }))
+              }
+            />
+          ))}
+          {action.upload && (
+            <label className="form-field span-2">
+              <span>
+                Course catalogue file<i className="required-mark">CSV</i>
+              </span>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+              />
+            </label>
+          )}
+        </div>
+        <button
+          className={`action-submit ${action.method === 'DELETE' ? 'danger-button' : ''}`}
+          disabled={busy}
+        >
+          {busy ? 'Please wait…' : buttonTitle(action)}
+        </button>
+      </form>
+
+      <ResultPanel
+        result={result}
+        onPrint={printResult ? () => window.print() : null}
+        showPrint={featureId !== 31}
+      />
+    </article>
+  );
 }
 
 export default function App(){
@@ -245,6 +547,8 @@ return (
           <AdvisingStudentList base={base} token={token} />
         ) : selected && selected.id === 6 ? (
           <StudentDirectory base={base} token={token} />
+          ) : selected && selected.id === 49 ? (
+  <ProcessedSchedulePage base={base} token={token} user={user} />
         ) : selected &&
           [32, 33].includes(selected.id) &&
           ['normal-student', 'advising-student'].includes(role) ? (
@@ -300,4 +604,75 @@ return (
   </div>
 );}
 
-function FeatureView({item,user,token,base}){const [clearStamp,setClearStamp]=useState(null);return <section className="feature-view"><div className="feature-view-head"><div><div className="breadcrumb">University services <span>›</span> {item.title}</div><h1>{item.title}</h1><p>{item.note||'Manage and review your university information.'}</p></div><span className={`status-chip ${item.status||''}`}>{item.status==='partial'?'Limited service':item.status==='indirect'?'Automatic service':item.actions.length?'Available':'Unavailable'}</span></div>{item.actions.length?<div className="action-stack">{item.actions.map((action,index)=><ActionForm key={`${item.id}-${index}`} action={action} user={user} base={base} token={token} index={index} clearStamp={clearStamp} onSuccess={source=>setClearStamp({index:source,time:Date.now()})}/>)}</div>:<div className="empty-feature"><div className="empty-icon">{item.status==='indirect'?'✓':'!'}</div><div><b>{item.status==='indirect'?'This happens automatically':item.status==='unavailable'?'This service is not available yet':'No service available'}</b><p>{item.status==='indirect'?'This happens when the related advisor membership is updated.':'This service is currently unavailable. Please contact your administrator.'}</p></div></div>}</section>}
+function FeatureView({ item, user, token, base }) {
+  const [clearStamp, setClearStamp] = useState(null);
+
+  if (!item) {
+    return (
+      <section className="not-found">
+        <h2>Service unavailable</h2>
+        <p>This service details could not be loaded.</p>
+      </section>
+    );
+  }
+
+  const actions = item.actions || [];
+
+  return (
+    <section className="feature-view">
+      <div className="feature-view-head">
+        <div>
+          <div className="breadcrumb">University services › {item.title}</div>
+          <h1>{item.title}</h1>
+          <p>{item.note || 'Manage and review your university information.'}</p>
+        </div>
+        <span className={`status-chip ${item.status || ''}`}>
+          {item.status === 'partial'
+            ? 'Limited service'
+            : item.status === 'indirect'
+            ? 'Automatic service'
+            : actions.length
+            ? 'Available'
+            : 'Unavailable'}
+        </span>
+      </div>
+      {actions.length ? (
+        <div className="action-stack">
+          {actions.map((action, index) => (
+            <ActionForm
+              key={`${item.id}-${index}`}
+              action={action}
+              user={user}
+              base={base}
+              token={token}
+              index={index}
+              clearStamp={clearStamp}
+              onSuccess={(source) =>
+                setClearStamp({ index: source, time: Date.now() })
+              }
+              featureId={item.id}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="empty-feature">
+          <div className="empty-icon">{item.status === 'indirect' ? '✓' : '!'}</div>
+          <div>
+            <b>
+              {item.status === 'indirect'
+                ? 'This happens automatically'
+                : item.status === 'unavailable'
+                ? 'This service is not available yet'
+                : 'No service available'}
+            </b>
+            <p>
+              {item.status === 'indirect'
+                ? 'This happens when the related advisor membership is updated.'
+                : 'This service is currently unavailable. Please contact your administrator.'}
+            </p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
