@@ -54,6 +54,7 @@ const transcript=feature(55,'Transcript by academic year',[
 ]);
 const preferenceView=feature(58,'Submitted scheduling preferences',[action('GET','/api/academic/students/:id/preferences','View the latest submitted preferences and priority order.',[p('id','Student ID (e.g. 61-10007)')])]);
 const mandatory=feature(61,'Mandatory course candidates',[action('GET','/api/academic/students/:id/mandatory-courses','View failed and unattended courses flagged as mandatory candidates.',[p('id','Student ID (e.g. 61-10007)')])]);
+const scheduleDraftPreferences=feature(62,'View preferences while drafting schedule',[action('GET','/api/schedule-draft/student-preferences/:studentId','View an advising student submitted scheduling preferences while creating or updating their draft schedule.',[p('studentId','Student ID (e.g. 61-10007)')])]);
 
 export const dashboards={
  'normal-student':[
@@ -78,13 +79,15 @@ export const dashboards={
  advisor:[
   ...commonFeatures,
   feature(13,'Advising membership email notice',[],'The server triggers membership emails during Coordinator add/remove actions.','indirect'),staffSchedule,
-  feature(50,'Advising student list',[action('GET','/api/advisors/students','List advising students with status and assigned advisor.',[q('search','Search name, email or student ID'),q('advisorId','Advisor email'),q('major','Major'),q('reason','Advising reason'),q('status','Workflow status'),q('requestType','Pending request type')])]),
+  feature(50,'Advising student list',[action('GET','/api/advisors/students','List advising students with status and assigned advisor.',[q('search','Search name, email or student ID'),q('advisor','Advisor name'),q('major','Major'),q('reason','Advising reason'),q('status','Workflow status'),q('requestType','Pending request type')])]),
   feature(51,'Search advising students',[action('GET','/api/advisors/students','Search by student ID, full name or GUC email.',[q('search','Search text')])]),
-  feature(52,'Filter advising students',[action('GET','/api/advisors/students','Combine advisor, major, reason, status and pending-request filters.',[q('advisorId','Advisor email'),q('major','Major'),q('reason','Advising reason'),q('status','Workflow status'),q('requestType','Pending request type')])]),
-  feature(53,'Advising student details',[action('GET','/api/advisors/students/:id','View details for a selected advising student.',[p('id','Student ID (e.g. 61-10007)')])]),
+  feature(52,'Filter advising students',[action('GET','/api/advisors/students','Combine advisor name, major, reason, status and pending-request filters.',[q('advisor','Advisor name'),q('major','Major'),q('reason','Advising reason'),q('status','Workflow status'),q('requestType','Pending request type')])]),
+  // feature(53,'Advising student details',[action('GET','/api/advisors/students/:id','View details for a selected advising student.',[p('id','Student ID (e.g. 61-10007)')])]),
+  // feature(53,'View academic & transcript for selected student',[action('GET','/api/advisors/students/:id','Get advising student details including last update.',[p('id','Student ID (e.g. 61-10007)')]),action('GET','/api/transcripts/years','Find available transcript years for a student.',[q('studentId','Student ID',{required:true})]),action('GET','/api/transcripts','View transcript by academic year.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})]),action('GET','/api/transcripts/all','View all transcripts for an academic year (combined).',[q('academicYear','Academic year',{required:true})])],'After getting results, click a student to view their academic history and transcript. Print or save combines all transcripts by academic year.','partial'),
   academicHistory,transcript,
-  feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF.','partial'),
-  preferenceView,mandatory
+  feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF. Combined transcript by academic year is also available from the filter.','partial'),
+  preferenceView,mandatory,
+  scheduleDraftPreferences
  ],
  coordinator:[
   ...commonFeatures,students,advisorManagement,assignment,
@@ -94,7 +97,8 @@ export const dashboards={
   feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions for the selected cohort template.',[
    ...templateFields('path'),b('sessions','Replacement sessions','sessions')
   ])]),
-  feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory
+  feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),
+  feature(62,'View preferences while drafting schedule',[action('GET','/api/schedule-draft/student-preferences/:studentId','View an advising student submitted scheduling preferences while creating or updating their draft schedule.',[p('studentId','Student ID (e.g. 61-10007)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory
  ],
  administrator:[
   ...commonFeatures,students,

@@ -8,20 +8,25 @@ export async function getMandatoryCourses(req, res, next) {
     const studentId = await resolveUserId(req.params.id);
     if (!studentId) return res.status(404).json({ message: 'Student not found' });
 
+    // Course model uses 'code' and 'name' fields, not 'courseCode'/'courseName'
     const mandatoryCourses = await StudentCourse.find({
       student: studentId,
       status: { $in: ['failed', 'unattended'] },
       hasApprovedRemoval: false
     })
-    .populate('course', 'courseCode courseName credits')
+    .populate('course', 'code name credits')
     .lean();
 
-    const result = mandatoryCourses.map(sc => ({
-      courseCode: sc.course?.courseCode,
-      courseName: sc.course?.courseName,
-      status: sc.status,
-      credits: sc.course?.credits
-    }));
+    const result = mandatoryCourses.map(sc => {
+      // Map Course model fields (code, name) to response fields (courseCode, courseName)
+      const course = sc.course || {};
+      return {
+        courseCode: course.code || 'Course code unavailable',
+        courseName: course.name || 'Course name unavailable',
+        status: sc.status,
+        credits: course.credits || 0
+      };
+    });
 
     res.json({ mandatoryCourses: result });
   } catch (err) {

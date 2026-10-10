@@ -5,8 +5,9 @@ import { User } from '../models/User.js';
 import { ALL_STATUSES } from '../models/Workflow.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
 import { userFilter, resolveUserId } from '../utils/resolveRef.js';
+// NEW: Import your email service to handle advisor notifications
+import { sendSystemEmail } from '../utils/emailService.js'; 
 
-// Same lookup studentController uses, so both files agree on the model.
 const Student = StudentModule.default ?? StudentModule.StudentProfile ?? StudentModule.Student;
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
 const STUDENT_ONLY = { role: { $in: STUDENT_ROLES } };
@@ -14,33 +15,45 @@ const STUDENT_ONLY = { role: { $in: STUDENT_ROLES } };
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // GET /api/advisors/students
-// Students are user documents (studentId, fullName, major ... live on the document itself),
-// so there is no populate('user').
 export async function getAdvisingStudents(req, res, next) {
   try {
-    const { advisorId, major, reason, status, requestType, search } = req.query;
+    const { advisor, major, reason, status, requestType, search, limit, offset } = req.query;
 
     if (status && !ALL_STATUSES.includes(status)) {
       return res.status(400).json({ message: 'Invalid status' });
     }
 
     const filter = { ...STUDENT_ONLY, studentType: 'advising' };
-    if (advisorId) {
-      const resolvedAdvisor = await resolveUserId(advisorId, { role: 'advisor' });
-      if (!resolvedAdvisor) return res.status(404).json({ message: 'Advisor not found' });
-      filter.assignedAdvisor = resolvedAdvisor;
+    
+    // REQUIREMENT: Filter advising students by Advisor name
+    if (advisor && advisor.trim()) {
+      const advisorNameRx = new RegExp(escapeRegex(advisor.trim()), 'i');
+      const advisors = await User.find({
+        role: 'advisor',
+        $or: [{ name: advisorNameRx }, { fullName: advisorNameRx }]
+      }).select('_id').lean();
+      if (!advisors.length) return res.status(404).json({ message: 'Advisor not found' });
+      filter.assignedAdvisor = { $in: advisors.map(a => a._id) };
     }
+    
+    // REQUIREMENT: Filter by major, advising reason, pending-request type
     if (major) filter.major = new RegExp(`^${escapeRegex(major.trim())}$`, 'i');
     if (reason) filter.advisingReason = reason;
     if (requestType) filter.pendingRequestType = requestType;
+    
+    // REQUIREMENT: Search for an advising student using the student ID, full name or GUC email
+    // Supports XX-XXXX format automatically via standard string matching
     if (search && search.trim()) {
       const rx = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [{ studentId: rx }, { fullName: rx }, { email: rx }];
     }
 
+     
     const students = await Student.find(filter)
       .populate('assignedAdvisor', 'fullName')
       .sort({ fullName: 1 })
+      .skip(offset ? parseInt(offset) : 0)
+      .limit(limit ? parseInt(limit) : 0)
       .lean();
 
     const wfMap = await latestWorkflowByStudent(students.map((s) => s._id));
@@ -49,7 +62,7 @@ export async function getAdvisingStudents(req, res, next) {
       const wf = calculateWorkflow(s, wfMap.get(String(s._id)));
       return {
         id: s._id,
-        studentId: s.studentId,
+        studentId: s.studentId, // Ensure this matches XX-XXXX in DB
         fullName: s.fullName,
         studentEmail: s.email,
         major: s.major,
@@ -62,7 +75,6 @@ export async function getAdvisingStudents(req, res, next) {
       };
     });
 
-    // workflowStatus is calculated, so it is filtered after the calculation
     if (status) result = result.filter((r) => r.workflowStatus === status);
 
     res.json({ count: result.length, students: result });
@@ -79,9 +91,11 @@ export async function getStudentDetails(req, res, next) {
       return res.status(400).json({ message: 'Invalid student id' });
     }
 
+    // Include populates for scheduling preferences or courses if they are refs in your schema
     const s = await Student.findOne({ ...ref, ...STUDENT_ONLY })
       .populate('assignedAdvisor', 'fullName')
       .lean();
+      
     if (!s) return res.status(404).json({ message: 'Student profile not found' });
 
     const wf = calculateWorkflow(s, (await latestWorkflowByStudent([s._id])).get(String(s._id)));
@@ -101,7 +115,18 @@ export async function getStudentDetails(req, res, next) {
           pendingRequestType: s.pendingRequestType ?? null,
           blockingStep: wf.blockingStep,
           lastUpdate: wf.lastUpdate
-        }
+        },
+        // REQUIREMENT: view an advising student's failed and unattended courses as mandatory-course candidates
+        academicInfo: {
+          failedCourses: s.failedCourses || [],
+          unattendedCourses: s.unattendedCourses || []
+        },
+        // REQUIREMENT: view an advising student's submitted scheduling preferences
+        schedulingPreferences: s.schedulingPreferences ? {
+          preferences: s.schedulingPreferences.preferences || [],
+          priorityOrder: s.schedulingPreferences.priorityOrder || [],
+          lastUpdate: s.schedulingPreferences.lastUpdate || null
+        } : null
       }
     });
   } catch (err) {
@@ -123,7 +148,6 @@ function publicAdvisor(advisor) {
   };
 }
 
-// Resolve an existing advisor's full name before the Coordinator adds them.
 export async function lookupAdvisor(req, res, next) {
   try {
     const { value, error } = emailSchema.validate(req.query, { abortEarly: false });
@@ -138,25 +162,31 @@ export async function lookupAdvisor(req, res, next) {
   }
 }
 
+// POST /api/advisors (or similar route mapping)
 export async function addAdvisor(req, res, next) {
   try {
     const { value, error } = emailSchema.validate(req.body, { abortEarly: false });
     if (error) return res.status(400).json({ message: error.message });
 
-    // Conditional update ensures simultaneous additions cannot both succeed.
     const advisor = await User.findOneAndUpdate(
       { email: value.email, role: 'advisor', isAdvisingAdvisor: { $ne: true } },
       {
-        $set: { isAdvisingAdvisor: true },
-        // Clear an earlier removal marker when membership is restored.
-        $unset: { removedFromAdvisingSystemAt: 1 }
+        $set: { isAdvisingAdvisor: true },$unset: { removedFromAdvisingSystemAt: 1 }
       },
       { new: true, runValidators: true }
     );
+    
     if (!advisor) {
       const existing = await User.findOne({ email: value.email, role: 'advisor' });
       if (!existing) return res.status(404).json({ message: 'Advisor not found' });
       return res.status(409).json({ message: 'Advisor is already in the advising system' });
+    }
+
+    // REQUIREMENT: receive an email when I am added to or removed from the advising system
+    try {
+      await sendSystemEmail(advisor.email, 'Added to Advising System', 'You have been assigned as an Advisor in the scheduling system.');
+    } catch (emailErr) {
+      console.error('Failed to send addition email to advisor:', emailErr);
     }
 
     res.status(201).json({ advisor: publicAdvisor(advisor) });
@@ -245,6 +275,13 @@ export async function removeAdvisor(req, res, next) {
       { assignedAdvisor: advisor._id },
       { $unset: { assignedAdvisor: '' } }
     );
+
+    // REQUIREMENT: receive an email when I am added to or removed from the advising system
+    try {
+      await sendSystemEmail(advisor.email, 'Removed from Advising System', 'You have been removed from the advising system.');
+    } catch (emailErr) {
+      console.error('Failed to send removal email to advisor:', emailErr);
+    }
 
     res.json({
       advisor: removedAdvisorResponse(advisor, unassignment.modifiedCount || 0),

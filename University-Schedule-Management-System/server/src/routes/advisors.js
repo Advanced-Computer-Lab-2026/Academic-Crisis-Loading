@@ -5,17 +5,23 @@ import { getAdvisorAssignment, assignAdvisor, searchAdvisingStudents } from '../
 
 const router = Router();
 
+// GET /students handles the listing, filtering, and our updated search logic
 router.get('/students', getAdvisingStudents);
-router.get('/students/:id', getStudentDetails);
 
-
+// Apply advisor access middleware for the remaining routes
 router.use(advisorAccess);
+
 router.get('/lookup', lookupAdvisor);
 router.post('/', addAdvisor);
 router.get('/assignments', getAdvisorAssignment);
 router.post('/assignments', assignAdvisor);
 router.patch('/assignments', assignAdvisor);
-router.get('/students/search', searchAdvisingStudents);
 router.delete('/', removeAdvisor);
+
+// Ensure static paths like /search are defined BEFORE parameterized paths like /:id
+router.get('/students/search', searchAdvisingStudents);
+
+// CRITICAL FIX: Moved /students/:id to the very end of the router stack
+router.get('/students/:id', getStudentDetails);
 
 export default router;

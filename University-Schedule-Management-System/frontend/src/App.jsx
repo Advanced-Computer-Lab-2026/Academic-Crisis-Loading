@@ -1,6 +1,9 @@
 import {useEffect, useMemo, useState} from 'react';
 import {commonFeatures,dashboards,normalizeRole,roleNames} from './features.js';
+import NotificationsPage from './NotificationsPage.jsx';
+import MandatoryCoursesPage from './MandatoryCoursesPage.jsx';
 import AdvisorAssignments from './AdvisorAssignments.jsx';
+import AdvisingStudentList from './AdvisingStudentList.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
 import AcademicHistoryPage from './AcademicHistoryPage.jsx';
 import WalletPage from './WalletPage.jsx';
@@ -13,7 +16,9 @@ import DeleteOfferingPage from './DeleteOfferingPage.jsx';
 import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
 import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
 import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
+import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
 import CourseCataloguePage from './CourseCataloguePage.jsx';
+import ProfilePage from './ProfilePage.jsx';
 
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -139,7 +144,7 @@ return (
           <button
             key={`${item.id}-${index}`}
             className={`side-link ${
-              active === String(item.id) ? 'chosen' : ''
+              active === String(item.id) || (active === 'profile' && item.id === 4) ? 'chosen' : ''
             }`}
             onClick={() => setActive(String(item.id))}
           >
@@ -192,13 +197,14 @@ return (
               ))}
             </div>
           </>
-        ) : active === 'profile' ? (
-          <FeatureView
-            item={commonFeatures[0]}
+        ) : active === 'profile' || (selected && selected.id === 4) ? (
+          <ProfilePage
             user={user}
             token={token}
             base={base}
           />
+        ) : selected && selected.id === 5 ? (
+          <NotificationsPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 14 ? (
           <AdvisorAssignments base={base} token={token} />
         ) : selected &&
@@ -233,6 +239,10 @@ return (
           <DeleteOfferingPage base={base} token={token} />
         ) : selected && role === 'administrator' && selected.id === 19 ? (
           <CourseCataloguePage base={base} token={token} />
+        ) : selected &&
+          role === 'advisor' &&
+          selected.id === 50 ? (
+          <AdvisingStudentList base={base} token={token} />
         ) : selected && selected.id === 6 ? (
           <StudentDirectory base={base} token={token} />
         ) : selected &&
@@ -257,6 +267,10 @@ return (
             user={user}
             selfView={role === 'advising-student'}
           />
+        ) : selected && selected.id === 61 ? (
+          <MandatoryCoursesPage base={base} token={token} />
+        ) : selected && selected.id === 62 ? (
+          <ScheduleDraftPreferencesPage base={base} token={token} />
         ) : selected ? (
           <FeatureView
             item={selected}
