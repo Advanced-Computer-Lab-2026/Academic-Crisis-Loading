@@ -1,11 +1,18 @@
 import { Router } from 'express';
-import { createStandardScheduleTemplate } from '../controllers/standardScheduleTemplateController.js';
+import {
+  createStandardScheduleTemplate,
+  updateStandardScheduleTemplate,
+  listAvailableOfferingSlots,
+  listStandardScheduleTemplates
+} from '../controllers/standardScheduleTemplateController.js';
 import { scheduleTemplateAccess } from '../middleware/scheduleTemplateAccess.js';
-import { updateStandardScheduleTemplate } from '../controllers/standardScheduleTemplateController.js';
-
+ 
 const router = Router();
-
+ 
 router.use(scheduleTemplateAccess);
+// Templates are built only from published course offerings.
+router.get('/', listStandardScheduleTemplates);
+router.get('/available-offerings', listAvailableOfferingSlots);
 router.post('/', createStandardScheduleTemplate);
 router.patch(
   '/:academicYear/:term/:major/:semester/:studyGroup',

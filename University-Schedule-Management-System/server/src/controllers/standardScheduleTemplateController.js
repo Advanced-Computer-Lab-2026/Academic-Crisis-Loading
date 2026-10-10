@@ -1,15 +1,21 @@
 import Joi from 'joi';
 import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js';
+import { CourseOffering } from '../models/CourseOffering.js';
+import { overlaps } from '../services/offeringService.js';
 
+// A session is a REFERENCE to a slot of a published course offering. Only
+// courseCode, activityType and groupNumber are required; day, times, room and the
+// course name are always taken from the offering. If the caller sends them anyway,
+// they must match the offering (so nothing can be typed in by hand).
 const sessionSchema = Joi.object({
   courseCode: Joi.string().trim().uppercase().min(1).max(20).required(),
-  courseName: Joi.string().trim().min(1).max(160).required(),
   activityType: Joi.string().valid('lecture', 'tutorial', 'lab').required(),
-  groupNumber: Joi.string().trim().min(1).max(20).required(),
-  day: Joi.string().valid('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday').required(),
-  startTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).required(),
-  endTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).required(),
-  room: Joi.string().trim().min(1).max(80).required()
+  groupNumber: Joi.alternatives(Joi.string().trim().min(1).max(20), Joi.number().integer().min(1)).required(),
+  courseName: Joi.string().trim().max(160),
+  day: Joi.string().valid('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'),
+  startTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/),
+  endTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/),
+  room: Joi.string().trim().min(1).max(80)
 }).unknown(false);
 
 // Fields that identify a template (matches the unique index)
@@ -23,41 +29,142 @@ const identityFields = {
 
 const identitySchema = Joi.object(identityFields).unknown(false);
 
+// Sessions are optional when a template is created (they can be added later by an
+// update) but at least one is required when a template is updated.
 const createSchema = Joi.object({
   ...identityFields,
-  sessions: Joi.array().items(sessionSchema).min(1).required()
+  sessions: Joi.array().items(sessionSchema).default([])
 }).unknown(false);
 
 const updateSchema = Joi.object({
   sessions: Joi.array().items(sessionSchema).min(1).required()
 }).unknown(false);
 
-const CONFLICT_MESSAGE = 'Schedule sessions must have valid times and cannot overlap on the same day';
+// Offerings store the year as "2026/2027"; templates use "2026-2027".
+const toOfferingYear = (year) => year.replace('-', '/');
 
-function hasTimeConflict(sessions) {
-  const byDay = new Map();
-  for (const session of sessions) {
-    const intervals = byDay.get(session.day) || [];
-    const start = Number(session.startTime.replace(':', ''));
-    const end = Number(session.endTime.replace(':', ''));
-    if (end <= start || intervals.some(item => start < item.end && end > item.start)) return true;
-    intervals.push({ start, end });
-    byDay.set(session.day, intervals);
+// Course codes are compared without spaces or case ("CSEN 102" == "csen102"), and the
+// code is read from the offering or, when the offering has no copy of it, from its course.
+const norm = (code) => String(code ?? '').replace(/\s+/g, '').toUpperCase();
+const codeOf = (offering) => offering.courseCode ?? offering.course?.code ?? '';
+const nameOf = (offering) => offering.courseName ?? offering.course?.name ?? '';
+
+// Rules of a study-group schedule. Returns a list of messages (empty = valid):
+//  - a course has only ONE lecture group (all its meetings, each with its own from-till time)
+//  - a course may have several tutorial / lab groups, each with a different group number
+//  - no two sessions of the schedule may overlap in time, EXCEPT different tutorial / lab
+//    groups of the same course: they are alternatives for different students, so they may overlap
+export function findScheduleProblems(sessions) {
+  const label = (x) => `${x.courseCode} ${x.activityType} group ${x.groupNumber} (${x.day} ${x.startTime}-${x.endTime})`;
+  const problems = [];
+  const lectures = new Map(); // courseCode -> Set of lecture group numbers
+  for (const x of sessions) {
+    if (x.activityType === 'lecture') lectures.set(x.courseCode, (lectures.get(x.courseCode) ?? new Set()).add(String(x.groupNumber)));
   }
-  return false;
+  for (const [code, groups] of lectures) {
+    if (groups.size > 1) problems.push(`${code} can only have one lecture in a schedule (lecture groups ${[...groups].join(', ')} were added)`);
+  }
+  const alternatives = (a, b) =>
+    a.courseCode === b.courseCode &&
+    a.activityType === b.activityType &&
+    a.activityType !== 'lecture' &&
+    String(a.groupNumber) !== String(b.groupNumber);
+
+  sessions.forEach((a, i) => sessions.slice(i + 1).forEach((b) => {
+    if (alternatives(a, b)) return;
+    if (overlaps(a, b)) problems.push(`${label(a)} clashes with ${label(b)}`);
+  }));
+  return problems;
+}
+
+// Turns the requested sessions into full sessions copied from published offerings.
+// Returns { sessions } or { error }.
+async function resolveSessionsFromOfferings(requested, { academicYear, term, major, semester, studyGroup }) {
+  const offerings = await CourseOffering.find({
+    academicYear: toOfferingYear(academicYear),
+    term,
+    status: 'published'
+  }).populate('course', 'code name');
+  const byCode = new Map(offerings.map(offering => [norm(codeOf(offering)), offering]));
+  const errors = [];
+  const sessions = [];
+  const seen = new Set();
+
+  for (const item of requested) {
+    const label = `${item.courseCode} ${item.activityType} group ${item.groupNumber}`;
+    const offering = byCode.get(norm(item.courseCode));
+    if (!offering) {
+      errors.push(`${item.courseCode} has no published course offering for ${academicYear} ${term}`);
+      continue;
+    }
+    if (!offering.eligibleGroups.some(group => group.major === major && group.semester === semester)) {
+      errors.push(`${item.courseCode} is not offered to ${major} semester ${semester}`);
+      continue;
+    }
+    // A group can meet more than once a week (several slots with the same type and group
+    // number). Without day/time/room in the request, all meetings of the group are added.
+    const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+    const groupSlots = offering.slots.filter(
+      candidate => candidate.type === item.activityType && String(candidate.groupNumber) === String(item.groupNumber)
+    );
+    if (!groupSlots.length) {
+      errors.push(`${label} does not exist in the course offering`);
+      continue;
+    }
+    // Study group N takes lecture group N, and only tutorials / labs under that lecture group.
+    // A null parentGroup (a course without lectures) cannot be checked and is allowed.
+    const sg = String(studyGroup).trim();
+    if (item.activityType === 'lecture') {
+      if (String(item.groupNumber) !== sg) {
+        errors.push(`${label}: the lecture group must be the study group (${studyGroup})`);
+        continue;
+      }
+    } else {
+      const parent = groupSlots[0].parentGroup;
+      if (parent != null && String(parent) !== sg) {
+        errors.push(`${label} belongs to lecture group ${parent}, not study group ${studyGroup}`);
+        continue;
+      }
+    }
+    const slots = groupSlots.filter(slot =>
+      ['day', 'startTime', 'endTime', 'room'].every(key => item[key] === undefined || same(item[key], slot[key]))
+    );
+    if (!slots.length || (item.courseName !== undefined && !same(item.courseName, nameOf(offering)))) {
+      errors.push(`${label} does not match the course offering; templates can only use offering data`);
+      continue;
+    }
+    for (const slot of slots) {
+      const key = [codeOf(offering), slot.type, slot.groupNumber, slot.day, slot.startTime, slot.endTime].join('|');
+      if (seen.has(key)) continue; // same meeting requested twice (e.g. one form row per meeting)
+      seen.add(key);
+      sessions.push({
+        courseCode: codeOf(offering),
+        courseName: nameOf(offering),
+        activityType: slot.type,
+        groupNumber: String(slot.groupNumber),
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        room: slot.room
+      });
+    }
+  }
+  if (!errors.length) errors.push(...findScheduleProblems(sessions));
+  return errors.length ? { error: errors.join('; ') } : { sessions };
 }
 
 export async function createStandardScheduleTemplate(req, res, next) {
   try {
     const { value, error } = createSchema.validate(req.body, { abortEarly: false, convert: true });
     if (error) return res.status(400).json({ message: error.message });
-    if (hasTimeConflict(value.sessions)) {
-      return res.status(400).json({ message: CONFLICT_MESSAGE });
-    }
-
+    const resolved = value.sessions.length
+      ? await resolveSessionsFromOfferings(value.sessions, value)
+      : { sessions: [] };
+    if (resolved.error) return res.status(400).json({ message: resolved.error });
     const template = await StandardScheduleTemplate.create({
       ...value,
-      createdBy: null
+      sessions: resolved.sessions,
+      createdBy: req.user?._id ?? null
     });
     res.status(201).json({ template });
   } catch (err) {
@@ -82,15 +189,13 @@ export async function updateStandardScheduleTemplate(req, res, next) {
     });
     if (bodyError) return res.status(400).json({ message: bodyError.message });
 
-    if (hasTimeConflict(body.sessions)) {
-      return res.status(400).json({ message: CONFLICT_MESSAGE });
-    }
-
+    const resolved = await resolveSessionsFromOfferings(body.sessions, identity);
+    if (resolved.error) return res.status(400).json({ message: resolved.error });
     const template = await StandardScheduleTemplate.findOneAndUpdate(
       identity,
       {
         $set: {
-          sessions: body.sessions,
+          sessions: resolved.sessions,
           updatedBy: req.user?._id ?? null
         }
       },
@@ -104,6 +209,67 @@ export async function updateStandardScheduleTemplate(req, res, next) {
     }
 
     res.json({ template });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/schedule-templates/available-offerings?academicYear=&term=&major=&semester=
+// Lists the published offering slots a template for this cohort may use.
+export async function listAvailableOfferingSlots(req, res, next) {
+  try {
+    const { value, error } = Joi.object({
+      academicYear: identityFields.academicYear,
+      term: identityFields.term,
+      major: identityFields.major,
+      semester: identityFields.semester
+    }).unknown(false).validate(req.query, { abortEarly: false, convert: true });
+    if (error) return res.status(400).json({ message: error.message });
+
+    const offerings = await CourseOffering.find({
+      academicYear: toOfferingYear(value.academicYear),
+      term: value.term,
+      status: 'published',
+      eligibleGroups: { $elemMatch: { major: value.major, semester: value.semester } }
+    }).populate('course', 'code name').sort({ courseCode: 1 });
+
+    res.json({
+      offerings: offerings.map(offering => ({
+        offeringId: offering._id,
+        courseCode: codeOf(offering),
+        courseName: nameOf(offering),
+        slots: offering.slots.map(slot => ({
+          activityType: slot.type,
+          groupNumber: String(slot.groupNumber),
+          day: slot.day,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          room: slot.room
+        }))
+      }))
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/schedule-templates
+// Lists existing templates (used by the update form to pick the cohort and show its sessions).
+export async function listStandardScheduleTemplates(req, res, next) {
+  try {
+    const templates = await StandardScheduleTemplate.find({})
+      .sort({ academicYear: -1, term: 1, major: 1, semester: 1, studyGroup: 1 })
+      .lean();
+    res.json({
+      templates: templates.map(t => ({
+        academicYear: t.academicYear,
+        term: t.term,
+        major: t.major,
+        semester: t.semester,
+        studyGroup: t.studyGroup,
+        sessions: t.sessions
+      }))
+    });
   } catch (err) {
     next(err);
   }

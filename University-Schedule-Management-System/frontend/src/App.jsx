@@ -12,6 +12,7 @@ import CreateOfferingPage from './CreateOfferingPage.jsx';
 import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
 import UpdateOfferingPage from './UpdateOfferingPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
+import ScheduleTemplateForm from './ScheduleTemplateForm.jsx';
 import DeleteOfferingPage from './DeleteOfferingPage.jsx';
 import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
 import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
