@@ -5,8 +5,10 @@ import { User } from '../models/User.js';
 import { ALL_STATUSES } from '../models/Workflow.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
 import { userFilter, resolveUserId } from '../utils/resolveRef.js';
-// NEW: Import your email service to handle advisor notifications
-import { sendSystemEmail } from '../utils/emailService.js'; 
+import {
+  sendAdvisorAddedEmail,
+  sendAdvisorRemovedEmail
+} from '../services/emailService.js';
 
 const Student = StudentModule.default ?? StudentModule.StudentProfile ?? StudentModule.Student;
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
@@ -184,7 +186,7 @@ export async function addAdvisor(req, res, next) {
 
     // REQUIREMENT: receive an email when I am added to or removed from the advising system
     try {
-      await sendSystemEmail(advisor.email, 'Added to Advising System', 'You have been assigned as an Advisor in the scheduling system.');
+      await sendAdvisorAddedEmail(advisor.email, advisor.name || advisor.fullName);
     } catch (emailErr) {
       console.error('Failed to send addition email to advisor:', emailErr);
     }
@@ -278,7 +280,7 @@ export async function removeAdvisor(req, res, next) {
 
     // REQUIREMENT: receive an email when I am added to or removed from the advising system
     try {
-      await sendSystemEmail(advisor.email, 'Removed from Advising System', 'You have been removed from the advising system.');
+      await sendAdvisorRemovedEmail(advisor.email, advisor.name || advisor.fullName);
     } catch (emailErr) {
       console.error('Failed to send removal email to advisor:', emailErr);
     }

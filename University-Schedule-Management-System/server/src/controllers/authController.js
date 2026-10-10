@@ -3,6 +3,7 @@ import Student from '../models/Student.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import { sendPasswordResetOtpEmail } from '../services/emailService.js';
 
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
 
@@ -120,13 +121,17 @@ export const forgotPassword = async (req, res) => {
       { $set: { resetOtp: otp, resetOtpExpires } }
     );
 
-    // (Optional) Send email if configured...
+    await sendPasswordResetOtpEmail(
+      user.email,
+      user.name || user.fullName,
+      otp
+    );
 
-    // 4. Return OTP in Postman response message
-    return res.status(200).json({
-      message: 'OTP sent successfully.',
-      otp: otp // <--- Returned here for Postman testing
-    });
+    const response = { message: 'OTP sent successfully. Please check your GUC email.' };
+    if (process.env.RETURN_OTP_IN_RESPONSE === 'true' || process.env.NODE_ENV === 'test') {
+      response.otp = otp;
+    }
+    return res.status(200).json(response);
 
   } catch (error) {
     return res.status(500).json({ message: 'Server error', error: error.message });
