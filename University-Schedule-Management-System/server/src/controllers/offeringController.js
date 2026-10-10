@@ -17,6 +17,9 @@ import {
   missingSlotTypes,
   incompleteGroups,
   hoursProblems,
+  lacksRequiredSupport,
+  requiredSupportType,
+  isElective,
   schedulesBlockingUnpublish,
   sessionsFor,
   normalizeRoom,
@@ -500,6 +503,9 @@ export async function updateOffering(req, res, next) {
       ...(value.slots ? roomErrorsFor(value.slots) : []),
       ...validateOfferingRules({ course, term: offering.term, slots, eligibleGroups, allowMissingLecture: true })
     ];
+    if (offering.status === 'published' && value.slots && lacksRequiredSupport(course, slots)) {
+      errors.push(`${course.code} is not an elective, so a published offering must keep at least one ${requiredSupportType(course)}`);
+    }
     if (errors.length) return res.status(400).json({ message: errors.join('; '), errors });
 
     if (value.slots || value.eligibleGroups) {
@@ -803,19 +809,80 @@ export async function deleteSlot(req, res, next) {
       : null;
     if (!slot) return res.status(404).json({ message: 'Slot not found' });
 
-    if (slot.assignedCount > 0) {
+    // All the weekly meetings of the group this slot belongs to (e.g. the 2 tutorials of tutorial group 1).
+    const groupSlots = offering.slots.filter(
+      (x) => x.type === slot.type && x.groupNumber === slot.groupNumber
+    );
+    // ?group=true deletes the whole group (all its weekly meetings) in one go.
+    const wholeGroup = req.query.group === 'true';
+    const toRemove = wholeGroup ? groupSlots : [slot];
+
+    const withStudents = toRemove.filter((x) => x.assignedCount > 0);
+    if (withStudents.length) {
       return res.status(409).json({
         message:
-          `Cannot delete ${slot.type} group ${slot.groupNumber}: ${slot.assignedCount} student(s) ` +
+          `Cannot delete ${slot.type} group ${slot.groupNumber}: ` +
+          `${Math.max(...withStudents.map((x) => x.assignedCount))} student(s) ` +
           'are assigned to it. Move or remove those assignments first.'
       });
     }
 
-    const removedId = String(slot._id);
-    offering.slots = offering.slots.filter((x) => String(x._id) !== removedId);
+    // A group must keep all the weekly sessions its hours require. MATH 103 has 4 tutorial hours,
+    // so every tutorial group needs 2 tutorials: deleting just one of them is not allowed.
+    // To remove the group, delete all of it with ?group=true.
+    // Electives are exempt for tutorials and labs: they can be deleted freely (an elective may be
+    // lecture-only). Lectures of an elective still follow the rule.
+    const freeToDelete = isElective(course) && slot.type !== 'lecture';
+    if (!wholeGroup && !freeToDelete) {
+      const hours = course[`${slot.type}Hours`] || 0;
+      const needed = sessionsFor(hours);
+      const left = groupSlots.length - 1;
+      if (left > 0 && left < needed) {
+        return res.status(409).json({
+          message:
+            `Cannot delete one ${slot.type} of ${slot.type} group ${slot.groupNumber}: ${course.code} has ` +
+            `${hours} ${slot.type} hours, so every ${slot.type} group must have ${needed} ${slot.type}s a week ` +
+            `(it would be left with ${left}). To remove the whole group, delete it with ?group=true.`
+        });
+      }
+    }
 
-    // Deleting a lecture slot deletes only that slot. If it was the last meeting of its
-    // lecture group, its tutorials and labs stay, and the response warns that the lecture needs to be added.
+    // Only electives can be lecture-only: a published offering of any other course must keep at
+    // least one tutorial (or one lab when the course has no tutorial hours). Drafts can delete freely.
+    const need = requiredSupportType(course);
+    if (offering.status === 'published' && need && slot.type === need) {
+      const removedIds = new Set(toRemove.map((x) => String(x._id)));
+      const remaining = plainSlots(offering).filter((x) => !removedIds.has(String(x._id)));
+      if (lacksRequiredSupport(course, remaining)) {
+        return res.status(409).json({
+          message:
+            `Cannot delete the last ${need} of ${course.code}: it has ` +
+            `${course[`${need}Hours`]} ${need} hours, so it must have at least one ${need}.`
+        });
+      }
+    }
+
+    // A published offering of a course with lecture hours must keep at least one lecture
+    // (this applies to electives too: they can be lecture-only, but never without lectures).
+    if (offering.status === 'published' && slot.type === 'lecture' && (course.lectureHours || 0) > 0) {
+      const gone = new Set(toRemove.map((x) => String(x._id)));
+      const lecturesLeft = plainSlots(offering).some(
+        (x) => x.type === 'lecture' && !gone.has(String(x._id))
+      );
+      if (!lecturesLeft) {
+        return res.status(409).json({
+          message:
+            `Cannot delete the last lecture of ${course.code}: it has ` +
+            `${course.lectureHours} lecture hours, so it must have at least one lecture.`
+        });
+      }
+    }
+
+    const removedIds = new Set(toRemove.map((x) => String(x._id)));
+    offering.slots = offering.slots.filter((x) => !removedIds.has(String(x._id)));
+
+    // Deleting a lecture only deletes that lecture. If its tutorials / labs stay behind,
+    // the response warns that the lecture group needs to be added again.
     const warnings = incompleteGroups(course, plainSlots(offering)).filter((m) => m.endsWith('needs to be added'));
 
     await offering.save();

@@ -88,12 +88,12 @@ export const dashboards={
  ],
  coordinator:[
   ...commonFeatures,students,advisorManagement,assignment,
-  feature(28,'Create normal-student schedule template',[action('POST','/api/schedule-templates','Create a cohort template with at least one non-overlapping session.',[
+  feature(28,'Create normal-student schedule template',[action('POST','/api/schedule-templates','Create a cohort template from the published course offerings. Sessions are optional and can be added later.',[
    ...templateFields('body'),b('sessions','Sessions','sessions')
-  ])]),
-  feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions for the selected cohort template.',[
+  ],{template:'create'})]),
+  feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions of an existing cohort template. At least one session is required.',[
    ...templateFields('path'),b('sessions','Replacement sessions','sessions')
-  ])]),
+  ],{template:'update'})]),
   feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory
  ],
  administrator:[

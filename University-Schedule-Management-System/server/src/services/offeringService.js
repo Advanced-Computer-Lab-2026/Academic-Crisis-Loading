@@ -82,9 +82,28 @@ export function allowedSlotTypes(course) {
   return SLOT_TYPES.filter((t) => (course[HOURS_FIELD[t]] || 0) > 0);
 }
 
+// Electives may be lecture-only, so they are the only courses that can skip tutorials and labs.
+export const isElective = (course) => course.courseType === 'elective';
+
 // Slot types the curriculum requires but the offering does not have yet.
+// An elective only has to have its lecture; every other course needs a slot of each type it has hours for.
 export function missingSlotTypes(course, slots) {
-  return allowedSlotTypes(course).filter((t) => !slots.some((s) => s.type === t));
+  const required = isElective(course) ? allowedSlotTypes(course).filter((t) => t === 'lecture') : allowedSlotTypes(course);
+  return required.filter((t) => !slots.some((s) => s.type === t));
+}
+
+// A non-elective course must keep at least one tutorial. A course with no tutorial hours has labs
+// instead, so it must keep at least one lab. Electives can be lecture-only (null = nothing required).
+export function requiredSupportType(course) {
+  if (isElective(course)) return null;
+  if ((course.tutorialHours || 0) > 0) return 'tutorial';
+  if ((course.labHours || 0) > 0) return 'lab';
+  return null;
+}
+
+export function lacksRequiredSupport(course, slots) {
+  const type = requiredSupportType(course);
+  return Boolean(type) && !slots.some((s) => s.type === type);
 }
 
 // Used when publishing. Every group must have all of its weekly sessions, and every
@@ -104,15 +123,21 @@ export function incompleteGroups(course, slots) {
     }
   }
 
-  // Tutorials and labs must belong to a lecture group that exists.
-  for (const child of slots.filter((x) => x.type !== 'lecture' && x.parentGroup != null)) {
-    const msg = `Lecture group ${child.parentGroup} needs to be added`;
-    if (!slots.some((x) => x.type === 'lecture' && x.groupNumber === child.parentGroup) && !problems.includes(msg)) {
-      problems.push(msg);
+  // Tutorials and labs must belong to a lecture group that exists, but only when the course
+  // has lectures. With 0 lecture hours, parentGroup is just a pairing number and no lecture
+  // slot is needed for it.
+  if ((course.lectureHours || 0) > 0) {
+    for (const child of slots.filter((x) => x.type !== 'lecture' && x.parentGroup != null)) {
+      const msg = `Lecture group ${child.parentGroup} needs to be added`;
+      if (!slots.some((x) => x.type === 'lecture' && x.groupNumber === child.parentGroup) && !problems.includes(msg)) {
+        problems.push(msg);
+      }
     }
   }
 
   if ((course.lectureHours || 0) <= 0) return problems;
+  // Electives can be lectures only: their lecture groups do not need tutorial or lab groups.
+  if (isElective(course)) return problems;
 
   for (const lecture of slots.filter((s) => s.type === 'lecture')) {
     for (const child of ['tutorial', 'lab']) {
@@ -212,10 +237,9 @@ export function validateOfferingRules({
           );
         }
       }
-    } else if (s.parentGroup != null) {
-      // If the course has no lectures, providing a parentGroup is an error.
-      errors.push(`${label}: this course has no lectures, so it cannot have a parent group`);
     }
+    // No lecture hours: parentGroup is optional and is just a group number used to pair
+    // tutorials/labs together. No lecture slot has to exist for it.
   });
 
   // A group meets once per session of its weekly hours: 2 hours = 1 meeting, 4 hours = 2.
@@ -251,15 +275,17 @@ export function validateOfferingRules({
     }
   }
 
-  // Students in a lecture group attend the tutorials and labs under it, so those
-  // meetings must not overlap each other (two tutorials under the same lecture are
-  // alternatives for different students, so they may overlap).
+  // Students in a lecture group attend the lecture and their tutorial/lab under it, so a lecture
+  // must not overlap its tutorials/labs. A tutorial and a lab under the same parent only clash
+  // when they have the same group number (tutorial 1 + lab 1 are the same students); tutorial 2
+  // and lab 4 are for different students, so they may overlap.
   const family = (x) => (x.type === 'lecture' ? x.groupNumber : x.parentGroup);
   for (let i = 0; i < slots.length; i++) {
     for (let j = i + 1; j < slots.length; j++) {
       const a = slots[i];
       const b = slots[j];
       if (family(a) == null || family(a) !== family(b) || a.type === b.type) continue;
+      if (a.type !== 'lecture' && b.type !== 'lecture' && a.groupNumber !== b.groupNumber) continue;
       if (overlaps(a, b)) {
         errors.push(
           `${a.type} group ${a.groupNumber} and ${b.type} group ${b.groupNumber} overlap on ${a.day}, ` +

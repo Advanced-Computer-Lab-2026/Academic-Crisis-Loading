@@ -1,0 +1,343 @@
+import {useEffect, useMemo, useState} from 'react';
+
+// Create / update form for normal-student schedule templates.
+//  - Academic year, term, major, semester (and study group when updating) are linked:
+//    each list only shows values that exist together in the data, and picking one
+//    narrows all the others.
+//  - Sessions can only be chosen from published course offerings of that cohort.
+//  - Create: sessions are optional. Update: at least one session is required.
+
+const yearKey = (year) => String(year || '').replace('/', '-');
+const COHORT = ['academicYear', 'term', 'major', 'semester'];
+const LABELS = {
+  academicYear: 'Academic year',
+  term: 'Term',
+  major: 'Major',
+  semester: 'Semester',
+  studyGroup: 'Study group'
+};
+const blankRow = {courseCode: '', activityType: '', groupNumber: ''};
+const typeName = (type) => type.charAt(0).toUpperCase() + type.slice(1);
+
+export default function ScheduleTemplateForm({mode, base, token, title, help, ResultPanel}) {
+  const update = mode === 'update';
+  const fields = update ? [...COHORT, 'studyGroup'] : COHORT;
+  const root = base.replace(/\/$/, '');
+
+  const [offerings, setOfferings] = useState([]);
+  const [templates, setTemplates] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [sel, setSel] = useState({});
+  const [studyGroupText, setStudyGroupText] = useState('');
+  const [rows, setRows] = useState([]);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const headers = token ? {Authorization: `Bearer ${token}`} : {};
+      const [off, tpl] = await Promise.all([
+        fetch(`${root}/api/offerings?status=published`, {headers}),
+        fetch(`${root}/api/schedule-templates`, {headers})
+      ]);
+      if (!off.ok) throw new Error('Could not load the published course offerings.');
+      if (!tpl.ok) throw new Error('Could not load the existing schedule templates.');
+      setOfferings((await off.json()).offerings || []);
+      setTemplates((await tpl.json()).templates || []);
+    } catch (error) {
+      setLoadError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => { load(); }, [root, token]);
+
+  // Every cohort that exists. Create: cohorts that have a published offering.
+  // Update: cohorts that already have a template.
+  const combos = useMemo(() => {
+    if (update) {
+      return templates.map((t) => ({
+        academicYear: t.academicYear,
+        term: t.term,
+        major: t.major,
+        semester: String(t.semester),
+        studyGroup: t.studyGroup
+      }));
+    }
+    return offerings.flatMap((o) =>
+      (o.eligibleGroups || []).map((g) => ({
+        academicYear: yearKey(o.academicYear),
+        term: o.term,
+        major: g.major,
+        semester: String(g.semester)
+      }))
+    );
+  }, [update, offerings, templates]);
+
+  const matches = (combo, picked) => Object.entries(picked).every(([key, value]) => combo[key] === value);
+
+  function optionsFor(field) {
+    const others = Object.fromEntries(fields.filter((k) => k !== field && sel[k]).map((k) => [k, sel[k]]));
+    const values = [...new Set(combos.filter((c) => matches(c, others)).map((c) => c[field]))];
+    return values.sort((a, b) => (field === 'semester' ? Number(a) - Number(b) : String(a).localeCompare(String(b))));
+  }
+
+  // Keep every other choice that is still possible together with the new one.
+  function reconcile(picked, changed) {
+    const next = {};
+    if (picked[changed]) next[changed] = picked[changed];
+    for (const key of fields) {
+      if (key === changed || !picked[key]) continue;
+      const attempt = {...next, [key]: picked[key]};
+      if (combos.some((c) => matches(c, attempt))) next[key] = picked[key];
+    }
+    return next;
+  }
+
+  function changeField(field, value) {
+    const next = reconcile({...sel, [field]: value}, field);
+    setSel(next);
+    setResult(null);
+    if (update) {
+      const done = fields.every((k) => next[k]);
+      const found = done && templates.find((t) =>
+        t.academicYear === next.academicYear && t.term === next.term && t.major === next.major &&
+        String(t.semester) === next.semester && t.studyGroup === next.studyGroup);
+      // A template stores one session per weekly meeting; the form shows one row per group.
+      const seen = new Set();
+      setRows(found ? (found.sessions || [])
+        .filter((s) => {
+          const key = `${s.courseCode}|${s.activityType}|${s.groupNumber}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .map((s) => ({
+          courseCode: s.courseCode,
+          activityType: s.activityType,
+          groupNumber: String(s.groupNumber)
+        })) : []);
+    }
+  }
+
+  const ready = COHORT.every((k) => sel[k]);
+
+  // Published offerings that this cohort may use.
+  const available = useMemo(() => {
+    if (!ready) return [];
+    return offerings
+      .filter((o) =>
+        yearKey(o.academicYear) === sel.academicYear &&
+        o.term === sel.term &&
+        (o.eligibleGroups || []).some((g) => g.major === sel.major && String(g.semester) === sel.semester))
+      .sort((a, b) => String(a.courseCode).localeCompare(String(b.courseCode)));
+  }, [offerings, ready, sel]);
+
+  // Create mode: drop session rows that no longer exist after the cohort changes.
+  useEffect(() => {
+    if (update) return;
+    setRows((old) => old.filter((row) => {
+      const offering = available.find((o) => o.courseCode === row.courseCode);
+      return offering && offering.slots.some((s) => s.type === row.activityType && String(s.groupNumber) === row.groupNumber);
+    }));
+  }, [available, update]);
+
+  const setRow = (index, patch) => {
+    setResult(null);
+    setRows((old) => old.map((row, i) => (i === index ? {...row, ...patch} : row)));
+  };
+  const offeringOf = (row) => available.find((o) => o.courseCode === row.courseCode);
+  // Every weekly meeting of the chosen group (a group can meet more than once a week).
+  const slotsOf = (row) => (offeringOf(row)?.slots || []).filter((s) => s.type === row.activityType && String(s.groupNumber) === row.groupNumber);
+  const typesOf = (row) => {
+    const types = new Set((offeringOf(row)?.slots || []).map((s) => s.type));
+    return ['lecture', 'tutorial', 'lab'].filter((t) => types.has(t));
+  };
+  // Slots of the row's course and type that belong to the chosen study group:
+  //  - the lecture group is the study group itself (study group 2 -> lecture group 2);
+  //  - tutorials / labs are the ones whose parent lecture group is the study group.
+  //    Slots with no parent group (courses without lectures) cannot be filtered, so they stay available.
+  const eligibleSlots = (row) => (offeringOf(row)?.slots || []).filter((s) => {
+    if (s.type !== row.activityType) return false;
+    const sg = String(studyGroup || '').trim();
+    if (!sg) return false;
+    return s.type === 'lecture'
+      ? String(s.groupNumber) === sg
+      : s.parentGroup == null || String(s.parentGroup) === sg;
+  });
+  const groupsOf = (row, index) => {
+    const taken = new Set(rows
+      .filter((other, i) => i !== index && other.courseCode === row.courseCode && other.activityType === row.activityType)
+      .map((other) => other.groupNumber));
+    // One entry per group, even when the group meets several times a week.
+    const groups = eligibleSlots(row)
+      .filter((s) => !taken.has(String(s.groupNumber)))
+      .map((s) => String(s.groupNumber));
+    return [...new Set(groups)].sort((a, b) => Number(a) - Number(b));
+  };
+
+  const studyGroup = update ? sel.studyGroup : studyGroupText.trim();
+  // Create mode: when the study group is typed or changed, keep each row's group in line with it
+  // (lecture group = study group; a tutorial / lab group that no longer belongs to it is cleared).
+  useEffect(() => {
+    if (update) return;
+    setRows((old) => old.map((row) => {
+      if (!row.courseCode || !row.activityType) return row;
+      const numbers = [...new Set(eligibleSlots(row).map((s) => String(s.groupNumber)))];
+      if (numbers.includes(row.groupNumber)) return row;
+      return {...row, groupNumber: row.activityType === 'lecture' && numbers.length === 1 ? numbers[0] : ''};
+    }));
+  }, [studyGroup, available, update]);
+
+  const duplicate = !update && ready && studyGroup &&
+    templates.some((t) => t.academicYear === sel.academicYear && t.term === sel.term && t.major === sel.major &&
+      String(t.semester) === sel.semester && t.studyGroup === studyGroup);
+
+  async function submit(event) {
+    event.preventDefault();
+    setResult(null);
+    const fail = (message) => setResult({ok: false, status: 0, data: message});
+    if (!ready) return fail('Choose the academic year, term, major and semester first.');
+    if (!studyGroup) return fail(update ? 'Choose the study group to update.' : 'Enter a study group.');
+    const complete = rows.filter((r) => r.courseCode && r.activityType && r.groupNumber !== '');
+    if (complete.length !== rows.length) return fail('Finish or remove the incomplete session rows.');
+    if (update && !complete.length) return fail('An update needs at least one session.');
+
+    const sessions = complete.map((r) => ({courseCode: r.courseCode, activityType: r.activityType, groupNumber: String(r.groupNumber)}));
+    setBusy(true);
+    try {
+      const headers = {'Content-Type': 'application/json'};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const cohort = {academicYear: sel.academicYear, term: sel.term, major: sel.major, semester: Number(sel.semester), studyGroup};
+      const url = update
+        ? `${root}/api/schedule-templates/${[cohort.academicYear, cohort.term, cohort.major, cohort.semester, cohort.studyGroup].map(encodeURIComponent).join('/')}`
+        : `${root}/api/schedule-templates`;
+      const response = await fetch(url, {
+        method: update ? 'PATCH' : 'POST',
+        headers,
+        body: JSON.stringify(update ? {sessions} : {...cohort, sessions})
+      });
+      const type = response.headers.get('content-type') || '';
+      const data = type.includes('application/json') ? await response.json() : await response.text();
+      const message = response.ok
+        ? (update
+          ? 'Template updated.'
+          : sessions.length
+            ? 'Template created.'
+            : 'Template created without sessions. Use the update form to add sessions later.')
+        : null;
+      setResult({ok: response.ok, status: response.status, data, successMessage: message});
+      if (response.ok) {
+        await load();
+        if (!update) { setStudyGroupText(''); setRows([]); }
+      }
+    } catch (error) {
+      setResult({ok: false, status: 0, data: error.message});
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const required = <i className="required-mark">Required</i>;
+  const select = (field) => (
+    <label className="form-field" key={field}>
+      <span>{LABELS[field]}{required}</span>
+      <select value={sel[field] || ''} onChange={(e) => changeField(field, e.target.value)} disabled={loading}>
+        <option value="">Choose an option</option>
+        {optionsFor(field).map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+    </label>
+  );
+
+  return (
+    <article className="action-card">
+      <div className="action-card-head">
+        <div className="action-symbol">＋</div>
+        <div><h2>{title}</h2><p>{help}</p></div>
+      </div>
+
+      {loadError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div><b>{loadError}</b></div></div>}
+      {!loading && !loadError && !combos.length && (
+        <p className="muted">
+          {update
+            ? 'There are no schedule templates to update yet. Create one first.'
+            : 'There are no published course offerings yet. Publish offerings first, then create a template.'}
+        </p>
+      )}
+
+      <form onSubmit={submit}>
+        <div className="field-grid">
+          {COHORT.map(select)}
+          {update
+            ? select('studyGroup')
+            : <label className="form-field"><span>Study group{required}</span>
+                <input value={studyGroupText} onChange={(e) => { setStudyGroupText(e.target.value); setResult(null); }} placeholder="e.g. 1"/></label>}
+        </div>
+        {duplicate && <p className="muted">A template already exists for this cohort and group. Use “Update normal-student schedule template” to change it.</p>}
+
+        <div className="form-field span-2" style={{marginTop: 12}}>
+          <span>Sessions{update ? required : <i className="required-mark">Optional</i>}</span>
+          {!ready && <p className="muted">Choose the academic year, term, major and semester to see the sessions from the course offerings.</p>}
+          {ready && !available.length && <p className="muted">No published course offering is open to this major and semester in this term.</p>}
+          {ready && available.length > 0 && rows.map((row, i) => {
+            const slots = slotsOf(row);
+            const offering = offeringOf(row);
+            return (
+              <div key={i} className="action-card" style={{padding: 16, margin: '8px 0'}}>
+                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10}}>
+                  <b>Session {i + 1}</b>
+                  <button type="button" className="secondary-button" onClick={() => setRows((old) => old.filter((_, j) => j !== i))}>Remove</button>
+                </div>
+                <div className="field-grid">
+                  <label className="form-field"><span>Course</span>
+                    <select value={row.courseCode} onChange={(e) => setRow(i, {courseCode: e.target.value, activityType: '', groupNumber: ''})}>
+                      <option value="">Choose a course</option>
+                      {available.map((o) => <option key={o.id} value={o.courseCode}>{o.courseCode} — {o.courseName}</option>)}
+                      {row.courseCode && !offering && <option value={row.courseCode}>{row.courseCode} (no longer offered)</option>}
+                    </select></label>
+                  <label className="form-field"><span>Activity type</span>
+                    <select value={row.activityType} disabled={!offering} onChange={(e) => {
+                      const type = e.target.value;
+                      const options = type ? groupsOf({...row, activityType: type}, i) : [];
+                      // A lecture group is the study group, so it is chosen automatically.
+                      setRow(i, {activityType: type, groupNumber: type === 'lecture' && options.length === 1 ? options[0] : ''});
+                    }}>
+                      <option value="">Choose a type</option>
+                      {typesOf(row).map((t) => <option key={t} value={t}>{typeName(t)}</option>)}
+                      {row.activityType && !typesOf(row).includes(row.activityType) && <option value={row.activityType}>{typeName(row.activityType)}</option>}
+                    </select></label>
+                  <label className="form-field"><span>Group</span>
+                    <select value={row.groupNumber} disabled={!row.activityType || !studyGroup} onChange={(e) => setRow(i, {groupNumber: e.target.value})}>
+                      <option value="">Choose a group</option>
+                      {groupsOf(row, i).map((g) => <option key={g} value={g}>Group {g}</option>)}
+                      {row.groupNumber && !groupsOf(row, i).includes(row.groupNumber) && <option value={row.groupNumber}>Group {row.groupNumber}</option>}
+                    </select></label>
+                  <div className="form-field"><span>From the course offering</span>
+                    <small className="muted">
+                      {slots.length
+                        ? slots.map((s, k) => (
+                          <span key={k} style={{display: 'block'}}>{s.day} · {s.startTime}–{s.endTime} · Room {s.room}</span>
+                        ))
+                        : !studyGroup
+                          ? 'Choose the study group first.'
+                          : row.activityType && !groupsOf(row, i).length && !row.groupNumber
+                            ? `No ${row.activityType} group under study group ${studyGroup} in this course.`
+                            : 'Day, time and room appear once a group is chosen.'}
+                    </small></div>
+                </div>
+              </div>
+            );
+          })}
+          <button type="button" className="secondary-button" style={{justifySelf: 'start'}} disabled={!ready || !available.length}
+            onClick={() => setRows((old) => [...old, {...blankRow}])}>+ Add session</button>
+        </div>
+
+        <button className="action-submit" disabled={busy || loading}>{busy ? 'Please wait…' : update ? 'Save changes' : 'Create'}</button>
+      </form>
+      <ResultPanel result={result} onPrint={null}/>
+    </article>
+  );
+}

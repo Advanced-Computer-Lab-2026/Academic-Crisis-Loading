@@ -17,7 +17,8 @@ const templateSchema = new mongoose.Schema({
   major: { type: String, required: true, trim: true, uppercase: true },
   semester: { type: Number, required: true, min: 1, max: 20, validate: Number.isInteger },
   studyGroup: { type: String, required: true, trim: true },
-  sessions: { type: [sessionSchema], required: true, validate: value => value.length > 0 },
+  // May be empty right after creation; updates require at least one session.
+  sessions: { type: [sessionSchema], default: [] },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
 }, { timestamps: true });

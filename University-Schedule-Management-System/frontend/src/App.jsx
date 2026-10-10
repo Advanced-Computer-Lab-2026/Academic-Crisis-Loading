@@ -9,6 +9,7 @@ import CreateOfferingPage from './CreateOfferingPage.jsx';
 import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
 import UpdateOfferingPage from './UpdateOfferingPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
+import ScheduleTemplateForm from './ScheduleTemplateForm.jsx';
 import DeleteOfferingPage from './DeleteOfferingPage.jsx';
 import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
 import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
@@ -61,7 +62,9 @@ function FormField({field,value,onChange,base,token}){if(field.hidden)return nul
 function actionTitle(action){const first=String(action.help||'').split(/[.!?]/)[0].trim();return first?first.charAt(0).toUpperCase()+first.slice(1):'Update information';}
 function buttonTitle(action){if(action.method==='GET')return action.fields.some(field=>field.key==='q'||field.key==='search')?'Search':'Load information';if(action.method==='POST')return action.upload?'Import file':/assign/i.test(action.help)?'Assign advisor':/add/i.test(action.help)?'Add advisor':/create/i.test(action.help)?'Create':'Submit';if(action.method==='DELETE')return 'Remove';return 'Save changes';}
 
-function ActionForm({action,user,base,token,index,clearStamp,onSuccess}){
+function ActionForm(props){return props.action.template?<ScheduleTemplateForm mode={props.action.template} base={props.base} token={props.token} title={actionTitle(props.action)} help={props.action.help} ResultPanel={ResultPanel}/>:<PlainActionForm {...props}/>;}
+
+function PlainActionForm({action,user,base,token,index,clearStamp,onSuccess}){
  const init=useMemo(()=>Object.fromEntries(action.fields.map(field=>[field.key,fieldInitial(field,user)])),[action,user]);
  const [values,setValues]=useState(init);const [result,setResult]=useState(null);const [busy,setBusy]=useState(false);const [file,setFile]=useState(null);
  useEffect(()=>{if(clearStamp&&clearStamp.index!==index)setResult(null);},[clearStamp,index]);
