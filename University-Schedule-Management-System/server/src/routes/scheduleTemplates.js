@@ -6,10 +6,11 @@ import {
   listStandardScheduleTemplates
 } from '../controllers/standardScheduleTemplateController.js';
 import { scheduleTemplateAccess } from '../middleware/scheduleTemplateAccess.js';
+import { protect } from '../middleware/authMiddleware.js';
  
 const router = Router();
  
-router.use(scheduleTemplateAccess);
+router.use(protect, scheduleTemplateAccess);
 // Templates are built only from published course offerings.
 router.get('/', listStandardScheduleTemplates);
 router.get('/available-offerings', listAvailableOfferingSlots);

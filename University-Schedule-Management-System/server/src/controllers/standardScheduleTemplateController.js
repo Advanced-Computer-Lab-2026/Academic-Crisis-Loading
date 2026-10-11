@@ -164,7 +164,7 @@ export async function createStandardScheduleTemplate(req, res, next) {
     const template = await StandardScheduleTemplate.create({
       ...value,
       sessions: resolved.sessions,
-      createdBy: req.user?._id ?? null
+      createdBy: req.user?.id ?? req.user?._id ?? null
     });
     res.status(201).json({ template });
   } catch (err) {
@@ -196,7 +196,7 @@ export async function updateStandardScheduleTemplate(req, res, next) {
       {
         $set: {
           sessions: resolved.sessions,
-          updatedBy: req.user?._id ?? null
+          updatedBy: req.user?.id ?? req.user?._id ?? null
         }
       },
       { new: true, runValidators: true }

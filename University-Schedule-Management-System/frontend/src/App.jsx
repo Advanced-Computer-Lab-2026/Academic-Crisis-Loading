@@ -638,6 +638,32 @@ function FeatureView({ item, user, token, base }) {
   }
 
   const actions = item.actions || [];
+  const templateAction = actions.find((action) => action.template);
+
+  if (templateAction) {
+    return (
+      <section className="feature-view">
+        <div className="feature-view-head">
+          <div>
+            <div className="breadcrumb">University services › {item.title}</div>
+            <h1>{item.title}</h1>
+            <p>{item.note || templateAction.help}</p>
+          </div>
+          <span className="status-chip">Available</span>
+        </div>
+        <div className="action-stack">
+          <ScheduleTemplateForm
+            mode={templateAction.template}
+            base={base}
+            token={token}
+            title={actionTitle(templateAction)}
+            help={templateAction.help}
+            ResultPanel={ResultPanel}
+          />
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="feature-view">
