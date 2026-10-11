@@ -44,6 +44,9 @@ export async function getWeeklySchedule(req, res, next) {
 
     // studentId can be a student ID, an email or a Mongo id.
     const student = await findUserByRef(req.params.studentId, {}, {
+      name: 1,
+      fullName: 1,
+      email: 1,
       studentType: 1,
       scheduleStatus: 1,
       workflowStatus: 1,
@@ -52,7 +55,8 @@ export async function getWeeklySchedule(req, res, next) {
       studentId: 1,
       major: 1,
       currentSemester: 1,
-      studyGroup: 1
+      studyGroup: 1,
+      schedule: 1
     });
     if (!student) return res.status(404).json({ message: 'Student not found' });
     const studentId = student._id.toString();
@@ -64,11 +68,10 @@ export async function getWeeklySchedule(req, res, next) {
     }
 
     const isAdvising = student.studentType === 'advising';
-    const workflow = calculateWorkflow(
-      student,
-      (await latestWorkflowByStudent([student._id])).get(String(student._id))
-    );
+    const latestWorkflow = (await latestWorkflowByStudent([student._id])).get(String(student._id));
+    const workflow = calculateWorkflow(student, latestWorkflow);
     const status =
+      latestWorkflow?.toStatus ||
       student.scheduleStatus ||
       workflow.workflowStatus ||
       (isAdvising ? DEFAULT_ADVISING_STATUS : DEFAULT_NORMAL_STATUS);
@@ -175,19 +178,6 @@ export async function getWeeklySchedule(req, res, next) {
       }
     }
 
-    if (isSelf && isAdvising) {
-      const final = isFinalProcessed(status);
-      const readyDraft = isReviewReady(status) && !blockingStep && completionProblems.length === 0;
-      if (!final && !readyDraft) {
-        return res.json({
-          available: false,
-          status,
-          scheduleKind: statusKind(status),
-          message: 'Your schedule is not available yet'
-        });
-      }
-    }
-
     // Without a template (advising students, or no study group yet) lectures also come from the registration.
     const typesFromRegistration = template ? ['tutorial', 'lab'] : ['lecture', 'tutorial', 'lab'];
     const GROUP_FIELD = { lecture: 'lectureGroup', tutorial: 'tutorialGroup', lab: 'labGroup' };
@@ -211,6 +201,36 @@ export async function getWeeklySchedule(req, res, next) {
       }
     }
 
+    // Older advising schedules are stored directly on the user rather than in registrations.
+    if (isAdvising && sessions.length === 0 && Array.isArray(student.schedule)) {
+      for (const item of student.schedule) {
+        if (!item || !WEEK_DAYS.includes(item.day) || !item.startTime || !item.endTime) continue;
+        sessions.push({
+          courseCode: item.courseCode || item.code || '',
+          courseName: item.courseName || item.name || '',
+          type: item.activityType || item.type || '',
+          groupNumber: item.groupNumber ?? item.group ?? '',
+          day: item.day,
+          startTime: item.startTime,
+          endTime: item.endTime,
+          room: item.room || item.location || ''
+        });
+      }
+    }
+
+    if (isSelf && isAdvising && sessions.length === 0) {
+      const final = isFinalProcessed(status);
+      const readyDraft = isReviewReady(status);
+      if (!final && !readyDraft) {
+        return res.json({
+          available: false,
+          status,
+          scheduleKind: statusKind(status),
+          message: 'Your schedule is not available yet'
+        });
+      }
+    }
+
     const week = WEEK_DAYS.map((day) => ({
       day,
       sessions: sessions
@@ -223,6 +243,8 @@ export async function getWeeklySchedule(req, res, next) {
       available: true,
       studentId,
       studentCode: student.studentId ?? null,
+      studentName: student.fullName || student.name || null,
+      studentEmail: student.email || null,
       status,
       scheduleKind: isAdvising ? statusKind(status) : 'processed-standard',
       blockingStep,

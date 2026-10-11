@@ -538,10 +538,14 @@ return (
           role === 'advising-student' &&
           selected.id === 57 ? (
           <SchedulingPreferencesPage base={base} token={token} />
-        ) : selected &&
-          role === 'advising-student' &&
-          selected.id === 31 ? (
-          <ProcessedSchedulePage base={base} token={token} user={user} mode="weekly" />
+        ) : selected && selected.id === 31 ? (
+          <ProcessedSchedulePage
+            base={base}
+            token={token}
+            user={user}
+            mode="weekly"
+            allowStudentSelection={['advisor', 'coordinator', 'administrator'].includes(role)}
+          />
         ) : selected &&
           selected.id === 58 &&
           ['advisor', 'coordinator'].includes(role) ? (

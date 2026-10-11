@@ -7,15 +7,28 @@ import { useEffect, useMemo, useState } from 'react';
 // GET /api/schedules/:studentId?viewerId=... endpoint, shows it as a
 // timetable, and lets the student print it or download it as a PDF.
 
-export default function ProcessedSchedulePage({ base, token, user, mode = 'processed' }) {
+export default function ProcessedSchedulePage({
+  base,
+  token,
+  user,
+  mode = 'processed',
+  allowStudentSelection = false
+}) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
+  const [studentRef, setStudentRef] = useState('');
+  const [studentQuery, setStudentQuery] = useState('');
+  const [reload, setReload] = useState(0);
 
   // The API accepts a student ID (61-10007), an email, or a Mongo id.
-  const ref = user?.studentId || user?.email || user?.id || '';
-  const studentName = user?.name || user?.fullName || 'Student';
+  const ref = allowStudentSelection
+    ? studentRef
+    : user?.studentId || user?.email || user?.id || '';
+  const studentName = data?.studentName || user?.name || user?.fullName || 'Student';
+  const studentEmail = data?.studentEmail || user?.email || '';
+  const studentCode = data?.studentCode || user?.studentId || '-';
 
   useEffect(() => {
     let cancelled = false;
@@ -26,7 +39,6 @@ export default function ProcessedSchedulePage({ base, token, user, mode = 'proce
       setData(null);
 
       if (!ref) {
-        setError('Your account ID is not available. Sign out and sign in again.');
         setLoading(false);
         return;
       }
@@ -34,7 +46,7 @@ export default function ProcessedSchedulePage({ base, token, user, mode = 'proce
       try {
         const url =
           `${base.replace(/\/$/, '')}/api/schedules/${encodeURIComponent(ref)}` +
-          `?viewerId=${encodeURIComponent(ref)}`;
+          `?viewerId=${encodeURIComponent(user?.id || user?._id || ref)}`;
         const response = await fetch(url, {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
@@ -54,7 +66,7 @@ export default function ProcessedSchedulePage({ base, token, user, mode = 'proce
     return () => {
       cancelled = true;
     };
-  }, [ref, base, token]);
+  }, [ref, base, token, user?.id, user?._id, reload]);
 
   // Flat list of sessions, in week order (used for the table and the empty check).
   const rows = useMemo(
@@ -63,8 +75,10 @@ export default function ProcessedSchedulePage({ base, token, user, mode = 'proce
   );
   const hasSessions = rows.length > 0;
   const available = data && data.available !== false;
-  const canExport = hasSessions && data?.scheduleKind !== 'review-ready-draft';
-  const pageTitle = mode === 'weekly' ? 'My weekly schedule' : 'Print or save processed schedule';
+  const canExport = hasSessions && available;
+  const pageTitle = mode === 'weekly'
+    ? allowStudentSelection ? 'Student weekly schedule' : 'My weekly schedule'
+    : 'Print or save processed schedule';
   const pageCopy = mode === 'weekly'
     ? 'View your weekly lectures, tutorials, labs and days off.'
     : 'Print your weekly schedule or download it as a PDF file.';
@@ -115,8 +129,8 @@ export default function ProcessedSchedulePage({ base, token, user, mode = 'proce
       doc.setFontSize(10);
       const details = [
         `Student: ${studentName}`,
-        `Student ID: ${data?.studentCode || user?.studentId || '-'}`,
-        `Email: ${user?.email || '-'}`,
+        `Student ID: ${studentCode}`,
+        `Email: ${studentEmail || '-'}`,
         `Status: ${data?.status || '-'}`,
         `Days off: ${data?.daysOff?.length ? data.daysOff.join(', ') : 'None'}`
       ];
@@ -180,10 +194,39 @@ export default function ProcessedSchedulePage({ base, token, user, mode = 'proce
         <span className="status-chip">Schedule</span>
       </div>
 
+      {allowStudentSelection && (
+        <form
+          className="schedule-student-picker"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = studentQuery.trim();
+            if (!value) return;
+            setData(null);
+            setError('');
+            setStudentRef(value);
+            setReload((current) => current + 1);
+          }}
+        >
+          <label htmlFor="schedule-student-ref">Student ID or email</label>
+          <input
+            id="schedule-student-ref"
+            value={studentQuery}
+            onChange={(event) => setStudentQuery(event.target.value)}
+            placeholder="e.g. 64-12345 or student@guc.edu.eg"
+            required
+          />
+          <button type="submit" className="action-submit">View schedule</button>
+        </form>
+      )}
+
+      {allowStudentSelection && !ref && !loading && !error && (
+        <p className="muted">Enter a student ID or email to view their weekly schedule.</p>
+      )}
+
       {loading && (
         <div className="wallet-loading">
           <span className="transcript-spinner" />
-          Loading your schedule…
+          Loading {allowStudentSelection ? 'student' : 'your'} schedule…
         </div>
       )}
 
@@ -199,7 +242,7 @@ export default function ProcessedSchedulePage({ base, token, user, mode = 'proce
           <span className="notice-icon">!</span>
           <div>
             <b>Your schedule is not available yet</b>
-            <p>It will appear here once your advisor has sent it for your review.</p>
+            <p>It will appear here once a schedule is available.</p>
           </div>
         </div>
       )}
@@ -256,11 +299,11 @@ export default function ProcessedSchedulePage({ base, token, user, mode = 'proce
             </div>
             <div>
               <span>STUDENT ID</span>
-              <b>{data.studentCode || user?.studentId || '—'}</b>
+              <b>{studentCode}</b>
             </div>
             <div>
               <span>EMAIL</span>
-              <b>{user?.email || '—'}</b>
+              <b>{studentEmail || '—'}</b>
             </div>
             <div>
               <span>DAYS OFF</span>
