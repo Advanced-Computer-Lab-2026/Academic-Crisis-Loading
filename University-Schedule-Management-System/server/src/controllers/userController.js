@@ -203,25 +203,25 @@ function invalidTimeRange(preferences) {
   return ranges.find((range) => minutesFromTime(range.start) >= minutesFromTime(range.end));
 }
 
+// The advising deadline of the term that is in progress right now.
+// Picked by date range, NOT "nearest future deadline", otherwise a later term's
+// deadline would reopen the window after the current one passes.
 async function advisingPreferencesDeadline() {
-  const raw = process.env.ADVISING_PREFERENCES_DEADLINE;
-  if (raw) {
-    const deadline = new Date(raw);
-    return Number.isNaN(deadline.getTime()) ? 'invalid' : deadline;
-  }
-
   const now = new Date();
-  const upcomingTerm = await Term.findOne({ advisingDeadline: { $gte: now } })
-    .sort({ advisingDeadline: 1 })
+  const term = await Term.findOne({ termStart: { $lte: now }, termEnd: { $gte: now } })
+    .sort({ termStart: -1 })
     .select('advisingDeadline')
     .lean();
-  if (upcomingTerm) return upcomingTerm.advisingDeadline;
-
-  const latestTerm = await Term.findOne({})
-    .sort({ advisingDeadline: -1 })
-    .select('advisingDeadline')
-    .lean();
-  return latestTerm?.advisingDeadline || null;
+  if (!term) return { error: { status: 403, message: 'No term is currently in progress' } };
+  if (!term.advisingDeadline) {
+    return { error: { status: 503, message: 'No advising deadline is configured for this term. Contact your coordinator.' } };
+  }
+  if (new Date() >= new Date(term.advisingDeadline)) {
+    return {
+      error: { status: 403, message: 'The advising deadline has passed', deadline: term.advisingDeadline }
+    };
+  }
+  return { deadline: term.advisingDeadline };
 }
 
 function schedulingPreferencePolicyNotice() {
@@ -272,32 +272,6 @@ async function advisingStudentFromRequest(req) {
   }
 
   return { student };
-}
-
-function deadlineStatus(deadline) {
-  if (deadline === 'invalid') {
-    return {
-      status: 500,
-      message: 'ADVISING_PREFERENCES_DEADLINE must be a valid date when configured'
-    };
-  }
-
-  if (!deadline) {
-    return {
-      status: 503,
-      message: 'No advising deadline is configured. Contact your coordinator before submitting preferences.'
-    };
-  }
-
-  if (new Date() > deadline) {
-    return {
-      status: 409,
-      message: 'The advising preferences deadline has passed',
-      deadline
-    };
-  }
-
-  return { deadline };
 }
 
 function courseView(course = {}, includeGrade = false) {
@@ -705,16 +679,12 @@ export async function getMySchedulingPreferences(req, res, next) {
     const result = await advisingStudentFromRequest(req);
     if (result.status) return res.status(result.status).json({ message: result.message });
 
-    const deadline = deadlineStatus(await advisingPreferencesDeadline());
-    if (deadline.status && deadline.status !== 409 && deadline.status !== 503) {
-      return res.status(deadline.status).json({ message: deadline.message });
-    }
+    const { deadline, error } = await advisingPreferencesDeadline();
+    if (error) return res.status(error.status).json({ message: error.message, deadline: error.deadline });
 
     res.json({
       schedulingPreferences: publicSchedulingPreferences(result.student),
-      deadline: deadline.deadline || null,
-      canEdit: !deadline.status,
-      deadlineMessage: deadline.message || null
+      deadline
     });
   } catch (err) { next(err); }
 }
@@ -727,12 +697,11 @@ export async function upsertMySchedulingPreferences(req, res, next) {
       return res.status(studentResult.status).json({ message: studentResult.message });
     }
 
-    const deadline = deadlineStatus(await advisingPreferencesDeadline());
-    if (deadline.status) {
-      return res.status(deadline.status).json({
-        message: deadline.message,
-        deadline: deadline.deadline || undefined
-      });
+    const { deadline, error: deadlineError } = await advisingPreferencesDeadline();
+    if (deadlineError) {
+      return res
+        .status(deadlineError.status)
+        .json({ message: deadlineError.message, deadline: deadlineError.deadline });
     }
 
     const { value, error } = schedulingPreferencesSchema.validate(req.body, {
@@ -762,7 +731,7 @@ export async function upsertMySchedulingPreferences(req, res, next) {
 
     res.json({
       schedulingPreferences: publicSchedulingPreferences(student),
-      deadline: deadline.deadline,
+      deadline,
       message: 'Scheduling preferences saved'
     });
   } catch (err) { next(err); }

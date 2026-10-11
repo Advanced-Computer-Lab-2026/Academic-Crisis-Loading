@@ -159,7 +159,7 @@ export default function SchedulingPreferencesPage({ base, token }) {
         const saved = data.schedulingPreferences || {};
         setPreferences({ ...EMPTY_PREFERENCES, ...saved });
         setDeadline(data.deadline || null);
-        setCanEdit(Boolean(data.canEdit));
+        setCanEdit(data.canEdit ?? true);        
         setSubmittedAt(saved.submittedAt || null);
         if (data.deadlineMessage) setError(data.deadlineMessage);
       })

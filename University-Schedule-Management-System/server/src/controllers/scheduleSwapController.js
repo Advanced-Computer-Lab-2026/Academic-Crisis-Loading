@@ -44,47 +44,45 @@ export async function getEligibleSwapGroups(req, res, next) {
 
     const courseIds = registrations.map((r) => r.course);
 
-    // Find all published offerings for the student's courses.
+    // The term is the one in progress right now (server clock), never taken from the
+    // offerings or the client. Its swapDeadline decides whether swapping is still open.
+    const now = new Date();
+    const termDoc = await Term.findOne({ termStart: { $lte: now }, termEnd: { $gte: now } })
+      .sort({ termStart: -1 })
+      .lean();
+
+    if (!termDoc) {
+      return res.status(403).json({ message: 'No term is currently in progress' });
+    }
+    if (!termDoc.swapDeadline) {
+      return res.status(503).json({ message: 'swapDeadline is not set for this term' });
+    }
+    if (new Date() >= new Date(termDoc.swapDeadline)) {
+      return res.status(403).json({
+        message: 'The swap deadline for this term has passed',
+        deadline: termDoc.swapDeadline
+      });
+    }
+
+    const academicYear = termDoc.academicYear;
+    const term = termDoc.season;
+    const yearText = String(academicYear);
+
+    // Only published offerings in THIS term count.
     const publishedOfferings = await db
       .collection('courseofferings')
       .find({
         course: { $in: courseIds },
+        academicYear: { $in: [yearText.replace('/', '-'), yearText.replace('-', '/')] },
+        term,
         status: 'published'
       })
-      .sort({ createdAt: -1 })
       .toArray();
 
     if (publishedOfferings.length === 0) {
       return res.json({
         groups: [],
-        message: 'No published offering found for your registered courses'
-      });
-    }
-
-    // The student's term is taken from the newest published offering.
-    const { academicYear, term } = publishedOfferings[0];
-
-    // Swap deadline check. Terms are stored with academicYear + season,
-    // and the year may be saved as 2025-2026 or 2025/2026.
-    const yearText = String(academicYear);
-    const termDoc = await Term.findOne({
-      academicYear: { $in: [yearText.replace('/', '-'), yearText.replace('-', '/')] },
-      season: term
-    });
-
-    if (!termDoc) {
-      return res.status(404).json({ message: 'Term not found' });
-    }
-
-    if (!termDoc.swapDeadline) {
-      return res.status(500).json({
-        message: 'swapDeadline is not set for this term'
-      });
-    }
-
-    if (new Date() > termDoc.swapDeadline) {
-      return res.status(403).json({
-        message: 'The swap deadline for this term has passed'
+        message: 'No published offering found for your registered courses in the current term'
       });
     }
 
