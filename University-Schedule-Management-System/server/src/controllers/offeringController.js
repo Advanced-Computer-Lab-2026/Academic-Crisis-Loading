@@ -852,17 +852,23 @@ export async function deleteSlot(req, res, next) {
       }
     }
 
-    // Only electives can be lecture-only: a published offering of any other course must keep at
-    // least one tutorial (or one lab when the course has no tutorial hours). Drafts can delete freely.
-    const need = requiredSupportType(course);
-    if (offering.status === 'published' && need && slot.type === need) {
+    // Only electives can be lecture-only. A published offering of any other course must keep at
+    // least one slot of EACH type it has hours for: a tutorial AND a lab (drafts can delete freely).
+    const requiredTypes = isElective(course)
+      ? []
+      : ['tutorial', 'lab'].filter((t) => (course[`${t}Hours`] || 0) > 0);
+    if (offering.status === 'published' && requiredTypes.includes(slot.type)) {
       const removedIds = new Set(toRemove.map((x) => String(x._id)));
-      const remaining = plainSlots(offering).filter((x) => !removedIds.has(String(x._id)));
-      if (lacksRequiredSupport(course, remaining)) {
+      const typeLeft = plainSlots(offering).some(
+        (x) => x.type === slot.type && !removedIds.has(String(x._id))
+      );
+      if (!typeLeft) {
+        const hours = course[`${slot.type}Hours`];
+        const n = sessionsFor(hours);
         return res.status(409).json({
           message:
-            `Cannot delete the last ${need} of ${course.code}: it has ` +
-            `${course[`${need}Hours`]} ${need} hours, so it must have at least one ${need}.`
+            `Cannot delete the last ${slot.type} of ${course.code}: it has ${hours} ${slot.type} hours, ` +
+            `so it must have ${n} ${slot.type}${n === 1 ? '' : 's'} a week.`
         });
       }
     }
