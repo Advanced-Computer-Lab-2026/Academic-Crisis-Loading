@@ -5,6 +5,8 @@ import { Course } from '../models/Course.js';
 
 const COURSE_TYPES = ['core', 'elective', 'huma'];
 const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
+const FACULTIES = ['MET'];
+const MAJORS = ['CSEN', 'DMET'];
 
 const fields = {
   code: Joi.string().trim().min(3).max(20),
@@ -14,8 +16,8 @@ const fields = {
   tutorialHours: Joi.number().min(0),
   labHours: Joi.number().min(0),
   courseType: Joi.string().valid(...COURSE_TYPES),
-  faculty: Joi.string().trim(),
-  majors: Joi.array().items(Joi.string().trim()),
+  faculty: Joi.string().trim().valid(...FACULTIES),
+  majors: Joi.array().items(Joi.string().trim().valid(...MAJORS)),
   recommendedSemester: Joi.number().integer().min(1).max(10),
   recommendedSemesterByMajor: Joi.object().unknown(true),
   offeringSeasons: Joi.array().items(Joi.string().valid(...SEASONS)).min(1),
