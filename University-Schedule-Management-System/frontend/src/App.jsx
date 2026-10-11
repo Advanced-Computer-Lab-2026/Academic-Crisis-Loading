@@ -3,7 +3,7 @@ import {commonFeatures,dashboards,normalizeRole,roleNames} from './features.js';
 import NotificationsPage from './NotificationsPage.jsx';
 import MandatoryCoursesPage from './MandatoryCoursesPage.jsx';
 import AdvisorAssignments from './AdvisorAssignments.jsx';
-import AdvisingStudentList from './AdvisingStudentList.jsx';
+import FilteredAdvisingStudentList from './FilteredAdvisingStudentList.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
 import AcademicHistoryPage from './AcademicHistoryPage.jsx';
 import WalletPage from './WalletPage.jsx';
@@ -539,6 +539,10 @@ return (
           selected.id === 57 ? (
           <SchedulingPreferencesPage base={base} token={token} />
         ) : selected &&
+          role === 'advising-student' &&
+          selected.id === 31 ? (
+          <ProcessedSchedulePage base={base} token={token} user={user} mode="weekly" />
+        ) : selected &&
           selected.id === 58 &&
           ['advisor', 'coordinator'].includes(role) ? (
           <SubmittedPreferencesPage base={base} token={token} />
@@ -556,8 +560,8 @@ return (
           <CourseCataloguePage base={base} token={token} />
         ) : selected &&
           role === 'advisor' &&
-          selected.id === 50 ? (
-          <AdvisingStudentList base={base} token={token} />
+          [50, 51, 52, 53].includes(selected.id) ? (
+          <FilteredAdvisingStudentList base={base} token={token} />
         ) : selected && selected.id === 6 ? (
           <StudentDirectory base={base} token={token} />
           ) : selected && selected.id === 49 ? (

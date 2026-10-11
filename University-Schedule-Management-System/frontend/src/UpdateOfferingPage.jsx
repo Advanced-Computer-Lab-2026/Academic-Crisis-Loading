@@ -10,6 +10,7 @@ const TYPE_ORDER = {lecture: 0, tutorial: 1, lab: 2};
 const DAY_ORDER = {Saturday: 0, Sunday: 1, Monday: 2, Tuesday: 3, Wednesday: 4, Thursday: 5};
 
 const cap = value => String(value || '').replace(/^\w/, c => c.toUpperCase());
+const publicationStatus = status => status === 'published' ? 'Published' : 'Not published';
 const idOf = i => (typeof i === 'object' ? i.id : i);
 const emptySlot = () => ({type: 'lecture', groupNumber: '1', parentGroup: '', day: 'Sunday', startTime: '08:30', endTime: '10:00', room: '', maxCapacity: ''});
 
@@ -96,6 +97,8 @@ function SlotRow({slot, msg, busy, onSave}) {
     <label className="form-field"><span>Room</span><RoomField type={slot.type} value={d.room} onChange={room => set({room})}/></label>
     <label className="form-field"><span>Capacity</span>
       <input type="number" min="1" value={d.maxCapacity} onChange={e => set({maxCapacity: e.target.value})}/></label>
+    <div className="form-field"><span>Assigned students</span><b className="slot-label">{slot.assignedCount ?? 0}</b></div>
+    <div className="form-field"><span>Remaining capacity</span><b className="slot-label">{d.maxCapacity === '' ? '-' : Math.max((Number(d.maxCapacity) || 0) - (slot.assignedCount || 0), 0)}</b></div>
     <button type="button" className="quiet-button row-remove" disabled={busy} onClick={() => onSave(slot, d)}>{busy ? 'Saving…' : 'Save slot'}</button>
     {msg && <div className="row-msg"><Notice msg={msg}/></div>}
   </div>;
@@ -246,6 +249,9 @@ export default function UpdateOfferingPage({base, token, initialOfferingId = '',
             <div><h2>Offering details</h2><p>{offering.courseCode} · {offering.courseName} — {offering.academicYear} {offering.term}</p></div></div>
           <form onSubmit={saveDetails}>
             <div className="field-grid">
+              <div className="form-field"><span>Publication status</span><b className="slot-label">{publicationStatus(offering.status)}</b></div>
+              <div className="form-field"><span>Assigned students</span><b className="slot-label">{offering.assignedStudentCount ?? 0}</b></div>
+              <div className="form-field"><span>Remaining capacity</span><b className="slot-label">{offering.remainingCapacity ?? '-'}</b></div>
               {[['lectureHours', 'Lecture hours'], ['tutorialHours', 'Tutorial hours'], ['labHours', 'Lab hours']].map(([key, text]) =>
                 <label className="form-field" key={key}><span>{text}</span>
                   <input type="number" min="0" value={form[key]} onChange={e => setForm(f => ({...f, [key]: e.target.value}))}/></label>)}
@@ -310,6 +316,8 @@ export default function UpdateOfferingPage({base, token, initialOfferingId = '',
               <label className="form-field"><span>Room</span><RoomField type={newSlot.type} value={newSlot.room} onChange={room => setNewSlot(s => ({...s, room}))}/></label>
               <label className="form-field"><span>Capacity</span>
                 <input type="number" min="1" required value={newSlot.maxCapacity} onChange={e => setNewSlot(s => ({...s, maxCapacity: e.target.value}))}/></label>
+              <div className="form-field"><span>Assigned students</span><b className="slot-label">0</b></div>
+              <div className="form-field"><span>Remaining capacity</span><b className="slot-label">{Number(newSlot.maxCapacity) || '-'}</b></div>
             </div>
             <button className="action-submit" disabled={addBusy}>{addBusy ? 'Please wait…' : 'Add slot'}</button>
           </form>

@@ -25,6 +25,7 @@ const studentProfileSchema = new mongoose.Schema(
     enrollmentStatus: String,
     isActive: { type: Boolean, default: true },
     assignedAdvisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    scheduleStatus: { type: String, default: null },
     workflowStatus: { type: String, enum: ALL_STATUSES },
     blockingStep: { type: String, default: null },
     advisingReason: { type: String },

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 // GET /api/schedules/:studentId?viewerId=... endpoint, shows it as a
 // timetable, and lets the student print it or download it as a PDF.
 
-export default function ProcessedSchedulePage({ base, token, user }) {
+export default function ProcessedSchedulePage({ base, token, user, mode = 'processed' }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,6 +63,14 @@ export default function ProcessedSchedulePage({ base, token, user }) {
   );
   const hasSessions = rows.length > 0;
   const available = data && data.available !== false;
+  const canExport = hasSessions && data?.scheduleKind !== 'review-ready-draft';
+  const pageTitle = mode === 'weekly' ? 'My weekly schedule' : 'Print or save processed schedule';
+  const pageCopy = mode === 'weekly'
+    ? 'View your weekly lectures, tutorials, labs and days off.'
+    : 'Print your weekly schedule or download it as a PDF file.';
+  const readyText = data?.scheduleKind === 'review-ready-draft'
+    ? 'Your draft is ready for review'
+    : 'Your schedule is ready';
 
   function handlePrint() {
     // Print the timetable in landscape, then remove the rule again so the
@@ -165,9 +173,9 @@ export default function ProcessedSchedulePage({ base, token, user }) {
     <section className="schedule-page">
       <div className="feature-view-head">
         <div>
-          <div className="breadcrumb">University services › Print or save processed schedule</div>
-          <h1>Print or save processed schedule</h1>
-          <p>Print your weekly schedule or download it as a PDF file.</p>
+          <div className="breadcrumb">University services › {pageTitle}</div>
+          <h1>{pageTitle}</h1>
+          <p>{pageCopy}</p>
         </div>
         <span className="status-chip">Schedule</span>
       </div>
@@ -200,10 +208,12 @@ export default function ProcessedSchedulePage({ base, token, user }) {
         <article className="schedule-document">
           <div className="schedule-toolbar">
             <div>
-              <b>{hasSessions ? 'Your schedule is ready' : 'No sessions yet'}</b>
+              <b>{hasSessions ? readyText : 'No sessions yet'}</b>
               <small>
                 {hasSessions
-                  ? `${rows.length} weekly ${rows.length === 1 ? 'session' : 'sessions'}`
+                  ? data?.scheduleKind === 'review-ready-draft'
+                    ? `${rows.length} weekly ${rows.length === 1 ? 'session' : 'sessions'} / draft schedule`
+                    : `${rows.length} weekly ${rows.length === 1 ? 'session' : 'sessions'}`
                   : 'There is nothing to print or download yet.'}
               </small>
             </div>
@@ -212,7 +222,7 @@ export default function ProcessedSchedulePage({ base, token, user }) {
                 type="button"
                 className="quiet-button"
                 onClick={handleDownload}
-                disabled={!hasSessions || downloading}
+                disabled={!canExport || downloading}
               >
                 {downloading ? 'Creating PDF…' : 'Download PDF'}
               </button>
@@ -220,7 +230,7 @@ export default function ProcessedSchedulePage({ base, token, user }) {
                 type="button"
                 className="action-submit schedule-print"
                 onClick={handlePrint}
-                disabled={!hasSessions}
+                disabled={!canExport}
               >
                 Print
               </button>

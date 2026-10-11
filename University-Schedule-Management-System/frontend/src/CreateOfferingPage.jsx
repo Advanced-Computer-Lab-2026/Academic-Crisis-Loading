@@ -7,6 +7,9 @@ const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'
 const TYPES = ['lecture', 'tutorial', 'lab'];
 const HALLS = Array.from({length: 19}, (_, i) => `H${i + 1}`);
 const SEMESTERS = Array.from({length: 10}, (_, i) => String(i + 1));
+const cap = value => String(value || '').replace(/^\w/, c => c.toUpperCase());
+const dash = value => (value === null || value === undefined || value === '' ? '-' : value);
+const publicationStatus = status => status === 'published' ? 'Published' : 'Not published';
 
 const emptyGroup = () => ({major: 'CSEN', semester: '1'});
 const emptySlot = () => ({type: 'lecture', groupNumber: '1', parentGroup: '', day: 'Sunday', startTime: '08:30', endTime: '10:00', room: '', maxCapacity: ''});
@@ -18,6 +21,36 @@ function plus90(time) {
   const total = h * 60 + m + 90;
   if (total >= 24 * 60) return '';
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function OfferingSummary({offering}) {
+  const slots = offering.slots || [];
+  const assigned = offering.assignedStudentCount ?? slots.reduce((sum, slot) => sum + (slot.assignedCount || 0), 0);
+  const capacity = offering.totalCapacity ?? slots.reduce((sum, slot) => sum + (slot.maxCapacity || 0), 0);
+  const remaining = offering.remainingCapacity ?? capacity - assigned;
+  return <section style={{marginTop: '16px'}}>
+    <div className="data-cards offering-pairs">
+      <div className="data-card data-pair"><span>Publication status</span><b>{publicationStatus(offering.status)}</b></div>
+      <div className="data-card data-pair"><span>Assigned students</span><b>{dash(assigned)}</b></div>
+      <div className="data-card data-pair"><span>Total capacity</span><b>{dash(capacity)}</b></div>
+      <div className="data-card data-pair"><span>Remaining capacity</span><b>{dash(remaining)}</b></div>
+    </div>
+    <div className="result-heading"><h3>Created slots</h3><span>{slots.length} {slots.length === 1 ? 'slot' : 'slots'}</span></div>
+    {slots.length > 0 && <div className="data-table-wrap"><table className="data-table">
+      <thead><tr><th>Type</th><th>Group</th><th>Lecture group</th><th>Day</th><th>Time</th><th>Room</th><th>Assigned</th><th>Capacity</th><th>Remaining</th></tr></thead>
+      <tbody>{slots.map(slot => <tr key={slot.id || `${slot.type}-${slot.groupNumber}-${slot.day}-${slot.startTime}`}>
+        <td>{cap(slot.type)}</td>
+        <td>{slot.groupNumber}</td>
+        <td>{dash(slot.parentGroup)}</td>
+        <td>{slot.day}</td>
+        <td>{slot.startTime}-{slot.endTime}</td>
+        <td>{slot.room}</td>
+        <td>{dash(slot.assignedCount)}</td>
+        <td>{dash(slot.maxCapacity)}</td>
+        <td>{dash(slot.remainingCapacity ?? (Number(slot.maxCapacity) || 0) - (slot.assignedCount || 0))}</td>
+      </tr>)}</tbody>
+    </table></div>}
+  </section>;
 }
 
 export default function CreateOfferingPage({base, token}) {
@@ -93,7 +126,11 @@ export default function CreateOfferingPage({base, token}) {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) setResult({ok: false, message: data.message || data.error || 'Please try again.'});
-      else setResult({ok: true, message: `Offering created for ${body.courseCode} (${body.term} ${body.academicYear}).`});
+      else setResult({
+        ok: true,
+        message: `Offering created for ${body.courseCode} (${body.term} ${body.academicYear}).`,
+        offering: data.offering
+      });
     } catch (err) {
       setResult({ok: false, message: err.message});
     } finally {
@@ -118,7 +155,7 @@ export default function CreateOfferingPage({base, token}) {
             <small className="muted">Write it as 2027-2028 or 2027/2028.</small></label>
           <label className="form-field"><span>Term<i className="required-mark">Required</i></span>
             <select value={term} onChange={e => setTerm(e.target.value)}>{TERMS.map(t => <option key={t}>{t}</option>)}</select></label>
-          <div/>
+          <div className="form-field"><span>Publication status</span><b className="slot-label">Not published</b></div>
           {[['lectureHours', 'Lecture hours'], ['tutorialHours', 'Tutorial hours'], ['labHours', 'Lab hours']].map(([key, label]) =>
             <label className="form-field" key={key}><span>{label}<i className="required-mark">Optional</i></span>
               <input type="number" min="0" value={hours[key]} placeholder="From curriculum" onChange={e => setHours(old => ({...old, [key]: e.target.value}))}/></label>)}
@@ -154,6 +191,8 @@ export default function CreateOfferingPage({base, token}) {
               : <input required value={s.room} placeholder="C5.201" onChange={e => updateSlot(i, {room: e.target.value})}/>}</label>
           <label className="form-field"><span>Capacity</span>
             <input type="number" min="1" required value={s.maxCapacity} onChange={e => updateSlot(i, {maxCapacity: e.target.value})}/></label>
+          <div className="form-field"><span>Assigned students</span><b className="slot-label">0</b></div>
+          <div className="form-field"><span>Remaining capacity</span><b className="slot-label">{Number(s.maxCapacity) || '-'}</b></div>
           <button type="button" className="quiet-button row-remove" disabled={slots.length === 1} onClick={() => setSlots(old => old.filter((_, idx) => idx !== i))}>Remove</button>
         </div>)}
         <button type="button" className="quiet-button" onClick={() => setSlots(old => [...old, emptySlot()])}>+ Add slot</button>
@@ -180,6 +219,7 @@ export default function CreateOfferingPage({base, token}) {
         {result.ok
           ? <div className="notice success-notice"><span className="notice-icon">✓</span><div><b>{result.message}</b></div></div>
           : <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div><b>We couldn’t complete that request</b><p>{result.message}</p></div></div>}
+        {result.ok && result.offering && <OfferingSummary offering={result.offering}/>}
       </section>}
     </article></div>
   </section>;

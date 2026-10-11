@@ -7,6 +7,7 @@ const TERMS = ['Winter', 'Spring', 'Summer'];
 const TYPE_ORDER = {lecture: 0, tutorial: 1, lab: 2};
 const DAY_ORDER = {Saturday: 0, Sunday: 1, Monday: 2, Tuesday: 3, Wednesday: 4, Thursday: 5};
 const cap = value => String(value || '').replace(/^\w/, c => c.toUpperCase());
+const publicationStatus = status => status === 'published' ? 'Published' : 'Not published';
 const dash = value => (value === null || value === undefined || value === '' ? '—' : value);
 const when = value => {
   if (!value) return '—';
@@ -15,6 +16,9 @@ const when = value => {
 };
 const instructorNames = list => (list || []).map(i => (typeof i === 'object' ? i.name : i)).join(', ') || '—';
 const hoursText = (hours, sessions) => (hours === null || hours === undefined ? '—' : `${hours} h${sessions ? ` · ${sessions}/week` : ''}`);
+const offeringAssigned = o => o.assignedStudentCount ?? (o.slots || []).reduce((sum, s) => sum + (s.assignedCount || 0), 0);
+const offeringCapacity = o => o.totalCapacity ?? (o.slots || []).reduce((sum, s) => sum + (s.maxCapacity || 0), 0);
+const offeringRemaining = o => o.remainingCapacity ?? offeringCapacity(o) - offeringAssigned(o);
 
 // Slots with students assigned can't be deleted, so they're shown but can't be picked.
 const slotLabel = s =>
@@ -33,13 +37,15 @@ export function OfferingList({offerings, onOpen}) {
   return <section className="offering-results">
     <div className="result-heading"><h3>Offerings</h3><span>{offerings.length} {offerings.length === 1 ? 'item' : 'items'}</span></div>
     <div className="data-table-wrap"><table className="data-table offering-table">
-      <thead><tr><th>Course</th><th>Year · Term</th><th>Groups</th><th>Slots</th><th>Status</th><th/></tr></thead>
+      <thead><tr><th>Course</th><th>Year · Term</th><th>Groups</th><th>Slots</th><th>Status</th><th>Assigned</th><th>Remaining</th><th/></tr></thead>
       <tbody>{offerings.map(o => <tr key={o.id} className="clickable" onClick={() => onOpen(o)}>
         <td><b>{dash(o.courseCode)}</b><small>{dash(o.courseName)}</small></td>
         <td>{o.academicYear} · {o.term}</td>
         <td>{(o.eligibleGroups || []).map(g => `${g.major} S${g.semester}`).join(', ') || '—'}</td>
         <td>{(o.slots || []).length}</td>
-        <td><span className={`pill ${o.status}`}>{cap(o.status)}</span></td>
+        <td><span className={`pill ${o.status}`}>{publicationStatus(o.status)}</span></td>
+        <td>{dash(offeringAssigned(o))}</td>
+        <td>{dash(offeringRemaining(o))}</td>
         <td><button type="button" className="quiet-button" onClick={e => {e.stopPropagation(); onOpen(o);}}>View details</button></td>
       </tr>)}</tbody>
     </table></div>
@@ -49,8 +55,12 @@ export function OfferingList({offerings, onOpen}) {
 export function OfferingDetails({offering, loading, actions = null}) {
   const slots = sortedSlots(offering.slots);
   const pairs = [
+    ['Publication status', publicationStatus(offering.status)],
     ['Academic year', offering.academicYear],
     ['Term', offering.term],
+    ['Assigned students', offeringAssigned(offering)],
+    ['Total capacity', offeringCapacity(offering)],
+    ['Remaining capacity', offeringRemaining(offering)],
     ['Instructors', instructorNames(offering.instructors)],
     ['Eligible groups', (offering.eligibleGroups || []).map(g => `${g.major} · Semester ${g.semester}`).join(', ') || '—'],
     ['Lecture hours', hoursText(offering.lectureHours, offering.sessionsPerWeek?.lecture)],
@@ -63,7 +73,7 @@ export function OfferingDetails({offering, loading, actions = null}) {
     <div className="offering-detail-head">
       <div><h2 id="offering-modal-title">{dash(offering.courseCode)} <span>·</span> {dash(offering.courseName)}</h2>
         <p className="muted">Offering ID: {offering.id}{loading ? ' · refreshing…' : ''}</p></div>
-      <span className={`pill ${offering.status}`}>{cap(offering.status)}</span>
+      <span className={`pill ${offering.status}`}>{publicationStatus(offering.status)}</span>
     </div>
     {actions}
     <div className="data-cards offering-pairs">{pairs.map(([label, value]) =>

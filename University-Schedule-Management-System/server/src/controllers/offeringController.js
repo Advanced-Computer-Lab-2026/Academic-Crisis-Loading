@@ -137,6 +137,8 @@ function publicOffering(o) {
   const course = o.course && o.course.code
     ? { id: o.course._id.toString(), code: o.course.code, name: o.course.name }
     : o.course?.toString() ?? null;
+  const assignedStudentCount = (o.slots || []).reduce((sum, s) => sum + (s.assignedCount || 0), 0);
+  const totalCapacity = (o.slots || []).reduce((sum, s) => sum + (s.maxCapacity || 0), 0);
 
   return {
     id: o._id.toString(),
@@ -166,6 +168,9 @@ function publicOffering(o) {
     eligibleGroups: o.eligibleGroups.map((g) => ({ major: g.major, semester: g.semester })),
     status: o.status,
     publishedAt: o.publishedAt ?? null,
+    assignedStudentCount,
+    totalCapacity,
+    remainingCapacity: totalCapacity - assignedStudentCount,
     slots: o.slots.map((s) => ({
       id: s._id.toString(),
       type: s.type,

@@ -15,11 +15,74 @@ const STUDENT_ROLES = ['normal_student', 'advising_student'];
 const STUDENT_ONLY = { role: { $in: STUDENT_ROLES } };
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const compact = (value) => String(value ?? '').trim();
+const uniqSorted = (values) =>
+  [...new Set(values.map((value) => compact(value)).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+
+async function resolveAdvisorFilter(advisor, req) {
+  const value = compact(advisor);
+  if (!value) return null;
+
+  if (['me', 'mine', 'my'].includes(value.toLowerCase())) {
+    const id = req.user?.id || req.user?._id;
+    if (!id) return { error: { status: 401, message: 'Advisor identity is required' } };
+    return { ids: [id] };
+  }
+
+  if (mongoose.isValidObjectId(value)) {
+    const advisorDoc = await User.findOne({ _id: value, role: 'advisor' }).select('_id').lean();
+    if (!advisorDoc) return { error: { status: 404, message: 'Advisor not found' } };
+    return { ids: [advisorDoc._id] };
+  }
+
+  const advisorRx = new RegExp(escapeRegex(value), 'i');
+  const advisors = await User.find({
+    role: 'advisor',
+    $or: [{ name: advisorRx }, { fullName: advisorRx }, { email: advisorRx }]
+  }).select('_id').lean();
+  if (!advisors.length) return { error: { status: 404, message: 'Advisor not found' } };
+  return { ids: advisors.map((a) => a._id) };
+}
+
+async function buildAdvisingStudentFilterOptions(req) {
+  const base = { ...STUDENT_ONLY, studentType: 'advising' };
+  const [advisors, students] = await Promise.all([
+    User.find({ role: 'advisor' })
+      .select('name fullName email')
+      .sort({ fullName: 1, name: 1 })
+      .lean(),
+    Student.find(base)
+      .select('_id major advisingReason pendingRequestType scheduleStatus workflowStatus')
+      .lean()
+  ]);
+
+  const wfMap = await latestWorkflowByStudent(students.map((s) => s._id));
+  const scheduleStatuses = students.map((s) => {
+    const wf = calculateWorkflow(s, wfMap.get(String(s._id)));
+    return s.scheduleStatus || wf.workflowStatus;
+  });
+
+  return {
+    advisors: advisors.map((a) => ({
+      id: a._id.toString(),
+      name: a.fullName || a.name,
+      email: a.email
+    })),
+    currentAdvisorId: req.user?.role === 'advisor' && (req.user?.id || req.user?._id)
+      ? String(req.user.id || req.user._id)
+      : null,
+    majors: uniqSorted(students.map((s) => s.major)),
+    advisingReasons: uniqSorted(students.map((s) => s.advisingReason)),
+    scheduleStatuses: uniqSorted(scheduleStatuses),
+    pendingRequestTypes: uniqSorted(students.map((s) => s.pendingRequestType))
+  };
+}
 
 // GET /api/advisors/students
 export async function getAdvisingStudents(req, res, next) {
   try {
-    const { advisor, major, reason, status, requestType, search, limit, offset } = req.query;
+    const { advisor, major, reason, status, scheduleStatus, requestType, search, limit, offset } = req.query;
 
     if (status && !ALL_STATUSES.includes(status)) {
       return res.status(400).json({ message: 'Invalid status' });
@@ -27,21 +90,19 @@ export async function getAdvisingStudents(req, res, next) {
 
     const filter = { ...STUDENT_ONLY, studentType: 'advising' };
     
-    // REQUIREMENT: Filter advising students by Advisor name
-    if (advisor && advisor.trim()) {
-      const advisorNameRx = new RegExp(escapeRegex(advisor.trim()), 'i');
-      const advisors = await User.find({
-        role: 'advisor',
-        $or: [{ name: advisorNameRx }, { fullName: advisorNameRx }]
-      }).select('_id').lean();
-      if (!advisors.length) return res.status(404).json({ message: 'Advisor not found' });
-      filter.assignedAdvisor = { $in: advisors.map(a => a._id) };
+    // REQUIREMENT: Filter advising students by Advisor; `advisor=me` means my assigned students.
+    const advisorFilter = await resolveAdvisorFilter(advisor, req);
+    if (advisorFilter?.error) {
+      return res.status(advisorFilter.error.status).json({ message: advisorFilter.error.message });
+    }
+    if (advisorFilter?.ids?.length) {
+      filter.assignedAdvisor = { $in: advisorFilter.ids };
     }
     
-    // REQUIREMENT: Filter by major, advising reason, pending-request type
-    if (major) filter.major = new RegExp(`^${escapeRegex(major.trim())}$`, 'i');
-    if (reason) filter.advisingReason = reason;
-    if (requestType) filter.pendingRequestType = requestType;
+    // REQUIREMENT: Filter by major, advising reason and pending-request type.
+    if (major) filter.major = new RegExp(`^${escapeRegex(compact(major))}$`, 'i');
+    if (reason) filter.advisingReason = new RegExp(`^${escapeRegex(compact(reason))}$`, 'i');
+    if (requestType) filter.pendingRequestType = new RegExp(`^${escapeRegex(compact(requestType))}$`, 'i');
     
     // REQUIREMENT: Search for an advising student using the student ID, full name or GUC email
     // Supports XX-XXXX format automatically via standard string matching
@@ -52,7 +113,7 @@ export async function getAdvisingStudents(req, res, next) {
 
      
     const students = await Student.find(filter)
-      .populate('assignedAdvisor', 'fullName')
+      .populate('assignedAdvisor', 'fullName name email')
       .sort({ fullName: 1 })
       .skip(offset ? parseInt(offset) : 0)
       .limit(limit ? parseInt(limit) : 0)
@@ -68,8 +129,13 @@ export async function getAdvisingStudents(req, res, next) {
         fullName: s.fullName,
         studentEmail: s.email,
         major: s.major,
-        assignedAdvisor: s.assignedAdvisor?.fullName ?? null,
+        assignedAdvisor: s.assignedAdvisor ? {
+          id: s.assignedAdvisor._id?.toString(),
+          fullName: s.assignedAdvisor.fullName || s.assignedAdvisor.name,
+          email: s.assignedAdvisor.email
+        } : null,
         workflowStatus: wf.workflowStatus,
+        scheduleStatus: s.scheduleStatus || wf.workflowStatus,
         advisingReason: s.advisingReason ?? null,
         pendingRequestType: s.pendingRequestType ?? null,
         blockingStep: wf.blockingStep,
@@ -78,8 +144,15 @@ export async function getAdvisingStudents(req, res, next) {
     });
 
     if (status) result = result.filter((r) => r.workflowStatus === status);
+    if (scheduleStatus) {
+      result = result.filter((r) => String(r.scheduleStatus || '').toLowerCase() === compact(scheduleStatus).toLowerCase());
+    }
 
-    res.json({ count: result.length, students: result });
+    res.json({
+      count: result.length,
+      students: result,
+      filterOptions: await buildAdvisingStudentFilterOptions(req)
+    });
   } catch (err) {
     next(err);
   }
@@ -94,8 +167,8 @@ export async function getStudentDetails(req, res, next) {
     }
 
     // Include populates for scheduling preferences or courses if they are refs in your schema
-    const s = await Student.findOne({ ...ref, ...STUDENT_ONLY })
-      .populate('assignedAdvisor', 'fullName')
+    const s = await Student.findOne({ ...ref, ...STUDENT_ONLY, studentType: 'advising' })
+      .populate('assignedAdvisor', 'fullName name email')
       .lean();
       
     if (!s) return res.status(404).json({ message: 'Student profile not found' });
@@ -108,11 +181,19 @@ export async function getStudentDetails(req, res, next) {
           name: s.fullName,
           email: s.email,
           studentId: s.studentId,
-          major: s.major
+          major: s.major,
+          currentSemester: s.currentSemester,
+          academicStanding: s.academicStanding,
+          faculty: s.faculty
         },
         advisingInfo: {
-          assignedAdvisor: s.assignedAdvisor?.fullName ?? null,
+          assignedAdvisor: s.assignedAdvisor ? {
+            id: s.assignedAdvisor._id?.toString(),
+            fullName: s.assignedAdvisor.fullName || s.assignedAdvisor.name,
+            email: s.assignedAdvisor.email
+          } : null,
           workflowStatus: wf.workflowStatus,
+          scheduleStatus: s.scheduleStatus || wf.workflowStatus,
           advisingReason: s.advisingReason ?? null,
           pendingRequestType: s.pendingRequestType ?? null,
           blockingStep: wf.blockingStep,
