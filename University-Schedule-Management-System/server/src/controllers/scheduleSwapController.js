@@ -7,25 +7,6 @@ const ObjectId = mongoose.Types.ObjectId;
 
 const norm = (v) => (v === null || v === undefined ? null : Number(v));
 
-// Finds the slot of the given type and group number inside an offering's slots
-function pickSlot(slots, type, group) {
-  if (group === null || group === undefined) return null;
-
-  const slot = slots.find(
-    (s) => s.type === type && Number(s.groupNumber) === Number(group)
-  );
-
-  if (!slot) return null;
-
-  return {
-    groupNumber: slot.groupNumber,
-    day: slot.day,
-    startTime: slot.startTime,
-    endTime: slot.endTime,
-    room: slot.room
-  };
-}
-
 // GET /api/schedule-swap/groups?userId=...
 // Standard schedule groups (same term) whose course set exactly matches the student's registered courses.
 export async function getEligibleSwapGroups(req, res, next) {
@@ -60,18 +41,6 @@ export async function getEligibleSwapGroups(req, res, next) {
         message: 'You have no registered courses'
       });
     }
-
-    // The student's own subjects and their current lecture/tutorial/lab groups
-    const mine = new Map(
-      registrations.map((r) => [
-        String(r.course),
-        {
-          lecture: norm(r.lectureGroup),
-          tutorial: norm(r.tutorialGroup),
-          lab: norm(r.labGroup)
-        }
-      ])
-    );
 
     const courseIds = registrations.map((r) => r.course);
 
@@ -119,42 +88,59 @@ export async function getEligibleSwapGroups(req, res, next) {
       });
     }
 
-    const candidates = await db
-      .collection('schedule-groups')
-      .find({
-        academicYear,
-        term,
-        status: 'published'
-      })
-      .sort({ groupNumber: 1 })
+    const key = (s) => String(s).replace(/\s+/g, '').toUpperCase();
+
+    const courses = await db
+      .collection('courses')
+      .find({ _id: { $in: courseIds } }, { projection: { code: 1, name: 1 } })
       .toArray();
 
-    const eligible = candidates.filter((g) => {
-      const ids = new Set(
-        (g.courses || []).map((c) => String(c.course))
-      );
+    const mineByCode = new Map(
+      registrations.map((r) => {
+        const c = courses.find((x) => String(x._id) === String(r.course));
+        return [
+          key(c?.code),
+          { lecture: norm(r.lectureGroup), tutorial: norm(r.tutorialGroup), lab: norm(r.labGroup) }
+        ];
+      })
+    );
 
-      // Exact same set of subjects: nothing extra and nothing missing.
-      if (
-        ids.size !== mine.size ||
-        ![...ids].every((id) => mine.has(id))
-      ) {
-        return false;
-      }
+    const candidates = await db
+      .collection('standardscheduletemplates')
+      .find({
+        academicYear: { $in: [yearText.replace('/', '-'), yearText.replace('-', '/')] },
+        term
+      })
+      .sort({ studyGroup: 1 })
+      .toArray();
 
-      // Skip the group the student is already in.
-      const sameAsMine = g.courses.every((c) => {
-        const m = mine.get(String(c.course));
+    const eligible = candidates
+      .map((g) => {
+        const byCode = new Map();
+        for (const s of g.sessions || []) {
+          const k = key(s.courseCode);
+          if (!byCode.has(k)) byCode.set(k, []);
+          byCode.get(k).push(s);
+        }
+        return { g, byCode };
+      })
+      .filter(({ byCode }) => {
+        // Exact same set of subjects: nothing extra and nothing missing.
+        if (byCode.size !== mineByCode.size || ![...byCode.keys()].every((k) => mineByCode.has(k))) {
+          return false;
+        }
 
-        return (
-          m.lecture === norm(c.lectureGroup) &&
-          m.tutorial === norm(c.tutorialGroup) &&
-          m.lab === norm(c.labGroup)
-        );
+        // Skip the group the student is already in.
+        const sameAsMine = [...byCode].every(([k, ss]) => {
+          const m = mineByCode.get(k);
+          return ['lecture', 'tutorial', 'lab'].every((t) => {
+            const s = ss.find((x) => x.activityType === t);
+            return m[t] === (s ? norm(s.groupNumber) : null);
+          });
+        });
+
+        return !sameAsMine;
       });
-
-      return !sameAsMine;
-    });
 
     if (eligible.length === 0) {
       return res.json({
@@ -165,72 +151,29 @@ export async function getEligibleSwapGroups(req, res, next) {
       });
     }
 
-    const offerings = await db
-      .collection('courseofferings')
-      .find({
-        course: { $in: courseIds },
-        academicYear,
-        term,
-        status: 'published'
-      })
-      .toArray();
-
-    const slotsByCourse = new Map(
-      offerings.map((o) => [
-        String(o.course),
-        o.slots || []
-      ])
-    );
-
-    const courses = await db
-      .collection('courses')
-      .find(
-        { _id: { $in: courseIds } },
-        { projection: { code: 1, name: 1 } }
-      )
-      .toArray();
-
-    const courseInfo = new Map(
-      courses.map((c) => [String(c._id), c])
-    );
+    const slotOf = (ss, t) => {
+      const s = ss.find((x) => x.activityType === t);
+      return s
+        ? { groupNumber: s.groupNumber, day: s.day, startTime: s.startTime, endTime: s.endTime, room: s.room }
+        : null;
+    };
 
     res.json({
       academicYear,
       term,
-      groups: eligible.map((g) => ({
-        groupNumber: g.groupNumber,
+      groups: eligible.map(({ g, byCode }) => ({
+        groupNumber: g.studyGroup,
         major: g.major,
         semester: g.semester,
-
-        courses: g.courses
-          .map((c) => {
-            const info = courseInfo.get(String(c.course)) || {};
-            const slots =
-              slotsByCourse.get(String(c.course)) || [];
-
-            return {
-              code: info.code,
-              name: info.name,
-              lecture: pickSlot(
-                slots,
-                'lecture',
-                c.lectureGroup
-              ),
-              tutorial: pickSlot(
-                slots,
-                'tutorial',
-                c.tutorialGroup
-              ),
-              lab: pickSlot(
-                slots,
-                'lab',
-                c.labGroup
-              )
-            };
-          })
-          .sort((a, b) =>
-            String(a.code).localeCompare(String(b.code))
-          )
+        courses: [...byCode.values()]
+          .map((ss) => ({
+            code: ss[0].courseCode,
+            name: ss[0].courseName,
+            lecture: slotOf(ss, 'lecture'),
+            tutorial: slotOf(ss, 'tutorial'),
+            lab: slotOf(ss, 'lab')
+          }))
+          .sort((a, b) => String(a.code).localeCompare(String(b.code)))
       }))
     });
   } catch (err) {
