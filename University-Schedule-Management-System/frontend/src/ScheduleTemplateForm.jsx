@@ -8,6 +8,7 @@ import {useEffect, useMemo, useState} from 'react';
 //  - Create: sessions are optional. Update: at least one session is required.
 
 const yearKey = (year) => String(year || '').replace('/', '-');
+const sameCode = (a, b) => String(a ?? '').replace(/\s+/g, '').toUpperCase() === String(b ?? '').replace(/\s+/g, '').toUpperCase();
 const COHORT = ['academicYear', 'term', 'major', 'semester'];
 const LABELS = {
   academicYear: 'Academic year',
@@ -140,7 +141,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
   useEffect(() => {
     if (update) return;
     setRows((old) => old.filter((row) => {
-      const offering = available.find((o) => o.courseCode === row.courseCode);
+      const offering = available.find((o) => sameCode(o.courseCode, row.courseCode));
       return offering && offering.slots.some((s) => s.type === row.activityType && String(s.groupNumber) === row.groupNumber);
     }));
   }, [available, update]);
@@ -149,7 +150,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
     setResult(null);
     setRows((old) => old.map((row, i) => (i === index ? {...row, ...patch} : row)));
   };
-  const offeringOf = (row) => available.find((o) => o.courseCode === row.courseCode);
+  const offeringOf = (row) => available.find((o) => sameCode(o.courseCode, row.courseCode));
   // Every weekly meeting of the chosen group (a group can meet more than once a week).
   const slotsOf = (row) => (offeringOf(row)?.slots || []).filter((s) => s.type === row.activityType && String(s.groupNumber) === row.groupNumber);
   const typesOf = (row) => {
@@ -170,7 +171,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
   });
   const groupsOf = (row, index) => {
     const taken = new Set(rows
-      .filter((other, i) => i !== index && other.courseCode === row.courseCode && other.activityType === row.activityType)
+      .filter((other, i) => i !== index && sameCode(other.courseCode, row.courseCode) && other.activityType === row.activityType)
       .map((other) => other.groupNumber));
     // One entry per group, even when the group meets several times a week.
     const groups = eligibleSlots(row)
@@ -293,7 +294,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
                 </div>
                 <div className="field-grid">
                   <label className="form-field"><span>Course</span>
-                    <select value={row.courseCode} onChange={(e) => setRow(i, {courseCode: e.target.value, activityType: '', groupNumber: ''})}>
+                    <select value={offering?.courseCode ?? row.courseCode} onChange={(e) => setRow(i, {courseCode: e.target.value, activityType: '', groupNumber: ''})}>
                       <option value="">Choose a course</option>
                       {available.map((o) => <option key={o.id} value={o.courseCode}>{o.courseCode} — {o.courseName}</option>)}
                       {row.courseCode && !offering && <option value={row.courseCode}>{row.courseCode} (no longer offered)</option>}
