@@ -1,3 +1,6 @@
+import { GraduationPlan, AdvisorRequest } from '../models/AdvisorRequest.js';
+import slotChangeRequests from './slotChangeRequests.js';
+import advisorSprint2 from './advisorSprint2.js';
 import { Router } from 'express';
 import { getAdvisingStudents, getStudentDetails, lookupAdvisor, addAdvisor, removeAdvisor } from '../controllers/advisorController.js';
 import { protect } from '../middleware/authMiddleware.js';
@@ -5,6 +8,8 @@ import { advisorOrCoordinatorAccess } from '../middleware/advisorAccess.js';
 import { getAdvisorAssignment, assignAdvisor, searchAdvisingStudents } from '../controllers/advisorAssignmentController.js';
 
 const router = Router();
+router.use('/slot-change-requests', slotChangeRequests);
+router.use('/students/:studentId/sprint2', advisorSprint2);
 
 function coordinatorOnly(req, res, next) {
   const role = String(req.user?.role || '').replace(/_/g, '-');
@@ -13,6 +18,13 @@ function coordinatorOnly(req, res, next) {
   }
   next();
 }
+
+router.get('/graduation-plans', protect, coordinatorOnly, async (req,res,next) => {
+  try { res.json({plans: await GraduationPlan.find({status: {$ne: 'draft'}}).sort({submittedAt:-1})}); } catch(e) { next(e); }
+});
+router.get('/requests', protect, coordinatorOnly, async (req,res,next) => {
+  try { res.json({requests: await AdvisorRequest.find().sort({createdAt:-1})}); } catch(e) { next(e); }
+});
 
 // GET /students handles the listing, filtering, and our updated search logic
 router.get('/students', protect, advisorOrCoordinatorAccess, getAdvisingStudents);

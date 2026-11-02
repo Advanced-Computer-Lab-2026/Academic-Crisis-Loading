@@ -1,3 +1,4 @@
+import AdvisorSprint2Page from './AdvisorSprint2Page.jsx';
 import {useEffect, useMemo, useState} from 'react';
 import {commonFeatures,dashboards,normalizeRole,roleNames} from './features.js';
 import NotificationsPage from './NotificationsPage.jsx';
@@ -594,6 +595,8 @@ return (
           />
         ) : selected && selected.id === 61 ? (
           <MandatoryCoursesPage base={base} token={token} />
+        ) : selected && selected.id === 103 ? (
+          <AdvisorSprint2Page base={base} token={token} />
         ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />
         ) : selected ? (

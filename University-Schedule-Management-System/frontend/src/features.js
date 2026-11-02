@@ -64,6 +64,7 @@ export const dashboards={
   feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial')
  ],
  'advising-student':[
+  feature(119,'Slot-change requests',[action('GET','/api/advisors/slot-change-requests','View your requests.'),action('POST','/api/advisors/slot-change-requests','Submit a slot-change request and notify your assigned Advisor.',[b('offering','Published offering ID'),b('slot','Destination slot ID'),b('reason','Reason')]),action('POST','/api/advisors/slot-change-requests/:id/withdraw','Withdraw a pending request and notify your assigned Advisor.',[p('id','Request ID')])]),
   ...commonFeatures,
   feature(15,'Assigned advisor',[],'View the advisor assigned to your account, or see whether you currently have no assignment.'),
   mySchedule,
@@ -75,6 +76,7 @@ export const dashboards={
   feature(89,'My wallet',[action('GET','/api/wallet','View your wallet balance and transaction history. This service is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true})])])
  ],
  advisor:[
+  feature(103,'Sprint 2 requests and graduation plans',[],'Manage mandatory removals, extra hours, exit exams and private graduation plans.'),
   ...commonFeatures,
   feature(13,'Advising membership email notice',[],'The server triggers membership emails during Coordinator add/remove actions.','indirect'),staffSchedule,
   feature(50,'Advising student list',[action('GET','/api/advisors/students','List advising students with status and assigned advisor.',[q('search','Search name, email or student ID'),q('advisor','Advisor name or me'),q('major','Major'),q('reason','Advising reason'),q('scheduleStatus','Schedule status'),q('requestType','Pending request type')])]),
@@ -88,6 +90,8 @@ export const dashboards={
   scheduleDraftPreferences
  ],
  coordinator:[
+  feature(103,'Submitted graduation plans',[action('GET','/api/advisors/graduation-plans','View submitted plans. Private drafts are excluded.')]),
+  feature(83,'Advisor requests',[action('GET','/api/advisors/requests','View Advisor requests.')]),
   ...commonFeatures,students,advisorManagement,assignment,
   feature(28,'Create normal-student schedule template',[action('POST','/api/schedule-templates','Create a cohort template from the published course offerings. Sessions are optional and can be added later.',[
    ...templateFields('body'),b('sessions','Sessions','sessions')

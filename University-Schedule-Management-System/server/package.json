@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "test": "node --test test/advisors.test.js test/advisorAssignments.test.js test/wallet.test.js",
+    "test": "node --test test/advisors.test.js test/advisorAssignments.test.js test/wallet.test.js test/advisorSprint2.test.js",
     "seed:coordinator": "node scripts/createTestCoordinator.js"
   },
   "dependencies": {
