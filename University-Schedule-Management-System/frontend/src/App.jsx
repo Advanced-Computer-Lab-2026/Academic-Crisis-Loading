@@ -21,6 +21,7 @@ import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
 import CourseCataloguePage from './CourseCataloguePage.jsx';
 import ProfilePage from './ProfilePage.jsx';
  import GraduationPlansPage from './GraduationPlansPage.jsx';
+ import RemovalRequestsPage from './RemovalRequestsPage.jsx'
 
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
@@ -569,7 +570,11 @@ return (
           <FilteredAdvisingStudentList base={base} token={token} />
          ) : selected && role === 'coordinator' && selected.id === 111 ? (
     <GraduationPlansPage base={base} token={token} />
-        ) : selected && selected.id === 6 ? (
+             ) : selected && role === 'coordinator' && selected.id === 111 ? (
+    <GraduationPlansPage base={base} token={token} />
+        ) : selected && role === 'coordinator' && selected.id === 65 ? (
+          <RemovalRequestsPage base={base} token={token} />  
+  ) : selected && selected.id === 6 ? (
           <StudentDirectory base={base} token={token} />
           ) : selected && selected.id === 49 ? (
   <ProcessedSchedulePage base={base} token={token} user={user} />

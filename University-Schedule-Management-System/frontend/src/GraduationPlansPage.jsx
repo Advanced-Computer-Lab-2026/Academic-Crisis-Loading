@@ -1,26 +1,12 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 
-// Reqs 111 + 112 in one page: coordinator view of SUBMITTED graduation plans, with a search box
-// (student ID, advisor name or GUC email) and filters (status, advisor, submission date) that
-// work together. Private drafts never reach this page; the server excludes them.
+// Req 111 + 112, ONE page: filter submitted graduation plans by status, advisor and submission date,
+// and search them by student ID, advisor name or GUC email. Search and filters work together.
+// Private drafts never reach this page; the server excludes them.
 const STATUSES = ['submitted', 'approved', 'rejected'];
-const EMPTY_FILTERS = { status: '', advisor: '', submittedFrom: '', submittedTo: '' };
 const cap = (text) => String(text).charAt(0).toUpperCase() + String(text).slice(1);
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-
-// Layout for the combined form: search on its own full-width row, the four filters in an even grid
-// below it, and the buttons underneath. Scoped under .gp-combined so it wins over the old .gp-form rules.
-const FORM_CSS = `
-.gp-page .gp-form.gp-combined { display: flex; flex-direction: column; align-items: stretch; gap: 18px; }
-.gp-page .gp-combined .gp-search-field { display: flex; flex-direction: column; gap: 6px; width: 100%; }
-.gp-page .gp-combined .gp-search-field input { width: 100%; box-sizing: border-box; }
-.gp-page .gp-combined .gp-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; align-items: end; }
-.gp-page .gp-combined .gp-filter-grid .form-field { min-width: 0; width: 100%; }
-.gp-page .gp-combined .gp-filter-grid select,
-.gp-page .gp-combined .gp-filter-grid input { width: 100%; box-sizing: border-box; }
-.gp-page .gp-combined .gp-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
-`;
 
 function friendlyError(status, message) {
   if (status === 401) return 'Your session has expired. Please sign in again.';
@@ -55,7 +41,7 @@ function Terms({ terms }) {
 }
 
 export default function GraduationPlansPage({ base, token }) {
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState({ status: '', advisor: '', submittedFrom: '', submittedTo: '' });
   const [text, setText] = useState('');
   const [data, setData] = useState(null);
   const [advisors, setAdvisors] = useState([]);
@@ -92,8 +78,8 @@ export default function GraduationPlansPage({ base, token }) {
     }
   }
 
-  // One request carries the search text and every filter; the server combines them (AND).
-  function run(nextFilters = filters, nextText = text) {
+  // One request carries the search text and every filter together.
+  function run(nextText = text, nextFilters = filters) {
     if (nextFilters.submittedFrom && nextFilters.submittedTo && nextFilters.submittedFrom > nextFilters.submittedTo) {
       setError('“From” date must be on or before the “To” date.');
       return;
@@ -101,11 +87,10 @@ export default function GraduationPlansPage({ base, token }) {
     const query = new URLSearchParams();
     if (nextText.trim()) query.set('q', nextText.trim());
     Object.entries(nextFilters).forEach(([key, value]) => value && query.set(key, value));
-    const qs = query.toString();
-    load(`${root}${qs ? `?${qs}` : ''}`);
+    load(`${root}${query.size ? `?${query}` : ''}`);
   }
 
-  // Start by listing every submitted plan; this also fills the advisor dropdown.
+  // The page starts by listing every submitted plan, and fills the advisor dropdown.
   useEffect(() => {
     run();
     return () => {
@@ -116,86 +101,78 @@ export default function GraduationPlansPage({ base, token }) {
 
   const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
   const reset = () => {
-    setFilters(EMPTY_FILTERS);
+    const cleared = { status: '', advisor: '', submittedFrom: '', submittedTo: '' };
+    setFilters(cleared);
     setText('');
-    run(EMPTY_FILTERS, '');
+    run('', cleared);
   };
 
   const plans = data?.plans || [];
-  const hasCriteria = Boolean(text.trim()) || Object.values(filters).some(Boolean);
 
   return (
     <section className="feature-view gp-page">
-      <style>{FORM_CSS}</style>
-
       <div className="feature-view-head">
         <div>
           <div className="breadcrumb">University services › Submitted graduation plans</div>
           <h1>Submitted graduation plans</h1>
           <p>
-            Search by student ID, advisor name or GUC email, and narrow the list by status, advisor and
-            submission date. Private drafts are not shown because only the advisor who created them can
-            see them.
+            Search by student ID, advisor name or GUC email and narrow the list by status, advisor and submission date.
+            Private drafts are not shown because only the advisor who created them can see them.
           </p>
         </div>
         <span className="status-chip">Available</span>
       </div>
 
       <form
-        className="gp-form gp-combined"
+        className="gp-form"
         onSubmit={(event) => {
           event.preventDefault();
           run();
         }}
       >
-        <label className="form-field gp-search-field">
+        <label className="form-field rr-search-field">
           <span>Search</span>
           <input
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="Student ID, advisor name or GUC email — e.g. 64-20456, Reda, name@guc.edu.eg"
-            autoFocus
+            placeholder="Student ID, advisor name or GUC email — e.g. 64-20456, Reda, or name@guc.edu.eg"
           />
         </label>
-
-        <div className="gp-filter-grid">
-          <label className="form-field">
-            <span>Status</span>
-            <select value={filters.status} onChange={setFilter('status')}>
-              <option value="">All submitted</option>
-              {STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {cap(status)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Advisor</span>
-            <select value={filters.advisor} onChange={setFilter('advisor')}>
-              <option value="">All advisors</option>
-              {advisors.map((advisor) => (
-                <option key={advisor.id} value={advisor.id}>
-                  {advisor.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Submitted from</span>
-            <input type="date" value={filters.submittedFrom} onChange={setFilter('submittedFrom')} />
-          </label>
-          <label className="form-field">
-            <span>Submitted to</span>
-            <input type="date" value={filters.submittedTo} onChange={setFilter('submittedTo')} />
-          </label>
-        </div>
-
+        <label className="form-field">
+          <span>Status</span>
+          <select value={filters.status} onChange={setFilter('status')}>
+            <option value="">All submitted</option>
+            {STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {cap(status)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="form-field">
+          <span>Advisor</span>
+          <select value={filters.advisor} onChange={setFilter('advisor')}>
+            <option value="">All advisors</option>
+            {advisors.map((advisor) => (
+              <option key={advisor.id} value={advisor.id}>
+                {advisor.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="form-field">
+          <span>Submitted from</span>
+          <input type="date" value={filters.submittedFrom} onChange={setFilter('submittedFrom')} />
+        </label>
+        <label className="form-field">
+          <span>Submitted to</span>
+          <input type="date" value={filters.submittedTo} onChange={setFilter('submittedTo')} />
+        </label>
         <div className="gp-actions">
           <button type="submit" className="action-submit" disabled={busy}>
-            Search
+            Apply
           </button>
-          <button type="button" className="secondary-button" disabled={busy || !hasCriteria} onClick={reset}>
+          <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
             Reset
           </button>
         </div>
