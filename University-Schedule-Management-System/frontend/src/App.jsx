@@ -22,6 +22,7 @@ import CourseCataloguePage from './CourseCataloguePage.jsx';
 import ProfilePage from './ProfilePage.jsx';
 
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
+import CalendarSyncPage from './CalendarSyncPage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const friendlyField=value=>String(value).replace(/MongoDB/gi,'').replace(/\(JSON array\)/gi,'').replace(/\(comma-separated\)/gi,'').replace(/\s+/g,' ').trim().replace(/\s*\(optional\)/gi,'');
@@ -400,7 +401,7 @@ export default function App(){
  const [base]=useState((import.meta.env.VITE_API_BASE_URL||'http://localhost:4000').replace(/\/$/,''));const [token,setToken]=useState(localStorage.getItem('ussmToken')||'');const [user,setUser]=useState(savedUser);
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [authError,setAuthError]=useState('');const [busy,setBusy]=useState(false);
  const [recovery,setRecovery]=useState(false);const [resetEmail,setResetEmail]=useState('');const [resetOtp,setResetOtp]=useState('');const [newPassword,setNewPassword]=useState('');const [resetSent,setResetSent]=useState(false);const [resetMessage,setResetMessage]=useState('');const [resetCode,setResetCode]=useState('');const [resetError,setResetError]=useState(false);
- const [active,setActive]=useState('home');const role=normalizeRole(user?.role);const features=dashboards[role]||[];const selected=features.find(item=>String(item.id)===String(active));
+ const [active,setActive]=useState(()=>new URLSearchParams(window.location.search).has('calendar')?'31':'home');const role=normalizeRole(user?.role);const features=dashboards[role]||[];const selected=features.find(item=>String(item.id)===String(active));
  async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');localStorage.setItem('ussmToken',data.token);localStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
  async function sendReset(event){event.preventDefault();setBusy(true);setResetMessage('');setResetError(false);try{const endpoint=resetSent?'/api/auth/reset-password':'/api/auth/forgot-password';const normalizedEmail=resetEmail.trim().toLowerCase();const body=resetSent?{email:normalizedEmail,otp:resetOtp.trim(),newPassword}:{email:normalizedEmail};const response=await fetch(`${base}${endpoint}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json().catch(()=>({}));if(!response.ok){setResetError(true);setResetMessage(data.message||'We couldn’t process that request. Please try again.');}else if(resetSent){setRecovery(false);setResetSent(false);setResetEmail('');setResetOtp('');setNewPassword('');setResetCode('');setResetMessage('');setAuthError('');}else{setResetEmail(normalizedEmail);setResetMessage(data.message||'Check your email for the reset code.');setResetCode(data.otp||'');setResetSent(true);}}catch(error){setResetError(true);setResetMessage(`Cannot reach the API at ${base}. Make sure the backend server is running, then try again.`);}finally{setBusy(false);}}
  async function signOut(){setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{localStorage.removeItem('ussmToken');localStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
@@ -570,6 +571,10 @@ return (
           <StudentDirectory base={base} token={token} />
           ) : selected && selected.id === 49 ? (
   <ProcessedSchedulePage base={base} token={token} user={user} />
+        ) : selected &&
+          selected.id === 129 &&
+          ['normal-student', 'advising-student'].includes(role) ? (
+          <CalendarSyncPage base={base} token={token} />
         ) : selected &&
           [32, 33].includes(selected.id) &&
           ['normal-student', 'advising-student'].includes(role) ? (
