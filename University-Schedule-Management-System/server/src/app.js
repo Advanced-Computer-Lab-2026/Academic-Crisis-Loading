@@ -28,6 +28,8 @@ import studentRoutes from './routes/student.js';
 
 import offeringRoutes from './routes/offerings.js';   //admin
 import instructorRoutes from './routes/instructors.js';   //admin
+import coordinatorGraduationPlanRoutes from './routes/coordinatorGraduationPlans.js';
+
 
 const app = express();
  
@@ -59,7 +61,7 @@ app.use('/api/academic', academicRoutes);
 
 app.use('/api/offerings', offeringRoutes);  //admin
 app.use('/api/instructors', instructorRoutes);  //admin
-
+  app.use('/api/coordinator/graduation-plans', coordinatorGraduationPlanRoutes);
  
 app.get('/api/health', (req, res) => res.json({ ok: true }));
  

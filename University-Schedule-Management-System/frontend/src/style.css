@@ -93,3 +93,34 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
   .schedule-table tr{break-inside:avoid}
   .schedule-footer{display:flex!important}
 }
+
+/* Req 111 / 112: submitted graduation plans (coordinator) */
+.gp-page{width:100%}
+.gp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:end;margin:20px 0;padding:18px 20px;border:1px solid #e5e8ef;border-radius:12px;background:#fff}
+.gp-form.gp-search{display:flex}
+.gp-form.gp-search .form-field{flex:1;max-width:520px}
+.gp-form .form-field input,.gp-form .form-field select{width:100%;min-height:40px;padding:9px 11px;border:1px solid #dce2ec;border-radius:8px;color:#26354e;background:#fff}
+.gp-form .form-field input:focus,.gp-form .form-field select:focus{outline:2px solid #3559ad33;border-color:#3559ad}
+.gp-actions{display:flex;gap:10px;align-items:center}
+.gp-actions .action-submit{margin:0;min-height:40px}
+.gp-summary{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px;color:#66738a;font-size:12px}
+.gp-summary b{color:#2c3a52;font:700 13px Manrope}
+.gp-table td small{display:block;margin-top:2px;color:#8490a1;font-size:10px}
+.gp-table tbody tr.gp-row{cursor:pointer}
+.gp-table tbody tr.gp-row:hover{background:#f5f8ff}
+.gp-table tbody tr.gp-row.open{background:#f0f4ff}
+.gp-toggle{color:#3155ad;font-size:11px;font-weight:700;white-space:nowrap}
+.pill.submitted{background:#e8f0ff;color:#3155ad}
+.pill.approved{background:#e2f2e8;color:#2f6b47}
+.pill.rejected{background:#fdeaea;color:#a23b3b}
+.gp-detail td{padding:0!important;background:#fafbfe}
+.gp-terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:16px 18px}
+.gp-term{padding:12px 14px;border:1px solid #e3e8f0;border-radius:10px;background:#fff}
+.gp-term h4{display:flex;justify-content:space-between;margin:0 0 8px;color:#2c3a52;font:700 12px Manrope}
+.gp-term h4 span{color:#8992a2;font:600 10px 'DM Sans',sans-serif}
+.gp-term ul{margin:0;padding:0;list-style:none}
+.gp-term li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid #f0f2f6;color:#35435b;font-size:11px}
+.gp-term li span{color:#8992a2;white-space:nowrap}
+.gp-empty{margin-top:22px;padding:26px;border:1px dashed #d8deea;border-radius:12px;color:#788398;text-align:center;background:#fff}
+.gp-loading{display:flex;align-items:center;gap:10px;margin-top:22px;color:#778398;font-size:12px}
+.gp-loading .transcript-spinner{margin:0}
