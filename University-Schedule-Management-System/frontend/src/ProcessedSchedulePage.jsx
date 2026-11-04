@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 
+// Req 49 - Normal student / Advising student:
+// "download or print my processed schedule"
+//
+// Loads the student's own weekly schedule from the existing
+// GET /api/schedules/:studentId?viewerId=... endpoint, shows it as a
+// timetable, and lets the student print it or download it as a PDF.
 
 export default function ProcessedSchedulePage({
   base,
@@ -30,17 +36,20 @@ export default function ProcessedSchedulePage({
     const p = new URLSearchParams(window.location.search);
     const result = p.get('calendar');
     if (!result) return;
+    const cal = p.get('provider') === 'outlook' ? 'Outlook' : 'Google';
     setCalNotice(result === 'synced'
-      ? ['ok', `Done! ${p.get('count')} weekly events were added to your Google Calendar.`]
-      : CAL_MESSAGES[result] || CAL_MESSAGES.error);
+      ? ['ok', `Done! ${p.get('count')} weekly events were added to your ${cal} Calendar.`]
+      : result === 'removed'
+        ? ['ok', `Your schedule events were removed from your ${cal} Calendar.`]
+        : CAL_MESSAGES[result] || CAL_MESSAGES.error);
     window.history.replaceState({}, '', window.location.pathname);
   }, []);
 
-  async function connectCalendar(action = 'sync') {
+  async function connectCalendar(action = 'sync', provider = 'google') {
     setCalBusy(true);
     setCalNotice(null);
     try {
-      const r = await fetch(`${base.replace(/\/$/, '')}/api/calendar/connect${action === 'remove' ? '?action=remove' : ''}`, {
+      const r = await fetch(`${base.replace(/\/$/, '')}/api/calendar/${provider === 'outlook' ? 'outlook/' : ''}connect${action === 'remove' ? '?action=remove' : ''}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       const d = await r.json().catch(() => ({}));
@@ -233,16 +242,24 @@ export default function ProcessedSchedulePage({
             </div>
           )}
           <section className="data-card">
-            <h3>Google Calendar</h3>
+            <h3>Calendar sync</h3>
             <p className="muted">
-              Add this schedule to Google Calendar as weekly events. If your schedule changes, click again and the old events are replaced.
+              Add this schedule to Google or Outlook Calendar as weekly events. If your schedule changes, click again and the old events are replaced.
             </p>
             <button type="button" className="action-submit" onClick={() => connectCalendar()} disabled={calBusy}>
               {calBusy ? 'Opening Google…' : 'Connect Google Calendar'}
             </button>{' '}
             <button type="button" className="action-submit" onClick={() => connectCalendar('remove')} disabled={calBusy}>
-              Remove from calendar
+              Remove from Google
             </button>
+            <div style={{ marginTop: 10 }}>
+              <button type="button" className="action-submit" onClick={() => connectCalendar('sync', 'outlook')} disabled={calBusy}>
+                Connect Outlook Calendar
+              </button>{' '}
+              <button type="button" className="action-submit" onClick={() => connectCalendar('remove', 'outlook')} disabled={calBusy}>
+                Remove from Outlook
+              </button>
+            </div>
           </section>
         </>
       )}
