@@ -139,7 +139,10 @@ export const dashboards={
 
   feature(112, 'Search submitted graduation plans', [], 
     'Search by student ID, advisor name or GUC email.'
-  )
+  ),  feature(65,'View mandatory-course removal requests',[],'Every removal request submitted by an advisor.'),
+  feature(66,'Search mandatory-course removal requests',[],'Search by student ID, course code, advisor name or GUC email.'),
+  feature(67,'Filter mandatory-course removal requests',[],'Filter by advisor, request status and submission date.'),
+  feature(68,'Open a removal request',[],'Select a request from the results to see its details.')
 ],
  administrator:[
   ...commonFeatures,students,
