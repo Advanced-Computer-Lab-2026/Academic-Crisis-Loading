@@ -4,6 +4,8 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { sendPasswordResetOtpEmail } from '../services/emailService.js';
+import { expireStaleRequests } from '../services/swapService.js';
+import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
 
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
 
@@ -181,7 +183,16 @@ export const getProfile = async (req, res) => {
 
     if (!user) return res.status(404).json({ message: 'User profile not found.' });
 
-    res.json(user);
+    // Show the live workflow status (from logged swap/assignment actions), not a stale copy.
+    await expireStaleRequests();
+    const out = user.toObject();
+    if (STUDENT_ROLES.includes(out.role) || out.studentType) {
+      const wf = calculateWorkflow(out, (await latestWorkflowByStudent([user._id])).get(String(user._id)));
+      out.workflowStatus = wf.workflowStatus;
+      out.blockingStep = wf.blockingStep;
+      if (out.studentType !== 'advising') out.scheduleStatus = wf.workflowStatus;
+    }
+    res.json(out);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

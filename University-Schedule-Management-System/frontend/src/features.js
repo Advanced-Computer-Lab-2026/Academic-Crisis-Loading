@@ -60,7 +60,7 @@ export const dashboards={
  'normal-student':[
   ...commonFeatures,mySchedule,
   feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one of your registered courses.',[p('courseId','Course code (e.g. CSEN 102)')])]),
-  feature(34,'Eligible whole-schedule swap groups',[action('GET','/api/schedule-swap/groups','View eligible destination groups. The API checks the exact registered-course set.',[q('userId','Your student ID or email',{required:true,defaultUserId:true})])]),
+  feature(34,'Schedule swap',[action('GET','/api/schedule-swap/my-schedule','Request a whole-schedule swap, complete an open request, and follow your requests in one place.')]),
   feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),
  ],
  'advising-student':[

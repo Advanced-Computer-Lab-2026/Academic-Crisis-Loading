@@ -4,6 +4,7 @@ import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js'
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Registration } from '../models/Registration.js';
 import { recordWorkflowAction } from './workflowController.js';
+import { closeOpenRequestsOf } from '../services/swapService.js';
 import { userFilter } from '../utils/resolveRef.js';
 import { findScheduleProblems } from './standardScheduleTemplateController.js';
  
@@ -262,6 +263,9 @@ export const assignStudyGroup = async (req, res) => {
       throw err;
     }
     student.studyGroup = group;
+
+    // an open swap request was made from the old group: close it, then log the new status last
+    await closeOpenRequestsOf(student._id, { log: false });
  
     await recordWorkflowAction({
       student,
