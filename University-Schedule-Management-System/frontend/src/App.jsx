@@ -14,6 +14,7 @@ import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
 import UpdateOfferingPage from './UpdateOfferingPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
 import ScheduleTemplateForm from './ScheduleTemplateForm.jsx';
+import AssignGroupForm from './AssignGroupForm.jsx';
 import DeleteOfferingPage from './DeleteOfferingPage.jsx';
 import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
 import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
@@ -684,6 +685,31 @@ function FeatureView({ item, user, token, base }) {
 
   const actions = item.actions || [];
   const templateAction = actions.find((action) => action.template);
+  const assignGroupAction = actions.find((action) => action.assignGroup);
+
+  if (assignGroupAction) {
+    return (
+      <section className="feature-view">
+        <div className="feature-view-head">
+          <div>
+            <div className="breadcrumb">University services › {item.title}</div>
+            <h1>{item.title}</h1>
+            <p>{item.note || 'Manage and review your university information.'}</p>
+          </div>
+          <span className="status-chip">Available</span>
+        </div>
+        <div className="action-stack">
+          <AssignGroupForm
+            base={base}
+            token={token}
+            title={actionTitle(assignGroupAction)}
+            help={assignGroupAction.help}
+            ResultPanel={ResultPanel}
+          />
+        </div>
+      </section>
+    );
+  }
 
   if (templateAction) {
     return (
