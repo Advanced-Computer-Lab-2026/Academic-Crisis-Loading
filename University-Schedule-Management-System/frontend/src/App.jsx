@@ -403,7 +403,7 @@ if (!shown.major) shown.major = shown.department || '—';
               values={values}
               base={base}
               token={token}
-              reloadKey={result}
+              reloadKey={`${clearStamp?.time||0}|${result?.ok??''}|${result?.status??''}`}
             />
           ))}
           {action.upload && (

@@ -34,10 +34,11 @@ const students=feature(6,'Student directory, search and filters',[
  action('GET','/api/students/:id','Open student details by student ID.',[p('id','Student ID (e.g. 61-10007)')])
 ]);
 
+const advisorOptions=(onlyActive)=>({path:'/api/users',map:d=>(d.users||[]).filter(u=>String(u.role||'').toLowerCase()==='advisor'&&(!onlyActive||u.isAdvisingAdvisor!==false)).map(a=>({value:a.email,label:(a.fullName||a.name)?`${a.fullName||a.name} (${a.email})`:a.email}))});
 const advisorManagement=feature(11,'Advisor membership',[
- action('GET','/api/advisors/lookup','Look up an existing advisor; response shows full name before adding.',[q('email','Advisor GUC email',{type:'email'})],{refreshSiblingResults:true}),
- action('POST','/api/advisors','Add an existing advisor to the advising system.',[b('email','Advisor GUC email','email')],{refreshSiblingResults:true,successMessage:'Advisor is successfully added to the advising system.'}),
- action('DELETE','/api/advisors','Remove an advisor from the advising system.',[b('email','Advisor email','email')],{viewerEmailFromUser:true,refreshSiblingResults:true,successMessage:'Advisor is successfully removed from the advising system.'})
+ action('GET','/api/advisors/lookup','Look up an existing advisor; response shows full name before adding.',[q('email','Advisor GUC email',{type:'email',required:true,optionsFrom:advisorOptions(false)})],{refreshSiblingResults:true}),
+ action('POST','/api/advisors','Add an existing advisor to the advising system.',[b('email','Advisor GUC email','email',{required:true,optionsFrom:advisorOptions(false)})],{refreshSiblingResults:true,successMessage:'Advisor is successfully added to the advising system.'}),
+ action('DELETE','/api/advisors','Remove an advisor from the advising system.',[b('email','Advisor email','email',{required:true,optionsFrom:advisorOptions(true)})],{viewerEmailFromUser:true,refreshSiblingResults:true,successMessage:'Advisor is successfully removed from the advising system.'})
 ]);
 
 const assignment=feature(14,'Advisor assignment and reassignment',[

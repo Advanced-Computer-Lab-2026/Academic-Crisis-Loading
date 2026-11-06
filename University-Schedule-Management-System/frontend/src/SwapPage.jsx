@@ -1,8 +1,8 @@
 import {useCallback, useEffect, useState} from 'react';
 
 const TABS = [
-  {id: 'request', label: 'Request a swap'},
   {id: 'groups', label: 'Eligible groups'},
+  {id: 'request', label: 'Request a swap'},
   {id: 'open', label: 'Open requests'},
   {id: 'mine', label: 'My requests'},
 ];
@@ -39,7 +39,8 @@ async function api(base, token, path, options = {}) {
 
 function ScheduleTable({courses}) {
   if (!courses?.length) return null;
-  const cell = (list) => {
+  const cell = (value) => {
+    const list = Array.isArray(value) ? value : value ? [value] : []; // a group gives one session, your schedule gives a list
     const lines = slotText(list);
     if (!lines.length) return <span className="swap-muted">—</span>;
     return (
@@ -76,7 +77,7 @@ const Note = ({kind = 'error', children}) => (
 );
 
 export default function SwapPage({base, token, user}) {
-  const [tab, setTab] = useState('request');
+  const [tab, setTab] = useState('groups');
   const [workflow, setWorkflow] = useState('');
   const [schedule, setSchedule] = useState(null); // my-schedule payload
   const [scheduleError, setScheduleError] = useState('');
@@ -217,6 +218,26 @@ export default function SwapPage({base, token, user}) {
                   )}
                 </div>
               )}
+
+              {!activeRequest && [...picked].sort((x, y) => Number(x) - Number(y)).map((g) => {
+                const info = groups.list.find((x) => String(x.groupNumber) === String(g));
+                return (
+                  <div key={g} className="swap-card">
+                    <header>
+                      <div>
+                        <h2>Group {g} schedule</h2>
+                        <p className="swap-muted">
+                          {info ? [info.major, info.semester ? `Semester ${info.semester}` : ''].filter(Boolean).join(' · ') : 'This is how your week would look in this group.'}
+                        </p>
+                      </div>
+                      <button type="button" className="swap-btn" onClick={() => toggle(g)}>Remove</button>
+                    </header>
+                    {info
+                      ? <ScheduleTable courses={info.courses} />
+                      : <p className="swap-muted">{groups.error || 'The schedule of this group is not available right now.'}</p>}
+                  </div>
+                );
+              })}
             </>
           )}
         </div>
