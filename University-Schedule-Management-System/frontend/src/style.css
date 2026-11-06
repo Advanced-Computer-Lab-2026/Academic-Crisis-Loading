@@ -59,8 +59,8 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 .schedule-notice p{margin:4px 0 0}
 .schedule-student-picker{display:flex;align-items:end;gap:12px;max-width:760px;margin-top:20px;padding:16px;border:1px solid #e2e7f0;border-radius:12px;background:#fff}
 .schedule-student-picker label{display:grid;flex:1;gap:6px;color:#526176;font-size:11px;font-weight:600}
-.schedule-student-picker input{width:100%;min-height:40px;padding:9px 11px;border:1px solid #dce2ec;border-radius:8px;color:#26354e;font:inherit}
-.schedule-student-picker input:focus{outline:2px solid #3559ad33;border-color:#3559ad}
+.schedule-student-picker input,.schedule-student-picker select{width:100%;min-height:40px;padding:9px 11px;border:1px solid #dce2ec;border-radius:8px;color:#26354e;font:inherit}
+.schedule-student-picker input:focus,.schedule-student-picker select:focus{outline:2px solid #3559ad33;border-color:#3559ad}
 .schedule-student-picker .action-submit{margin:0;min-height:40px}
 .schedule-document{margin-top:22px;padding:0 25px 17px;border:1px solid #e2e7f0;border-radius:15px;background:#fff;box-shadow:0 7px 24px #24324d08}
 .schedule-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 -25px;padding:14px 25px;border-bottom:1px solid #ebedf2;border-radius:15px 15px 0 0;background:#f8f9fc}
@@ -138,3 +138,22 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 .swap-table th{background:#f7f9fc;color:#69758a;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
 .swap-table tr:last-child td{border-bottom:0}
 .swap-group-tag{display:inline-block;margin-bottom:3px;padding:1px 7px;border-radius:6px;background:#eef3ff;color:#2549a5;font-size:11px}
+
+/* Student directory: names list narrow, details panel wide */
+.advisor-workflow-grid.student-directory-grid{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:stretch}
+/* names card matches the details card's height; the list scrolls inside it */
+.student-directory-list-card{position:relative}
+.student-directory-list-card>.student-list{position:absolute;inset:20px;overflow-y:auto;max-height:none}
+@media(max-width:760px){.advisor-workflow-grid.student-directory-grid{grid-template-columns:1fr}.student-directory-list-card>.student-list{position:static;max-height:480px}}
+
+/* Advisor assignments: same sizing; header stays fixed, list scrolls */
+.student-assign-list-card{display:flex;flex-direction:column;contain:size}
+.student-assign-list-card>*{flex:none}
+.student-assign-list-card>.student-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
+@media(max-width:760px){.student-assign-list-card{contain:none}.student-assign-list-card>.student-list{flex:none;max-height:480px}}
+
+/* Fixed card height so nothing resizes while loading; content scrolls inside */
+.advisor-workflow-grid.student-directory-grid{grid-template-rows:540px}
+.advisor-workflow-grid.student-directory-grid.student-assign-grid{grid-template-rows:640px}
+.student-directory-grid>.student-detail-panel{min-height:0;overflow-y:auto}
+@media(max-width:760px){.advisor-workflow-grid.student-directory-grid,.advisor-workflow-grid.student-directory-grid.student-assign-grid{grid-template-rows:none}.student-directory-grid>.student-detail-panel{min-height:310px;overflow:visible}}

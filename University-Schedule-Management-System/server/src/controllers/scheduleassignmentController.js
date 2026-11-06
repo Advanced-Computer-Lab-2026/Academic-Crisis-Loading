@@ -89,6 +89,8 @@ export const assignStudyGroup = async (req, res) => {
  
     const group = str(req.body?.studyGroup);
     if (!group) return res.status(400).json({ message: 'studyGroup is required' });
+    if (!str(req.body?.academicYear)) return res.status(400).json({ message: 'academicYear is required' });
+    if (!str(req.body?.term)) return res.status(400).json({ message: 'term is required' });
     if (student.studyGroup === group) {
       return res.status(400).json({ message: `Student is already assigned to group ${group}` });
     }

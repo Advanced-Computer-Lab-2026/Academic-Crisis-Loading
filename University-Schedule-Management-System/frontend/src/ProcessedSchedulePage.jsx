@@ -20,6 +20,33 @@ export default function ProcessedSchedulePage({
   const [downloading, setDownloading] = useState(false);
   const [studentRef, setStudentRef] = useState('');
   const [studentQuery, setStudentQuery] = useState('');
+  const [students, setStudents] = useState([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentsError, setStudentsError] = useState('');
+
+  // Staff pick the student from a list read from the database.
+  useEffect(() => {
+    if (!allowStudentSelection) return undefined;
+    let cancelled = false;
+    async function loadStudents() {
+      setStudentsLoading(true);
+      setStudentsError('');
+      try {
+        const response = await fetch(`${base.replace(/\/$/, '')}/api/students`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        const body = await response.json();
+        if (!response.ok) throw Error(body.message || 'Could not load the students.');
+        if (!cancelled) setStudents((body.students || []).filter((s) => s.studentId && s.accountStatus !== 'inactive'));
+      } catch (err) {
+        if (!cancelled) setStudentsError(err.message);
+      } finally {
+        if (!cancelled) setStudentsLoading(false);
+      }
+    }
+    loadStudents();
+    return () => { cancelled = true; };
+  }, [allowStudentSelection, base, token]);
   const [reload, setReload] = useState(0);
   const [calBusy, setCalBusy] = useState(false);
   const [calNotice, setCalNotice] = useState(null);
@@ -277,20 +304,27 @@ export default function ProcessedSchedulePage({
             setReload((current) => current + 1);
           }}
         >
-          <label htmlFor="schedule-student-ref">Student ID or email</label>
-          <input
+          <label htmlFor="schedule-student-ref">Student ID</label>
+          <select
             id="schedule-student-ref"
             value={studentQuery}
             onChange={(event) => setStudentQuery(event.target.value)}
-            placeholder="e.g. 64-12345 or student@guc.edu.eg"
+            disabled={studentsLoading}
             required
-          />
+          >
+            <option value="">{studentsLoading ? 'Loading students…' : 'Select a student'}</option>
+            {students.map((student) => (
+              <option key={student.id || student.studentId} value={student.studentId}>
+                {student.studentId} — {student.email}
+              </option>
+            ))}
+          </select>
           <button type="submit" className="action-submit">View schedule</button>
         </form>
       )}
 
       {allowStudentSelection && !ref && !loading && !error && (
-        <p className="muted">Enter a student ID or email to view their weekly schedule.</p>
+        <p className="muted">{studentsError || (!studentsLoading && !students.length ? 'No students were found in the database.' : 'Select a student to view their weekly schedule.')}</p>
       )}
 
       {loading && (

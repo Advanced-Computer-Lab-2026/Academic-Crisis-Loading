@@ -139,8 +139,8 @@ export default function AssignGroupForm({base, token, title, help, ResultPanel})
 
   const select = (field) => (
     <label className="form-field" key={field}>
-      <span>{LABELS[field]}</span>
-      <select value={sel[field] || ''} onChange={(e) => changeField(field, e.target.value)} disabled={loading || !student || !combos.length}>
+      <span>{LABELS[field]}<i className="required-mark">Required</i></span>
+      <select required value={sel[field] || ''} onChange={(e) => changeField(field, e.target.value)} disabled={loading || !student || !combos.length}>
         <option value="">{!student ? 'Select a student first' : `Select ${LABELS[field].toLowerCase()}`}</option>
         {optionsFor(field).map((option) => <option key={option} value={option}>{field === 'studyGroup' ? `Group ${option}` : option}</option>)}
       </select>
@@ -162,8 +162,8 @@ export default function AssignGroupForm({base, token, title, help, ResultPanel})
       <form onSubmit={submit}>
         <div className="field-grid">
           <label className="form-field">
-            <span>Student ID</span>
-            <select value={studentKey} onChange={(e) => changeStudent(e.target.value)} disabled={loading}>
+            <span>Student ID<i className="required-mark">Required</i></span>
+            <select required value={studentKey} onChange={(e) => changeStudent(e.target.value)} disabled={loading}>
               <option value="">{loading ? 'Loading students…' : 'Select a student'}</option>
               {students.map((s) => <option key={s.id} value={s.studentId}>{s.studentId} — {s.fullName}</option>)}
             </select>
