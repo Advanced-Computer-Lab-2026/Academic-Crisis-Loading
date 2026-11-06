@@ -22,7 +22,7 @@ import CourseCataloguePage from './CourseCataloguePage.jsx';
 import ProfilePage from './ProfilePage.jsx';
  import GraduationPlansPage from './GraduationPlansPage.jsx';
 import RemovalRequestsPage from './RemovalRequestsPage.jsx';
-import ExtraHoursPage from './ExtraHoursPage.jsx';
+import ExtraHoursPage from './ExtrahoursPage.jsx';
 
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
