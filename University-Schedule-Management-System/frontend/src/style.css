@@ -163,3 +163,18 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 .eh-mark.pass{background:#e2f2e8;color:#2f6b47}
 .eh-mark.fail{background:#fdeaea;color:#a23b3b}
 @media (max-width:1100px){.rr-layout.has-detail{grid-template-columns:1fr}.rr-detail{position:static;max-height:none}}
+
+/* Req 87: approve / reject a pending extra-hours request (inside the request details) */
+.eh-decide{margin-top:12px;padding-top:12px;border-top:1px dashed #dfe4ed}
+.eh-decide textarea{width:100%;min-height:72px;resize:vertical}
+.eh-decide-hint{margin:8px 0 0;color:#7c8799;font-size:10px;line-height:1.5}
+.eh-decide-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.eh-decide-actions .action-submit{margin:0;min-width:120px}
+.eh-decide .notice{margin-top:12px}
+.eh-decide-problems{margin:6px 0 0;padding-left:16px}
+.eh-decide-problems li{margin:2px 0}
+.gp-page>.notice{margin:0 0 14px}
+
+/* Status pills in the requests table must wrap at spaces only, never inside a word
+   (the table cells use overflow-wrap:anywhere, which the pills inherit). */
+.gp-table .pill{overflow-wrap:normal;word-break:normal}

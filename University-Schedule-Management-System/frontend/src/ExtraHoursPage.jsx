@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 // Req 84-86, ONE page: every extra credit-hours request with its details (84), a search by student
 // ID (85), and filters for the requesting advisor, Coordinator decision, settlement option and
 // settlement status (86). Search and filters work together. Select a row to open the full request.
+// Req 87: a PENDING request can be approved or rejected from its details. Approving opens it for the
+// student to settle (nothing else changes); rejecting needs a response note.
 const DECISION_LABELS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
 const OPTION_LABELS = { wallet: 'Wallet', 'next-installment': 'Next installment' };
 const STATUS_LABELS = {
@@ -28,6 +30,13 @@ function friendlyError(status, message) {
   return message || 'Please try again.';
 }
 
+function decisionError(status, message) {
+  if (status === 401) return 'Your session has expired. Please sign in again.';
+  if (status === 403) return 'Only coordinators can approve or reject extra-hours requests.';
+  if (status === 409) return `${message || 'This request has already been decided.'} Press Apply to refresh the list.`;
+  return message || 'Please try again.';
+}
+
 function Row({ name, children }) {
   return (
     <div className="rr-row">
@@ -37,7 +46,97 @@ function Row({ name, children }) {
   );
 }
 
-function Details({ request: r, onClose }) {
+// Req 87: approve or reject a pending request. Approving re-checks the eligibility rules and the cost
+// on the server; if they do not hold the request stays pending and the problems are listed here.
+function DecisionPanel({ request: r, root, token, onDecided }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState(null);
+
+  async function decide(decision) {
+    const text = note.trim();
+    if (decision === 'rejected' && !text) {
+      setError({ message: 'Write a response note to reject this request.' });
+      return;
+    }
+    const question =
+      decision === 'approved'
+        ? `Approve this request? The student will be able to choose how to settle ${money(r.cost.total, r.cost.currency)}. No hours are added and the schedule is not changed.`
+        : 'Reject this request? The student will not be charged and this cannot be undone.';
+    if (!window.confirm(question)) return;
+
+    setBusy(decision);
+    setError(null);
+    try {
+      const response = await fetch(`${root}/${encodeURIComponent(r.id)}/decision`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ decision, note: text })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const problems = Array.isArray(body.problems) && body.problems.length ? body.problems : null;
+        setError({
+          message: problems
+            ? 'This request cannot be approved. It stays pending, and you can reject it instead.'
+            : decisionError(response.status, body.message),
+          problems
+        });
+        return;
+      }
+      onDecided(body);
+    } catch {
+      setError({ message: 'We could not reach the server. Check your connection and try again.' });
+    } finally {
+      setBusy('');
+    }
+  }
+
+  return (
+    <div className="eh-decide">
+      <label className="form-field">
+        <span>
+          Response note<i className="required-mark">Required to reject</i>
+        </span>
+        <textarea
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          maxLength={1000}
+          rows={3}
+          placeholder="Explain your decision to the advisor and student"
+        />
+      </label>
+      <p className="eh-decide-hint">
+        Approving checks the eligibility rules and the cost again, then opens the request for the student to choose how to settle it. No hours are added and the schedule is not changed.
+      </p>
+      <div className="eh-decide-actions">
+        <button type="button" className="action-submit" disabled={Boolean(busy)} onClick={() => decide('approved')}>
+          {busy === 'approved' ? 'Approving…' : 'Approve request'}
+        </button>
+        <button type="button" className="action-submit danger-button" disabled={Boolean(busy)} onClick={() => decide('rejected')}>
+          {busy === 'rejected' ? 'Rejecting…' : 'Reject request'}
+        </button>
+      </div>
+      {error && (
+        <div className="notice error-notice" role="alert">
+          <span className="notice-icon">!</span>
+          <div>
+            <b>{error.message}</b>
+            {Array.isArray(error.problems) && error.problems.length > 0 && (
+              <ul className="eh-decide-problems">
+                {error.problems.map((problem) => (
+                  <li key={problem}>{problem}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Details({ request: r, onClose, root, token, onDecided }) {
   const e = r.eligibility;
   return (
     <aside className="rr-detail" aria-label="Extra-hours request details">
@@ -162,6 +261,9 @@ function Details({ request: r, onClose }) {
         <Row name="Decided on">{r.decision.decidedAt ? formatDateTime(r.decision.decidedAt) : null}</Row>
         <Row name="Note">{r.decision.note}</Row>
       </dl>
+      {r.decision.status === 'pending' && (
+        <DecisionPanel key={r.id} request={r} root={root} token={token} onDecided={onDecided} />
+      )}
 
       <h4>Settlement</h4>
       <dl>
@@ -186,6 +288,7 @@ export default function ExtraHoursPage({ base, token }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+  const [notice, setNotice] = useState('');
   const latest = useRef(0); // ignore answers that arrive after a newer request
 
   const root = `${base.replace(/\/$/, '')}/api/coordinator/extra-hours-requests`;
@@ -194,6 +297,7 @@ export default function ExtraHoursPage({ base, token }) {
     const ticket = ++latest.current;
     setBusy(true);
     setError('');
+    setNotice('');
     setSelectedId(null);
     try {
       const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
@@ -245,6 +349,13 @@ export default function ExtraHoursPage({ base, token }) {
     setFilters(EMPTY);
     run(EMPTY);
   };
+
+  // Req 87: the server returns the updated request; swap it into the list and keep it open.
+  function decided(updated) {
+    const { message, ...request } = updated;
+    setData((current) => current && { ...current, requests: current.requests.map((r) => (r.id === request.id ? request : r)) });
+    setNotice(message || 'Decision saved.');
+  }
 
   const requests = data?.requests || [];
   const selected = requests.find((r) => r.id === selectedId) || null;
@@ -345,6 +456,15 @@ export default function ExtraHoursPage({ base, token }) {
         </div>
       )}
 
+      {notice && (
+        <div className="notice success-notice" role="status">
+          <span className="notice-icon">✓</span>
+          <div>
+            <b>{notice}</b>
+          </div>
+        </div>
+      )}
+
       {busy && (
         <div className="gp-loading">
           <span className="transcript-spinner" /> Loading extra-hours requests…
@@ -415,7 +535,9 @@ export default function ExtraHoursPage({ base, token }) {
                 </tbody>
               </table>
             </div>
-            {selected && <Details request={selected} onClose={() => setSelectedId(null)} />}
+            {selected && (
+              <Details request={selected} onClose={() => setSelectedId(null)} root={root} token={token} onDecided={decided} />
+            )}
           </div>
         </>
       )}
