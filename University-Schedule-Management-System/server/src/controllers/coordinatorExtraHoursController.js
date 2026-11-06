@@ -29,7 +29,7 @@ import mongoose from 'mongoose';
 //   settlementOption ('wallet'|'next-installment'|null),
 //   settlementStatus ('not-applicable'|'awaiting-choice'|'paid'|'deferred'), submittedAt.
 // studentInfo/advisorInfo are copies made at submission; the live user is shown when it exists.
-const DEFAULT_DB = 'University_Scheduling_System_Test';
+const DEFAULT_DB = 'University_Scheduling_System';
 const COLLECTION = 'extrahoursrequests';
 const DECISIONS = ['pending', 'approved', 'rejected'];
 const SETTLEMENT_OPTIONS = ['wallet', 'next-installment'];

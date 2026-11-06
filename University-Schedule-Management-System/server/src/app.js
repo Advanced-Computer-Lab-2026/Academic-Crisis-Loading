@@ -31,8 +31,7 @@ import offeringRoutes from './routes/offerings.js';   //admin
 import instructorRoutes from './routes/instructors.js';   //admin
 import coordinatorGraduationPlanRoutes from './routes/coordinatorGraduationPlans.js';
  import coordinatorRemovalRequestRoutes from './routes/coordinatorRemovalRequests.js';
-import coordinatorExtraHoursRoutes from './routes/coordinatorExtraHours.js';app.use('/api/coordinator/extra-hours-requests', coordinatorExtraHoursRoutes);
-
+import coordinatorExtraHoursRoutes from './routes/coordinatorExtraHours.js';
 
 const app = express();
  
@@ -66,6 +65,9 @@ app.use('/api/offerings', offeringRoutes);  //admin
 app.use('/api/instructors', instructorRoutes);  //admin
 app.use('/api/coordinator/graduation-plans', coordinatorGraduationPlanRoutes);
 app.use('/api/coordinator/mandatory-course-removal-requests', coordinatorRemovalRequestRoutes);
+app.use('/api/coordinator/extra-hours-requests', coordinatorExtraHoursRoutes);
+
+
 
  
 app.get('/api/health', (req, res) => res.json({ ok: true }));
