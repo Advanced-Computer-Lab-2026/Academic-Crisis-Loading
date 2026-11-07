@@ -20,6 +20,7 @@ import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
 import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
 import CourseCataloguePage from './CourseCataloguePage.jsx';
 import ProfilePage from './ProfilePage.jsx';
+import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
 
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
@@ -594,8 +595,17 @@ return (
           />
         ) : selected && selected.id === 61 ? (
           <MandatoryCoursesPage base={base} token={token} />
+        
         ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />
+        ) : selected &&
+          selected.id === 63 &&
+          ['advisor', 'coordinator'].includes(role) ? (
+          <AdvisingSlotChangeRequests
+            base={base}
+            token={token}
+            user={user}
+          />
         ) : selected ? (
           <FeatureView
             item={selected}
@@ -603,6 +613,7 @@ return (
             token={token}
             base={base}
           />
+
         ) : (
           <section className="not-found">
             <h2>Service unavailable</h2>

@@ -23,6 +23,7 @@ import transcriptRoutes from './routes/transcripts.js';
 import scheduleTemplateRoutes from './routes/scheduleTemplates.js';
 import scheduleDraftRoutes from './routes/scheduleDraft.js';
 import studentRoutes from './routes/student.js';
+import advisingSlotChangesRoutes from './routes/advisingSlotChanges.js';
 
 
 
@@ -54,6 +55,7 @@ app.use('/api/schedule-templates', scheduleTemplateRoutes);
 app.use('/api/schedule-draft', scheduleDraftRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/advising-slot-changes', advisingSlotChangesRoutes);
 
 app.use('/api/academic', academicRoutes);
 

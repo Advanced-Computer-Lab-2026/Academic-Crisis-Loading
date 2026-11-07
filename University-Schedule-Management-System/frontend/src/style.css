@@ -92,4 +92,6 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
   .schedule-table-wrap{overflow:visible;border:0}
   .schedule-table tr{break-inside:avoid}
   .schedule-footer{display:flex!important}
+
+  
 }
