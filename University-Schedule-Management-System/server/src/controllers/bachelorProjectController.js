@@ -56,23 +56,23 @@ export async function addBachelorProject(req, res) {
 
     const db = mongoose.connection.db;
 
-    /* ---- the student's editable draft for the chosen term ---- */
+    /* ---- the student's editable draft for the chosen term (optional) ---- */
     const draft = await db.collection('scheduledrafts').findOne(
       { student: student._id, term, status: 'Draft' },
       { sort: { createdAt: -1 } }
     );
-    if (!draft) throw httpError(404, `The student has no editable ${term} draft schedule. Create the draft first.`);
 
     /* ---- the project course + a published offering for the draft's year and term ---- */
     const courses = await db.collection('courses').find({}).project({ code: 1, name: 1, courseType: 1, creditHours: 1 }).toArray();
     const project = courses.find(isProject);
     if (!project) throw httpError(404, 'The bachelor project course was not found in the course catalogue');
 
-    const offering = await db.collection('courseofferings').findOne(
-      { course: project._id, term, academicYear: draft.academicYear, status: 'published' },
-      { sort: { createdAt: -1 } }
-    );
-    if (!offering) throw httpError(409, `The bachelor project has no published offering for ${draft.academicYear} ${term}`);
+    const offeringFilter = { course: project._id, term, status: 'published' };
+    if (draft) offeringFilter.academicYear = draft.academicYear;
+    const offering = await db.collection('courseofferings').findOne(offeringFilter, { sort: { createdAt: -1 } });
+    if (!offering) {
+      throw httpError(409, `The bachelor project has no published offering for ${draft ? `${draft.academicYear} ` : ''}${term}`);
+    }
 
     const existing = await BachelorProject.findOne({ student: student._id, course: project._id });
     if (existing) {
@@ -80,7 +80,7 @@ export async function addBachelorProject(req, res) {
     }
 
     /* ---- the student's other courses: registered courses + courses already in the draft ---- */
-    const entries = draft.entries || [];
+    const entries = draft?.entries || [];
     if (entries.some((e) => String(e.course) === String(project._id))) {
       throw httpError(409, 'The bachelor project is already in this draft schedule');
     }
@@ -106,7 +106,7 @@ export async function addBachelorProject(req, res) {
 
     /* ---- add it: record, registration, then draft entry (undone together if a step fails) ---- */
     const now = new Date();
-    const version = Number(draft.version || 0) + 1;
+    const version = Number(draft?.version || 0) + 1;
     const entry = {
       course: project._id,
       courseCode: project.code,
@@ -145,8 +145,8 @@ export async function addBachelorProject(req, res) {
         student: student._id,
         course: project._id,
         offering: offering._id,
-        draft: draft._id,
-        academicYear: draft.academicYear,
+        draft: draft?._id ?? null,
+        academicYear: offering.academicYear,
         term,
         extraHours: true,
         addedBy: viewer._id
@@ -154,14 +154,16 @@ export async function addBachelorProject(req, res) {
 
       registration = await Registration.create({ student: student._id, course: project._id });
 
-      const update = await db.collection('scheduledrafts').updateOne(
-        { _id: draft._id, status: 'Draft', version: draft.version, 'entries.course': { $ne: project._id } },
-        {
-          $push: { entries: entry, history: historyItem },
-          $set: { version, updatedBy: viewer._id, updatedAt: now }
-        }
-      );
-      if (update.modifiedCount !== 1) throw httpError(409, 'The draft was changed by someone else. Reload and try again.');
+      if (draft) {
+        const update = await db.collection('scheduledrafts').updateOne(
+          { _id: draft._id, status: 'Draft', version: draft.version, 'entries.course': { $ne: project._id } },
+          {
+            $push: { entries: entry, history: historyItem },
+            $set: { version, updatedBy: viewer._id, updatedAt: now }
+          }
+        );
+        if (update.modifiedCount !== 1) throw httpError(409, 'The draft was changed by someone else. Reload and try again.');
+      }
     } catch (err) {
       await undo();
       if (err?.code === 11000) throw httpError(409, 'The bachelor project is already assigned to this student');
@@ -169,11 +171,12 @@ export async function addBachelorProject(req, res) {
     }
 
     return res.status(201).json({
-      message: `Bachelor project added to the ${term} draft schedule`,
-      draftId: draft._id,
+      message: `Bachelor project added to the schedule for ${term}${draft ? ' (and its draft)' : ''}`,
+      draftId: draft?._id ?? null,
+      addedToDraft: Boolean(draft),
       bachelorProjectId: record._id,
       student: { id: student._id, studentId: student.studentId, name: student.fullName || student.name },
-      project: { code: project.code, name: project.name, term, academicYear: draft.academicYear, extraHours: true },
+      project: { code: project.code, name: project.name, term, academicYear: offering.academicYear, extraHours: true },
       otherCourses: { total: others.length, core, humanities: huma }
     });
   } catch (err) {
