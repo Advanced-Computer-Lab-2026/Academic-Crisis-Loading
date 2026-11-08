@@ -1,30 +1,30 @@
-import {lazy, Suspense, useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {commonFeatures,dashboards,normalizeRole,roleNames} from './features.js';
-const NotificationsPage = lazy(() => import('./NotificationsPage.jsx'));
-const MandatoryCoursesPage = lazy(() => import('./MandatoryCoursesPage.jsx'));
-const AdvisorAssignments = lazy(() => import('./AdvisorAssignments.jsx'));
-const FilteredAdvisingStudentList = lazy(() => import('./FilteredAdvisingStudentList.jsx'));
-const TranscriptPage = lazy(() => import('./TranscriptPage.jsx'));
-const AcademicHistoryPage = lazy(() => import('./AcademicHistoryPage.jsx'));
-const WalletPage = lazy(() => import('./WalletPage.jsx'));
-const SwapPage = lazy(() => import('./SwapPage.jsx'));
-const AssignedAdvisorPage = lazy(() => import('./AssignedAdvisorPage.jsx'));
-const CreateOfferingPage = lazy(() => import('./CreateOfferingPage.jsx'));
-const OfferingsBrowserPage = lazy(() => import('./OfferingsBrowserPage.jsx'));
-const UpdateOfferingPage = lazy(() => import('./UpdateOfferingPage.jsx'));
-const StudentDirectory = lazy(() => import('./StudentDirectory.jsx'));
-const ScheduleTemplateForm = lazy(() => import('./ScheduleTemplateForm.jsx'));
-const AssignGroupForm = lazy(() => import('./AssignGroupForm.jsx'));
-const DeleteOfferingPage = lazy(() => import('./DeleteOfferingPage.jsx'));
-const SchedulingPreferencesPage = lazy(() => import('./SchedulingPreferencesPage.jsx'));
-const RegisteredCoursesPage = lazy(() => import('./RegisteredCoursesPage.jsx'));
-const SubmittedPreferencesPage = lazy(() => import('./SubmittedPreferencesPage.jsx'));
-const ScheduleDraftPreferencesPage = lazy(() => import('./ScheduleDraftPreferencesPage.jsx'));
-const CourseCataloguePage = lazy(() => import('./CourseCataloguePage.jsx'));
-const ProfilePage = lazy(() => import('./ProfilePage.jsx'));
+import NotificationsPage from './NotificationsPage.jsx';
+import MandatoryCoursesPage from './MandatoryCoursesPage.jsx';
+import AdvisorAssignments from './AdvisorAssignments.jsx';
+import FilteredAdvisingStudentList from './FilteredAdvisingStudentList.jsx';
+import TranscriptPage from './TranscriptPage.jsx';
+import AcademicHistoryPage from './AcademicHistoryPage.jsx';
+import WalletPage from './WalletPage.jsx';
+import SwapPage from './Swappage.jsx';
+import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
+import CreateOfferingPage from './CreateOfferingPage.jsx';
+import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
+import UpdateOfferingPage from './UpdateOfferingPage.jsx';
+import StudentDirectory from './StudentDirectory.jsx';
+import ScheduleTemplateForm from './ScheduleTemplateForm.jsx';
+import AssignGroupForm from './AssignGroupForm.jsx';
+import DeleteOfferingPage from './DeleteOfferingPage.jsx';
+import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
+import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
+import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
+import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
+import CourseCataloguePage from './CourseCataloguePage.jsx';
+import ProfilePage from './ProfilePage.jsx';
 
-const ProcessedSchedulePage = lazy(() => import('./ProcessedSchedulePage.jsx'));
-const CalendarSyncPage = lazy(() => import('./Calendarsyncpage.jsx'));
+import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
+import CalendarSyncPage from './Calendarsyncpage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const friendlyField=value=>String(value).replace(/MongoDB/gi,'').replace(/\(JSON array\)/gi,'').replace(/\(comma-separated\)/gi,'').replace(/\s+/g,' ').trim().replace(/\s*\(optional\)/gi,'');
@@ -507,7 +507,6 @@ return (
       </aside>
 
       <main className="workspace">
-        <Suspense fallback={<div className="workflow-state">Loading…</div>}>
         {active === 'home' ? (
           <>
             <section className="welcome-card">
@@ -662,7 +661,6 @@ return (
             </button>
           </section>
         )}
-        </Suspense>
 
         <footer>
           University Schedule Management System <span>·</span>{' '}
