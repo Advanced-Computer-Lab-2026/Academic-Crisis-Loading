@@ -14,6 +14,12 @@ Requirement 55 is implemented as a read-only transcript view. Advising Students 
 
 Requirement 28 is implemented as Coordinator-only creation of standard schedule templates for a major, semester, study group, academic year and term. Templates store course lecture/tutorial/lab meetings and reject overlapping times and duplicate cohort templates.
 
+## Advising Student schedule change request
+
+An Advising Student can request a change to one assigned lecture, tutorial or lab meeting from **My weekly schedule** while the current schedule status is **Ready for Student Review** and before the current term's advising deadline. The student selects a specific meeting, may provide a preference note (for example, a preferred group or day), and submits the request for review. The slot is not changed by the student; the request is stored separately and the workflow advances to **Change Request Pending**. A pending request prevents submitting another change request for that term. The student can use **View request/s** to review their request history, statuses (**Pending**, **Approved**, **Rejected** or **Withdrawn**), Advisor/Coordinator responses, and an approved replacement slot. A pending request can be withdrawn from its details; completed requests cannot be withdrawn.
+
+The authenticated endpoints are `GET /api/schedule-changes/me` to check eligibility and view request history, `POST /api/schedule-changes` to submit the assigned course/component/group/meeting and optional `preferenceNote` (up to 500 characters), and `POST /api/schedule-changes/:requestId/withdraw` to withdraw a student's own pending request. The server verifies the schedule status, deadline, registration, assigned group and current published meeting.
+
 ## Duplicate course offerings
 
 Administrators can open an offering from **Course offerings list and details**, select **Duplicate offering**, choose an existing later target term, and confirm the copy. Only the selected offering is copied. Its source must be from a Winter, Spring or Summer term. The copy preserves instructors, eligible major/semester groups, offering hours and lecture/tutorial/lab group meetings, including each meeting's day, time, room and maximum capacity.

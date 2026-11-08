@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 
 import authRoutes from './routes/authRoutes.js';
 import scheduleRoutes from './routes/scheduleRoutes.js';
+import scheduleChangesRoutes from './routes/scheduleChanges.js';
 
 dotenv.config();
 import notificationRoutes from './routes/notifications.js';
@@ -39,6 +40,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/registered-courses', registeredCoursesRoutes);
 app.use('/api/schedule-swap', scheduleSwapRoutes);
 app.use('/api/schedules', weeklyScheduleRoutes);
+app.use('/api/schedule-changes', scheduleChangesRoutes);
 
 
 
