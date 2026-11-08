@@ -3,6 +3,9 @@ import UpdateOfferingPage from './UpdateOfferingPage.jsx';
 
 // Must match the backend (models/CourseOffering.js).
 const TERMS = ['Winter', 'Spring', 'Summer'];
+const TARGET_TERMS = ['Winter', 'Spring', 'Summer', 'Fall'];
+const termOrder = (year, season) =>
+  Number(String(year).replace('/', '-').split('-')[0]) * TARGET_TERMS.length + TARGET_TERMS.indexOf(season);
 
 const TYPE_ORDER = {lecture: 0, tutorial: 1, lab: 2};
 const DAY_ORDER = {Saturday: 0, Sunday: 1, Monday: 2, Tuesday: 3, Wednesday: 4, Thursday: 5};
@@ -145,6 +148,13 @@ export default function OfferingsBrowserPage({base, token}) {
   const [refreshing, setRefreshing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
+  const [confirmDuplicateOpen, setConfirmDuplicateOpen] = useState(false);
+  const [duplicateTerms, setDuplicateTerms] = useState([]);
+  const [targetTermId, setTargetTermId] = useState('');
+  const [loadingDuplicateTerms, setLoadingDuplicateTerms] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
+  const [duplicateResult, setDuplicateResult] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [modalError, setModalError] = useState('');
   const [modalNotice, setModalNotice] = useState('');
@@ -172,7 +182,7 @@ export default function OfferingsBrowserPage({base, token}) {
 
   // Show the row's data straight away, then refresh it with the full record.
   async function open(offering) {
-    setSelected(offering); setEditing(false); setDeleteOpen(false); setModalError(''); setModalNotice(''); setRefreshing(true);
+    setSelected(offering); setEditing(false); setDeleteOpen(false); setDuplicateOpen(false); setConfirmDuplicateOpen(false); setModalError(''); setModalNotice(''); setRefreshing(true);
     try {
       const response = await fetch(api(`/api/offerings/${encodeURIComponent(offering.id)}`), {headers});
       const data = await response.json().catch(() => ({}));
@@ -181,7 +191,53 @@ export default function OfferingsBrowserPage({base, token}) {
     finally { setRefreshing(false); }
   }
 
-  const closeModal = () => { setSelected(null); setEditing(false); setDeleteOpen(false); setModalError(''); setModalNotice(''); };
+  const closeModal = () => {
+    setSelected(null); setEditing(false); setDeleteOpen(false); setDuplicateOpen(false);
+    setConfirmDuplicateOpen(false); setTargetTermId(''); setDuplicateResult(null);
+    setModalError(''); setModalNotice('');
+  };
+
+  async function startDuplicate() {
+    setDuplicateOpen(true);
+    setConfirmDuplicateOpen(false);
+    setTargetTermId('');
+    setDuplicateResult(null);
+    setModalError('');
+    setLoadingDuplicateTerms(true);
+    try {
+      const response = await fetch(api('/api/terms'), {headers});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || data.error || 'Could not load academic terms.');
+      setDuplicateTerms(data.terms || []);
+    } catch (err) {
+      setModalError(err.message);
+    } finally {
+      setLoadingDuplicateTerms(false);
+    }
+  }
+
+  async function confirmDuplicate() {
+    if (!selected || !targetTermId) return;
+    setDuplicating(true);
+    setModalError('');
+    try {
+      const response = await fetch(api('/api/offerings/duplicate'), {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', ...headers},
+        body: JSON.stringify({sourceOfferingId: selected.id, targetTermId})
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || data.error || 'Could not duplicate this offering.');
+      setDuplicateResult(data);
+      setConfirmDuplicateOpen(false);
+    } catch (err) {
+      setConfirmDuplicateOpen(false);
+      setModalError(err.message);
+    } finally {
+      setDuplicating(false);
+    }
+  }
+
   // Keep the list and the open offering in step with edits made in the update form.
   const changed = o => { setOfferings(list => (list || []).map(x => (x.id === o.id ? o : x))); setSelected(o); };
 
@@ -225,9 +281,10 @@ export default function OfferingsBrowserPage({base, token}) {
   }
 
   const actionBar = <>
-    <div style={{display: 'flex', gap: '10px', flexWrap: 'wrap', margin: '0 0 18px'}}>
+    <div className="offering-actions">
       <button type="button" className="quiet-button" onClick={() => { setEditing(true); setModalError(''); setModalNotice(''); }}>Update offering</button>
       <button type="button" className="quiet-button" style={{color: '#a8403d', borderColor: '#e6c4c2'}} onClick={() => { setDeleteOpen(true); setModalError(''); setModalNotice(''); }}>Delete</button>
+      {['Winter', 'Spring', 'Summer'].includes(selected?.term) && <button type="button" className="duplicate-offering-button" onClick={startDuplicate}>Duplicate offering</button>}
     </div>
     {modalNotice && <div className="notice success-notice" style={{marginBottom: '16px'}}><span className="notice-icon">✓</span><div><b>{modalNotice}</b></div></div>}
   </>;
@@ -269,7 +326,58 @@ export default function OfferingsBrowserPage({base, token}) {
           ? <DeletePanel offering={selected} busy={deleting} error={modalError}
               onBack={() => { setDeleteOpen(false); setModalError(''); }}
               onDeleteOffering={removeOffering} onDeleteSlot={removeSlot}/>
+          : duplicateOpen
+            ? <>
+                <button type="button" className="quiet-button duplicate-back" onClick={() => {setDuplicateOpen(false); setModalError('');}}>← Back to offering details</button>
+                <div className="offering-detail-head"><div>
+                  <h2 id="offering-modal-title">Duplicate {selected.courseCode} <span>·</span> {selected.courseName}</h2>
+                  <p className="muted">Source: {selected.academicYear} · {selected.term}</p>
+                </div></div>
+                {loadingDuplicateTerms ? <p className="muted">Loading target academic terms…</p> : <form onSubmit={event => {event.preventDefault(); setModalError(''); setConfirmDuplicateOpen(true);}}>
+                  <div className="field-grid">
+                    <label className="form-field span-2"><span>Target academic term<i className="required-mark">Required</i></span>
+                      <select required value={targetTermId} onChange={event => {setTargetTermId(event.target.value); setDuplicateResult(null);}}>
+                        <option value="">Choose an existing later term</option>
+                        {duplicateTerms
+                          .filter(target => termOrder(target.academicYear, target.season) > termOrder(selected.academicYear, selected.term))
+                          .map(target => <option key={target.id} value={target.id}>{target.academicYear} · {target.season}</option>)}
+                      </select>
+                      <small>The selected course offering will be copied as an unpublished draft. If that course already exists in the target term, it will be skipped rather than replaced.</small>
+                    </label>
+                  </div>
+                  {!duplicateTerms.some(target => termOrder(target.academicYear, target.season) > termOrder(selected.academicYear, selected.term))
+                    && <p className="duplicate-inline-note">There are no existing later terms available as a target.</p>}
+                  <div className="duplicate-safeguards">
+                    <b>Included in the copy</b>
+                    <p>Instructors, eligible groups, weekly group meetings, rooms and maximum capacities.</p>
+                    <p>Enrollment and assigned counts are not copied. The new draft starts with zero assigned students.</p>
+                  </div>
+                  <button className="action-submit" disabled={!targetTermId || duplicating}>Continue</button>
+                </form>}
+                {modalError && <div className="notice error-notice duplicate-modal-notice" role="alert">{modalError}</div>}
+                {duplicateResult && <>
+                  <div className={`notice ${duplicateResult.summary.copied ? 'success-notice' : 'error-notice'} duplicate-modal-notice`} role="status">
+                    {duplicateResult.summary.copied
+                      ? <div>Draft created for {duplicateResult.target.academicYear} · {duplicateResult.target.season}. Review and publish it before scheduling uses it.</div>
+                      : <div>{duplicateResult.skipped[0]?.reason || 'The offering was not copied.'}</div>}
+                  </div>
+                  {duplicateResult.copied[0]?.conflicts.length > 0 && <ul className="duplicate-conflict-list">
+                    {duplicateResult.copied[0].conflicts.map((conflict, index) => <li key={index}>{conflict}</li>)}
+                  </ul>}
+                </>}
+              </>
           : <OfferingDetails offering={selected} loading={refreshing} actions={actionBar}/>}
     </Modal>}
+    {selected && confirmDuplicateOpen && <div className="confirm-modal-backdrop" onClick={() => !duplicating && setConfirmDuplicateOpen(false)}>
+      <div className="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="duplicate-confirm-title" onClick={event => event.stopPropagation()}>
+        <button type="button" className="modal-close" aria-label="Close confirmation" onClick={() => !duplicating && setConfirmDuplicateOpen(false)}>×</button>
+        <h2 id="duplicate-confirm-title">Confirm duplication</h2>
+        <p>Are you sure you want to duplicate this course offering?</p>
+        <div className="confirm-modal-actions">
+          <button type="button" className="quiet-button" disabled={duplicating} onClick={() => setConfirmDuplicateOpen(false)}>No</button>
+          <button type="button" className="action-submit" disabled={duplicating} onClick={confirmDuplicate}>{duplicating ? 'Duplicating…' : 'Yes'}</button>
+        </div>
+      </div>
+    </div>}
   </section>;
 }

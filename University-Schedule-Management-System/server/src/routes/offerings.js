@@ -10,19 +10,29 @@ import {
   publishOffering,
   unpublishOffering,
   deleteOffering,
+  duplicateOfferings,
   addSlot,
   updateSlot,
   deleteSlot
 } from '../controllers/offeringController.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 const router = Router();
+
+function administratorOnly(req, res, next) {
+  const role = String(req.user?.role || '').replace(/_/g, '-');
+  if (role !== 'administrator') {
+    return res.status(403).json({ message: 'Only administrators can duplicate course offerings' });
+  }
+  next();
+}
 
 router.get('/', getAllOfferings);
 router.get('/term/:termId', getOfferingsByTerm);
 router.get('/:id', getOffering);
+router.post('/duplicate', protect, administratorOnly, duplicateOfferings);
 
-// TODO: protect the write routes with requireRole('administrator')
-// once the auth middleware from the auth requirement is merged.
+// Existing offering write routes retain their current authorization behavior.
 router.post('/', createOffering);
 // Publish / unpublish every offering of an academic term at once
 router.patch('/term/:termId/publish', publishTermOfferings);

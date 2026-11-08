@@ -14,6 +14,14 @@ Requirement 55 is implemented as a read-only transcript view. Advising Students 
 
 Requirement 28 is implemented as Coordinator-only creation of standard schedule templates for a major, semester, study group, academic year and term. Templates store course lecture/tutorial/lab meetings and reject overlapping times and duplicate cohort templates.
 
+## Duplicate course offerings
+
+Administrators can open an offering from **Course offerings list and details**, select **Duplicate offering**, choose an existing later target term, and confirm the copy. Only the selected offering is copied. Its source must be from a Winter, Spring or Summer term. The copy preserves instructors, eligible major/semester groups, offering hours and lecture/tutorial/lab group meetings, including each meeting's day, time, room and maximum capacity.
+
+Each copied offering is a new unpublished draft. Enrollment and assigned counts, remaining capacity, publication state and activity history are not copied; group assigned counts start at zero, so remaining capacity equals maximum capacity. Offerings already present for the same course in the target term are skipped, not overwritten. Room and instructor overlaps are reported as review warnings; copying does not publish the drafts. Administrators should review the drafts, resolve warnings and publish them before the scheduling workflow uses them.
+
+The authenticated API endpoint is `POST /api/offerings/duplicate` with `{ "sourceOfferingId": "<offering id>", "targetTermId": "<existing term id>" }`. Only an Administrator can call it.
+
 ## Run the backend
 
 From `University-Schedule-Management-System/server`:
@@ -225,7 +233,7 @@ For local Postman testing without login, set `SCHEDULE_TEMPLATE_TEST_MODE=true` 
 
 Supported terms are `Winter`, `Spring` and `Summer`. Use a valid academic year and at least one session; each session needs a course code/name, activity type (`lecture`, `tutorial`, or `lab`), group number, weekday, 24-hour start/end times and room. Expect **201 Created**. Repeating a template for the same academic year, term, major, semester and study group returns **409**. Invalid input or overlapping meetings returns **400**. In normal operation, send a Coordinator Bearer token instead and keep test mode off.
 
-Templates are stored in the `standardscheduletemplates` collection. Course offerings (requirement 23) are not implemented in this repository yet, so template sessions are validated for format and timetable clashes but are not checked against published offering records.
+Templates are stored in the `standardscheduletemplates` collection. Course offerings (requirement 23) are implemented separately; template sessions are validated for format and timetable clashes but are not cross-checked against published offering records.
 
 ## Verification
 
