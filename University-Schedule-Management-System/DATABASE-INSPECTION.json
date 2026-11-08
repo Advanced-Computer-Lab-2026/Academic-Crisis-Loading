@@ -1,0 +1,478 @@
+{
+  "inspectedAt": "2026-11-07T20:10:13.309Z",
+  "database": "University_Scheduling_System",
+  "readOnly": true,
+  "collections": [
+    {
+      "name": "Instructors",
+      "count": 16,
+      "fields": [
+        "_id",
+        "name"
+      ]
+    },
+    {
+      "name": "standardscheduletemplates",
+      "count": 23,
+      "fields": [
+        "_id",
+        "academicYear",
+        "term",
+        "major",
+        "semester",
+        "studyGroup",
+        "sessions",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "courses",
+      "count": 82,
+      "fields": [
+        "_id",
+        "code",
+        "name",
+        "creditHours",
+        "credits",
+        "courseType",
+        "faculty",
+        "majors",
+        "recommendedSemester",
+        "recommendedSemesterByMajor",
+        "offeringSeasons",
+        "prerequisites",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "users",
+      "count": 31,
+      "fields": [
+        "_id",
+        "name",
+        "fullName",
+        "email",
+        "role",
+        "isActive",
+        "department",
+        "faculty",
+        "phoneNumber",
+        "isAdvisingAdvisor",
+        "advisorHistory"
+      ]
+    },
+    {
+      "name": "graduationplans",
+      "count": 10,
+      "fields": [
+        "_id",
+        "student",
+        "advisor",
+        "status",
+        "submittedAt",
+        "terms",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "advisorrequests",
+      "count": 0,
+      "fields": []
+    },
+    {
+      "name": "extrahoursrequests",
+      "count": 10,
+      "fields": [
+        "_id",
+        "student",
+        "advisor",
+        "term",
+        "studentInfo",
+        "advisorInfo",
+        "courses",
+        "eligibility",
+        "cost",
+        "decision",
+        "decidedBy",
+        "decidedAt",
+        "decisionNote",
+        "settlementOption",
+        "settlementStatus",
+        "submittedAt",
+        "createdAt",
+        "updatedAt",
+        "__v"
+      ]
+    },
+    {
+      "name": "exitexamrequests",
+      "count": 5,
+      "fields": [
+        "_id",
+        "student",
+        "advisor",
+        "course",
+        "reason",
+        "status",
+        "submittedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "advisingslotchangerequests",
+      "count": 2,
+      "fields": [
+        "_id",
+        "student",
+        "registration",
+        "course",
+        "courseOffering",
+        "activityType",
+        "fromGroupNumber",
+        "toGroupNumber",
+        "status",
+        "responseNote",
+        "reviewedBy",
+        "submittedAt",
+        "reviewedAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "courseofferings",
+      "count": 73,
+      "fields": [
+        "_id",
+        "course",
+        "courseCode",
+        "courseName",
+        "academicYear",
+        "term",
+        "lectureHours",
+        "tutorialHours",
+        "labHours",
+        "hoursSource",
+        "instructors",
+        "eligibleGroups",
+        "status",
+        "slots",
+        "createdAt",
+        "updatedAt",
+        "publishedAt"
+      ]
+    },
+    {
+      "name": "scheduledrafts",
+      "count": 3,
+      "fields": [
+        "_id",
+        "student",
+        "academicYear",
+        "term",
+        "status",
+        "version",
+        "history",
+        "createdBy",
+        "updatedBy",
+        "entries",
+        "createdAt",
+        "updatedAt",
+        "__v"
+      ]
+    },
+    {
+      "name": "transcript",
+      "count": 36,
+      "fields": [
+        "_id",
+        "student",
+        "academicYear",
+        "terms",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "curriculum_hours",
+      "count": 76,
+      "fields": [
+        "_id",
+        "code",
+        "key",
+        "title",
+        "lectureHours",
+        "tutorialHours",
+        "labHours"
+      ]
+    },
+    {
+      "name": "sessions",
+      "count": 0,
+      "fields": []
+    },
+    {
+      "name": "slotchanges",
+      "count": 0,
+      "fields": []
+    },
+    {
+      "name": "terms",
+      "count": 8,
+      "fields": [
+        "_id",
+        "academicYear",
+        "season",
+        "termStart",
+        "termEnd",
+        "teachingStart",
+        "teachingEnd",
+        "advisingDeadline",
+        "swapDeadline",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "studentpreferences",
+      "count": 5,
+      "fields": [
+        "_id",
+        "student",
+        "preferences",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "swap_requests",
+      "count": 18,
+      "fields": [
+        "_id",
+        "requester",
+        "term",
+        "academicYear",
+        "season",
+        "major",
+        "semester",
+        "currentGroup",
+        "desiredGroups",
+        "courseKey",
+        "schedule",
+        "status",
+        "completedBy",
+        "completedAt",
+        "completedFromGroup",
+        "withdrawnAt",
+        "expiredAt",
+        "createdAt",
+        "updatedAt",
+        "__v"
+      ]
+    },
+    {
+      "name": "schedule-groups",
+      "count": 86,
+      "fields": [
+        "_id",
+        "academicYear",
+        "term",
+        "major",
+        "semester",
+        "groupNumber",
+        "status",
+        "courses",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "workflows",
+      "count": 133,
+      "fields": [
+        "_id",
+        "student",
+        "action",
+        "fromStatus",
+        "toStatus",
+        "blockingStep",
+        "performedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "bachelorprojects",
+      "count": 2,
+      "fields": [
+        "_id",
+        "student",
+        "course",
+        "offering",
+        "draft",
+        "academicYear",
+        "term",
+        "extraHours",
+        "addedBy",
+        "createdAt",
+        "updatedAt",
+        "__v"
+      ]
+    },
+    {
+      "name": "mandatorycourseremovalrequests",
+      "count": 10,
+      "fields": [
+        "_id",
+        "student",
+        "advisor",
+        "course",
+        "courseStatus",
+        "reasonType",
+        "reason",
+        "status",
+        "submittedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "wallets",
+      "count": 10,
+      "fields": [
+        "_id",
+        "student",
+        "balancePiasters",
+        "transactions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "studentcourses",
+      "count": 421,
+      "fields": [
+        "_id",
+        "student",
+        "course",
+        "status",
+        "hasApprovedRemoval",
+        "semester",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "registered_courses",
+      "count": 91,
+      "fields": [
+        "_id",
+        "student",
+        "course",
+        "isFailed",
+        "advisorApproved",
+        "lectureGroup",
+        "tutorialGroup",
+        "labGroup",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "notifications",
+      "count": 62,
+      "fields": [
+        "_id",
+        "recipient",
+        "type",
+        "title",
+        "message",
+        "isRead",
+        "readAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  ],
+  "students": {
+    "inspected": 12,
+    "limit": 1000,
+    "assignedToActiveAdvisor": 9,
+    "standardCreditHours": 0,
+    "registeredCreditHours": 0,
+    "graduatingWithinOneYear": 0,
+    "academicStanding": 11,
+    "completedHours": 12,
+    "nonemptyRemainingCourses": 11,
+    "nonemptyRestrictedPairs": 0,
+    "roles": [
+      "advising_student"
+    ]
+  },
+  "advisors": {
+    "total": 7,
+    "activeAdvising": 5
+  },
+  "terms": [
+    {
+      "academicYear": "2025-2026",
+      "season": "Winter",
+      "termStart": "2025-10-05T00:00:00.000Z",
+      "termEnd": "2026-02-19T00:00:00.000Z"
+    },
+    {
+      "academicYear": "2025-2026",
+      "season": "Spring",
+      "termStart": "2026-02-22T00:00:00.000Z",
+      "termEnd": "2026-06-18T00:00:00.000Z"
+    },
+    {
+      "academicYear": "2025-2026",
+      "season": "Summer",
+      "termStart": "2026-06-21T00:00:00.000Z",
+      "termEnd": "2026-08-20T00:00:00.000Z"
+    },
+    {
+      "academicYear": "2026-2027",
+      "season": "Winter",
+      "termStart": "2026-10-04T00:00:00.000Z",
+      "termEnd": "2027-02-18T00:00:00.000Z"
+    },
+    {
+      "academicYear": "2026-2027",
+      "season": "Spring",
+      "termStart": "2027-02-21T00:00:00.000Z",
+      "termEnd": "2027-06-17T00:00:00.000Z"
+    },
+    {
+      "academicYear": "2026-2027",
+      "season": "Summer",
+      "termStart": "2027-06-20T00:00:00.000Z",
+      "termEnd": "2027-08-19T00:00:00.000Z"
+    },
+    {
+      "academicYear": "2027-2028",
+      "season": "Winter",
+      "termStart": "2027-10-04T00:00:00.000Z",
+      "termEnd": "2028-02-18T00:00:00.000Z"
+    },
+    {
+      "academicYear": "2028-2029",
+      "season": "Winter",
+      "termStart": "2028-01-01T00:00:00.000Z",
+      "termEnd": "2028-01-08T00:00:00.000Z"
+    }
+  ],
+  "courses": {
+    "inspected": 82,
+    "limit": 3000,
+    "missingCreditHours": 0,
+    "missingSeasons": 0,
+    "missingPrerequisiteArray": 0
+  }
+}

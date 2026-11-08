@@ -7,7 +7,7 @@ import {Registration} from '../models/Registration.js';
 import {CourseOffering} from '../models/CourseOffering.js';
 import {notifyUser} from '../services/notificationService.js';
 const {Schema}=mongoose;
-const SlotChange=mongoose.model('SlotChange',new Schema({student:{type:Schema.Types.ObjectId,required:true},advisor:{type:Schema.Types.ObjectId,required:true},offering:{type:Schema.Types.ObjectId,required:true},slot:{type:Schema.Types.ObjectId,required:true},reason:String,status:{type:String,enum:['pending','withdrawn','approved','rejected'],default:'pending'}},{timestamps:true}));
+const SlotChange=mongoose.model('SlotChange',new Schema({student:{type:Schema.Types.ObjectId,required:true},registration:{type:Schema.Types.ObjectId,required:true},course:{type:Schema.Types.ObjectId,required:true},courseOffering:{type:Schema.Types.ObjectId,required:true},activityType:String,fromGroupNumber:Number,toGroupNumber:Number,reason:String,status:{type:String,enum:['pending','withdrawn','approved','rejected'],default:'pending'},responseNote:String,reviewedBy:Schema.Types.ObjectId,submittedAt:Date,reviewedAt:Date},{timestamps:true,collection:'advisingslotchangerequests'}));
 const router=Router();
 router.use(protect,async(req,res,next)=>{try{req.student=await User.findOne({_id:req.user.id||req.user._id,role:'advising_student',isActive:{$ne:false}});if(!req.student)return res.status(403).json({message:'Advising student account required'});next();}catch(e){next(e);}});
 router.get('/',async(req,res,next)=>{try{res.json({requests:await SlotChange.find({student:req.student._id}).sort({createdAt:-1})});}catch(e){next(e);}});
@@ -21,7 +21,7 @@ router.post('/',async(req,res,next)=>{try{
  const registration=await Registration.findOne({student:req.student._id,course:offering.course});
  if(!registration)return res.status(400).json({message:'Course is not registered'});
  if(registration[`${slot.type}Group`]===slot.groupNumber)return res.status(400).json({message:'Already assigned to this group'});
- const request=await SlotChange.create({...value,student:req.student._id,advisor});
+ const request=await SlotChange.create({student:req.student._id,registration:registration._id,course:offering.course,courseOffering:offering._id,activityType:slot.type,fromGroupNumber:registration[`${slot.type}Group`],toGroupNumber:slot.groupNumber,reason:value.reason,submittedAt:new Date()});
  await notifyUser(advisor,{type:'slot-change-submitted',title:'Slot-change request submitted',message:`${req.student.name} (${req.student.studentId}) requested a slot change for ${offering.courseCode}.`});
  res.status(201).json({request});
  }catch(e){next(e);}});

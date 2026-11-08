@@ -240,3 +240,21 @@ npm test
 Tests exercise real HTTP routes, Joi validation, bcrypt login and authorization using isolated User/Session database doubles. They cover name lookup, account preservation, duplicate/concurrent additions, legacy membership fields, email restrictions, credential failures, expiration, inactive accounts, role changes and blocked public account management. Requirement 14 tests also cover initial assignment, reassignment, preserved history and student data, membership restrictions, team field formats, concurrent changes and Mongoose history validation. They do not connect to MongoDB; use the Compass/Postman steps above for live persistence verification.
 
 Requirement 89 tests cover balances and transaction details, currency conversion, chronological ordering, empty wallets, read-only behavior, student ownership, email/ObjectId lookup, role restrictions, local test mode and actual Mongoose monetary/reference validation. The full suite currently contains 49 passing tests.
+
+
+## Advisor requests and graduation plans
+
+Open **Advisor > Student advising** and select an assigned student.
+
+Implemented: mandatory-removal requests with reasons; extra-hours requests, price calculation and pending-only withdrawal; private graduation-plan creation, editing and deletion; validated read-only submission; exit-exam requests; assignment and slot-change notifications. Coordinator views exclude private drafts. Slot-change requests are available on the advising-student dashboard.
+
+Student academic data must be populated by a trusted import or administrator: `standardCreditHours`, `registeredCreditHours`, `graduatingWithinOneYear`, academic standing, completed hours and course history. Restricted pairs use `restrictedCoursePairs` (arrays of course codes). The supplied requirements do not identify the exact restricted pairs, so no pairs are invented. Missing hour data prevents extra-hours requests. Course seasons, prerequisite codes and future term dates must also exist.
+
+Coordinator decision, payment, cancellation and refund actions are outside these Advisor changes. Requests persist statuses for those workflows; approved extra-hour and exit-exam records are consulted during plan submission.
+
+Validation: frontend production build and new policy tests pass. The existing server suite reports 41 failures out of 49 tests, including unauthenticated-access expectations on protected routes. Live database and browser validation have not been performed.
+
+Run focused tests: `node --test test/advisors.test.js` from the server directory.
+
+
+Update (7 November 2026): standardCreditHours temporarily defaults to 34 by user instruction; a targeted database backfill added this field to 12 advising students only. Registered hours are read from actual registrations. Graduation plans use the existing terms/courses structure. Exit requests use exitexamrequests and plan limits recognize approved extrahoursrequests records. Seven focused tests and the frontend build pass. The earlier live-data inspection is historical; see ../DATABASE-REVIEW.md for current corrections and limitations.

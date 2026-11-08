@@ -1,19 +1,22 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
+import { fileURLToPath } from 'node:url';
 
-dotenv.config();
+dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 
 export async function connectDB() {
+  if (!process.env.MONGO_URI?.trim()) {
+    throw new Error('MONGO_URI is required in server/.env');
+  }
   try {
-    await mongoose.connect("mongodb+srv://mariamboulos80_db_user:Ml7YB49F2ZNyBzBb@cluster0.wespuam.mongodb.net/University_Scheduling_System?appName=Cluster0");
-    console.log("You successfully connected to MongoDB!");
-    console.log('DB name:', mongoose.connection.name);
-const cols = await mongoose.connection.db.listCollections().toArray();
-console.log('Collections:', cols.map((c) => c.name));
+    await mongoose.connect(process.env.MONGO_URI, { autoIndex: false, autoCreate: false });
+    console.log('Connected to MongoDB');
     return mongoose;
   } catch (err) {
-    console.error('MongoDB connection failed:', err.message);
-    throw err;
+    // Do not include connection strings or credentials in startup logs.
+    const error = new Error('MongoDB connection failed. Check MONGO_URI and database network access.');
+    error.name = err.name;
+    throw error;
   }
 }
 

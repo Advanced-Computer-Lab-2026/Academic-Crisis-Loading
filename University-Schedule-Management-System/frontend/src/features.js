@@ -76,8 +76,9 @@ export const dashboards={
   feature(89,'My wallet',[action('GET','/api/wallet','View your wallet balance and transaction history. This service is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true})])])
  ],
  advisor:[
-  feature(103,'Sprint 2 requests and graduation plans',[],'Manage mandatory removals, extra hours, exit exams and private graduation plans.'),
-  ...commonFeatures,
+  commonFeatures[0],
+  feature(103,'Student advising',[],'Manage mandatory removals, extra hours, exit exams and private graduation plans.'),
+  ...commonFeatures.slice(1),
   feature(13,'Advising membership email notice',[],'The server triggers membership emails during Coordinator add/remove actions.','indirect'),staffSchedule,
   feature(50,'Advising student list',[action('GET','/api/advisors/students','List advising students with status and assigned advisor.',[q('search','Search name, email or student ID'),q('advisor','Advisor name or me'),q('major','Major'),q('reason','Advising reason'),q('scheduleStatus','Schedule status'),q('requestType','Pending request type')])]),
   feature(51,'Search advising students',[action('GET','/api/advisors/students','Search by student ID, full name or GUC email.',[q('search','Search text')])]),

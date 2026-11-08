@@ -158,7 +158,7 @@ const userSchema = new mongoose.Schema(
     schedulingPreferences: schedulingPreferencesSchema,
     faculty: String,
     department: String,
-    standardCreditHours: { type: Number, min: 0, max: 34 },
+    standardCreditHours: { type: Number, min: 0, max: 34, default: 34 },
     registeredCreditHours: { type: Number, min: 0, max: 34 },
     graduatingWithinOneYear: Boolean,
     restrictedCoursePairs: [[String]],
