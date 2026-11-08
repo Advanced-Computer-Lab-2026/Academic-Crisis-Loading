@@ -66,6 +66,7 @@ export const dashboards={
  'advising-student':[
   ...commonFeatures,
   feature(15,'Assigned advisor',[],'View the advisor assigned to your account, or see whether you currently have no assignment.'),
+  feature('accepted-graduation-plan','My accepted graduation plan',[],'View your graduation plan after Coordinator acceptance.'),
   mySchedule,
   feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one of your registered courses.',[p('courseId','Course code (e.g. CSEN 102)')])]),
   feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),

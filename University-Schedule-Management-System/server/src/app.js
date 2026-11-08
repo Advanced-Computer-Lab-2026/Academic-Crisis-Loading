@@ -30,6 +30,7 @@ import studentRoutes from './routes/student.js';
 import offeringRoutes from './routes/offerings.js';   //admin
 import instructorRoutes from './routes/instructors.js';   //admin
 import coordinatorGraduationPlanRoutes from './routes/coordinatorGraduationPlans.js';
+import studentGraduationPlanRoutes from './routes/studentGraduationPlans.js';
  import coordinatorRemovalRequestRoutes from './routes/coordinatorRemovalRequests.js';
 import coordinatorExtraHoursRoutes from './routes/coordinatorExtraHours.js';
 import coordinatorExitExamRequestRoutes from './routes/coordinatorExitExamRequests.js';
@@ -65,6 +66,7 @@ app.use('/api/academic', academicRoutes);
 app.use('/api/offerings', offeringRoutes);  //admin
 app.use('/api/instructors', instructorRoutes);  //admin
 app.use('/api/coordinator/graduation-plans', coordinatorGraduationPlanRoutes);
+app.use('/api/graduation-plans', studentGraduationPlanRoutes);
 app.use('/api/coordinator/mandatory-course-removal-requests', coordinatorRemovalRequestRoutes);
 app.use('/api/coordinator/extra-hours-requests', coordinatorExtraHoursRoutes);
 app.use('/api/coordinator/exit-exam-requests', coordinatorExitExamRequestRoutes);

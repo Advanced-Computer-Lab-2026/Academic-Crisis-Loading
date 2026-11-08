@@ -46,6 +46,14 @@ npm run dev
 
 The default API port is 4000. Startup fails if database configuration or connection fails. If startup reports a server-selection timeout, check that MongoDB is running (for local MongoDB) or that the Atlas IP access list, database user and connection string are correct.
 
+## Advising Student: accepted graduation plan
+
+Sign in as an Advising Student and open **My accepted graduation plan** from the dashboard. The page shows the most recently accepted plan, including its terms, courses, credit hours, advisor, acceptance date and note, and any exit-exam course. Until a Coordinator accepts a plan, the page shows an empty state. Use **Refresh** to check for an acceptance made while the page was open.
+
+`GET /api/graduation-plans/mine` requires the JWT returned by `/api/auth/login` in `Authorization: Bearer <token>`. The API rechecks the account's current role and activation, derives the student ID from the token, and only reads that student's plans with `status: approved`, the status written by Coordinator acceptance. It takes no query parameters. Drafts, submitted plans, rejected plans, and other students' plans are never returned. When more than one accepted plan exists, the latest acceptance is shown; a newer draft does not replace it. Responses use `Cache-Control: no-store` and contain `{ plan: ... }`, or `{ plan: null, message: ... }` when no accepted plan exists. Staff and Normal Students receive 403; missing, expired, or invalid authentication and inactive/missing accounts receive 401. The student endpoint is read-only.
+
+Run `npm test` in the server directory to verify acceptance visibility, rejection, account isolation, authentication, current role checks, and read-only behavior. These tests use mocked model operations and do not modify Atlas data.
+
 ## Existing account preparation
 
 There is no public sign-up. Accounts must already exist in the MongoDB `users` collection with a full name in `name`, normalized GUC `email`, bcrypt-hashed `password`, `role` and `isActive`. Supported role values are `normal-student`, `advising-student`, `advisor`, `coordinator` and `administrator`. Students use `@student.guc.edu.eg`; staff use `@guc.edu.eg`.

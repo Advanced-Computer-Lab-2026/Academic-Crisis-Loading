@@ -7,6 +7,7 @@ import FilteredAdvisingStudentList from './FilteredAdvisingStudentList.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
 import AcademicHistoryPage from './AcademicHistoryPage.jsx';
 import WalletPage from './WalletPage.jsx';
+import AcceptedGraduationPlanPage from './AcceptedGraduationPlanPage.jsx';
 import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
 import CreateOfferingPage from './CreateOfferingPage.jsx';
 import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
@@ -608,6 +609,8 @@ return (
             user={user}
             selfView={role === 'advising-student'}
           />
+        ) : selected && role === 'advising-student' && selected.id === 'accepted-graduation-plan' ? (
+          <AcceptedGraduationPlanPage key={token} base={base} token={token} />
         ) : selected && selected.id === 61 ? (
           <MandatoryCoursesPage base={base} token={token} />
         ) : selected && selected.id === 62 ? (
