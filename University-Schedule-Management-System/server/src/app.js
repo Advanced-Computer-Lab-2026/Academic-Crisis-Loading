@@ -33,6 +33,7 @@ import coordinatorGraduationPlanRoutes from './routes/coordinatorGraduationPlans
  import coordinatorRemovalRequestRoutes from './routes/coordinatorRemovalRequests.js';
 import coordinatorExtraHoursRoutes from './routes/coordinatorExtraHours.js';
 import coordinatorExitExamRequestRoutes from './routes/coordinatorExitExamRequests.js';
+import pendingWorkRoutes from './routes/coordinatorPendingWorkRoutes.js';
 const app = express();
  
 app.use(morgan('dev'));
@@ -67,7 +68,7 @@ app.use('/api/coordinator/graduation-plans', coordinatorGraduationPlanRoutes);
 app.use('/api/coordinator/mandatory-course-removal-requests', coordinatorRemovalRequestRoutes);
 app.use('/api/coordinator/extra-hours-requests', coordinatorExtraHoursRoutes);
 app.use('/api/coordinator/exit-exam-requests', coordinatorExitExamRequestRoutes);
-
+app.use('/api/coordinator/pending-work', pendingWorkRoutes);
 
  
 app.get('/api/health', (req, res) => res.json({ ok: true }));

@@ -280,3 +280,44 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 @media (max-width:1100px){
   .rr-layout.has-detail,.rr-layout.has-detail.eh-wide{grid-template-columns:1fr}
 }
+/* ===== Req 122: pending-work dashboard (coordinator) ===== */
+.pw-toolbar{display:flex;align-items:center;justify-content:space-between;margin:16px 0 4px;font-size:12px}
+.pw-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0 18px}
+.pw-stats>div{display:grid;gap:4px;padding:16px 18px;border:1px solid #e5e8ef;border-radius:12px;background:#fff}
+.pw-stats span{color:#8792a3;font-size:12px;font-weight:600}
+.pw-stats b{color:#2c3a52;font:800 26px Manrope}
+.pw-stats small{color:#8992a2;font-size:11px}
+
+.pw-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;padding:4px;width:max-content;max-width:100%;border:1px solid #e3e8f0;border-radius:10px;background:#fff}
+.pw-tabs button{border:0;border-radius:7px;padding:9px 14px;background:transparent;color:#66738a;font-size:12px;font-weight:700}
+.pw-tabs button.active{background:#edf2ff;color:#3155ad}
+
+.pw-filters{margin-top:0}
+.pw-check{display:flex;align-items:center;gap:8px;min-height:40px;color:#4e5b71;font-size:12px;font-weight:600}
+.pw-check input{width:auto}
+
+.pw-page .data-table{font-size:12px}
+.pw-page .data-table th{font-size:10px}
+.pw-page .gp-table td small{font-size:11px}
+.pw-list{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.pw-list li b{display:block;font-weight:600}
+.pw-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pw-chip{padding:4px 9px;border-radius:12px;background:#f0f2f6;color:#4e5b71;font-size:11px;white-space:nowrap}
+.pw-chip b{margin-left:4px;color:#2c3a52}
+
+.pill.pw-open{background:#fff4dc;color:#8a6414}
+.pill.pw-completed{background:#e2f2e8;color:#2f6b47}
+.pw-page .pill{overflow-wrap:normal;word-break:normal;white-space:nowrap}
+/* Req 122: expandable groups that list the actual students and requests */
+.pw-group{margin-bottom:14px;border:1px solid #e5e8ef;border-radius:12px;background:#fff;overflow:hidden}
+.pw-group-head{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding:16px 20px;border:0;background:#fafbfe;text-align:left;color:#2c3a52}
+.pw-group-head b{display:block;font:700 15px Manrope}
+.pw-group-head small{display:block;margin-top:4px;color:#8490a1;font-size:12px}
+.pw-group-stats{flex:1;display:flex;justify-content:flex-end}
+.pw-group-toggle{flex:none;color:#3155ad;font-size:12px;font-weight:700}
+.pw-group-body{padding:6px 20px 18px;overflow-x:auto}
+.pw-status-block{margin-top:14px}
+.pw-status-block h4{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.pw-status-block h4 em{color:#8490a1;font-size:12px;font-style:normal}
+.pw-sub{margin:18px 0 8px;color:#3155ad;font:700 12px Manrope;text-transform:uppercase;letter-spacing:.04em}
+.pw-empty{padding:12px 0}

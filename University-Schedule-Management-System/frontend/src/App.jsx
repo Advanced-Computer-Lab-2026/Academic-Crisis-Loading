@@ -25,6 +25,7 @@ import RemovalRequestsPage from './RemovalRequestsPage.jsx';
 import ExtraHoursPage from './ExtraHoursPage.jsx';
 import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
+import PendingWorkPage from './PendingWorkPage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const friendlyField=value=>String(value).replace(/MongoDB/gi,'').replace(/\(JSON array\)/gi,'').replace(/\(comma-separated\)/gi,'').replace(/\s+/g,' ').trim().replace(/\s*\(optional\)/gi,'');
@@ -578,7 +579,9 @@ return (
              ) : selected && role === 'coordinator' && selected.id === 84 ? (
     <ExtraHoursPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 65 ? (
-          <RemovalRequestsPage base={base} token={token} />  
+          <RemovalRequestsPage base={base} token={token} /> 
+          ) : selected && role === 'coordinator' && selected.id === 122 ? (
+  <PendingWorkPage base={base} token={token} /> 
   ) : selected && selected.id === 6 ? (
           <StudentDirectory base={base} token={token} />
           ) : selected && selected.id === 49 ? (

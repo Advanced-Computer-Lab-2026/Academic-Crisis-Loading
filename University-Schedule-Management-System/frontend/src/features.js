@@ -147,7 +147,10 @@ export const dashboards={
 feature(84, 'Extra credit-hours requests', [], 
   'View and manage extra credit-hours requests.'
 ),
-  feature(65,'Mandatory-course removal requests',[],'View, search and filter removal requests, and open any request to see its details.')
+  feature(65,'Mandatory-course removal requests',[],'View, search and filter removal requests, and open any request to see its details.'),
+  feature(122, 'Pending-work dashboard', [],
+  'See every student’s workflow status, blocking step and the requests awaiting action.'
+)
 ],
  administrator:[
   ...commonFeatures,students,
