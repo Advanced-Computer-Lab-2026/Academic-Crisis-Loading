@@ -245,3 +245,38 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 /* Status pills in the requests table must wrap at spaces only, never inside a word
    (the table cells use overflow-wrap:anywhere, which the pills inherit). */
 .gp-table .pill{overflow-wrap:normal;word-break:normal}
+
+/* ===== Bigger detail panels (removal, exit-exam, extra-hours) ===== */
+.rr-layout.has-detail{grid-template-columns:minmax(0,1fr) 520px;gap:22px}
+.rr-layout.has-detail.eh-wide{grid-template-columns:minmax(0,1fr) 600px}
+.rr-detail{padding:24px 26px;border-radius:14px}
+.rr-detail-head h3{font-size:18px}
+.rr-detail h4{margin:20px 0 8px;padding-top:16px;font-size:13px}
+.rr-row{padding:7px 0;font-size:14px;line-height:1.5}
+.rr-row dt{flex:0 0 40%}
+.rr-detail .pill{font-size:12px;padding:5px 12px}
+.rr-detail .dx-decision{padding:18px 20px}
+.rr-detail .dx-decision h4{font-size:14px}
+.rr-detail .dx-decision textarea{font-size:14px;min-height:96px}
+.rr-detail .dx-hint{font-size:12px}
+.rr-detail .dx-hintbox{font-size:13px}
+.rr-detail .dx-hintbox small{font-size:12px}
+.rr-detail .dx-error{font-size:13px}
+.rr-detail .eh-mini,.rr-detail .eh-checks li{font-size:13px}
+
+/* ===== Bigger inline review (graduation plans) ===== */
+.dx-panel{font-size:14px}
+.gp-term h4{font-size:14px}
+.gp-term li{font-size:13px}
+.dx-block h4,.dx-decision h4{font-size:14px}
+.dx-checks li{font-size:13px}
+.dx-checks li small{font-size:12px}
+.dx-note,.dx-hint{font-size:13px}
+.dx-decision textarea{font-size:14px;min-height:96px}
+
+@media (max-width:1300px){
+  .rr-layout.has-detail,.rr-layout.has-detail.eh-wide{grid-template-columns:minmax(0,1fr) 420px}
+}
+@media (max-width:1100px){
+  .rr-layout.has-detail,.rr-layout.has-detail.eh-wide{grid-template-columns:1fr}
+}
