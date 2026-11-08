@@ -3,10 +3,10 @@ import User from '../models/User.js';
 import BachelorProject from '../models/BachelorProject.js';
 import { Registration } from '../models/Registration.js';
 import { resolveUserId } from '../utils/resolveRef.js';
+import { bachelorEligibility, buildCourseIndex } from '../services/advisingRules.js';
 
 const SEASONS = ['Winter', 'Spring'];
 const ADVISING_ROLES = ['advising_student', 'advising-student'];
-const MIN_SEMESTER = 8; // the bachelor project is taken in semester 8 or later
 const MAX_OTHER_COURSES = 4; // courses allowed together with the project
 const MAX_CORE = 2;
 const MAX_HUMA = 2;
@@ -47,12 +47,8 @@ export async function addBachelorProject(req, res) {
       throw httpError(403, 'This student is not assigned to you');
     }
 
-    /* ---- eligibility: active account, semester 8 or later, and within the course limit (below) ---- */
+    /* ---- eligibility: active account, bachelor-project rule (below), and within the course limit ---- */
     if (student.isActive === false) throw httpError(409, 'The student account is deactivated');
-    const semester = Number(student.currentSemester);
-    if (!Number.isFinite(semester) || semester < MIN_SEMESTER) {
-      throw httpError(409, `The bachelor project is only available from semester ${MIN_SEMESTER}. The student is in semester ${student.currentSemester ?? 'unknown'}.`);
-    }
 
     const db = mongoose.connection.db;
 
@@ -63,9 +59,14 @@ export async function addBachelorProject(req, res) {
     );
 
     /* ---- the project course + a published offering for the draft's year and term ---- */
-    const courses = await db.collection('courses').find({}).project({ code: 1, name: 1, courseType: 1, creditHours: 1 }).toArray();
+    const courses = await db.collection('courses').find({}).project({ code: 1, name: 1, courseType: 1, creditHours: 1, recommendedSemester: 1, recommendedSemesterByMajor: 1 }).toArray();
     const project = courses.find(isProject);
     if (!project) throw httpError(404, 'The bachelor project course was not found in the course catalogue');
+
+    const eligibility = bachelorEligibility(student, buildCourseIndex(courses));
+    if (!eligibility.eligible) {
+      throw httpError(409, `The student is not eligible for the bachelor project: ${eligibility.reasons.join('; ')}.`);
+    }
 
     const offeringFilter = { course: project._id, term, status: 'published' };
     if (draft) offeringFilter.academicYear = draft.academicYear;

@@ -56,7 +56,7 @@ const preferenceView=feature(58,'Submitted scheduling preferences',[action('GET'
 const mandatory=feature(61,'Mandatory course candidates',[action('GET','/api/academic/students/:id/mandatory-courses','View failed and unattended courses flagged as mandatory candidates.',[p('id','Student ID (e.g. 61-10007)')])]);
 const scheduleDraftPreferences=feature(62,'View preferences while drafting schedule',[action('GET','/api/schedule-draft/student-preferences/:studentId','View an advising student submitted scheduling preferences while creating or updating their draft schedule.',[p('studentId','Student ID (e.g. 61-10007)')])]);
 
-// Requirement 60: add the bachelor project to an eligible student's schedule (Winter or Spring).
+//add the bachelor project to an eligible student's schedule (Winter or Spring).
 const bachelorProject=feature(60,'Add bachelor project',[
  action('POST','/api/schedule-draft/:studentId/bachelor-project','Add the bachelor project to an eligible advising student’s schedule and choose Winter or Spring.',[
   p('studentId','Student ID (e.g. 61-10007)'),
@@ -64,7 +64,11 @@ const bachelorProject=feature(60,'Add bachelor project',[
  ],{successMessage:'Bachelor project added to the student’s schedule.'})
 ],'A bachelor student may take up to four other courses with the project: at most two core and two humanities.');
 
-// Requirements 43–48: Advising student individual activity-slot change requests.
+// Advising summary: advising reason, credit-hour allowance, schedule status and bachelor-project eligibility.
+// (65 is a placeholder: use this requirement's real number, and the same number in App.jsx)
+const advisingSummary=feature(65,'Advising summary',[],'View each advising student’s advising reason, credit-hour allowance, schedule status and bachelor-project eligibility.');
+
+//Advising student individual activity-slot change requests.
 const advisingSlotChanges=feature(63,'Advising Slot Change Requests',[
  action('GET','/api/advising-slot-changes','View, search and filter advising student slot-change requests.',[
   q('search','Search student ID, student name or course code'),
@@ -116,7 +120,8 @@ export const dashboards={
   preferenceView,mandatory,
   scheduleDraftPreferences,
   bachelorProject,
-  advisingSlotChanges
+  advisingSlotChanges,
+  advisingSummary
  ],
  coordinator:[
   ...commonFeatures,students,advisorManagement,assignment,
@@ -128,10 +133,11 @@ export const dashboards={
   ],{template:'update'})]),
   feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory,
   bachelorProject,
-  advisingSlotChanges
+  advisingSlotChanges,
+  advisingSummary
  ],
  administrator:[
-  ...commonFeatures,students,
+  ...commonFeatures,students,advisingSummary,
   feature(10,'Activate/deactivate account',[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
   feature(16,'Create academic term',[action('POST','/api/terms','Create a term and its registration/advising dates.',[
    b('academicYear','Academic year (YYYY-YYYY)'),b('season','Season','select',{options:['Winter','Spring','Summer','Fall']}),b('termStart','Term starts','text'),b('termEnd','Term ends','text'),b('teachingStart','Teaching starts','text'),b('teachingEnd','Teaching ends','text'),b('advisingDeadline','Advising deadline','text'),b('swapDeadline','Swap deadline','text')
