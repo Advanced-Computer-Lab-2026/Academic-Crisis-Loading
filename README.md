@@ -54,6 +54,14 @@ Sign in as an Advising Student and open **My accepted graduation plan** from the
 
 Run `npm test` in the server directory to verify acceptance visibility, rejection, account isolation, authentication, current role checks, and read-only behavior. These tests use mocked model operations and do not modify Atlas data.
 
+## Advising Student: exit-exam request status and response
+
+Sign in as an Advising Student and open **My exit-exam requests**. Requests submitted for your account appear newest first, with the course, advisor, submission date, reason, and current status (**Pending**, **Approved**, or **Rejected**). Decided requests show the Coordinator's response note, name, and decision date. Pending requests show that a response is awaited; approvals without a note explicitly show that no note was provided. Use **Refresh** to retrieve a new decision.
+
+`GET /api/exit-exam-requests/mine` requires the login JWT as `Authorization: Bearer <token>`. It rechecks the account's role and activation and queries only requests belonging to the signed-in student. Both `advising-student` and `advising_student` roles are supported. It accepts no query parameters or student selectors. Responses contain `{ total, requests }` and use `Cache-Control: no-store`; an empty list includes a message. Unauthenticated, expired, missing, and inactive accounts receive 401; other roles receive 403. Students can only read their requests; the existing Coordinator decision endpoint remains responsible for approvals and rejections.
+
+Run `node --test test/studentExitExamRequests.test.js test/studentGraduationPlans.test.js` from the server directory for student feature coverage, including decisions through the Coordinator API, request ownership, pending responses, role checks, and read-only behavior. Tests stub database operations without changing Atlas data.
+
 ## Existing account preparation
 
 There is no public sign-up. Accounts must already exist in the MongoDB `users` collection with a full name in `name`, normalized GUC `email`, bcrypt-hashed `password`, `role` and `isActive`. Supported role values are `normal-student`, `advising-student`, `advisor`, `coordinator` and `administrator`. Students use `@student.guc.edu.eg`; staff use `@guc.edu.eg`.
