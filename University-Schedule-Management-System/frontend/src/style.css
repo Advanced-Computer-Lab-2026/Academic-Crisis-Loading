@@ -94,15 +94,19 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
   .schedule-footer{display:flex!important}
 }
 
-/* Req 111 / 112: submitted graduation plans (coordinator) */
+/* ===== Req 111 / 112 / 113: submitted graduation plans (coordinator) ===== */
 .gp-page{width:100%}
+.gp-page>.notice{margin:0 0 14px}
+
+/* search + filters */
 .gp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:end;margin:20px 0;padding:18px 20px;border:1px solid #e5e8ef;border-radius:12px;background:#fff}
-.gp-form.gp-search{display:flex}
-.gp-form.gp-search .form-field{flex:1;max-width:520px}
 .gp-form .form-field input,.gp-form .form-field select{width:100%;min-height:40px;padding:9px 11px;border:1px solid #dce2ec;border-radius:8px;color:#26354e;background:#fff}
 .gp-form .form-field input:focus,.gp-form .form-field select:focus{outline:2px solid #3559ad33;border-color:#3559ad}
+.rr-search-field{grid-column:1/-1}
 .gp-actions{display:flex;gap:10px;align-items:center}
 .gp-actions .action-submit{margin:0;min-height:40px}
+
+/* results */
 .gp-summary{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px;color:#66738a;font-size:12px}
 .gp-summary b{color:#2c3a52;font:700 13px Manrope}
 .gp-table td small{display:block;margin-top:2px;color:#8490a1;font-size:10px}
@@ -110,10 +114,18 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 .gp-table tbody tr.gp-row:hover{background:#f5f8ff}
 .gp-table tbody tr.gp-row.open{background:#f0f4ff}
 .gp-toggle{color:#3155ad;font-size:11px;font-weight:700;white-space:nowrap}
+.gp-table .pill{overflow-wrap:normal;word-break:normal}
+.gp-empty{margin-top:22px;padding:26px;border:1px dashed #d8deea;border-radius:12px;color:#788398;text-align:center;background:#fff}
+.gp-loading{display:flex;align-items:center;gap:10px;margin-top:22px;color:#778398;font-size:12px}
+.gp-loading .transcript-spinner{margin:0}
+
+/* status pills */
 .pill.submitted{background:#e8f0ff;color:#3155ad}
 .pill.approved{background:#e2f2e8;color:#2f6b47}
 .pill.rejected{background:#fdeaea;color:#a23b3b}
-.gp-detail td{padding:0!important;background:#fafbfe}
+
+/* opened plan: terms */
+.gp-detail td{padding:0!important;background:#fafbfe;max-width:none}
 .gp-terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:16px 18px}
 .gp-term{padding:12px 14px;border:1px solid #e3e8f0;border-radius:10px;background:#fff}
 .gp-term h4{display:flex;justify-content:space-between;margin:0 0 8px;color:#2c3a52;font:700 12px Manrope}
@@ -121,9 +133,64 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 .gp-term ul{margin:0;padding:0;list-style:none}
 .gp-term li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid #f0f2f6;color:#35435b;font-size:11px}
 .gp-term li span{color:#8992a2;white-space:nowrap}
-.gp-empty{margin-top:22px;padding:26px;border:1px dashed #d8deea;border-radius:12px;color:#788398;text-align:center;background:#fff}
-.gp-loading{display:flex;align-items:center;gap:10px;margin-top:22px;color:#778398;font-size:12px}
-.gp-loading .transcript-spinner{margin:0}
+
+/* opened plan: review panel (req 113) */
+.dx-panel{padding-bottom:16px;font-size:11px;white-space:normal}
+.dx-block,.dx-decision{margin:0 18px 14px;padding:14px 16px;border:1px solid #e3e8f0;border-radius:10px;background:#fff}
+.dx-block h4,.dx-decision h4{margin:0 0 8px;color:#2c3a52;font:700 12px Manrope}
+.dx-exit{display:flex;gap:12px;align-items:flex-start;margin:0 18px 14px;padding:12px 14px;border:1px solid #f0e4c8;border-radius:10px;background:#fffaf0;font-size:11px;color:#35435b}
+.dx-exit small{display:block;margin-top:3px;color:#8a7a55;font-size:10px}
+.dx-exit-tag{flex:none;padding:3px 8px;border-radius:10px;background:#fff4dc;color:#8a6414;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.dx-checks{margin:0;padding:0;list-style:none}
+.dx-checks li{display:flex;gap:9px;padding:8px 0;border-top:1px solid #f0f2f6;font-size:11px;color:#35435b}
+.dx-checks li:first-child{border-top:0}
+.dx-checks li b{display:block;font-weight:600}
+.dx-checks li small{display:block;margin-top:2px;color:#8490a1;font-size:10px;line-height:1.5}
+.dx-mark{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:10px;font-weight:800}
+.dx-mark.pass{background:#e2f2e8;color:#2f6b47}
+.dx-mark.fail{background:#fdeaea;color:#a23b3b}
+.dx-mark.unknown{background:#f0f2f6;color:#5d687b}
+.dx-note{margin:0;color:#526077;font-size:11px;line-height:1.6}
+.dx-hint{margin:8px 0 12px;color:#7c8799;font-size:10px;line-height:1.5}
+.dx-error{margin:8px 18px;color:#a23b3b;font-size:12px}
+.dx-decision .dx-error{margin:8px 0}
+.dx-decision textarea{width:100%;min-height:72px;resize:vertical;font-family:inherit;font-size:12px}
+.dx-decision .form-field{margin-bottom:0}
+
+/* buttons used by the decision form */
+.danger-button{background:#a54242}
+.danger-button:hover:not(:disabled){background:#8e3535}
+
+@media(max-width:700px){
+  .gp-terms{grid-template-columns:1fr}
+  .dx-block,.dx-decision,.dx-exit{margin-left:10px;margin-right:10px}
+  .gp-actions{flex-wrap:wrap}
+}
+/* ===== Req 109: exit-exam requests (coordinator) ===== */
+.pill.pending{background:#fff4dc;color:#8a6414}
+.pill.approved{background:#e2f2e8;color:#2f6b47}
+.pill.rejected{background:#fdeaea;color:#a23b3b}
+
+/* decision form inside the side panel */
+.dx-decision{margin:16px 0 0;padding:14px 16px;border:1px solid #e3e8f0;border-radius:10px;background:#fff}
+.dx-decision h4{margin:0 0 8px;padding:0;border:0;color:#2c3a52;font:700 12px Manrope;text-transform:none;letter-spacing:0}
+.dx-decision textarea{width:100%;min-height:72px;resize:vertical;font-family:inherit;font-size:12px}
+.dx-hint{margin:8px 0 12px;color:#7c8799;font-size:10px;line-height:1.5}
+.dx-error{margin:8px 0;color:#a23b3b;font-size:12px}
+.danger-button{background:#a54242}
+.danger-button:hover:not(:disabled){background:#8e3535}
+.gp-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.gp-actions .action-submit{margin:0;min-height:40px}
+
+/* "is this one of the student's failed courses?" box */
+.dx-hintbox{margin:16px 0 0;padding:12px 14px;border:1px solid #dbece2;border-radius:10px;background:#f6fbf8;color:#326b49;font-size:11px;line-height:1.5}
+.dx-hintbox b{display:block;font-weight:700}
+.dx-hintbox small{display:block;margin-top:4px;color:#5f8a73;font-size:10px}
+.dx-hintbox.warn{border-color:#f1d5d5;background:#fff8f8;color:#8d3b3b}
+.dx-hintbox.warn small{color:#a56a6a}
+
+.rr-detail .pill{margin-bottom:4px}
+.rr-detail .notice{margin:12px 0}
 
 /* Req 65-68: mandatory-course removal requests (coordinator). Reuses the .gp-* styles above. */
 .pill.pending{background:#fff4dc;color:#8a6414}

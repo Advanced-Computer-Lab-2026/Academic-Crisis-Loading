@@ -140,6 +140,9 @@ export const dashboards={
   feature(112, 'Search submitted graduation plans', [], 
     'Search by student ID, advisor name or GUC email.'
   ), 
+  feature(109, 'Exit-exam requests', [],
+  'Search and filter exit-exam requests, then approve or reject pending ones.'
+),
 
 feature(84, 'Extra credit-hours requests', [], 
   'View and manage extra credit-hours requests.'

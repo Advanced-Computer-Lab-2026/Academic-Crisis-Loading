@@ -1,27 +1,6 @@
 import mongoose from 'mongoose';
 
-// Coordinator side of exit-exam requests (the Advisor creates them):
-//   GET /?q=&status=          list, search and filter the requests
-//   GET /:id                  one request, with hints for the decision
-//   PATCH /:id/decision       req 109: approve or reject, with a response note
-//
-// An exit-exam request asks for a FAILED course to be represented by an exit exam in the student's
-// graduation plan instead of being placed in a term.
-//   Approve: the course may be represented by an exit exam in the graduation plan.
-//   Reject:  the Advisor must place the course in a valid term before submitting the plan.
-// Deciding writes ONLY to the request itself. The graduation plan is not touched: when a plan is
-// submitted it simply looks for an APPROVED exit-exam request for the course.
-//
-// The requests are created by the Advisor feature, so this file works on that collection directly
-// instead of registering a model. Change COLLECTION if yours is named differently.
-//
-// ONE DATABASE: requests and users are read from DEFAULT_DB (or the env var EXIT_EXAM_DB). The app
-// connects to University_Scheduling_System, so requests saved by the app land THERE.
-//
-// Fields read from each document:
-//   student, advisor (user ids), course{code,name,creditHours}, reason (the Advisor's explanation),
-//   status ('pending'|'approved'|'rejected'), submittedAt, decidedBy, decidedAt, decisionNote.
-//   studentInfo{studentId,name,email} / advisorInfo{name,email} are used if present (copies).
+
 const DEFAULT_DB = 'University_Scheduling_System';
 const COLLECTION = 'exitexamrequests';
 export const STATUSES = ['pending', 'approved', 'rejected'];

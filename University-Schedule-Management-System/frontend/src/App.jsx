@@ -23,7 +23,7 @@ import ProfilePage from './ProfilePage.jsx';
  import GraduationPlansPage from './GraduationPlansPage.jsx';
 import RemovalRequestsPage from './RemovalRequestsPage.jsx';
 import ExtraHoursPage from './ExtraHoursPage.jsx';
-
+import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -573,6 +573,8 @@ return (
           <FilteredAdvisingStudentList base={base} token={token} />
          ) : selected && role === 'coordinator' && selected.id === 111 ? (
     <GraduationPlansPage base={base} token={token} />
+         ) : selected && role === 'coordinator' && selected.id === 109 ? (
+    <ExitExamRequestsPage base={base} token={token} />
              ) : selected && role === 'coordinator' && selected.id === 84 ? (
     <ExtraHoursPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 65 ? (
