@@ -20,6 +20,8 @@ import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
 import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
 import CourseCataloguePage from './CourseCataloguePage.jsx';
 import ProfilePage from './ProfilePage.jsx';
+import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
+import AdvisingSummaryPage from './AdvisingSummaryPage.jsx';
 
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
@@ -31,7 +33,7 @@ function fieldInitial(field,user){if(field.defaultUserId)return user?.studentId|
 function responseRows(data){if(Array.isArray(data))return data; if(!data||typeof data!=='object')return null;const found=Object.entries(data).find(([,value])=>Array.isArray(value)&&value.length);return found?found[1]:null;}
 function readable(value){if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Yes':'No';if(Array.isArray(value))return value.map(readable).join(', ');if(typeof value==='object')return Object.entries(value).map(([key,item])=>`${titleCase(key)}: ${readable(item)}`).join(' · ');return String(value);}
 function DataValue({label,value}){if(Array.isArray(value))return <section className="data-card" key={label}><h3>{titleCase(label)}</h3>{value.length?<ul className="result-list">{value.map((item,index)=><li key={item?.id||item?._id||index}>{item&&typeof item==='object'?<DataValue label={item.name||item.title||`Item ${index+1}`} value={item}/>:readable(item)}</li>)}</ul>:<p className="muted">Nothing to show yet.</p>}</section>;if(value&&typeof value==='object')return <section className="data-card" key={label}><h3>{titleCase(label)}</h3><div className="data-cards">{Object.entries(value).map(([key,nested])=><DataValue key={key} label={key} value={nested}/>)}</div></section>;return <div className="data-card data-pair" key={label}><span>{titleCase(label)}</span><b>{readable(value)}</b></div>}
-function friendlyError(result){const data=result.data;const message=typeof data==='string'?data:data?.message||data?.error||'Please try again.';if(result.status===403&&/schedule has not been finalized/i.test(message))return 'Your schedule is not available yet. It will appear here once it has been finalized.';if(result.status===401)return 'Your session has expired. Please sign in again.';if(result.status===404)return 'We couldn’t find that information. Check the details and try again.';return message;}
+function friendlyError(result){const data=result.data;const message=typeof data==='string'?data:data?.message||data?.error||'Please try again.';if(result.status===403&&/schedule has not been finalized/i.test(message))return 'Your schedule is not available yet. It will appear here once it has been finalized.';if(result.status===401)return 'Your session has expired. Please sign in again.';if(result.status===404)return message&&message!=='Not Found'&&message!=='Please try again.'?message:'We couldn’t find that information. Check the details and try again.';return message;}
 function ResultPanel({ result, onPrint, showPrint = true }) {
   if (!result) return null;
   if (!result.ok)
@@ -186,7 +188,7 @@ function SessionsEditor({field,value,onChange,base,token}){
 function FormField({field,value,onChange,base,token,values}){if(field.hidden)return null;if(field.type==='sessions')return <SessionsEditor field={field} value={value} onChange={onChange} base={base} token={token}/>;const common={value:value??'',onChange:e=>onChange(field.type==='checkbox'?e.target.checked:e.target.value),required:Boolean(field.required),placeholder:field.placeholder||''};const label=<span>{friendlyField(field.label)}{field.required&&<i className="required-mark">Required</i>}</span>;const bounds=termDateFields.includes(field.key)?academicYearBounds(values?.academicYear||values?.currentYear):null;return <label className={`form-field ${field.type==='textarea'||field.type==='json'?'span-2':''}`}>{label}{field.type==='textarea'||field.type==='json'?<textarea {...common} rows={field.type==='json'?5:3} spellCheck="false"/>:field.type==='select'||field.type==='boolean-select'?<select {...common}><option value="">Choose an option</option>{(field.options||[]).filter(Boolean).map(option=><option key={option} value={option}>{field.rawOptions?option:titleCase(option)}</option>)}</select>:field.type==='checkbox'?<input type="checkbox" checked={Boolean(value)} onChange={common.onChange}/>:<input type={termDateFields.includes(field.key)?'date':['email','number'].includes(field.type)?field.type:'text'} min={bounds?.min} max={bounds?.max} {...common}/>}</label>}
 
 function actionTitle(action){const first=String(action.help||'').split(/[.!?]/)[0].trim();return first?first.charAt(0).toUpperCase()+first.slice(1):'Update information';}
-function buttonTitle(action){if(action.method==='GET')return action.fields.some(field=>field.key==='q'||field.key==='search')?'Search':'Load information';if(action.method==='POST')return action.upload?'Import file':/assign/i.test(action.help)?'Assign advisor':/add/i.test(action.help)?'Add advisor':/create/i.test(action.help)?'Create':'Submit';if(action.method==='DELETE')return 'Remove';return 'Save changes';}
+function buttonTitle(action){if(action.method==='GET')return action.fields.some(field=>field.key==='q'||field.key==='search')?'Search':'Load information';if(action.method==='POST')return action.upload?'Import file':/bachelor/i.test(action.help)?'Add bachelor project':/assign/i.test(action.help)?'Assign advisor':/add/i.test(action.help)?'Add advisor':/create/i.test(action.help)?'Create':'Submit';if(action.method==='DELETE')return 'Remove';return 'Save changes';}
 const termDateFields=['termStart','termEnd','teachingStart','teachingEnd','advisingDeadline','swapDeadline'];
 function academicYearBounds(year){const match=/^(\d{4})-(\d{4})$/.exec(String(year||'').trim());if(!match)return null;const start=Number(match[1]);const end=Number(match[2]);if(end!==start+1)return null;return {min:`${start}-01-01`,max:`${end}-12-31`};}
 function validateTermDates(values){if(!values||!termDateFields.some(key=>values[key]))return null;const academicYear=values.academicYear||values.currentYear;const bounds=academicYearBounds(academicYear);if(!bounds)return 'Academic year must use consecutive years, like 2029-2030.';for(const key of termDateFields){const value=values[key];if(value&&(value<bounds.min||value>bounds.max))return `${friendlyField(key)} must be between ${bounds.min} and ${bounds.max}.`;}if(values.termStart&&values.termEnd&&values.termStart>=values.termEnd)return 'Term starts must be before term ends.';if(values.teachingStart&&values.teachingEnd&&values.teachingStart>=values.teachingEnd)return 'Teaching starts must be before teaching ends.';if(values.termStart&&values.termEnd&&values.teachingStart&&(values.teachingStart<values.termStart||values.teachingStart>values.termEnd))return 'Teaching starts must fall within the term.';if(values.termStart&&values.termEnd&&values.teachingEnd&&(values.teachingEnd<values.termStart||values.teachingEnd>values.termEnd))return 'Teaching ends must fall within the term.';for(const key of ['advisingDeadline','swapDeadline']){if(values.termStart&&values.termEnd&&values[key]&&(values[key]<values.termStart||values[key]>values.termEnd))return `${friendlyField(key)} must fall within the term.`;}return null;}
@@ -599,8 +601,21 @@ return (
           selected.id === 63 &&
           ['advisor', 'coordinator'].includes(role) ? (
           <AdvisingScheduleBuilderPage base={base} token={token} user={user} />
+        
         ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />
+        ) : selected &&
+          selected.id === 63 &&
+          ['advisor', 'coordinator'].includes(role) ? (
+          <AdvisingSlotChangeRequests
+            base={base}
+            token={token}
+            user={user}
+          />
+        ) : selected &&
+          selected.id === 65 &&
+          ['advisor', 'coordinator', 'administrator'].includes(role) ? (
+          <AdvisingSummaryPage base={base} token={token} />
         ) : selected ? (
           <FeatureView
             item={selected}
@@ -608,6 +623,7 @@ return (
             token={token}
             base={base}
           />
+
         ) : (
           <section className="not-found">
             <h2>Service unavailable</h2>
