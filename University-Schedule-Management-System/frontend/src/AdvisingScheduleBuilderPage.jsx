@@ -886,7 +886,15 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
   }
 
   const editable = !!draft && phaseOf(draft.status) === 'draft';
-  const ctx = { api, id: student ? enc(student.id) : '', editable, busy, run };
+  // Every action on a schedule carries that schedule's id, so it is applied to the one on screen
+  // (for example the processed Winter schedule), not to the student's newest draft.
+  const draftApi = useMemo(() => {
+    const draftId = draft?.id;
+    if (!draftId) return api;
+    return (method, path, requestBody) =>
+      api(method, `${path}${path.includes('?') ? '&' : '?'}draftId=${enc(draftId)}`, requestBody);
+  }, [api, draft?.id]);
+  const ctx = { api: draftApi, id: student ? enc(student.id) : '', editable, busy, run };
 
   return (
     <section className="advisor-workflow asb-page">
@@ -1058,7 +1066,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
                     className="quiet-button"
                     disabled={busy}
                     onClick={() => run(
-                      () => api('POST', `${API}/students/${ctx.id}/save`),
+                      () => ctx.api('POST', `${API}/students/${ctx.id}/save`),
                       'Draft saved. You can continue editing it later.'
                     )}
                   >

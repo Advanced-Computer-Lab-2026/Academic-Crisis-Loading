@@ -22,7 +22,7 @@ import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
 import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
 import CourseCataloguePage from './CourseCataloguePage.jsx';
 import ProfilePage from './ProfilePage.jsx';
- import GraduationPlansPage from './GraduationPlansPage.jsx';
+import GraduationPlansPage from './GraduationPlansPage.jsx';
 import RemovalRequestsPage from './RemovalRequestsPage.jsx';
 import ExtraHoursPage from './ExtraHoursPage.jsx';
 import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
@@ -30,9 +30,9 @@ import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 import PendingWorkPage from './PendingWorkPage.jsx';
 import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
 import AdvisingSummaryPage from './AdvisingSummaryPage.jsx';
-
 import CalendarSyncPage from './Calendarsyncpage.jsx';
 import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
+
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const friendlyField=value=>String(value).replace(/MongoDB/gi,'').replace(/\(JSON array\)/gi,'').replace(/\(comma-separated\)/gi,'').replace(/\s+/g,' ').trim().replace(/\s*\(optional\)/gi,'');
@@ -193,7 +193,6 @@ function SessionsEditor({field,value,onChange,base,token}){
   <button type="button" className="secondary-button" style={{justifySelf:'start'}} onClick={()=>onChange([...rows,{...emptySession}])}>+ Add session</button></div>;
 }
 
-
 // A field whose choices are loaded from the API (e.g. eligible swap groups, open swap requests).
 // field.optionsFrom = { path, map: (data) => [{ value, label }] }; field.multi lets several be ticked.
 // The chosen value is kept as a comma-separated string, which the form already turns into an array.
@@ -341,25 +340,25 @@ function ActionForm({
         const data = type.includes('application/json') ? await response.json() : await response.text();
         let shown = data,
           message = response.ok ? action.successMessage : null;
-         // My profile (feature 4): readable advisor name + schedule status, no grades
-if (featureId === 4 && response.ok && data && typeof data === 'object') {
-  const adv = data.assignedAdvisor;
-  const advName = adv && (adv.fullName || adv.name);
-  shown = { ...data };
-  if (advName) {
-    shown.advisor = adv.email ? `${advName} (${adv.email})` : advName;
-  }
-  if (!shown.scheduleStatus && shown.workflowStatus) {
-    shown.scheduleStatus = shown.workflowStatus;
-  }
-  // Every user sees a Major card: use the department when no major is stored (e.g. advisors)
-if (!shown.major) shown.major = shown.department || '—';
-  [
-    'completedCourses', 'currentCourses', 'remainingCourses',
-    'academicHistory', 'gpa',
-    'advisorHistory', 'schedule', 'schedulingPreferences', 'assignedAdvisor'
-  ].forEach((key) => delete shown[key]);
-} 
+        // My profile (feature 4): readable advisor name + schedule status, no grades
+        if (featureId === 4 && response.ok && data && typeof data === 'object') {
+          const adv = data.assignedAdvisor;
+          const advName = adv && (adv.fullName || adv.name);
+          shown = { ...data };
+          if (advName) {
+            shown.advisor = adv.email ? `${advName} (${adv.email})` : advName;
+          }
+          if (!shown.scheduleStatus && shown.workflowStatus) {
+            shown.scheduleStatus = shown.workflowStatus;
+          }
+          // Every user sees a Major card: use the department when no major is stored (e.g. advisors)
+          if (!shown.major) shown.major = shown.department || '—';
+          [
+            'completedCourses', 'currentCourses', 'remainingCourses',
+            'academicHistory', 'gpa',
+            'advisorHistory', 'schedule', 'schedulingPreferences', 'assignedAdvisor'
+          ].forEach((key) => delete shown[key]);
+        }
         if (response.ok && action.summaryOnly && data && typeof data === 'object') {
           const done = data.publishedCount ?? data.unpublishedCount;
           if (done !== undefined) {
@@ -448,13 +447,13 @@ export default function App(){
  const [base]=useState((import.meta.env.VITE_API_BASE_URL||'http://localhost:4000').replace(/\/$/,''));const [token,setToken]=useState(localStorage.getItem('ussmToken')||'');const [user,setUser]=useState(savedUser);
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [authError,setAuthError]=useState('');const [busy,setBusy]=useState(false);
  const [recovery,setRecovery]=useState(false);const [resetEmail,setResetEmail]=useState('');const [resetOtp,setResetOtp]=useState('');const [newPassword,setNewPassword]=useState('');const [resetSent,setResetSent]=useState(false);const [resetMessage,setResetMessage]=useState('');const [resetCode,setResetCode]=useState('');const [resetError,setResetError]=useState(false);
-const [active, setActive] = useState(() =>
+ const [active, setActive] = useState(() =>
   new URLSearchParams(window.location.search).has('calendar') ? '31' : 'home'
-);
+ );
 
-const role = normalizeRole(user?.role);
+ const role = normalizeRole(user?.role);
 
-const features = (dashboards[role] || [])
+ const features = (dashboards[role] || [])
   .filter(item => !(role === 'coordinator' && [85, 86, 112].includes(item.id)))
   .map(item =>
     role === 'coordinator' && item.id === 111
@@ -462,7 +461,7 @@ const features = (dashboards[role] || [])
       : item
   );
 
-const selected = features.find(item => String(item.id) === String(active));
+ const selected = features.find(item => String(item.id) === String(active));
  async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');localStorage.setItem('ussmToken',data.token);localStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
  async function sendReset(event){event.preventDefault();setBusy(true);setResetMessage('');setResetError(false);try{const endpoint=resetSent?'/api/auth/reset-password':'/api/auth/forgot-password';const normalizedEmail=resetEmail.trim().toLowerCase();const body=resetSent?{email:normalizedEmail,otp:resetOtp.trim(),newPassword}:{email:normalizedEmail};const response=await fetch(`${base}${endpoint}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json().catch(()=>({}));if(!response.ok){setResetError(true);setResetMessage(data.message||'We couldn’t process that request. Please try again.');}else if(resetSent){setRecovery(false);setResetSent(false);setResetEmail('');setResetOtp('');setNewPassword('');setResetCode('');setResetMessage('');setAuthError('');}else{setResetEmail(normalizedEmail);setResetMessage(data.message||'Check your email for the reset code.');setResetCode(data.otp||'');setResetSent(true);}}catch(error){setResetError(true);setResetMessage(`Cannot reach the API at ${base}. Make sure the backend server is running, then try again.`);}finally{setBusy(false);}}
  async function signOut(){setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{localStorage.removeItem('ussmToken');localStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
@@ -621,7 +620,7 @@ return (
         ) : selected && selected.id === 23 ? (
           <OfferingsBrowserPage base={base} token={token} />
         ) : selected && selected.id === 25 ? (
-        <UpdateOfferingPage base={base} token={token} />
+          <UpdateOfferingPage base={base} token={token} />
         ) : selected && selected.title === 'Delete offering or slot' ? (
           <DeleteOfferingPage base={base} token={token} />
         ) : selected && role === 'administrator' && selected.id === 19 ? (
@@ -630,20 +629,20 @@ return (
           role === 'advisor' &&
           [50, 51, 52, 53].includes(selected.id) ? (
           <FilteredAdvisingStudentList base={base} token={token} />
-         ) : selected && role === 'coordinator' && selected.id === 111 ? (
-    <GraduationPlansPage base={base} token={token} />
-         ) : selected && role === 'coordinator' && selected.id === 109 ? (
-    <ExitExamRequestsPage base={base} token={token} />
-             ) : selected && role === 'coordinator' && selected.id === 84 ? (
-    <ExtraHoursPage base={base} token={token} />
+        ) : selected && role === 'coordinator' && selected.id === 111 ? (
+          <GraduationPlansPage base={base} token={token} />
+        ) : selected && role === 'coordinator' && selected.id === 109 ? (
+          <ExitExamRequestsPage base={base} token={token} />
+        ) : selected && role === 'coordinator' && selected.id === 84 ? (
+          <ExtraHoursPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 65 ? (
-          <RemovalRequestsPage base={base} token={token} /> 
-          ) : selected && role === 'coordinator' && selected.id === 122 ? (
-  <PendingWorkPage base={base} token={token} /> 
-  ) : selected && selected.id === 6 ? (
+          <RemovalRequestsPage base={base} token={token} />
+        ) : selected && role === 'coordinator' && selected.id === 122 ? (
+          <PendingWorkPage base={base} token={token} />
+        ) : selected && selected.id === 6 ? (
           <StudentDirectory base={base} token={token} />
-          ) : selected && selected.id === 49 ? (
-  <ProcessedSchedulePage base={base} token={token} user={user} />
+        ) : selected && selected.id === 49 ? (
+          <ProcessedSchedulePage base={base} token={token} user={user} />
         ) : selected &&
           selected.id === 129 &&
           ['normal-student', 'advising-student'].includes(role) ? (
@@ -672,11 +671,6 @@ return (
           />
         ) : selected && selected.id === 61 ? (
           <MandatoryCoursesPage base={base} token={token} />
-        ) : selected &&
-          selected.id === 63 &&
-          ['advisor', 'coordinator'].includes(role) ? (
-          <AdvisingScheduleBuilderPage base={base} token={token} user={user} />
-        
         ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />
         ) : selected &&
@@ -688,7 +682,11 @@ return (
             user={user}
           />
         ) : selected &&
-          selected.id === 65 &&
+          selected.id === 64 &&
+          ['advisor', 'coordinator'].includes(role) ? (
+          <AdvisingScheduleBuilderPage base={base} token={token} user={user} />
+        ) : selected &&
+          selected.id === 66 &&
           ['advisor', 'coordinator', 'administrator'].includes(role) ? (
           <AdvisingSummaryPage base={base} token={token} />
         ) : selected ? (
@@ -698,7 +696,6 @@ return (
             token={token}
             base={base}
           />
-
         ) : (
           <section className="not-found">
             <h2>Service unavailable</h2>

@@ -128,8 +128,21 @@ async function resolveTerm(source = {}) {
   return { academicYear: toOfferingYear(doc.academicYear), term: doc.season };
 }
 
-// The student's schedule draft: the one for ?termId= (or ?academicYear=&term=), else the latest.
+// The student's schedule draft: ?draftId=, else the one for ?termId= (or ?academicYear=&term=), else the latest.
 async function loadDraft(req, res, student) {
+  // The page sends draftId for every action, so it always works on the schedule being viewed,
+  // not on the student's newest one.
+  if (req.query.draftId) {
+    const draftId = String(req.query.draftId);
+    const found = /^[a-f\d]{24}$/i.test(draftId)
+      ? await ScheduleDraft.findOne({ _id: draftId, student: student._id })
+      : null;
+    if (!found) {
+      res.status(404).json({ message: 'That schedule was not found for this student.' });
+      return null;
+    }
+    return found;
+  }
   const filter = { student: student._id };
   if (req.query.termId || req.query.academicYear || req.query.term) {
     const chosen = await resolveTerm(req.query);

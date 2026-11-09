@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { Course } from '../models/Course.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Registration } from '../models/Registration.js';
+import { StudentCourse } from '../models/StudentCourse.js';
 import { OfferingPublishRequest } from '../models/OfferingPublishRequest.js';
 import { overlaps } from './offeringService.js';
 
@@ -192,8 +193,8 @@ export async function activeExtraHours(student) {
 async function approvedRemovalItems(student) {
   const Model = await externalModel('removal');
   if (!Model) return [];
-  const rows = await Model.find({ student: student._id, status: 'Approved' }).lean();
-  return rows.map((r) => r.courseCode ?? r.course).filter(Boolean);
+  const rows = await Model.find({ student: student._id, status: 'approved' }).lean();
+  return rows.map((r) => r.course?.code).filter(Boolean);
 }
 
 // Things that must be resolved before a schedule can be processed.
@@ -209,7 +210,7 @@ export async function unresolvedApprovals(student) {
     if (n) problems.push(`${n} slot-change request(s) are still Pending`);
   }
   if (Removal) {
-    const n = await Removal.countDocuments({ student: student._id, status: 'Pending' });
+    const n = await Removal.countDocuments({ student: student._id, status: 'pending' });
     if (n) problems.push(`${n} mandatory-course removal request(s) are still Pending`);
   }
   if (ExtraHours) {
@@ -307,27 +308,24 @@ export async function createRemovalRequest({ course, student, draft, actor, reas
   }
   const duplicate = await Removal.findOne({
     student: student._id,
-    status: 'Pending',
-    $or: [{ courseCode: course.code }, { course: course._id }]
+    status: 'pending',
+    'course.code': course.code
   }).lean();
   if (duplicate) {
     return { error: { status: 409, message: `A removal request for ${course.code} is already Pending.` } };
   }
-  const coursePath = Removal.schema?.path?.('course');
-  const courseValue = /objectid/i.test(coursePath?.instance ?? '') ? course._id : course.code;
+  // failed | unattended, as the Coordinator sees it on the request
+  const candidates = await mandatoryCandidates(plain(student), await loadCatalog());
+  const courseStatus = candidates.get(String(course._id))?.reason;
   let request;
   try {
     request = await Removal.create({
       student: student._id,
-      course: courseValue,
-      courseCode: course.code,
-      courseName: course.name,
-      reason,
-      status: 'Pending',
-      requestedBy: actor._id,
       advisor: actor._id,
-      academicYear: draft.academicYear,
-      term: draft.term,
+      course: { code: course.code, name: course.name, creditHours: course.creditHours ?? course.credits ?? 0 },
+      ...(courseStatus ? { courseStatus } : {}),
+      reason,
+      status: 'pending',
       submittedAt: new Date()
     });
   } catch (err) {
@@ -355,7 +353,7 @@ export async function requestStatuses(student, draft, catalog) {
     ids.length
       ? OfferingPublishRequest.find({ course: { $in: ids }, academicYear: draft.academicYear, term: draft.term, status: 'Pending' }).lean()
       : [],
-    Removal ? Removal.find({ student: student._id, status: 'Pending' }).lean() : []
+    Removal ? Removal.find({ student: student._id, status: 'pending' }).lean() : []
   ]);
   const byCourse = {};
   const slot = (code) => (byCourse[norm(code)] ??= { publish: null, removal: null });
@@ -364,8 +362,13 @@ export async function requestStatuses(student, draft, catalog) {
     slot(code).publish = { requestedAt: r.lastRequestedAt ?? r.createdAt };
   }
   for (const r of removal) {
-    const match = [...codeById].find(([id, code]) => id === String(r.course) || norm(code) === norm(r.courseCode ?? r.course));
-    if (match) slot(match[1]).removal = { status: r.status, requestedAt: r.createdAt ?? r.submittedAt };
+    const match = [...codeById].find(([, code]) => norm(code) === norm(r.course?.code));
+    if (match) {
+      slot(match[1]).removal = {
+        status: String(r.status).replace(/^./, (c) => c.toUpperCase()), // "Pending"
+        requestedAt: r.createdAt ?? r.submittedAt
+      };
+    }
   }
   return byCourse;
 }
@@ -384,6 +387,19 @@ export async function mandatoryCandidates(student, catalog) {
       out.set(id, { course, reason });
     }
   };
+  // The student's StudentCourse records are the source of truth (the Coordinator's approval sets
+  // hasApprovedRemoval on them). Only a student with no records at all falls back to the fields below.
+  const records = await StudentCourse.find({
+    student: student._id,
+    status: { $in: ['failed', 'unattended'] },
+    hasApprovedRemoval: { $ne: true }
+  }).lean();
+  if (records.length || (await StudentCourse.exists({ student: student._id }))) {
+    add(records.filter((r) => r.status === 'failed').map((r) => r.course), 'failed');
+    add(records.filter((r) => r.status === 'unattended').map((r) => r.course), 'unattended');
+    return out;
+  }
+
   // Failed: listed in failedCourses, or a completed-course row with a failing grade (e.g. F).
   const failedByGrade = listField(student, 'completedCourses').filter((item) =>
     FAIL_GRADES.has(String(item?.grade ?? '').trim().toUpperCase())

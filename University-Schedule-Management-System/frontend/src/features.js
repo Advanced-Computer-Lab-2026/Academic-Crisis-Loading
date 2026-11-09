@@ -56,9 +56,11 @@ const transcript=feature(55,'Transcript by academic year',[
 const preferenceView=feature(58,'Submitted scheduling preferences',[action('GET','/api/academic/students/:id/preferences','View the latest submitted preferences and priority order.',[p('id','Student ID (e.g. 61-10007)')])]);
 const mandatory=feature(61,'Mandatory course candidates',[action('GET','/api/academic/students/:id/mandatory-courses','View failed and unattended courses flagged as mandatory candidates.',[p('id','Student ID (e.g. 61-10007)')])]);
 const scheduleDraftPreferences=feature(62,'View preferences while drafting schedule',[action('GET','/api/schedule-draft/student-preferences/:studentId','View an advising student submitted scheduling preferences while creating or updating their draft schedule.',[p('studentId','Student ID (e.g. 61-10007)')])]);
-const scheduleBuilder=feature(63,'Build advising schedule',[],'Create a draft schedule for an advising student, choose courses and slots, validate it, then mark it ready, process it or reopen it.');
 
-//add the bachelor project to an eligible student's schedule (Winter or Spring).
+// NOTE: ids 64 (scheduleBuilder) and 66 (advisingSummary) are placeholders to avoid clashing with 63 / 65. Replace with the real requirement numbers (and match App.jsx).
+const scheduleBuilder=feature(64,'Build advising schedule',[],'Create a draft schedule for an advising student, choose courses and slots, validate it, then mark it ready, process it or reopen it.');
+
+// Add the bachelor project to an eligible student's schedule (Winter or Spring).
 const bachelorProject=feature(60,'Add bachelor project',[
  action('POST','/api/schedule-draft/:studentId/bachelor-project','Add the bachelor project to an eligible advising student’s schedule and choose Winter or Spring.',[
   p('studentId','Student ID (e.g. 61-10007)'),
@@ -67,10 +69,9 @@ const bachelorProject=feature(60,'Add bachelor project',[
 ],'A bachelor student may take up to four other courses with the project: at most two core and two humanities.');
 
 // Advising summary: advising reason, credit-hour allowance, schedule status and bachelor-project eligibility.
-// (65 is a placeholder: use this requirement's real number, and the same number in App.jsx)
-const advisingSummary=feature(65,'Advising summary',[],'View each advising student’s advising reason, credit-hour allowance, schedule status and bachelor-project eligibility.');
+const advisingSummary=feature(66,'Advising summary',[],'View each advising student’s advising reason, credit-hour allowance, schedule status and bachelor-project eligibility.');
 
-//Advising student individual activity-slot change requests.
+// Advising student individual activity-slot change requests.
 const advisingSlotChanges=feature(63,'Advising Slot Change Requests',[
  action('GET','/api/advising-slot-changes','View, search and filter advising student slot-change requests.',[
   q('search','Search student ID, student name or course code'),
@@ -116,80 +117,11 @@ export const dashboards={
   feature(51,'Search advising students',[action('GET','/api/advisors/students','Search by student ID, full name or GUC email.',[q('search','Search text')])]),
   feature(52,'Filter advising students',[action('GET','/api/advisors/students','Combine advisor, major, advising reason, schedule status and pending-request filters.',[q('advisor','Advisor name or me'),q('major','Major'),q('reason','Advising reason'),q('scheduleStatus','Schedule status'),q('requestType','Pending request type')])]),
   feature(53,'Advising student details',[action('GET','/api/advisors/students/:id','Select a displayed advising student to view permitted academic and advising details.',[p('id','Student ID (e.g. 61-10007)')])]),
-  // feature(53,'View academic & transcript for selected student',[action('GET','/api/advisors/students/:id','Get advising student details including last update.',[p('id','Student ID (e.g. 61-10007)')]),action('GET','/api/transcripts/years','Find available transcript years for a student.',[q('studentId','Student ID',{required:true})]),action('GET','/api/transcripts','View transcript by academic year.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})]),action('GET','/api/transcripts/all','View all transcripts for an academic year (combined).',[q('academicYear','Academic year',{required:true})])],'After getting results, click a student to view their academic history and transcript. Print or save combines all transcripts by academic year.','partial'),
   academicHistory,transcript,
   feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF. Combined transcript by academic year is also available from the filter.','partial'),
   preferenceView,mandatory,
-  scheduleDraftPreferences,scheduleBuilder,
-  bachelorProject,
-  advisingSlotChanges,
-  advisingSummary
+  scheduleDraftPreferences,scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary
  ],
- coordinator: [
-  ...commonFeatures,
-  students,
-  advisorManagement,
-  assignment,
-
-  feature(28, 'Create normal-student schedule template', [
-    action('POST', '/api/schedule-templates',
-      'Create a cohort template from the published course offerings. Sessions are optional and can be added later.',
-      [
-        ...templateFields('body'),
-        b('sessions', 'Sessions', 'sessions')
-      ],
-      { template: 'create' }
-    )
-  ]),
-
-  feature(29, 'Update normal-student schedule template', [
-    action('PATCH', '/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup',
-      'Replace the sessions of an existing cohort template. At least one session is required.',
-      [
-        ...templateFields('path'),
-        b('sessions', 'Replacement sessions', 'sessions')
-      ],
-      { template: 'update' }
-    )
-  ]),
-
-  feature(30, 'Assign normal student to schedule group', [
-    action('PATCH', '/api/students/:id/study-group',
-      'Assign/reassign a normal student to a group with a matching template.',
-      [
-        p('id', 'Student ID (e.g. 61-10007)'),
-        b('studyGroup', 'Study group'),
-        b('academicYear', 'Academic year (optional)'),
-        b('term', 'Term (optional)')
-      ]
-    )
-  ]),
-
-  staffSchedule,
-  academicHistory,
-  transcript,
-  preferenceView,
-  mandatory,
-
-  feature(111, 'Filter submitted graduation plans', [], 
-    'Filter by status, advisor and submission date.'
-  ),
-
-  feature(112, 'Search submitted graduation plans', [], 
-    'Search by student ID, advisor name or GUC email.'
-  ), 
-  feature(109, 'Exit-exam requests', [],
-  'Search and filter exit-exam requests, then approve or reject pending ones.'
-),
-
-feature(84, 'Extra credit-hours requests', [], 
-  'View and manage extra credit-hours requests.'
-),
-  feature(65,'Mandatory-course removal requests',[],'View, search and filter removal requests, and open any request to see its details.'),
-  feature(122, 'Pending-work dashboard', [],
-  'See every student’s workflow status, blocking step and the requests awaiting action.'
-)
-],
  coordinator:[
   ...commonFeatures,students,advisorManagement,assignment,
   feature(28,'Create normal-student schedule template',[action('POST','/api/schedule-templates','Create a cohort template from the published course offerings. Sessions are optional and can be added later.',[
@@ -198,30 +130,16 @@ feature(84, 'Extra credit-hours requests', [],
   feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions of an existing cohort template. At least one session is required.',[
    ...templateFields('path'),b('sessions','Replacement sessions','sessions')
   ],{template:'update'})]),
-feature(30, 'Assign normal student to schedule group', [
-  action(
-    'PATCH',
-    '/api/students/:id/study-group',
-    'Assign/reassign a normal student to a group with a matching template.',
-    [
-      p('id', 'Student ID (e.g. 61-10007)'),
-      b('studyGroup', 'Study group'),
-      b('academicYear', 'Academic year (optional)'),
-      b('term', 'Term (optional)')
-    ],
-    { assignGroup: true }
-  )
-]),
-staffSchedule,
-academicHistory,
-transcript,
-preferenceView,
-mandatory,
-scheduleBuilder,
-bachelorProject,
-advisingSlotChanges,
-advisingSummary
-],
+  feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')],{assignGroup:true})]),
+  staffSchedule,academicHistory,transcript,preferenceView,mandatory,
+  scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary,
+  feature(111,'Filter submitted graduation plans',[],'Filter by status, advisor and submission date.'),
+  feature(112,'Search submitted graduation plans',[],'Search by student ID, advisor name or GUC email.'),
+  feature(109,'Exit-exam requests',[],'Search and filter exit-exam requests, then approve or reject pending ones.'),
+  feature(84,'Extra credit-hours requests',[],'View and manage extra credit-hours requests.'),
+  feature(65,'Mandatory-course removal requests',[],'View, search and filter removal requests, and open any request to see its details.'),
+  feature(122,'Pending-work dashboard',[],'See every student’s workflow status, blocking step and the requests awaiting action.')
+ ],
  administrator:[
   ...commonFeatures,students,advisingSummary,
   feature(10,'Activate/deactivate account',[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
@@ -239,7 +157,7 @@ advisingSummary
    b('courseCode','Course code (e.g. CSEN 102)'),b('academicYear','Academic year (e.g. 2027-2028 or 2027/2028)'),b('term','Term','select',{options:['Winter','Spring','Summer','Fall']}),b('eligibleGroups','Eligible groups (JSON array)','json',{placeholder:'[{"major":"MET","semester":3}]'}),b('slots','Lecture/tutorial/lab slots (JSON array)','json',{placeholder:'[{"type":"lecture","groupNumber":1,"day":"Sunday","startTime":"09:00","endTime":"10:30","room":"C5.201","maxCapacity":30}]'}),b('instructors','Instructor names or IDs (JSON array)','json')
   ])]),
   feature(23,'Course offerings list and details',[action('GET','/api/offerings','Filter offerings by term/year/status/course.',[q('academicYear','Academic year (e.g. 2027-2028 or 2027/2028)'),q('term','Term'),q('status','Status'),q('courseCode','Course code')]),action('GET','/api/offerings/term/:termYear-:termSeason','List offerings for a term.',termRef('term')),action('GET','/api/offerings/:id','View offering details and slots.',[p('id','Offering MongoDB ID')])]),
-  feature(25,'Update offering or slots',[action('PATCH','/api/offerings/:id','Update offering metadata, eligible groups, instructors or slots.',[p('id','Offering MongoDB ID'),b('lectureHours','Lecture hours','number'),b('tutorialHours','Tutorial hours','number'),b('labHours','Lab hours','number'),b('eligibleGroups','Eligible groups (JSON array)','json'),b('slots','Replacement slots (JSON array)','json'),b('instructors','Instructor names or IDs (JSON array)','json')]),action('POST','/api/offerings/:id/slots','Add a lecture/tutorial/lab slot.',[p('id','Offering ID'),b('type','Activity type','select',{options:['lecture','tutorial','lab']}),b('groupNumber','Group number','number'),b('parentGroup','Parent lecture group (optional)','number'),b('day','Day'),b('startTime','Start time (HH:MM)'),b('endTime','End time (HH:MM)'),b('room','Room'),b('maxCapacity','Maximum capacity','number')]),action('PATCH','/api/offerings/:id/slots/:slotId','Update a slot.',[p('id','Offering ID'),p('slotId','Slot ID'),b('day','Day'),b('startTime','Start time'),b('endTime','End time'),b('room','Room'),b('maxCapacity','Maximum capacity','number')])]),
+  feature(25,'Update offering or slots',[action('PATCH','/api/offerings/:id','Update offering metadata, eligible groups, instructors or slots.',[p('id','Offering MongoDB ID'),b('lectureHours','Lecture hours','number'),b('tutorialHours','Tutorial hours','number'),b('labHours','Lab hours','number'),b('eligibleGroups','Eligible groups (JSON array)','json'),b('slots','Replacement slots (JSON array)','json'),b('instructors','Instructor names or IDs (JSON array)','json')]),action('POST','/api/offerings/:id/slots','Add a lecture/tutorial/lab slot.',[p('id','Offering MongoDB ID'),b('type','Activity type','select',{options:['lecture','tutorial','lab']}),b('groupNumber','Group number','number'),b('parentGroup','Parent lecture group (optional)','number'),b('day','Day'),b('startTime','Start time (HH:MM)'),b('endTime','End time (HH:MM)'),b('room','Room'),b('maxCapacity','Maximum capacity','number')]),action('PATCH','/api/offerings/:id/slots/:slotId','Update a slot.',[p('id','Offering ID'),p('slotId','Slot ID'),b('day','Day'),b('startTime','Start time'),b('endTime','End time'),b('room','Room'),b('maxCapacity','Maximum capacity','number')])]),
   feature(26,'Delete offering or slot',[action('DELETE','/api/offerings/:id','Delete the offering of a course in one academic year and term.',[p('id','Course code (e.g. CSEN 102)'),q('academicYear','Academic year (e.g. 2027-2028 or 2027/2028)',{required:true}),q('term','Term',{type:'select',options:['Winter','Spring','Summer'],required:true})]),action('DELETE','/api/offerings/:id/slots/:slotId','Delete a slot of a course offering.',[p('id','Course code (e.g. CSEN 102)'),q('academicYear','Academic year (e.g. 2027-2028 or 2027/2028)',{required:true}),q('term','Term',{type:'select',options:['Winter','Spring','Summer'],required:true}),p('slotId','Slot ID')])]),
   feature(27,'Publish/unpublish offerings for a term',[action('PATCH','/api/offerings/term/:termYear-:termSeason/publish','Publish all offerings for a term.',termRef('term'),{summaryOnly:true}),action('PATCH','/api/offerings/term/:termYear-:termSeason/unpublish','Unpublish all offerings for a term.',termRef('term'),{summaryOnly:true})]),staffSchedule,
   feature(128,'Import course catalogue CSV',[action('POST','/api/courses/import','Upload a CSV with the required course columns.',[],{upload:true})])

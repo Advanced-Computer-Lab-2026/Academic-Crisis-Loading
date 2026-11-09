@@ -3,10 +3,12 @@ import MandatoryCourseRemovalRequest from '../models/MandatoryCourseRemovalReque
 import { StudentCourse } from '../models/StudentCourse.js';
 import { Course } from '../models/Course.js';
 import { User } from '../models/User.js';
+import { ScheduleDraft } from '../models/ScheduleDraft.js';
+import { phaseOf } from '../services/scheduleStatus.js';
+import { releaseEntrySeats, removeRegistration } from '../services/advisingScheduleService.js';
 
 export const STATUSES = ['pending', 'approved', 'rejected'];
 const MAX_NOTE_LENGTH = 1000;
-const PROCESSED_STATUS = 'Processed'; // a draft in this status is final and never changed
 
 const HEX24 = /^[a-f\d]{24}$/i;
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -203,10 +205,11 @@ export async function getRemovalRequest(req, res, next) {
 
 // ---- Req 69: approve or reject ---------------------------------------------------------------
 // Approval removes the course from the mandatory list and from any UNPROCESSED draft schedule.
-//  * Mandatory list: the list (getMandatoryCourses) shows the student's failed/unattended
-//    StudentCourse records where hasApprovedRemoval is false, so approval sets it to true.
-//  * Draft schedules: the course is pulled from `entries` of every draft of this student that is
-//    not Processed (collection `scheduledrafts`, used directly: no model needed).
+//  * Mandatory list: the student's failed/unattended StudentCourse records get hasApprovedRemoval = true.
+//  * Draft schedules: the course is taken out of every draft of this student that is not processed.
+//    This goes through the schedule service so the seats the course held are given back and its
+//    registration is removed, which a raw $pull on the collection would not do.
+//    A processed schedule is final and never changed (phaseOf copes with any processed label).
 // Rejection leaves the course mandatory and changes nothing else.
 async function applyApproval(doc, coordinatorId) {
   const code = String(doc.course?.code ?? '').trim();
@@ -221,21 +224,29 @@ async function applyApproval(doc, coordinatorId) {
   );
 
   // 2. Remove it from every UNPROCESSED draft schedule of the student.
-  const drafts = await mongoose.connection.db.collection('scheduledrafts').updateMany(
-    { student: doc.student, status: { $ne: PROCESSED_STATUS }, 'entries.courseCode': pattern },
-    {
-      $pull: { entries: { courseCode: pattern } },
-      $push: {
-        history: {
-          action: `Mandatory Course Removed (${code})`,
-          by: new mongoose.Types.ObjectId(coordinatorId),
-          byRole: 'coordinator',
-          at: new Date()
-        }
-      }
+  let drafts = 0;
+  const candidates = await ScheduleDraft.find({ student: doc.student, 'entries.courseCode': pattern });
+  for (const draft of candidates) {
+    if (phaseOf(draft.status) === 'processed') continue;
+    const removed = draft.entries.filter((e) => pattern.test(e.courseCode));
+    if (!removed.length) continue;
+    draft.entries = draft.entries.filter((e) => !pattern.test(e.courseCode));
+    draft.history.push({
+      action: `Mandatory Course Removed (${code})`,
+      version: draft.version,
+      by: coordinatorId,
+      byRole: 'coordinator'
+    });
+    await draft.save();
+    for (const entry of removed) {
+      await releaseEntrySeats(entry); // give the seats back
+      // The registration is shared by every term's draft: keep it while another draft still has the course.
+      const stillUsed = await ScheduleDraft.exists({ student: doc.student, 'entries.course': entry.course });
+      if (!stillUsed) await removeRegistration(doc.student, entry.course);
     }
-  );
-  return { drafts: drafts.modifiedCount ?? 0, flagged: flagged.modifiedCount ?? 0 };
+    drafts += 1;
+  }
+  return { drafts, flagged: flagged.modifiedCount ?? 0 };
 }
 
 // PATCH /api/coordinator/mandatory-course-removal-requests/:id/decision
