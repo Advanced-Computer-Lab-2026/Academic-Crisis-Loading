@@ -11,7 +11,7 @@ const record = (semester, academicStanding = 'Probation') => ({ semester, academ
 const student = (history = [record(1), record(2)]) => ({
   _id: id, role: 'advising_student', email: 'student@student.guc.edu.eg',
   academicStanding: 'Probation', currentSemester: '3', probationHistory: history,
-  gpa: 1.2, academicHistory: { completedHours: 30 }
+  gpa: 3.85, academicHistory: { completedHours: 30 }
 });
 const at = new Date('2026-11-09T10:00:00Z');
 const get = (doc, path) => path.split('.').reduce((value, key) => value?.[key], doc);
@@ -83,14 +83,32 @@ describe('Requirement 118 probation chronology and finalized academic standing',
     assert.equal(qualifyingProbationSemester(doc, semester), expected ? Number(semester) : null);
   });
 
-  it('requires exact advising_student role, finalized semester and consistent saved standing', () => {
-    for (const role of ['normal_student', 'normal-student', 'advising-student', 'advisor', 'coordinator', 'administrator']) {
+  it('requires an advising student role, finalized semester and consistent saved standing', () => {
+    for (const role of ['normal_student', 'normal-student', 'advisor', 'coordinator', 'administrator']) {
       assert.equal(hasTwoConsecutiveProbationSemesters({ ...student(), role }, 2), false);
     }
     assert.equal(hasTwoConsecutiveProbationSemesters({ ...student(), academicStanding: 'Good Academic Standing' }, 2), false);
     assert.equal(hasTwoConsecutiveProbationSemesters(student()), false);
     // currentSemester may be the upcoming enrolled semester, not the completed one.
     assert.equal(hasTwoConsecutiveProbationSemesters({ ...student(), currentSemester: '99' }, 2), true);
+  });
+});
+
+describe('Requirement 118 GPA eligibility', () => {
+  for (const gpa of [0, 3.69, 3.7, undefined, null, NaN, '3.9']) it('rejects nonqualifying or unknown GPA: ' + gpa, () => {
+    assert.equal(hasTwoConsecutiveProbationSemesters({ ...student(), gpa }, 2), false);
+  });
+  it('uses academic-history GPA when stored, matching the academic history view', () => {
+    assert.equal(hasTwoConsecutiveProbationSemesters({ ...student(), academicHistory: { gpa: 3.7 } }, 2), false);
+    assert.equal(hasTwoConsecutiveProbationSemesters({ ...student(), gpa: 3, academicHistory: { gpa: 3.8 } }, 2), true);
+  });
+  for (const field of ['gpa', 'academicHistory.gpa']) it('does not send when ' + field + ' changes before the claim', async () => {
+    const context = setup();
+    context.repo.beforeClaim = doc => {
+      if (field === 'gpa') doc.gpa = 3.7; else doc.academicHistory.gpa = 3.7;
+    };
+    assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'changed-or-claimed');
+    assert.equal(context.emails.length, 0);
   });
 });
 
@@ -126,16 +144,29 @@ describe('Requirement 118 email claims, successful tracking and safe retries', (
     assert.equal((await setup().process('9'.repeat(24), { finalizedSemester: 2 })).status, 'not-found');
   });
 
-  it('suppresses already warned semesters and repeated processing without changing tracking', async () => {
+  it('resends for the same qualifying semester and refreshes delivery tracking', async () => {
     const context = setup();
     await context.process(id, { finalizedSemester: 2 });
-    const saved = structuredClone(context.repo.doc);
-    for (let i = 0; i < 3; i++) assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'already-sent');
-    assert.equal(context.emails.length, 1);
-    assert.deepEqual(context.repo.doc, saved);
+    let previousToken = context.repo.doc.probationWarning.delivery.token;
+    for (let i = 0; i < 3; i++) {
+      assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'sent');
+      assert.notEqual(context.repo.doc.probationWarning.delivery.token, previousToken);
+      previousToken = context.repo.doc.probationWarning.delivery.token;
+    }
+    assert.equal(context.emails.length, 4);
+    assert.equal(context.repo.doc.probationWarning.emailSent, true);
+    assert.equal(context.repo.doc.probationWarning.lastWarningSemester, 2);
     const legacy = setup({ ...student(), probationWarning: { lastWarningSemester: 2, emailSent: true, sentAt: at } });
-    assert.equal((await legacy.process(id, { finalizedSemester: 2 })).status, 'already-sent');
-    assert.equal(legacy.emails.length, 0);
+    assert.equal((await legacy.process(id, { finalizedSemester: 2 })).status, 'sent');
+    assert.equal(legacy.emails.length, 1);
+  });
+
+  it('blocks an unresolved resend even when an earlier warning for that semester succeeded', async () => {
+    const context = setup();
+    await context.process(id, { finalizedSemester: 2 });
+    context.repo.doc.probationWarning.delivery.state = 'uncertain';
+    assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'reconciliation-required');
+    assert.equal(context.emails.length, 1);
   });
 
   it('atomically allows one email among concurrent processing attempts', async () => {
@@ -166,8 +197,8 @@ describe('Requirement 118 email claims, successful tracking and safe retries', (
     assert.equal(context.repo.doc.probationWarning.lastWarningSemester, null);
     fail = false;
     assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'sent');
-    assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'already-sent');
-    assert.equal(context.emails.length, 2);
+    assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'sent');
+    assert.equal(context.emails.length, 3);
   });
 
   it('treats explicit recipient rejection as retryable, and missing recipient confirmation as uncertain', async () => {

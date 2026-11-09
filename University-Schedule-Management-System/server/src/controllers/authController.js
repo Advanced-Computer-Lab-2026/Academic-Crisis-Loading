@@ -81,7 +81,7 @@ export const login = async (req, res) => {
     );
 
     let probationWarning;
-    if (user.role === 'advising_student') {
+    if (['advising_student', 'advising-student'].includes(user.role)) {
       try {
         probationWarning = await processLoginProbationWarning(user);
         if (['failed', 'uncertain', 'reconciliation-required'].includes(probationWarning.status)) {

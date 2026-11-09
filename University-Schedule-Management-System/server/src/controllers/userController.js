@@ -2,6 +2,8 @@ import Joi from 'joi';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { User } from '../models/User.js';
+import { processSavedProbationWarning } from '../services/probationWarningService.js';
+import { isAdvisingStudent, probationStandingForGpa } from '../utils/probationEligibility.js';
 import { Term } from '../models/Term.js';
 import { userFilter } from '../utils/resolveRef.js';
 import { sendAdvisorAddedEmail, sendAdvisorRemovedEmail } from '../services/emailService.js';
@@ -598,6 +600,10 @@ export async function updateUser(req, res, next) {
     const { value, error } = updateSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
     if (error) return res.status(400).json({ message: error.message });
 
+    if (value.gpa !== undefined && value.academicHistory?.gpa !== undefined
+      && value.gpa !== value.academicHistory.gpa) {
+      return res.status(400).json({ message: 'GPA values must agree' });
+    }
     const filter = userFilter(req.params.id);
     if (!filter) return res.status(400).json({ message: 'Invalid user id' });
     const oldDoc = await User.findOne(filter);
@@ -621,10 +627,35 @@ export async function updateUser(req, res, next) {
       }
     }
 
-    const doc = await User.findByIdAndUpdate(oldDoc._id, { $set: value }, { new: true, runValidators: true })
+    // Both accepted GPA representations update the same value and standing.
+    const gpa = value.gpa ?? value.academicHistory?.gpa;
+    const changes = { ...value };
+    if (value.academicHistory) {
+      delete changes.academicHistory;
+      for (const [field, entry] of Object.entries(value.academicHistory)) {
+        changes['academicHistory.' + field] = entry;
+      }
+    }
+    if (gpa !== undefined) {
+      changes.gpa = gpa;
+      changes['academicHistory.gpa'] = gpa;
+      if (isAdvisingStudent({ role: value.role ?? oldDoc.role })) {
+        changes.academicStanding = probationStandingForGpa(gpa);
+      }
+    }
+    const doc = await User.findByIdAndUpdate(oldDoc._id, { $set: changes }, { new: true, runValidators: true })
       .populate('assignedAdvisor', 'name fullName email role removedFromAdvisingSystemAt');
     if (!doc) return res.status(404).json({ message: 'User not found' });
-    res.json({ user: publicUser(doc) });
+    let probationWarning;
+    if (gpa !== undefined && isAdvisingStudent(doc)) {
+      try {
+        probationWarning = await processSavedProbationWarning(doc);
+      } catch {
+        console.error('GPA probation warning could not be completed. Check delivery tracking before retrying.');
+        probationWarning = { status: 'unavailable' };
+      }
+    }
+    res.json({ user: publicUser(doc), ...(probationWarning ? { probationWarning } : {}) });
   } catch (err) { next(err); }
 }
 

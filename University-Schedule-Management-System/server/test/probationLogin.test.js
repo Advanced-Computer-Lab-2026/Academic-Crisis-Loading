@@ -13,7 +13,7 @@ const get = (doc, path) => path.split('.').reduce((value, key) => value?.[key], 
 const equal = (a, b) => a == null && b == null || JSON.stringify(a) === JSON.stringify(b);
 const matches = (doc, filter) => Object.entries(filter).every(([key, value]) =>
   equal(get(doc, key), value && typeof value === 'object' && '$eq' in value ? value.$eq : value));
-let server, base, hash, student, messages, deliveryMode, previousEnv, failTracking;
+let server, base, hash, student, messages, deliveryMode, previousEnv, failTracking, pendingDelivery;
 
 async function login(credentials = { email, password }) {
   const response = await fetch(`${base}/api/auth/login`, {
@@ -42,13 +42,14 @@ describe('Requirement 118 warning on successful Advising Student login', () => {
   });
   beforeEach(() => {
     student = { _id: studentId, name: 'Probation Student', email, password: hash,
-      role: 'advising_student', isActive: true, academicStanding: 'Probation', currentSemester: '5',
+      gpa: 3.85, role: 'advising_student', isActive: true, academicStanding: 'Probation', currentSemester: '5',
       probationHistory: [{ semester: 4, academicStanding: 'Probation' }, { semester: 3, academicStanding: 'Probation' }] };
     messages = [];
     deliveryMode = 'accepted';
     failTracking = false;
     mock.method(nodemailer, 'createTransport', () => ({ async sendMail(message) {
       messages.push(message);
+      if (deliveryMode === 'pending') await pendingDelivery;
       if (deliveryMode === 'rejected') throw Object.assign(new Error('Authentication rejected'), { code: 'EAUTH' });
       if (deliveryMode === 'uncertain') throw Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT', command: 'DATA' });
       return { accepted: [message.to], messageId: 'mock-login-warning' };
@@ -82,9 +83,23 @@ describe('Requirement 118 warning on successful Advising Student login', () => {
     assert.ok(student.probationWarning.sentAt);
   });
 
-  it('does not resend on repeated logins with the same qualifying probation history', async () => {
+  it('resends on every qualifying login with the same probation history', async () => {
     assert.equal((await login()).body.probationWarning.status, 'sent');
-    for (let i = 0; i < 3; i++) assert.equal((await login()).body.probationWarning.status, 'already-sent');
+    for (let i = 0; i < 3; i++) assert.equal((await login()).body.probationWarning.status, 'sent');
+    assert.equal(messages.length, 4);
+  });
+
+  it('checks the GPA boundary even if saved standing and history still say Probation', async () => {
+    for (const gpa of [3.7, 3.6, undefined]) {
+      student.gpa = gpa;
+      assert.equal((await login()).body.probationWarning.status, 'not-eligible');
+    }
+    assert.equal(messages.length, 0);
+  });
+
+  it('warns Advising Students using the hyphenated role too', async () => {
+    student.role = 'advising-student';
+    assert.equal((await login()).body.probationWarning.status, 'sent');
     assert.equal(messages.length, 1);
   });
 
@@ -114,7 +129,7 @@ describe('Requirement 118 warning on successful Advising Student login', () => {
   });
 
   it('does not send for other roles even when their probation history matches', async () => {
-    for (const role of ['normal_student', 'normal-student', 'advising-student', 'advisor', 'coordinator', 'administrator']) {
+    for (const role of ['normal_student', 'normal-student', 'advisor', 'coordinator', 'administrator']) {
       student.role = role;
       const response = await login();
       assert.equal(response.status, 200);
@@ -132,8 +147,8 @@ describe('Requirement 118 warning on successful Advising Student login', () => {
     assert.equal(student.probationWarning.emailSent, false);
     deliveryMode = 'accepted';
     assert.equal((await login()).body.probationWarning.status, 'sent');
-    assert.equal((await login()).body.probationWarning.status, 'already-sent');
-    assert.equal(messages.length, 2);
+    assert.equal((await login()).body.probationWarning.status, 'sent');
+    assert.equal(messages.length, 3);
   });
 
   it('keeps login successful but prevents blind resends after ambiguous SMTP delivery', async () => {
@@ -155,10 +170,30 @@ describe('Requirement 118 warning on successful Advising Student login', () => {
     assert.equal(messages.length, 1);
   });
 
-  it('deduplicates simultaneous successful logins', async () => {
-    const responses = await Promise.all(Array.from({ length: 8 }, () => login()));
+  it('prevents overlapping sends while an email is still in flight', async () => {
+    let releaseDelivery, sevenFinished, timeout;
+    pendingDelivery = new Promise(resolve => { releaseDelivery = resolve; });
+    const waiting = new Promise(resolve => { sevenFinished = resolve; });
+    deliveryMode = 'pending';
+    let finished = 0;
+    const attempts = Array.from({ length: 8 }, () => login().then(response => {
+      if (++finished === 7) sevenFinished();
+      return response;
+    }));
+    try {
+      await Promise.race([waiting, new Promise((resolve, reject) => {
+        timeout = setTimeout(() => reject(new Error('Overlapping logins did not complete')), 5000);
+      })]);
+    } finally {
+      clearTimeout(timeout);
+      releaseDelivery();
+    }
+    const responses = await Promise.all(attempts);
     assert.equal(responses.every(response => response.status === 200), true);
     assert.equal(responses.filter(response => response.body.probationWarning.status === 'sent').length, 1);
     assert.equal(messages.length, 1);
+    deliveryMode = 'accepted';
+    assert.equal((await login()).body.probationWarning.status, 'sent');
+    assert.equal(messages.length, 2);
   });
 });

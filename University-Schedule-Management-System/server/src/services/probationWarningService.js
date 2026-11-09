@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import Joi from 'joi';
 import { User } from '../models/User.js';
 import { sendProbationWarningEmail } from './emailService.js';
-import { latestRecordedProbationSemester, qualifyingProbationSemester, semesterNumber } from '../utils/probationEligibility.js';
+import { isAdvisingStudent, latestRecordedProbationSemester, qualifyingProbationSemester } from '../utils/probationEligibility.js';
 
 const studentEmail = Joi.string().trim().lowercase().email()
   .pattern(/^[^@]+@student\.guc\.edu\.eg$/).required();
-const selection = 'role email academicStanding probationHistory probationWarning';
+const selection = 'role email gpa academicHistory.gpa academicStanding probationHistory probationWarning';
 
 export function inspectProbationWarning(student, finalizedSemester) {
   if (!student) return { status: 'not-found' };
@@ -15,10 +15,8 @@ export function inspectProbationWarning(student, finalizedSemester) {
   const { error } = studentEmail.validate(student.email);
   if (error) return { status: 'invalid-email', semester };
   const warning = student.probationWarning;
-  if ((warning?.emailSent === true && (semesterNumber(warning.lastWarningSemester) ?? 0) >= semester)
-    || (warning?.delivery?.state === 'sent' && (semesterNumber(warning.delivery.semester) ?? 0) >= semester)) {
-    return { status: 'already-sent', semester };
-  }
+  // Completed deliveries do not suppress later qualifying triggers.
+  // Only an in-flight or unresolved delivery blocks another attempt.
   if (['sending', 'uncertain'].includes(warning?.delivery?.state)) {
     return { status: 'reconciliation-required', semester };
   }
@@ -48,7 +46,9 @@ export function createProbationWarningService({ users = User, sendEmail = sendPr
     // and prevents sending from academic data changed since eligibility was read.
     const claim = await users.collection.updateOne({
       _id: student._id,
-      role: 'advising_student', email: student.email, academicStanding: 'Probation',
+      role: student.role, email: student.email, academicStanding: 'Probation',
+      gpa: { $eq: student.gpa ?? null },
+      'academicHistory.gpa': { $eq: student.academicHistory?.gpa ?? null },
       probationHistory: { $eq: student.probationHistory },
       probationWarning: { $eq: student.probationWarning ?? null }
     }, { $set: { probationWarning: {
@@ -105,12 +105,13 @@ export function createProbationWarningService({ users = User, sendEmail = sendPr
 // Also available to a future results-finalization workflow after its write commits.
 export const processFinalizedProbationStanding = createProbationWarningService();
 
-// Login uses the latest saved history entry as the completed semester, per the
-// requested login behavior. Re-read and validate all standing/history data in
-// the delivery service before acquiring its existing duplicate-send claim.
-export async function processLoginProbationWarning(student) {
-  if (student?.role !== 'advising_student') return { status: 'not-eligible' };
+// Login and GPA updates use the latest saved completed history entry.
+// Re-read standing, GPA and history before claiming delivery.
+export async function processSavedProbationWarning(student) {
+  if (!isAdvisingStudent(student)) return { status: 'not-eligible' };
   const semester = latestRecordedProbationSemester(student);
   if (!semester || !qualifyingProbationSemester(student, semester)) return { status: 'not-eligible' };
   return processFinalizedProbationStanding(student._id, { finalizedSemester: semester });
 }
+
+export const processLoginProbationWarning = processSavedProbationWarning;

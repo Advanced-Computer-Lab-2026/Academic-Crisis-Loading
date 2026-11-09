@@ -1,3 +1,18 @@
+export const PROBATION_GPA_THRESHOLD = 3.7;
+
+export function isAdvisingStudent(student) {
+  return ['advising_student', 'advising-student'].includes(student?.role);
+}
+
+export function probationStandingForGpa(gpa) {
+  if (typeof gpa !== 'number' || !Number.isFinite(gpa)) return null;
+  return gpa > PROBATION_GPA_THRESHOLD ? 'Probation' : 'Good Academic Standing';
+}
+
+export function savedGpa(student) {
+  return student?.academicHistory?.gpa ?? student?.gpa;
+}
+
 // These are numbered student-progression semesters, not Term seasons or years.
 // The caller must identify the completed semester; currentSemester may already
 // refer to the next enrolled semester and is deliberately not used as a clock.
@@ -10,7 +25,8 @@ export function semesterNumber(value) {
 
 export function qualifyingProbationSemester(student, finalizedSemester) {
   const semester = semesterNumber(finalizedSemester);
-  if (!semester || student?.role !== 'advising_student' || student.academicStanding !== 'Probation') return null;
+  if (!semester || !isAdvisingStudent(student) || student.academicStanding !== 'Probation'
+    || probationStandingForGpa(savedGpa(student)) !== 'Probation') return null;
   if (!Array.isArray(student.probationHistory) || student.probationHistory.length < 2) return null;
 
   const seen = new Set();
