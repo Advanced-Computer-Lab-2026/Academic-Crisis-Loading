@@ -19,9 +19,10 @@ import {
   processSchedule,
   reopenSchedule,
   requestOfferingPublish,
-  requestMandatoryRemoval
+  requestMandatoryRemoval,
+  withdrawOfferingPublish,
+  withdrawMandatoryRemoval
 } from '../controllers/advisingScheduleController.js';
-
 // Mounted at /api/advising-schedules  (app.use('/api/advising-schedules', advisingScheduleRoutes)).
 // Put your authentication middleware (the one that sets req.user) in front of this router.
 // Every handler also checks that the caller is an Advisor or a Coordinator.
@@ -57,5 +58,6 @@ router.post(`${base}/process`, processSchedule); //                       req 81
 router.post(`${base}/reopen`, reopenSchedule); //                         req 82
 router.post('/students/:studentId/request-publish', requestOfferingPublish);
 router.post('/students/:studentId/request-removal', requestMandatoryRemoval);
-
+router.post(`${base}/withdraw-publish`, withdrawOfferingPublish);
+router.post(`${base}/withdraw-removal`, withdrawMandatoryRemoval);
 export default router;

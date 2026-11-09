@@ -34,6 +34,8 @@ import {
   UNPUBLISHED_MANDATORY_HINT,
   createPublishRequest,
   createRemovalRequest,
+  withdrawPublishRequest,
+  withdrawRemovalRequest,
   requestStatuses,
   validateDraft
 } from '../services/advisingScheduleService.js';
@@ -394,6 +396,43 @@ export const requestMandatoryRemoval = route(async ({ req, res, actor, student, 
     message: `The Coordinator has been asked to remove ${found.course.code} from the mandatory courses.`,
     requestId: String(result.request._id)
   });
+});
+
+// Withdraw a request that has not been decided yet. These do not need the course to still lack an
+// offering (it may have been published since), so the course is looked up by code only.
+// POST .../withdraw-publish   body { courseCode }   -> Administrator request
+// POST .../withdraw-removal   body { courseCode }   -> Coordinator request (Advisors only)
+const withdrawSchema = Joi.object({ courseCode: Joi.string().trim().min(1).required() });
+
+async function courseByCode(code) {
+  const catalog = await loadCatalog();
+  return catalog.byCode.get(norm(code)) ?? null;
+}
+
+export const withdrawOfferingPublish = route(async ({ req, res, actor, student, draft }) => {
+  const { value, error } = withdrawSchema.validate(req.body);
+  if (error) return bad(res, error);
+  const course = await courseByCode(value.courseCode);
+  if (!course) return res.status(404).json({ message: `${value.courseCode} was not found` });
+  const result = await withdrawPublishRequest({ course, student, draft, actor });
+  if (result.error) return res.status(result.error.status).json({ message: result.error.message });
+  res.json({
+    message: `Your request to publish ${course.code} was withdrawn.`,
+    cancelled: result.cancelled
+  });
+});
+
+export const withdrawMandatoryRemoval = route(async ({ req, res, actor, student, draft }) => {
+  if (normalizeRole(actor.role) !== 'advisor') {
+    return res.status(403).json({ message: 'Only an Advisor can withdraw a removal request.' });
+  }
+  const { value, error } = withdrawSchema.validate(req.body);
+  if (error) return bad(res, error);
+  const course = await courseByCode(value.courseCode);
+  if (!course) return res.status(404).json({ message: `${value.courseCode} was not found` });
+  const result = await withdrawRemovalRequest({ course, student, draft, actor });
+  if (result.error) return res.status(result.error.status).json({ message: result.error.message });
+  res.json({ message: `Your request to remove ${course.code} was withdrawn.` });
 });
 
 const selectMandatorySchema = Joi.object({

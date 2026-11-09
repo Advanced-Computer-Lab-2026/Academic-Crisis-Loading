@@ -342,6 +342,65 @@ export async function createRemovalRequest({ course, student, draft, actor, reas
   return { request };
 }
 
+// Withdraws this student's part of a Pending "please publish" request. The request is shared by
+// every student who needs the course, so it is only cancelled when nobody is left on it.
+export async function withdrawPublishRequest({ course, student, draft, actor }) {
+  const filter = {
+    course: course._id,
+    academicYear: draft.academicYear,
+    term: draft.term,
+    status: 'Pending',
+    students: student._id
+  };
+  const request = await OfferingPublishRequest.findOneAndUpdate(
+    filter,
+    { $pull: { students: student._id } },
+    { new: true }
+  );
+  if (!request) {
+    return { error: { status: 404, message: `There is no pending publish request for ${course.code} to withdraw.` } };
+  }
+  let cancelled = false;
+  if (!request.students?.length) {
+    // The $size guard keeps the request if someone else joined it a moment ago.
+    const res = await OfferingPublishRequest.deleteOne({ _id: request._id, status: 'Pending', students: { $size: 0 } });
+    cancelled = res.deletedCount > 0;
+  }
+  if (cancelled) {
+    await notifyRole(['administrator', 'admin'], {
+      type: 'offering_publish_request_withdrawn',
+      title: `Publish request withdrawn: ${course.code}`,
+      message: `${staffName(actor)} withdrew the request to publish ${course.code} for ${draft.term} ${draft.academicYear}. No action is needed.`
+    });
+  }
+  return { cancelled };
+}
+
+// Withdraws a removal request that the Coordinator has not decided yet.
+export async function withdrawRemovalRequest({ course, student, draft, actor }) {
+  const Removal = await externalModel('removal');
+  if (!Removal) {
+    return { error: { status: 501, message: 'Mandatory-course removal requests are not available yet.' } };
+  }
+  // Atomic: if the Coordinator decided in the meantime, nothing matches and nothing is deleted.
+  const request = await Removal.findOneAndDelete({
+    student: student._id,
+    status: 'pending',
+    'course.code': course.code
+  });
+  if (!request) {
+    return {
+      error: { status: 409, message: `There is no pending removal request for ${course.code}. It may already have been decided.` }
+    };
+  }
+  await notifyRole(['coordinator'], {
+    type: 'mandatory_removal_request_withdrawn',
+    title: `Removal request withdrawn: ${course.code}`,
+    message: `${staffName(actor)} withdrew the request to remove ${course.code} from a student's mandatory courses (${draft.term} ${draft.academicYear}). No action is needed.`
+  });
+  return { request };
+}
+
 // Pending requests per course code, so the UI can show "requested" instead of the button.
 export async function requestStatuses(student, draft, catalog) {
   const [candidates, Removal] = await Promise.all([mandatoryCandidates(student, catalog), externalModel('removal')]);
@@ -351,7 +410,13 @@ export async function requestStatuses(student, draft, catalog) {
   const ids = [...codeById.keys()];
   const [publish, removal] = await Promise.all([
     ids.length
-      ? OfferingPublishRequest.find({ course: { $in: ids }, academicYear: draft.academicYear, term: draft.term, status: 'Pending' }).lean()
+      ? OfferingPublishRequest.find({
+          course: { $in: ids },
+          academicYear: draft.academicYear,
+          term: draft.term,
+          status: 'Pending',
+          students: student._id // only this student's own request counts as "requested" (so it can be withdrawn)
+        }).lean()
       : [],
     Removal ? Removal.find({ student: student._id, status: 'pending' }).lean() : []
   ]);

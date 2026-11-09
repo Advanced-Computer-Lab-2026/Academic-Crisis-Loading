@@ -64,15 +64,28 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
       .replace(/\s+/g, ' ')
       .trim()
   );
-  if (!ctx.editable) return null;
   const send = (path, body, ok) =>
     ctx.run(() => ctx.api('POST', `${API}/students/${ctx.id}/${path}`, body), ok);
+  const withdraw = (path, what) => {
+    if (!window.confirm(`Withdraw your ${what} request for ${code}?`)) return;
+    return send(path, { courseCode: code }, `Your ${what} request for ${code} was withdrawn.`);
+  };
 
   return (
     <div className="asb-help">
       <div className="asb-help-buttons">
         {info.publish ? (
-          <span className="asb-tag is-done">Publish requested</span>
+          <>
+            <span className="asb-tag is-done">Publish requested</span>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={ctx.busy}
+              onClick={() => withdraw('withdraw-publish', 'publish')}
+            >
+              Withdraw request
+            </button>
+          </>
         ) : (
           <button
             type="button"
@@ -87,7 +100,17 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
         )}
         {canRemove &&
           (info.removal ? (
-            <span className="asb-tag is-done">Removal requested ({info.removal.status})</span>
+            <>
+              <span className="asb-tag is-done">Removal requested ({info.removal.status})</span>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={ctx.busy}
+                onClick={() => withdraw('withdraw-removal', 'removal')}
+              >
+                Withdraw request
+              </button>
+            </>
           ) : (
             <button
               type="button"
