@@ -62,6 +62,12 @@ Sign in as an Advising Student and open **My exit-exam requests**. Requests subm
 
 Run `node --test test/studentExitExamRequests.test.js test/studentGraduationPlans.test.js` from the server directory for student feature coverage, including decisions through the Coordinator API, request ownership, pending responses, role checks, and read-only behavior. Tests stub database operations without changing Atlas data.
 
+## Requirement 118: academic probation warning email
+
+After successful login, an `advising_student` with two consecutive saved probation semesters receives a warning email at their saved student GUC email. The latest saved history semester is treated as completed and must agree with the current academic standing. Repeated logins for the same qualifying semester do not resend the warning. The existing mail service tracks delivery in `users.probationWarning` with an atomic claim to prevent concurrent sends. `npm run test:probation` tests both the service and login with mocked email; `npm run probation:process -- --student-id <id> --finalized-semester <number>` previews eligibility without sending or writing.
+
+Login automatically invokes the warning check after verifying the password. Email failures do not block successful login; the login response includes `probationWarning.status` for Advising Students. A future academic-standing finalization workflow can also call the same service directly. Gmail SMTP is configured in the local Git-ignored `.env`, and SMTP authentication has been verified. See [Requirement 118 implementation and operating instructions](docs/requirement-118.md) for configuration, retry limits, testing, file list, and MongoDB verification.
+
 ## Existing account preparation
 
 There is no public sign-up. Accounts must already exist in the MongoDB `users` collection with a full name in `name`, normalized GUC `email`, bcrypt-hashed `password`, `role` and `isActive`. Supported role values are `normal-student`, `advising-student`, `advisor`, `coordinator` and `administrator`. Students use `@student.guc.edu.eg`; staff use `@guc.edu.eg`.

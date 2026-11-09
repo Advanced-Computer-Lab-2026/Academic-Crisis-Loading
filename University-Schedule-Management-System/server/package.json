@@ -5,8 +5,10 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "test": "node --test test/advisors.test.js test/advisorAssignments.test.js test/wallet.test.js test/studentGraduationPlans.test.js test/studentExitExamRequests.test.js",
-    "seed:coordinator": "node scripts/createTestCoordinator.js"
+    "test": "node --test test/advisors.test.js test/advisorAssignments.test.js test/wallet.test.js test/studentGraduationPlans.test.js test/studentExitExamRequests.test.js test/probationWarnings.test.js test/probationLogin.test.js",
+    "seed:coordinator": "node scripts/createTestCoordinator.js",
+    "probation:process": "node scripts/processProbationWarning.js",
+    "test:probation": "node --test test/probationWarnings.test.js test/probationLogin.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

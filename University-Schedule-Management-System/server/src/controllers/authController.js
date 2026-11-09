@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { sendPasswordResetOtpEmail } from '../services/emailService.js';
+import { processLoginProbationWarning } from '../services/probationWarningService.js';
 
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
 
@@ -79,8 +80,24 @@ export const login = async (req, res) => {
       { expiresIn: '1d' }
     );
 
+    let probationWarning;
+    if (user.role === 'advising_student') {
+      try {
+        probationWarning = await processLoginProbationWarning(user);
+        if (['failed', 'uncertain', 'reconciliation-required'].includes(probationWarning.status)) {
+          console.warn('Login probation warning delivery:', probationWarning.status);
+        }
+      } catch {
+        // Email delivery must not turn a valid login into an authentication error.
+        // The warning service retains any in-flight claim to prevent blind resends.
+        console.error('Login probation warning could not be completed. Check delivery tracking before retrying.');
+        probationWarning = { status: 'unavailable' };
+      }
+    }
+
     res.json({
       token,
+      ...(probationWarning ? { probationWarning } : {}),
       user: {
         id: user._id,
         studentId: user.studentId ?? null,
