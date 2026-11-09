@@ -23,6 +23,10 @@ import transcriptRoutes from './routes/transcripts.js';
 import scheduleTemplateRoutes from './routes/scheduleTemplates.js';
 import scheduleDraftRoutes from './routes/scheduleDraft.js';
 import studentRoutes from './routes/student.js';
+import advisingScheduleRoutes from './routes/advisingScheduleRoutes.js'
+import advisingSlotChangesRoutes from './routes/advisingSlotChanges.js';
+import advisingSummaryRoutes from './routes/advisingSummary.routes.js';
+
 
 
 
@@ -59,7 +63,8 @@ app.use('/api/schedule-templates', scheduleTemplateRoutes);
 app.use('/api/schedule-draft', scheduleDraftRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/users', userRoutes);
-
+app.use('/api/advising-slot-changes', advisingSlotChangesRoutes);
+app.use('/api/advising-summary', advisingSummaryRoutes);
 app.use('/api/academic', academicRoutes);
 
 app.use('/api/offerings', offeringRoutes);  //admin
@@ -73,7 +78,7 @@ app.use('/api/coordinator/pending-work', pendingWorkRoutes);
  
 app.get('/api/health', (req, res) => res.json({ ok: true }));
  
-
+app.use('/api/advising-schedules', advisingScheduleRoutes);
  
 // Not found
 app.use((req, res) => {
