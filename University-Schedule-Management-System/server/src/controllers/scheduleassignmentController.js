@@ -4,6 +4,7 @@ import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js'
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Registration } from '../models/Registration.js';
 import { recordWorkflowAction } from './workflowController.js';
+import { closeOpenRequestsOf } from '../services/swapService.js';
 import { userFilter } from '../utils/resolveRef.js';
 import { findScheduleProblems } from './standardScheduleTemplateController.js';
  
@@ -88,6 +89,8 @@ export const assignStudyGroup = async (req, res) => {
  
     const group = str(req.body?.studyGroup);
     if (!group) return res.status(400).json({ message: 'studyGroup is required' });
+    if (!str(req.body?.academicYear)) return res.status(400).json({ message: 'academicYear is required' });
+    if (!str(req.body?.term)) return res.status(400).json({ message: 'term is required' });
     if (student.studyGroup === group) {
       return res.status(400).json({ message: `Student is already assigned to group ${group}` });
     }
@@ -262,6 +265,9 @@ export const assignStudyGroup = async (req, res) => {
       throw err;
     }
     student.studyGroup = group;
+
+    // an open swap request was made from the old group: close it, then log the new status last
+    await closeOpenRequestsOf(student._id, { log: false });
  
     await recordWorkflowAction({
       student,

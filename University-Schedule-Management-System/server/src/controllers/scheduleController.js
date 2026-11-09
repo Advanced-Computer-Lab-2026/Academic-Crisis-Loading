@@ -20,7 +20,9 @@ export const getProcessedSchedule = async (req, res) => {
     // 2. Schedule Status Visibility Enforcement (Req 31)
     // Normal students require 'Final Processed' (or 'Processed') status.
     // Advising students require 'Ready for Student Review' or 'Final Processed' status.
-    const validStatusForNormal = ['Final Processed', 'Processed', 'final_processed', 'Schedule Assigned'];
+    const validStatusForNormal = ['Final Processed', 'Processed', 'final_processed', 'Schedule Assigned',
+      // a swap in progress / finished never takes the processed schedule away
+      'Swap Request Open', 'Swap Completed', 'Swap Withdrawn', 'Swap Expired'];
     const validStatusForAdvising = [
       'Ready for Student Review',
       'Final Processed',

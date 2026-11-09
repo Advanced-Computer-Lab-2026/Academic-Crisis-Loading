@@ -34,10 +34,11 @@ const students=feature(6,'Student directory, search and filters',[
  action('GET','/api/students/:id','Open student details by student ID.',[p('id','Student ID (e.g. 61-10007)')])
 ]);
 
+const advisorOptions=(onlyActive)=>({path:'/api/users',map:d=>(d.users||[]).filter(u=>String(u.role||'').toLowerCase()==='advisor'&&(!onlyActive||u.isAdvisingAdvisor!==false)).map(a=>({value:a.email,label:(a.fullName||a.name)?`${a.fullName||a.name} (${a.email})`:a.email}))});
 const advisorManagement=feature(11,'Advisor membership',[
- action('GET','/api/advisors/lookup','Look up an existing advisor; response shows full name before adding.',[q('email','Advisor GUC email',{type:'email'})],{refreshSiblingResults:true}),
- action('POST','/api/advisors','Add an existing advisor to the advising system.',[b('email','Advisor GUC email','email')],{refreshSiblingResults:true,successMessage:'Advisor is successfully added to the advising system.'}),
- action('DELETE','/api/advisors','Remove an advisor from the advising system.',[b('email','Advisor email','email')],{viewerEmailFromUser:true,refreshSiblingResults:true,successMessage:'Advisor is successfully removed from the advising system.'})
+ action('GET','/api/advisors/lookup','Look up an existing advisor; response shows full name before adding.',[q('email','Advisor GUC email',{type:'email',required:true,optionsFrom:advisorOptions(false)})],{refreshSiblingResults:true}),
+ action('POST','/api/advisors','Add an existing advisor to the advising system.',[b('email','Advisor GUC email','email',{required:true,optionsFrom:advisorOptions(false)})],{refreshSiblingResults:true,successMessage:'Advisor is successfully added to the advising system.'}),
+ action('DELETE','/api/advisors','Remove an advisor from the advising system.',[b('email','Advisor email','email',{required:true,optionsFrom:advisorOptions(true)})],{viewerEmailFromUser:true,refreshSiblingResults:true,successMessage:'Advisor is successfully removed from the advising system.'})
 ]);
 
 const assignment=feature(14,'Advisor assignment and reassignment',[
@@ -94,8 +95,8 @@ export const dashboards={
  'normal-student':[
   ...commonFeatures,mySchedule,
   feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one of your registered courses.',[p('courseId','Course code (e.g. CSEN 102)')])]),
-  feature(34,'Eligible whole-schedule swap groups',[action('GET','/api/schedule-swap/groups','View eligible destination groups. The API checks the exact registered-course set.',[q('userId','Your student ID or email',{required:true,defaultUserId:true})])]),
-  feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial')
+  feature(34,'Schedule swap',[action('GET','/api/schedule-swap/my-schedule','Request a whole-schedule swap, complete an open request, and follow your requests in one place.')]),
+  feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),
  ],
  'advising-student':[
   ...commonFeatures,
@@ -198,6 +199,7 @@ feature(84, 'Extra credit-hours requests', [],
   feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions of an existing cohort template. At least one session is required.',[
    ...templateFields('path'),b('sessions','Replacement sessions','sessions')
   ],{template:'update'})]),
+  feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')],{assignGroup:true})]),staffSchedule,academicHistory,transcript,preferenceView,mandatory
   feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory,scheduleBuilder
   feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory,
   bachelorProject,

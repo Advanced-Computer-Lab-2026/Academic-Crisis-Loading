@@ -7,12 +7,14 @@ import FilteredAdvisingStudentList from './FilteredAdvisingStudentList.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
 import AcademicHistoryPage from './AcademicHistoryPage.jsx';
 import WalletPage from './WalletPage.jsx';
+import SwapPage from './Swappage.jsx';
 import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
 import CreateOfferingPage from './CreateOfferingPage.jsx';
 import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
 import UpdateOfferingPage from './UpdateOfferingPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
 import ScheduleTemplateForm from './ScheduleTemplateForm.jsx';
+import AssignGroupForm from './AssignGroupForm.jsx';
 import DeleteOfferingPage from './DeleteOfferingPage.jsx';
 import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
 import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
@@ -30,6 +32,7 @@ import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
 import AdvisingSummaryPage from './AdvisingSummaryPage.jsx';
 
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
+import CalendarSyncPage from './Calendarsyncpage.jsx';
 import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -191,7 +194,41 @@ function SessionsEditor({field,value,onChange,base,token}){
   <button type="button" className="secondary-button" style={{justifySelf:'start'}} onClick={()=>onChange([...rows,{...emptySession}])}>+ Add session</button></div>;
 }
 
-function FormField({field,value,onChange,base,token,values}){if(field.hidden)return null;if(field.type==='sessions')return <SessionsEditor field={field} value={value} onChange={onChange} base={base} token={token}/>;const common={value:value??'',onChange:e=>onChange(field.type==='checkbox'?e.target.checked:e.target.value),required:Boolean(field.required),placeholder:field.placeholder||''};const label=<span>{friendlyField(field.label)}{field.required&&<i className="required-mark">Required</i>}</span>;const bounds=termDateFields.includes(field.key)?academicYearBounds(values?.academicYear||values?.currentYear):null;return <label className={`form-field ${field.type==='textarea'||field.type==='json'?'span-2':''}`}>{label}{field.type==='textarea'||field.type==='json'?<textarea {...common} rows={field.type==='json'?5:3} spellCheck="false"/>:field.type==='select'||field.type==='boolean-select'?<select {...common}><option value="">Choose an option</option>{(field.options||[]).filter(Boolean).map(option=><option key={option} value={option}>{field.rawOptions?option:titleCase(option)}</option>)}</select>:field.type==='checkbox'?<input type="checkbox" checked={Boolean(value)} onChange={common.onChange}/>:<input type={termDateFields.includes(field.key)?'date':['email','number'].includes(field.type)?field.type:'text'} min={bounds?.min} max={bounds?.max} {...common}/>}</label>}
+
+// A field whose choices are loaded from the API (e.g. eligible swap groups, open swap requests).
+// field.optionsFrom = { path, map: (data) => [{ value, label }] }; field.multi lets several be ticked.
+// The chosen value is kept as a comma-separated string, which the form already turns into an array.
+function DynamicOptionsField({field,value,onChange,base,token,reloadKey}){
+  const [state,setState]=useState({loading:true,options:[],error:'',note:''});
+  useEffect(()=>{
+    let live=true;
+    setState(old=>({...old,loading:true,error:''}));
+    fetch(`${base.replace(/\/$/,'')}${field.optionsFrom.path}`,{headers:token?{Authorization:`Bearer ${token}`}:{}})
+      .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||'Could not load the choices');return d;})
+      .then(d=>{if(live)setState({loading:false,options:field.optionsFrom.map(d)||[],error:'',note:d.message||''});})
+      .catch(e=>{if(live)setState({loading:false,options:[],error:e.message,note:''});});
+    return()=>{live=false;};
+  },[base,token,field.optionsFrom,reloadKey]);
+  const label=<span>{friendlyField(field.label)}{field.required&&<i className="required-mark">Required</i>}</span>;
+  const {loading,options,error,note}=state;
+  const chosen=String(value||'').split(',').map(x=>x.trim()).filter(Boolean);
+  // drop a previous choice that is no longer on the list (e.g. after it was withdrawn or completed)
+  useEffect(()=>{
+    if(loading||error)return;
+    const valid=new Set(options.map(o=>String(o.value)));
+    const kept=chosen.filter(v=>valid.has(v));
+    if(kept.length!==chosen.length)onChange(kept.join(','));
+  },[loading,error,options]);// eslint-disable-line react-hooks/exhaustive-deps
+  const toggle=v=>onChange((chosen.includes(v)?chosen.filter(x=>x!==v):[...chosen,v]).join(','));
+  let control;
+  if(loading)control=<div className="workflow-state">Loading choices…</div>;
+  else if(error)control=<div className="notice error-notice"><span className="notice-icon">!</span><div>{error}</div></div>;
+  else if(!options.length)control=<div className="workflow-state">{note||'Nothing to choose from right now.'}</div>;
+  else if(field.multi)control=<div className="choice-list" role="group">{options.map(o=><label key={o.value} className="choice-item"><input type="checkbox" checked={chosen.includes(String(o.value))} onChange={()=>toggle(String(o.value))}/> {o.label}</label>)}</div>;
+  else control=<select value={value??''} onChange={e=>onChange(e.target.value)} required={Boolean(field.required)}><option value="">Choose an option</option>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>;
+  return <div className={`form-field ${field.multi?'span-2':''}`}>{label}{control}</div>;
+}
+function FormField({field,value,onChange,base,token,values,reloadKey}){if(field.hidden)return null;if(field.optionsFrom)return <DynamicOptionsField field={field} value={value} onChange={onChange} base={base} token={token} reloadKey={reloadKey}/>;if(field.type==='sessions')return <SessionsEditor field={field} value={value} onChange={onChange} base={base} token={token}/>;const common={value:value??'',onChange:e=>onChange(field.type==='checkbox'?e.target.checked:e.target.value),required:Boolean(field.required),placeholder:field.placeholder||''};const label=<span>{friendlyField(field.label)}{field.required&&<i className="required-mark">Required</i>}</span>;const bounds=termDateFields.includes(field.key)?academicYearBounds(values?.academicYear||values?.currentYear):null;return <label className={`form-field ${field.type==='textarea'||field.type==='json'?'span-2':''}`}>{label}{field.type==='textarea'||field.type==='json'?<textarea {...common} rows={field.type==='json'?5:3} spellCheck="false"/>:field.type==='select'||field.type==='boolean-select'?<select {...common}><option value="">Choose an option</option>{(field.options||[]).filter(Boolean).map(option=><option key={option} value={option}>{field.rawOptions?option:titleCase(option)}</option>)}</select>:field.type==='checkbox'?<input type="checkbox" checked={Boolean(value)} onChange={common.onChange}/>:<input type={termDateFields.includes(field.key)?'date':['email','number'].includes(field.type)?field.type:'text'} min={bounds?.min} max={bounds?.max} {...common}/>}</label>}
 
 function actionTitle(action){const first=String(action.help||'').split(/[.!?]/)[0].trim();return first?first.charAt(0).toUpperCase()+first.slice(1):'Update information';}
 function buttonTitle(action){if(action.method==='GET')return action.fields.some(field=>field.key==='q'||field.key==='search')?'Search':'Load information';if(action.method==='POST')return action.upload?'Import file':/bachelor/i.test(action.help)?'Add bachelor project':/assign/i.test(action.help)?'Assign advisor':/add/i.test(action.help)?'Add advisor':/create/i.test(action.help)?'Create':'Submit';if(action.method==='DELETE')return 'Remove';return 'Save changes';}
@@ -373,6 +410,9 @@ if (!shown.major) shown.major = shown.department || '—';
                 setValues((old) => ({ ...old, [field.key]: value }))
               }
               values={values}
+              base={base}
+              token={token}
+              reloadKey={`${clearStamp?.time||0}|${result?.ok??''}|${result?.status??''}`}
             />
           ))}
           {action.upload && (
@@ -409,6 +449,7 @@ export default function App(){
  const [base]=useState((import.meta.env.VITE_API_BASE_URL||'http://localhost:4000').replace(/\/$/,''));const [token,setToken]=useState(localStorage.getItem('ussmToken')||'');const [user,setUser]=useState(savedUser);
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [authError,setAuthError]=useState('');const [busy,setBusy]=useState(false);
  const [recovery,setRecovery]=useState(false);const [resetEmail,setResetEmail]=useState('');const [resetOtp,setResetOtp]=useState('');const [newPassword,setNewPassword]=useState('');const [resetSent,setResetSent]=useState(false);const [resetMessage,setResetMessage]=useState('');const [resetCode,setResetCode]=useState('');const [resetError,setResetError]=useState(false);
+ const [active,setActive]=useState(()=>new URLSearchParams(window.location.search).has('calendar')?'31':'home');const role=normalizeRole(user?.role);const features=dashboards[role]||[];const selected=features.find(item=>String(item.id)===String(active));
  const [active,setActive]=useState('home');const role=normalizeRole(user?.role);const features = (dashboards[role] || []).filter(
     item => !(role === 'coordinator' && [85, 86, 112].includes(item.id))
 ).map(item=>role==='coordinator'&&item.id===111?{...item,title:'Search / filter submitted graduation plans'}:item);const selected=features.find(item=>String(item.id)===String(active));
@@ -549,6 +590,8 @@ return (
           role === 'advising-student' &&
           selected.id === 57 ? (
           <SchedulingPreferencesPage base={base} token={token} />
+        ) : selected && selected.id === 34 ? (
+          <SwapPage base={base} token={token} user={user} />
         ) : selected && selected.id === 31 ? (
           <ProcessedSchedulePage
             base={base}
@@ -591,6 +634,10 @@ return (
           <StudentDirectory base={base} token={token} />
           ) : selected && selected.id === 49 ? (
   <ProcessedSchedulePage base={base} token={token} user={user} />
+        ) : selected &&
+          selected.id === 129 &&
+          ['normal-student', 'advising-student'].includes(role) ? (
+          <CalendarSyncPage base={base} token={token} />
         ) : selected &&
           [32, 33].includes(selected.id) &&
           ['normal-student', 'advising-student'].includes(role) ? (
@@ -678,6 +725,31 @@ function FeatureView({ item, user, token, base }) {
 
   const actions = item.actions || [];
   const templateAction = actions.find((action) => action.template);
+  const assignGroupAction = actions.find((action) => action.assignGroup);
+
+  if (assignGroupAction) {
+    return (
+      <section className="feature-view">
+        <div className="feature-view-head">
+          <div>
+            <div className="breadcrumb">University services › {item.title}</div>
+            <h1>{item.title}</h1>
+            <p>{item.note || 'Manage and review your university information.'}</p>
+          </div>
+          <span className="status-chip">Available</span>
+        </div>
+        <div className="action-stack">
+          <AssignGroupForm
+            base={base}
+            token={token}
+            title={actionTitle(assignGroupAction)}
+            help={assignGroupAction.help}
+            ResultPanel={ResultPanel}
+          />
+        </div>
+      </section>
+    );
+  }
 
   if (templateAction) {
     return (

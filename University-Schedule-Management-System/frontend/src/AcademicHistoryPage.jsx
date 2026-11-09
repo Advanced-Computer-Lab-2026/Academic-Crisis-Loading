@@ -95,6 +95,36 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [students, setStudents] = useState([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentsError, setStudentsError] = useState('');
+
+  // Staff pick from the advising students stored in the database.
+  useEffect(() => {
+    if (selfView) return undefined;
+    let cancelled = false;
+    async function loadStudents() {
+      setStudentsLoading(true);
+      setStudentsError('');
+      try {
+        const response = await fetch(
+          `${base.replace(/\/$/, '')}/api/students?studentType=advising`,
+          { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+        );
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Could not load the advising students.');
+        if (!cancelled) {
+          setStudents((data.students || []).filter((s) => s.studentId && s.accountStatus !== 'inactive'));
+        }
+      } catch (requestError) {
+        if (!cancelled) setStudentsError(requestError.message);
+      } finally {
+        if (!cancelled) setStudentsLoading(false);
+      }
+    }
+    loadStudents();
+    return () => { cancelled = true; };
+  }, [selfView, base, token]);
 
   async function loadHistory(reference) {
     const id = String(reference || '').trim();
@@ -165,18 +195,27 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
         <form className="history-search" onSubmit={submitSearch}>
           <label className="form-field">
             <span>Advising student ID</span>
-            <input
+            <select
               required
               value={studentId}
               onChange={(event) => setStudentId(event.target.value)}
-              placeholder="e.g. 61-10007"
-              autoComplete="off"
-            />
+              disabled={studentsLoading}
+            >
+              <option value="">{studentsLoading ? 'Loading students…' : 'Select an advising student'}</option>
+              {students.map((student) => (
+                <option key={student.id || student.studentId} value={student.studentId}>
+                  {student.studentId} — {student.fullName}
+                </option>
+              ))}
+            </select>
           </label>
           <button className="action-submit" disabled={loading}>
             {loading ? 'Loading history…' : 'View academic history'}
           </button>
         </form>
+      )}
+      {!selfView && !studentsLoading && (studentsError || !students.length) && (
+        <p className="muted">{studentsError || 'No advising students were found in the database.'}</p>
       )}
 
       {loading && selfView && (

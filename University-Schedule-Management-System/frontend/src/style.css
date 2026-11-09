@@ -59,8 +59,8 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 .schedule-notice p{margin:4px 0 0}
 .schedule-student-picker{display:flex;align-items:end;gap:12px;max-width:760px;margin-top:20px;padding:16px;border:1px solid #e2e7f0;border-radius:12px;background:#fff}
 .schedule-student-picker label{display:grid;flex:1;gap:6px;color:#526176;font-size:11px;font-weight:600}
-.schedule-student-picker input{width:100%;min-height:40px;padding:9px 11px;border:1px solid #dce2ec;border-radius:8px;color:#26354e;font:inherit}
-.schedule-student-picker input:focus{outline:2px solid #3559ad33;border-color:#3559ad}
+.schedule-student-picker input,.schedule-student-picker select{width:100%;min-height:40px;padding:9px 11px;border:1px solid #dce2ec;border-radius:8px;color:#26354e;font:inherit}
+.schedule-student-picker input:focus,.schedule-student-picker select:focus{outline:2px solid #3559ad33;border-color:#3559ad}
 .schedule-student-picker .action-submit{margin:0;min-height:40px}
 .schedule-document{margin-top:22px;padding:0 25px 17px;border:1px solid #e2e7f0;border-radius:15px;background:#fff;box-shadow:0 7px 24px #24324d08}
 .schedule-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 -25px;padding:14px 25px;border-bottom:1px solid #ebedf2;border-radius:15px 15px 0 0;background:#f8f9fc}
@@ -93,6 +93,70 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
   .schedule-table tr{break-inside:avoid}
   .schedule-footer{display:flex!important}
 }
+.choice-list{display:flex;flex-wrap:wrap;gap:8px 16px;padding:8px 0}
+.choice-item{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+
+/* ---------- Schedule swap page ---------- */
+.swap-page{display:grid;gap:16px;max-width:1100px}
+.swap-head-side{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.swap-workflow{display:grid;gap:2px;padding:8px 12px;border:1px solid #dbe4f7;border-radius:10px;background:#f3f6fd}
+.swap-workflow span{font-size:10px;font-weight:700;letter-spacing:.08em;color:#4163b5;text-transform:uppercase}
+.swap-workflow b{font-size:13px;color:#172033}
+.swap-tabs{display:flex;gap:6px;border-bottom:1px solid #e6eaf1;overflow-x:auto}
+.swap-tab{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:0;border-bottom:2px solid transparent;background:none;color:#69758a;font-weight:600;font-size:13px;white-space:nowrap}
+.swap-tab.is-active{color:#2549a5;border-bottom-color:#2549a5}
+.swap-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#2549a5;color:#fff;font-size:10px;font-style:normal}
+.swap-panel{display:grid;gap:14px}
+.swap-panel h2{font:700 15px Manrope;margin:0}
+.swap-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.swap-facts>div{display:grid;gap:3px;padding:12px 14px;border:1px solid #e6eaf1;border-radius:12px;background:#fff}
+.swap-facts span{font-size:11px;color:#758097}
+.swap-facts b{font-size:15px}
+.swap-card{display:grid;gap:12px;padding:16px;border:1px solid #e6eaf1;border-radius:14px;background:#fff}
+.swap-card header{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.swap-card p{margin:4px 0 0;line-height:1.55}
+.swap-muted{color:#69758a;font-size:12px}
+.swap-empty{padding:28px;border:1px dashed #d5dbe7;border-radius:12px;text-align:center;color:#69758a;background:#fff}
+.swap-note{padding:11px 14px;border:1px solid;border-radius:10px;font-size:13px;line-height:1.5}
+.swap-note-error{border-color:#f1d5d5;background:#fff8f8;color:#8d3b3b}
+.swap-note-success{border-color:#dbece2;background:#f6fbf8;color:#326b49}
+.swap-choices{display:flex;flex-wrap:wrap;gap:10px}
+.swap-choice{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid #dfe4ed;border-radius:10px;background:#fff;font-weight:600;font-size:13px;cursor:pointer}
+.swap-choice.is-picked{border-color:#2549a5;background:#eef3ff;color:#2549a5}
+.swap-btn{padding:8px 14px;border:1px solid #dfe4ed;border-radius:9px;background:#fff;color:#44516a;font-weight:600;font-size:13px}
+.swap-btn-primary{border-color:#2549a5;background:#2549a5;color:#fff;justify-self:start}
+.swap-btn-danger{border-color:#e9c4c4;color:#a23b3b;justify-self:start}
+.swap-btn:disabled{opacity:.55;cursor:not-allowed}
+.swap-status{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:99px;font:700 11px 'DM Sans',sans-serif;vertical-align:middle;background:#eef1f6;color:#44516a}
+.swap-status-open{background:#e8f0ff;color:#2549a5}
+.swap-status-completed{background:#e6f5ec;color:#2b6a46}
+.swap-status-withdrawn{background:#f3f0e6;color:#7a6a2b}
+.swap-status-expired{background:#f6e9e9;color:#8d3b3b}
+.swap-table-wrap{overflow-x:auto;border:1px solid #e6eaf1;border-radius:12px;background:#fff}
+.swap-table{width:100%;border-collapse:collapse;font-size:12px}
+.swap-table th,.swap-table td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid #eef1f6}
+.swap-table th{background:#f7f9fc;color:#69758a;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.swap-table tr:last-child td{border-bottom:0}
+.swap-group-tag{display:inline-block;margin-bottom:3px;padding:1px 7px;border-radius:6px;background:#eef3ff;color:#2549a5;font-size:11px}
+
+/* Student directory: names list narrow, details panel wide */
+.advisor-workflow-grid.student-directory-grid{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:stretch}
+/* names card matches the details card's height; the list scrolls inside it */
+.student-directory-list-card{position:relative}
+.student-directory-list-card>.student-list{position:absolute;inset:20px;overflow-y:auto;max-height:none}
+@media(max-width:760px){.advisor-workflow-grid.student-directory-grid{grid-template-columns:1fr}.student-directory-list-card>.student-list{position:static;max-height:480px}}
+
+/* Advisor assignments: same sizing; header stays fixed, list scrolls */
+.student-assign-list-card{display:flex;flex-direction:column;contain:size}
+.student-assign-list-card>*{flex:none}
+.student-assign-list-card>.student-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
+@media(max-width:760px){.student-assign-list-card{contain:none}.student-assign-list-card>.student-list{flex:none;max-height:480px}}
+
+/* Fixed card height so nothing resizes while loading; content scrolls inside */
+.advisor-workflow-grid.student-directory-grid{grid-template-rows:540px}
+.advisor-workflow-grid.student-directory-grid.student-assign-grid{grid-template-rows:640px}
+.student-directory-grid>.student-detail-panel{min-height:0;overflow-y:auto}
+@media(max-width:760px){.advisor-workflow-grid.student-directory-grid,.advisor-workflow-grid.student-directory-grid.student-assign-grid{grid-template-rows:none}.student-directory-grid>.student-detail-panel{min-height:310px;overflow:visible}}
 
 /* ===== Req 111 / 112 / 113: submitted graduation plans (coordinator) ===== */
 .gp-page{width:100%}

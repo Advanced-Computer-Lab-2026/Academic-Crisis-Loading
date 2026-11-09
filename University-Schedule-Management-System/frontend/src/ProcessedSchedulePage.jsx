@@ -20,7 +20,73 @@ export default function ProcessedSchedulePage({
   const [downloading, setDownloading] = useState(false);
   const [studentRef, setStudentRef] = useState('');
   const [studentQuery, setStudentQuery] = useState('');
+  const [students, setStudents] = useState([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentsError, setStudentsError] = useState('');
+
+  // Staff pick the student from a list read from the database.
+  useEffect(() => {
+    if (!allowStudentSelection) return undefined;
+    let cancelled = false;
+    async function loadStudents() {
+      setStudentsLoading(true);
+      setStudentsError('');
+      try {
+        const response = await fetch(`${base.replace(/\/$/, '')}/api/students`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        const body = await response.json();
+        if (!response.ok) throw Error(body.message || 'Could not load the students.');
+        if (!cancelled) setStudents((body.students || []).filter((s) => s.studentId && s.accountStatus !== 'inactive'));
+      } catch (err) {
+        if (!cancelled) setStudentsError(err.message);
+      } finally {
+        if (!cancelled) setStudentsLoading(false);
+      }
+    }
+    loadStudents();
+    return () => { cancelled = true; };
+  }, [allowStudentSelection, base, token]);
   const [reload, setReload] = useState(0);
+  const [calBusy, setCalBusy] = useState(false);
+  const [calNotice, setCalNotice] = useState(null);
+
+  const CAL_MESSAGES = {
+    removed: ['ok', 'Your schedule events were removed from your Google Calendar.'],
+    denied: ['error', 'Permission was not given, so nothing was added to your calendar.'],
+    'not-ready': ['error', 'Your schedule has not been processed yet, so it cannot be synchronized.'],
+    'no-term': ['error', 'No teaching period is defined yet, so the schedule cannot be synchronized.'],
+    error: ['error', 'We couldn’t sync your schedule. Please try again.']
+  };
+
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const result = p.get('calendar');
+    if (!result) return;
+    const cal = p.get('provider') === 'outlook' ? 'Outlook' : 'Google';
+    setCalNotice(result === 'synced'
+      ? ['ok', `Done! ${p.get('count')} weekly events were added to your ${cal} Calendar.`]
+      : result === 'removed'
+        ? ['ok', `Your schedule events were removed from your ${cal} Calendar.`]
+        : CAL_MESSAGES[result] || CAL_MESSAGES.error);
+    window.history.replaceState({}, '', window.location.pathname);
+  }, []);
+
+  async function connectCalendar(action = 'sync', provider = 'google') {
+    setCalBusy(true);
+    setCalNotice(null);
+    try {
+      const r = await fetch(`${base.replace(/\/$/, '')}/api/calendar/${provider === 'outlook' ? 'outlook/' : ''}connect${action === 'remove' ? '?action=remove' : ''}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw Error(d.message || 'Something went wrong.');
+      window.location.assign(d.url);
+    } catch (err) {
+      setCalNotice(['error', err.message]);
+      setCalBusy(false);
+    }
+  }
 
   // The API accepts a student ID (61-10007), an email, or a Mongo id.
   const ref = allowStudentSelection
@@ -194,6 +260,37 @@ export default function ProcessedSchedulePage({
         <span className="status-chip">Schedule</span>
       </div>
 
+      {mode === 'weekly' && !allowStudentSelection && (
+        <>
+          {calNotice && (
+            <div className={`notice ${calNotice[0] === 'error' ? 'error-notice' : ''}`} role={calNotice[0] === 'error' ? 'alert' : 'status'}>
+              <span className="notice-icon">{calNotice[0] === 'error' ? '!' : '✓'}</span>
+              <div>{calNotice[1]}</div>
+            </div>
+          )}
+          <section className="data-card">
+            <h3>Calendar sync</h3>
+            <p className="muted">
+              Add this schedule to Google or Outlook Calendar as weekly events. If your schedule changes, click again and the old events are replaced.
+            </p>
+            <button type="button" className="action-submit" onClick={() => connectCalendar()} disabled={calBusy}>
+              {calBusy ? 'Opening Google…' : 'Connect Google Calendar'}
+            </button>{' '}
+            <button type="button" className="action-submit" onClick={() => connectCalendar('remove')} disabled={calBusy}>
+              Remove from Google
+            </button>
+            <div style={{ marginTop: 10 }}>
+              <button type="button" className="action-submit" onClick={() => connectCalendar('sync', 'outlook')} disabled={calBusy}>
+                Connect Outlook Calendar
+              </button>{' '}
+              <button type="button" className="action-submit" onClick={() => connectCalendar('remove', 'outlook')} disabled={calBusy}>
+                Remove from Outlook
+              </button>
+            </div>
+          </section>
+        </>
+      )}
+
       {allowStudentSelection && (
         <form
           className="schedule-student-picker"
@@ -207,20 +304,27 @@ export default function ProcessedSchedulePage({
             setReload((current) => current + 1);
           }}
         >
-          <label htmlFor="schedule-student-ref">Student ID or email</label>
-          <input
+          <label htmlFor="schedule-student-ref">Student ID</label>
+          <select
             id="schedule-student-ref"
             value={studentQuery}
             onChange={(event) => setStudentQuery(event.target.value)}
-            placeholder="e.g. 64-12345 or student@guc.edu.eg"
+            disabled={studentsLoading}
             required
-          />
+          >
+            <option value="">{studentsLoading ? 'Loading students…' : 'Select a student'}</option>
+            {students.map((student) => (
+              <option key={student.id || student.studentId} value={student.studentId}>
+                {student.studentId} — {student.email}
+              </option>
+            ))}
+          </select>
           <button type="submit" className="action-submit">View schedule</button>
         </form>
       )}
 
       {allowStudentSelection && !ref && !loading && !error && (
-        <p className="muted">Enter a student ID or email to view their weekly schedule.</p>
+        <p className="muted">{studentsError || (!studentsLoading && !students.length ? 'No students were found in the database.' : 'Select a student to view their weekly schedule.')}</p>
       )}
 
       {loading && (
