@@ -24,6 +24,7 @@ import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
 import AdvisingSummaryPage from './AdvisingSummaryPage.jsx';
 
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
+import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const friendlyField=value=>String(value).replace(/MongoDB/gi,'').replace(/\(JSON array\)/gi,'').replace(/\(comma-separated\)/gi,'').replace(/\s+/g,' ').trim().replace(/\s*\(optional\)/gi,'');
@@ -596,6 +597,10 @@ return (
           />
         ) : selected && selected.id === 61 ? (
           <MandatoryCoursesPage base={base} token={token} />
+        ) : selected &&
+          selected.id === 63 &&
+          ['advisor', 'coordinator'].includes(role) ? (
+          <AdvisingScheduleBuilderPage base={base} token={token} user={user} />
         
         ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />

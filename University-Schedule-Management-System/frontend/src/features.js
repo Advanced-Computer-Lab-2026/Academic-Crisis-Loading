@@ -55,6 +55,7 @@ const transcript=feature(55,'Transcript by academic year',[
 const preferenceView=feature(58,'Submitted scheduling preferences',[action('GET','/api/academic/students/:id/preferences','View the latest submitted preferences and priority order.',[p('id','Student ID (e.g. 61-10007)')])]);
 const mandatory=feature(61,'Mandatory course candidates',[action('GET','/api/academic/students/:id/mandatory-courses','View failed and unattended courses flagged as mandatory candidates.',[p('id','Student ID (e.g. 61-10007)')])]);
 const scheduleDraftPreferences=feature(62,'View preferences while drafting schedule',[action('GET','/api/schedule-draft/student-preferences/:studentId','View an advising student submitted scheduling preferences while creating or updating their draft schedule.',[p('studentId','Student ID (e.g. 61-10007)')])]);
+const scheduleBuilder=feature(63,'Build advising schedule',[],'Create a draft schedule for an advising student, choose courses and slots, validate it, then mark it ready, process it or reopen it.');
 
 //add the bachelor project to an eligible student's schedule (Winter or Spring).
 const bachelorProject=feature(60,'Add bachelor project',[
@@ -118,6 +119,7 @@ export const dashboards={
   academicHistory,transcript,
   feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF. Combined transcript by academic year is also available from the filter.','partial'),
   preferenceView,mandatory,
+  scheduleDraftPreferences,scheduleBuilder
   scheduleDraftPreferences,
   bachelorProject,
   advisingSlotChanges,
@@ -131,6 +133,7 @@ export const dashboards={
   feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions of an existing cohort template. At least one session is required.',[
    ...templateFields('path'),b('sessions','Replacement sessions','sessions')
   ],{template:'update'})]),
+  feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory,scheduleBuilder
   feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory,
   bachelorProject,
   advisingSlotChanges,
