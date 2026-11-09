@@ -1,0 +1,567 @@
+/* Advising schedule builder. Only what the app's existing classes (student-picker,
+   assigned-advisor-card, notice, action-submit, ...) do not already cover.
+   Colors are translucent so the page follows the app's own light/dark surfaces. */
+
+.asb-page {
+  --asb-accent: #3559ad;
+  --asb-accent-deep: #203b83;
+  --asb-line: rgba(100, 116, 139, 0.35);
+  --asb-soft: rgba(53, 89, 173, 0.09);
+  --asb-warn: #b4231a;
+  --asb-ok: #1f7a4d;
+}
+
+.asb-page :is(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--asb-accent);
+  outline-offset: 2px;
+}
+
+.asb-page .assigned-advisor-card,
+.asb-student,
+.asb-meta,
+.asb-tabs,
+.asb-course-list {
+  margin-top: 12px;
+}
+
+/* Selected student bar */
+.asb-student {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.asb-student > div { flex: 1 1 200px; }
+.asb-student small { display: block; opacity: 0.75; }
+.asb-term-switch { min-width: 220px; margin: 0; }
+
+.asb-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+
+/* Preferences (collapsible: the chevron shows it can be opened) */
+.asb-prefs summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 6px;
+}
+.asb-prefs summary::-webkit-details-marker { display: none; }
+.asb-prefs summary:hover { background: var(--asb-soft); }
+.asb-summary-end { display: inline-flex; align-items: center; gap: 14px; }
+.asb-chevron {
+  width: 9px;
+  height: 9px;
+  margin: -3px 4px 0 0;
+  border-right: 2px solid var(--asb-accent);
+  border-bottom: 2px solid var(--asb-accent);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.asb-prefs[open] .asb-chevron { transform: rotate(-135deg); margin-top: 3px; }
+@media (prefers-reduced-motion: reduce) { .asb-chevron { transition: none; } }
+.asb-pref-list { margin: 10px 0 0; display: grid; gap: 8px; }
+.asb-pref-list div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+.asb-pref-list dt { font-weight: 600; }
+.asb-pref-list dd { margin: 0; }
+
+/* Credit hours */
+.asb-meter {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--asb-soft);
+  border: 1px solid var(--asb-line);
+  overflow: hidden;
+}
+.asb-meter span {
+  display: block;
+  height: 100%;
+  background: var(--asb-accent);
+}
+.asb-meter.is-over span { background: var(--asb-warn); }
+.asb-hours-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 12px 0 0;
+}
+.asb-hours-list div { display: flex; flex-direction: column; }
+.asb-hours-list dt { font-size: 0.82rem; opacity: 0.75; }
+.asb-hours-list dd { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.asb-warn { color: var(--asb-warn); font-weight: 600; margin: 8px 0 0; }
+
+/* Tabs */
+.asb-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--asb-line);
+  overflow-x: auto;
+}
+.asb-tabs button {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 10px 16px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.asb-tabs button:hover { background: var(--asb-soft); }
+.asb-tabs button.is-active {
+  border-bottom-color: var(--asb-accent);
+  font-weight: 700;
+}
+[role='tabpanel'] { padding-top: 14px; }
+
+/* Tags */
+.asb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.asb-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--asb-line);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.asb-tag.is-mandatory { border-color: var(--asb-accent); color: var(--asb-accent); font-weight: 600; }
+.asb-tag.is-missing { border-color: var(--asb-warn); color: var(--asb-warn); }
+.asb-tag.is-done { border-color: var(--asb-ok); color: var(--asb-ok); }
+
+/* Course list */
+.asb-course-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.asb-course {
+  border: 1px solid var(--asb-line);
+  border-radius: 10px;
+  padding: 14px;
+}
+.asb-course-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.asb-course-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Slot picker */
+.asb-slots { margin-top: 14px; display: grid; gap: 12px; }
+.asb-type { border: 1px solid var(--asb-line); border-radius: 8px; padding: 10px 12px 12px; margin: 0; }
+.asb-type legend { padding: 0 6px; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.asb-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.asb-group {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--asb-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.asb-group:hover:not(:disabled) { border-color: var(--asb-accent); background: var(--asb-soft); }
+.asb-group.is-assigned { border: 2px solid var(--asb-accent); background: var(--asb-soft); }
+.asb-group.has-clash { border-style: dashed; }
+.asb-group:disabled:not(.is-assigned) { opacity: 0.55; cursor: not-allowed; }
+.asb-meetings { display: flex; flex-direction: column; font-size: 0.88rem; }
+.asb-capacity { font-size: 0.82rem; opacity: 0.8; }
+.asb-clash { font-size: 0.82rem; color: var(--asb-warn); font-weight: 600; }
+.asb-small { margin-top: 10px; padding: 6px 12px; font-size: 0.88rem; }
+
+/* Add courses */
+.asb-add { display: grid; gap: 12px; }
+.asb-pick-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.asb-pick-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--asb-line);
+}
+.asb-pick-list li > label { display: flex; gap: 8px; align-items: center; flex: 1 1 260px; }
+.asb-pick-list li > span:first-child { flex: 1 1 260px; }
+
+/* Review */
+.asb-review { display: grid; gap: 12px; }
+.asb-issues { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.asb-issues li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.asb-review textarea,
+.asb-create select { width: 100%; font: inherit; }
+
+/* ---------- Spacing and sizing ---------- */
+.asb-page { line-height: 1.65; }
+.asb-page .feature-view-head { margin-bottom: 8px; }
+.asb-page .feature-view-head p { margin-top: 6px; }
+
+.asb-page .assigned-advisor-card {
+  padding: 22px 24px;
+  margin-top: 20px;
+}
+.asb-page .advisor-card-title { margin-bottom: 12px; }
+.asb-page .assigned-advisor-card > p { margin: 10px 0 0; }
+.asb-page .assigned-advisor-card > p + p { margin-top: 8px; }
+
+.asb-student { margin-top: 22px; padding: 14px 18px; gap: 16px; border: 1px solid var(--asb-line); border-radius: 10px; }
+.asb-meta { margin-top: 18px; gap: 10px 24px; }
+.asb-tabs { margin-top: 26px; gap: 6px; }
+.asb-tabs button { padding: 14px 20px; }
+[role='tabpanel'] { padding-top: 22px; }
+
+/* student list rows */
+.asb-page .student-list { display: grid; gap: 10px; margin-top: 16px; }
+.asb-page .student-row { padding: 16px 18px; gap: 14px; }
+.asb-page .student-row-info { display: grid; gap: 4px; }
+.asb-page .student-row-info small { line-height: 1.55; }
+
+/* courses */
+.asb-course-list { gap: 16px; margin-top: 20px; }
+.asb-course { padding: 20px 22px; }
+.asb-course-head { gap: 16px; }
+.asb-chips { gap: 8px; margin-top: 10px; }
+.asb-tag { padding: 4px 12px; }
+.asb-slots { margin-top: 20px; gap: 18px; }
+.asb-type { padding: 14px 16px 18px; }
+.asb-type legend { padding: 0 8px; gap: 10px; }
+.asb-groups { gap: 12px; margin-top: 6px; }
+.asb-group { padding: 14px 16px; gap: 6px; }
+.asb-small { margin-top: 14px; }
+
+/* add courses / review */
+.asb-add, .asb-review { gap: 20px; }
+.asb-pick-list { gap: 0; margin-top: 14px; }
+.asb-pick-list li { padding: 14px 0; gap: 10px 12px; }
+.asb-issues { gap: 14px; margin-top: 14px; }
+.asb-issues li { gap: 10px 14px; }
+.asb-prefs summary { padding: 2px 0; }
+.asb-pref-list { margin-top: 16px; gap: 12px; }
+.asb-hours-list { gap: 14px 36px; margin-top: 18px; }
+.asb-meter { height: 12px; margin-top: 4px; }
+.asb-review textarea { padding: 12px 14px; margin-top: 8px; }
+.asb-create .field-grid { margin: 14px 0 20px; gap: 16px; }
+
+@media (max-width: 640px) {
+  .asb-page .assigned-advisor-card { padding: 18px 16px; }
+  .asb-pref-list div { grid-template-columns: 1fr; gap: 2px; }
+  .asb-groups { grid-template-columns: 1fr; }
+}
+
+/* Info notice (read-only schedule) */
+.asb-info {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-top: 20px;
+  padding: 16px 20px;
+  border: 1px solid rgba(53, 89, 173, 0.35);
+  border-left: 4px solid var(--asb-accent);
+  border-radius: 10px;
+  background: rgba(53, 89, 173, 0.09);
+}
+.asb-info-icon {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--asb-accent);
+  color: #fff;
+  font-weight: 700;
+  font-style: italic;
+  font-family: Georgia, 'Times New Roman', serif;
+  line-height: 1;
+}
+.asb-info b { display: block; }
+.asb-info p { margin: 4px 0 0; opacity: 0.9; }
+
+/* ---------- Compact sizing: info notice and course cards ---------- */
+.asb-info {
+  gap: 10px;
+  margin-top: 14px;
+  padding: 8px 14px;
+  border-left-width: 3px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  align-items: center;
+}
+.asb-info-icon { width: 20px; height: 20px; font-size: 11px; }
+.asb-info p { margin: 1px 0 0; }
+
+.asb-course-list { gap: 10px; margin-top: 14px; }
+.asb-course { padding: 10px 14px; border-radius: 8px; }
+.asb-course-head { gap: 10px; align-items: center; line-height: 1.45; }
+.asb-chips { gap: 6px; margin-top: 5px; }
+.asb-course .asb-tag { padding: 1px 9px; font-size: 0.76rem; }
+.asb-course-actions { gap: 6px; }
+.asb-slots { margin-top: 12px; gap: 12px; }
+.asb-type { padding: 8px 12px 12px; }
+.asb-group { padding: 10px 12px; gap: 3px; }
+
+/* Student bar: avatar, name, term picker and button line up on one baseline */
+.asb-student { align-items: flex-end; }
+.asb-student > .student-avatar,
+.asb-student > div { align-self: center; }
+.asb-student .asb-term-switch { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+
+/* "Why are other courses not listed?" */
+.asb-why { margin-top: 16px; border-top: 1px solid var(--asb-line); padding-top: 14px; }
+.asb-why summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  cursor: pointer; list-style: none;
+}
+.asb-why summary::-webkit-details-marker { display: none; }
+.asb-why[open] .asb-chevron { transform: rotate(-135deg); margin-top: 3px; }
+.asb-why-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; max-height: 360px; overflow: auto; }
+.asb-why-list li { font-size: 0.9rem; line-height: 1.5; }
+.asb-why-list .muted { display: block; }
+
+/* ---------- Help (Ask Administrator / Coordinator) layout ---------- */
+.asb-help { flex: 1 1 100%; display: grid; gap: 10px; margin-top: 4px; }
+.asb-help-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.asb-help-form { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--asb-line); border-radius: 9px; background: var(--asb-soft); }
+.asb-help-form label { display: grid; gap: 7px; font-weight: 600; font-size: 11px; color: #4e5b71; }
+.asb-help-form textarea { width: 100%; padding: 10px 12px; font: 400 12px/1.5 'DM Sans', sans-serif; border: 1px solid #dfe4ed; border-radius: 8px; background: #fff; box-sizing: border-box; resize: vertical; }
+
+/* ---------- Validation issue cards ---------- */
+.asb-issues li.asb-issue {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--asb-line);
+  border-left: 4px solid var(--asb-warn);
+  border-radius: 8px;
+}
+.asb-issue-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.asb-code {
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--asb-soft);
+  border: 1px solid var(--asb-line);
+}
+.asb-issue-body { display: grid; gap: 4px; }
+.asb-issue-msg { margin: 0; font-weight: 600; line-height: 1.45; }
+.asb-issue-hint { margin: 0; font-size: 0.9rem; line-height: 1.5; opacity: 0.8; }
+.asb-issue-hint::before { content: "Next step: "; font-weight: 600; }
+.asb-issue .asb-help { margin-top: 2px; }
+
+/* =====================================================================
+   UNIFIED BUTTON SYSTEM
+   Same scale as style.css (DM Sans, 12px, 8px radius). Every button on
+   this page is one of two heights so rows always line up:
+     standard 38px  - action-submit, secondary-button, student bar, form rows
+     compact  32px  - quiet-button, course actions, slot "Clear" buttons
+   ===================================================================== */
+.asb-page {
+  --asb-btn-h: 38px;
+  --asb-btn-h-sm: 32px;
+}
+
+.asb-page :is(.action-submit, .secondary-button, .quiet-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: var(--asb-btn-h);
+  min-height: var(--asb-btn-h);
+  min-width: 0;
+  margin: 0;
+  padding: 0 18px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+.asb-page .action-submit { font-weight: 700; }
+.asb-page :is(.secondary-button, .quiet-button) { font-weight: 600; }
+.asb-page .secondary-button:hover:not(:disabled),
+.asb-page .quiet-button:hover:not(:disabled) { background: #f5f7fd; border-color: #c4cfe8; }
+.asb-page .action-submit:hover:not(:disabled) { background: #2447a0; }
+.asb-page :is(.action-submit, .secondary-button, .quiet-button):disabled { opacity: .55; cursor: not-allowed; }
+
+/* compact buttons */
+.asb-page .quiet-button,
+.asb-page .asb-small,
+.asb-page .asb-course-actions > button {
+  height: var(--asb-btn-h-sm);
+  min-height: var(--asb-btn-h-sm);
+  padding: 0 14px;
+  font-size: 11px;
+}
+.asb-page .asb-small { margin-top: 12px; }
+
+/* button rows: natural width, one height, even gaps, left aligned */
+.asb-page .asb-row,
+.asb-page .asb-help-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.asb-page .asb-row { margin-top: 18px; }
+.asb-page .asb-row > button { flex: 0 0 auto; min-width: 150px; }
+.asb-page .asb-help-buttons > button { flex: 0 0 auto; }
+.asb-page .asb-help-buttons > .asb-tag { align-self: center; }
+.asb-page .asb-create .asb-row { margin-top: 4px; }
+.asb-page .asb-course-actions { align-items: center; gap: 8px; }
+
+/* student bar: the term select and "Change student" button are the same height
+   and share a bottom edge, so they line up exactly (the "Term" label sits above the select) */
+.asb-student { align-items: flex-end; }
+.asb-student > .student-avatar,
+.asb-student > div:not(.asb-term-switch) { align-self: center; }
+.asb-student .asb-term-switch { align-self: flex-end; margin: 0; gap: 6px; }
+.asb-student .asb-term-switch select {
+  box-sizing: border-box;
+  height: var(--asb-btn-h);
+  min-height: var(--asb-btn-h);
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 1;
+}
+.asb-student > button { flex: 0 0 auto; align-self: flex-end; }
+
+/* the meta bar's Save draft sits inline with the text */
+.asb-meta .quiet-button { margin-left: auto; }
+
+/* =====================================================================
+   TYPOGRAPHY: match the app's scale (11-13px body, Manrope headings)
+   ===================================================================== */
+.asb-page { font-size: 12px; line-height: 1.6; }
+.asb-student b { font-size: 13px; font-weight: 700; color: #26354e; }
+.asb-student small { font-size: 11px; color: #778196; opacity: 1; }
+.asb-meta { font-size: 11px; color: #5d687b; opacity: 1; }
+.asb-tabs button { font-size: 12px; font-weight: 600; color: #5d687b; padding: 12px 18px; }
+.asb-tabs button:hover { color: #294da7; }
+.asb-tabs button.is-active { font-weight: 700; color: #294da7; }
+.asb-tag { font-size: 10px; font-weight: 600; padding: 3px 10px; line-height: 1.4; }
+.asb-course .asb-tag { font-size: 10px; padding: 2px 9px; }
+.asb-course-head { font-size: 12px; }
+.asb-course-head b { font-size: 13px; color: #26354e; }
+.asb-type legend { font-size: 11px; }
+.asb-meetings { font-size: 11px; }
+.asb-capacity, .asb-clash { font-size: 10px; }
+.asb-hours-list dt { font-size: 10px; opacity: 1; color: #8892a4; }
+.asb-hours-list dd { font-size: 16px; font-weight: 700; color: #26354e; }
+.asb-warn { font-size: 11px; }
+.asb-pref-list { font-size: 11px; }
+.asb-pref-list dt { font-weight: 600; color: #4e5b71; }
+.asb-pick-list { font-size: 12px; }
+.asb-issues li { font-size: 12px; }
+.asb-issue-msg { font-size: 12px; }
+.asb-issue-hint { font-size: 11px; opacity: 1; color: #778297; }
+.asb-code { font-size: 10px; }
+.asb-info { font-size: 11px; }
+.asb-info b { font-size: 12px; }
+.asb-why-list li { font-size: 11px; }
+.asb-review textarea { font: 400 12px/1.5 'DM Sans', sans-serif; border: 1px solid #dfe4ed; border-radius: 8px; }
+.asb-create select { font-size: 12px; }
+
+/* consistent corner radii */
+.asb-student, .asb-course, .asb-info, .asb-type, .asb-group { border-radius: 9px; }
+
+@media (max-width: 640px) {
+  .asb-page .asb-row > button,
+  .asb-student > button { flex: 1 1 100%; width: 100%; }
+  .asb-meta .quiet-button { margin-left: 0; }
+  .asb-page .asb-help-buttons > button { flex: 1 1 100%; }
+}
+
+/* =====================================================================
+   NOTICES: stay visible at the top of the screen
+   The notice renders near the top of the page, so when you are scrolled
+   down in a slot picker it was out of sight. It now sticks to the top of
+   the viewport (above whatever you are working in) until it is replaced.
+   ===================================================================== */
+.asb-page > .notice {
+  position: sticky;
+  top: 12px;
+  z-index: 50;
+  margin-top: 14px;
+  padding: 12px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: 0 8px 24px rgba(36, 50, 77, 0.16);
+  animation: asb-notice-in .2s ease-out;
+}
+.asb-page > .notice.error-notice { background: #fff5f5; border-color: #ecc2c2; }
+.asb-page > .notice.success-notice { background: #f3faf6; border-color: #cfe6d9; }
+.asb-page > .notice > div { min-width: 0; max-height: 40vh; overflow-y: auto; }
+.asb-page > .notice b { font-weight: 700; }
+.asb-page > .notice .result-list { margin-top: 6px; font-size: 11px; }
+@keyframes asb-notice-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { .asb-page > .notice { animation: none; } }
+
+/* Dismiss (X) button on the notice */
+.asb-page > .notice { align-items: flex-start; }
+.asb-page > .notice > div { flex: 1 1 auto; }
+.asb-notice-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  opacity: .65;
+  cursor: pointer;
+  transition: background-color .15s, opacity .15s;
+}
+.asb-notice-close:hover { opacity: 1; background: rgba(0, 0, 0, 0.07); }
+.asb-notice-close:focus-visible { outline: 2px solid var(--asb-accent); outline-offset: 1px; opacity: 1; }
+
+/* =====================================================================
+   STUDENT LIST FILTERS (ID group / Major / Status)
+   ===================================================================== */
+.asb-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 0 0 4px;
+}
+.asb-filters .form-field { flex: 1 1 140px; min-width: 120px; }
+.asb-filters .form-field select {
+  height: var(--asb-btn-h, 38px);
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 1;
+}
+.asb-filters .asb-filters-clear { flex: 0 0 auto; height: var(--asb-btn-h, 38px); }
+@media (max-width: 640px) {
+  .asb-filters .form-field { flex: 1 1 100%; }
+  .asb-filters .asb-filters-clear { flex: 1 1 100%; }
+}

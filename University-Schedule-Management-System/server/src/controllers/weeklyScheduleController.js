@@ -218,7 +218,9 @@ export async function getWeeklySchedule(req, res, next) {
       }
     }
 
-    if (isSelf && isAdvising && sessions.length === 0) {
+    // An advising student only sees the schedule once it is Ready for Student Review or processed.
+    // A Draft (or a reopened schedule) stays hidden even though its courses already exist.
+    if (isSelf && isAdvising) {
       const final = isFinalProcessed(status);
       const readyDraft = isReviewReady(status);
       if (!final && !readyDraft) {

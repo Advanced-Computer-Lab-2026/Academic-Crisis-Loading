@@ -23,7 +23,7 @@ import transcriptRoutes from './routes/transcripts.js';
 import scheduleTemplateRoutes from './routes/scheduleTemplates.js';
 import scheduleDraftRoutes from './routes/scheduleDraft.js';
 import studentRoutes from './routes/student.js';
-
+import advisingScheduleRoutes from './routes/advisingScheduleRoutes.js'
 
 
 import offeringRoutes from './routes/offerings.js';   //admin
@@ -63,7 +63,7 @@ app.use('/api/instructors', instructorRoutes);  //admin
  
 app.get('/api/health', (req, res) => res.json({ ok: true }));
  
-
+app.use('/api/advising-schedules', advisingScheduleRoutes);
  
 // Not found
 app.use((req, res) => {
