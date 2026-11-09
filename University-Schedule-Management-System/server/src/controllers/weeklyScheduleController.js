@@ -287,6 +287,4 @@ export async function buildWeeklySchedule(req) {
     if (sessions.length === 0) body.message = emptyMessage;
     return { status: 200, body };
   }
-    res.json(body);
-  } catch (err) { next(err); }
 }

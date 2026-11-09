@@ -120,8 +120,7 @@ export const dashboards={
   academicHistory,transcript,
   feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF. Combined transcript by academic year is also available from the filter.','partial'),
   preferenceView,mandatory,
-  scheduleDraftPreferences,scheduleBuilder
-  scheduleDraftPreferences,
+  scheduleDraftPreferences,scheduleBuilder,
   bachelorProject,
   advisingSlotChanges,
   advisingSummary
@@ -199,13 +198,30 @@ feature(84, 'Extra credit-hours requests', [],
   feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions of an existing cohort template. At least one session is required.',[
    ...templateFields('path'),b('sessions','Replacement sessions','sessions')
   ],{template:'update'})]),
-  feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')],{assignGroup:true})]),staffSchedule,academicHistory,transcript,preferenceView,mandatory
-  feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory,scheduleBuilder
-  feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory,
-  bachelorProject,
-  advisingSlotChanges,
-  advisingSummary
- ],
+feature(30, 'Assign normal student to schedule group', [
+  action(
+    'PATCH',
+    '/api/students/:id/study-group',
+    'Assign/reassign a normal student to a group with a matching template.',
+    [
+      p('id', 'Student ID (e.g. 61-10007)'),
+      b('studyGroup', 'Study group'),
+      b('academicYear', 'Academic year (optional)'),
+      b('term', 'Term (optional)')
+    ],
+    { assignGroup: true }
+  )
+]),
+staffSchedule,
+academicHistory,
+transcript,
+preferenceView,
+mandatory,
+scheduleBuilder,
+bachelorProject,
+advisingSlotChanges,
+advisingSummary
+],
  administrator:[
   ...commonFeatures,students,advisingSummary,
   feature(10,'Activate/deactivate account',[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
