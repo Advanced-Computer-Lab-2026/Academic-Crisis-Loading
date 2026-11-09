@@ -1,0 +1,27 @@
+// models/ExtraHoursRequest.js
+import mongoose from 'mongoose';
+const { Schema } = mongoose;
+
+const schema = new Schema(
+  {
+    student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    advisor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    studentInfo: Schema.Types.Mixed,
+    advisorInfo: Schema.Types.Mixed,
+    term: new Schema({ academicYear: String, season: String }, { _id: false }),
+    courses: [new Schema({ code: String, name: String, kind: { type: String, enum: ['new', 'repeated'] }, hours: Number }, { _id: false })],
+    eligibility: Schema.Types.Mixed,
+    cost: Schema.Types.Mixed,
+    decision: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    decidedBy: Schema.Types.ObjectId,
+    decidedAt: Date,
+    decisionNote: String,
+    approvalCheck: Schema.Types.Mixed,
+    settlementOption: { type: String, enum: ['wallet', 'next-installment', null], default: null },
+    settlementStatus: { type: String, enum: ['not-applicable', 'awaiting-choice', 'paid', 'deferred'], default: 'not-applicable' },
+    submittedAt: { type: Date, default: Date.now }
+  },
+  { timestamps: true, collection: 'extrahoursrequests' }
+);
+
+export default mongoose.models.ExtraHoursRequest || mongoose.model('ExtraHoursRequest', schema);
