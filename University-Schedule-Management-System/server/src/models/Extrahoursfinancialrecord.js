@@ -41,6 +41,25 @@ const statusEntrySchema = new Schema(
   { _id: false }
 );
 
+// Filled when a Coordinator/Administrator refunds a paid charge or cancels a deferred one (req 102).
+const reversalSchema = new Schema(
+  {
+    type: { type: String, enum: ['refund', 'cancel'], required: true },
+    reason: { type: String, trim: true, required: true },
+    performedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    performedByName: { type: String, trim: true },
+    performedByEmail: { type: String, trim: true },
+    performedByRole: { type: String, trim: true },
+    performedAt: { type: Date, default: Date.now },
+    amountPiasters: { type: Number, min: 1 },
+    walletTransactionRef: { type: String, default: null }, // the original payment the refund points to
+    revokedCourses: { type: [String], default: [] },
+    scheduleEntriesRemoved: { type: Number, default: 0 },
+    completed: { type: Boolean, default: false } // false = started but a step still needs finishing
+  },
+  { _id: false }
+);
+
 const financialRecordSchema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -54,6 +73,11 @@ const financialRecordSchema = new Schema(
     deferredChargeReference: { type: String, trim: true, default: null },
     date: { type: Date, required: true, default: Date.now }, // payment / confirmation date
     status: { type: String, enum: FINANCE_STATUSES, required: true, default: 'Awaiting Payment Choice', index: true },
+    // Set by whichever feature cancels an approved extra-hours request (see markRequestCancelled).
+    requestCancelledAt: { type: Date, default: null },
+    // Set when a deferred charge has actually been collected with the installment.
+    deferredChargePaidAt: { type: Date, default: null },
+    reversal: { type: reversalSchema, default: null },
     courses: { type: [courseLineSchema], default: [] },
     statusHistory: { type: [statusEntrySchema], default: [] }
   },

@@ -1,5 +1,6 @@
 import Joi from 'joi';
-import { FINANCE_STATUSES, SETTLEMENT_OPTIONS } from '../models/Extrahoursfinancialrecord.js';
+import { FINANCE_STATUSES, SETTLEMENT_OPTIONS } from '../models/ExtraHoursFinancialRecord.js';
+import { reversalEligibility } from './reversalRules.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -76,6 +77,23 @@ export function toFinanceDto(r, { detailed = false } = {}) {
       subtotal: (c.hours * c.pricePerHourPiasters) / 100
     }));
     dto.statusHistory = (r.statusHistory || []).map((h) => ({ status: h.status, at: h.at, note: h.note || null }));
+    dto.requestCancelledAt = r.requestCancelledAt || null;
+    dto.reversalEligibility = reversalEligibility(r);
+    dto.reversal = r.reversal
+      ? {
+          type: r.reversal.type,
+          reason: r.reversal.reason,
+          performedByName: r.reversal.performedByName || null,
+          performedByEmail: r.reversal.performedByEmail || null,
+          performedByRole: r.reversal.performedByRole || null,
+          performedAt: r.reversal.performedAt,
+          amount: (r.reversal.amountPiasters || r.amountPiasters) / 100,
+          walletTransactionRef: r.reversal.walletTransactionRef || null,
+          revokedCourses: r.reversal.revokedCourses || [],
+          scheduleEntriesRemoved: r.reversal.scheduleEntriesRemoved || 0,
+          completed: r.reversal.completed !== false
+        }
+      : null;
     dto.createdAt = r.createdAt;
     dto.updatedAt = r.updatedAt;
   }
