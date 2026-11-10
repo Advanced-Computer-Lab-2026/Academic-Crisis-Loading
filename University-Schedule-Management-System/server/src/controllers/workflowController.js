@@ -1,4 +1,5 @@
 import Workflow, { DEFAULT_NORMAL_STATUS, DEFAULT_ADVISING_STATUS } from '../models/Workflow.js';
+import { recordScheduleActivity, SCHEDULE_ACTIVITY_ACTIONS } from '../services/scheduleActivityService.js';
 
 /* ---------- workflow calculation (status comes only from logged actions) ---------- */
 
@@ -30,14 +31,18 @@ export const getCurrentWorkflow = async (student) =>
   calculateWorkflow(student, (await latestWorkflowByStudent([student._id])).get(String(student._id)));
 
 // Every status change goes through here so the log is the single source of truth
-export async function recordWorkflowAction({ student, action, toStatus, blockingStep = null, performedBy = null }) {
+export async function recordWorkflowAction({ student, action, toStatus, blockingStep = null, performedBy = null, reason = null }) {
   const { workflowStatus } = await getCurrentWorkflow(student);
-  return Workflow.create({
-    student: student._id,
-    action,
-    fromStatus: workflowStatus,
-    toStatus,
-    blockingStep,
-    performedBy,
+  const entry = await Workflow.create({
+    student: student._id, action, fromStatus: workflowStatus, toStatus, blockingStep, performedBy, reason,
   });
+  // Req 123: processing and reopening are copied into the schedule activity history automatically.
+  if (SCHEDULE_ACTIVITY_ACTIONS.includes(toStatus)) {
+    try {
+      await recordScheduleActivity({ student, workflowId: entry._id, action: toStatus, staffId: performedBy, reason });
+    } catch (err) {
+      console.error('Schedule activity history was not recorded:', err.message); // never block the workflow action
+    }
+  }
+  return entry;
 }

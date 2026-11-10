@@ -24,6 +24,7 @@ import scheduleTemplateRoutes from './routes/scheduleTemplates.js';
 import scheduleDraftRoutes from './routes/scheduleDraft.js';
 import studentRoutes from './routes/student.js';
 import ExtrahourfFinanceroutes from './routes/Extrahoursfinance.js';
+import scheduleActivityRoutes from './routes/scheduleActivity.js';
 
 
 import offeringRoutes from './routes/offerings.js';   //admin
@@ -39,7 +40,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/registered-courses', registeredCoursesRoutes);
 app.use('/api/schedule-swap', scheduleSwapRoutes);
 app.use('/api/schedules', weeklyScheduleRoutes);
-
+app.use('/api/schedule-activity', scheduleActivityRoutes);
 
 
 app.use('/api/schedule', scheduleRoutes);

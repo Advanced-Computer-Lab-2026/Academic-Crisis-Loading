@@ -27,6 +27,8 @@ export const commonFeatures=[
 const mySchedule=feature(31,'My weekly schedule',[action('GET','/api/schedules/:studentId','View your weekly schedule for the current term.',[p('studentId','Student ID',{defaultUserId:true,hidden:true}),q('viewerId','Your viewer ID',{defaultUserId:true,hidden:true})])]);
 const staffSchedule=feature(31,'Student weekly schedule',[action('GET','/api/schedules/:studentId','View a student’s weekly schedule. Enter their student ID below.',[p('studentId','Student ID'),q('viewerId','Your viewer ID',{defaultUserId:true})])]);
 
+const scheduleActivity=feature(123,'Schedule activity history',[action('GET','/api/schedule-activity','View, search, filter and export the history of schedule processing and reopening actions.',[q('q','Search student ID, staff name or GUC email'),q('action','Action (Processed or Reopened)'),q('dateFrom','From date'),q('dateTo','To date'),q('studentId','Student ID (one student only)')])],'Review who processed or reopened advising schedules, and when.');
+
 const students=feature(6,'Student directory, search and filters',[
  action('GET','/api/students','List, search and filter students. Combine supported filters as needed.',[
   q('q','Search ID, name, or email'),q('studentType','Student type',{type:'select',options:['','normal','advising']}),q('assignedAdvisor','Assigned advisor email'),q('major','Major'),q('currentSemester','Current semester',{type:'number'}),q('academicStanding','Academic standing'),q('workflowStatus','Workflow status'),q('blockingStep','Blocking step (use none for no blocker)'),q('accountStatus','Account status',{type:'select',options:['','active','inactive']})
@@ -90,7 +92,7 @@ export const dashboards={
   scheduleDraftPreferences
  ],
  coordinator:[
-  ...commonFeatures,financialRecords,students,advisorManagement,assignment,
+  ...commonFeatures,financialRecords,students,scheduleActivity,advisorManagement,assignment,
   feature(28,'Create normal-student schedule template',[action('POST','/api/schedule-templates','Create a cohort template from the published course offerings. Sessions are optional and can be added later.',[
    ...templateFields('body'),b('sessions','Sessions','sessions')
   ],{template:'create'})]),
@@ -100,7 +102,7 @@ export const dashboards={
   feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory
  ],
  administrator:[
-  ...commonFeatures,students,financialRecords,
+  ...commonFeatures,students,scheduleActivity,financialRecords,
   feature(10,'Activate/deactivate account',[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
   feature(16,'Create academic term',[action('POST','/api/terms','Create a term and its registration/advising dates.',[
    b('academicYear','Academic year (YYYY-YYYY)'),b('season','Season','select',{options:['Winter','Spring','Summer','Fall']}),b('termStart','Term starts','text'),b('termEnd','Term ends','text'),b('teachingStart','Teaching starts','text'),b('teachingEnd','Teaching ends','text'),b('advisingDeadline','Advising deadline','text'),b('swapDeadline','Swap deadline','text')
