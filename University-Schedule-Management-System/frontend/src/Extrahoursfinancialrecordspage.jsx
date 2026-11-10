@@ -10,8 +10,8 @@ const optionLabel=v=>OPTIONS.find(([k])=>k===v)?.[1]||'—';
 const money=v=>`EGP ${Number(v||0).toLocaleString('en-EG',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const when=v=>v?new Date(v).toLocaleString():'—';
 
-async function api(base,path,token){
- const r=await fetch(`${base.replace(/\/$/,'')}${path}`,{headers:{Authorization:`Bearer ${token}`}});
+async function api(base,path,token,options={}){
+ const r=await fetch(`${base.replace(/\/$/,'')}${path}`,{method:options.method||'GET',headers:{Authorization:`Bearer ${token}`,...(options.body?{'Content-Type':'application/json'}:{})},body:options.body?JSON.stringify(options.body):undefined});
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw Error(d.message||'Request failed');
  return d;
@@ -29,6 +29,10 @@ export default function ExtraHoursFinancialRecordsPage({base,token}){
  const [detailError,setDetailError]=useState('');
  const [exporting,setExporting]=useState(false);
  const [exportMsg,setExportMsg]=useState(null);
+ const [reason,setReason]=useState('');
+ const [reversing,setReversing]=useState(false);
+ const [reverseMsg,setReverseMsg]=useState(null);
+ const [reloadKey,setReloadKey]=useState(0);
  const version=useRef(0);
  const set=(key,value)=>setFilters(f=>({...f,[key]:value}));
 
@@ -46,12 +50,26 @@ export default function ExtraHoursFinancialRecordsPage({base,token}){
    finally{if(id===version.current)setLoading(false);}
   },filters.q?300:0);
   return()=>clearTimeout(timer);
- },[filters,base,token]);
+ },[filters,base,token,reloadKey]);
 
  async function choose(record){
-  setSelectedId(record.id);setDetails(null);setDetailError('');
+  setSelectedId(record.id);setDetails(null);setDetailError('');setReason('');setReverseMsg(null);
   try{setDetails((await api(base,`/api/extra-hours-finance/${encodeURIComponent(record.id)}`,token)).record);}
   catch(e){setDetailError(e.message);}
+ }
+
+ async function reverse(resumeReason){
+  const refund=details.reversalEligibility?.action==='refund'||details.reversal?.type==='refund';
+  const text=resumeReason?'Finish the unfinished reversal for this charge?':refund
+   ?`Refund ${money(details.amount)} to the student's wallet and revoke the related extra hours? This cannot be undone.`
+   :`Remove this ${money(details.amount)} deferred charge from the next installment and revoke the related extra hours? This cannot be undone.`;
+  if(!window.confirm(text))return;
+  setReversing(true);setReverseMsg(null);
+  try{
+   const d=await api(base,`/api/extra-hours-finance/${encodeURIComponent(details.id)}/reversal`,token,{method:'POST',body:{reason:(resumeReason||reason).trim()}});
+   setDetails(d.record);setReason('');setReverseMsg({ok:true,text:d.message});setReloadKey(k=>k+1);
+  }catch(e){setReverseMsg({ok:false,text:e.message});setReloadKey(k=>k+1);}
+  finally{setReversing(false);}
  }
 
  async function exportCsv(){
@@ -123,10 +141,37 @@ export default function ExtraHoursFinancialRecordsPage({base,token}){
      {details?.courses?.length>0&&<><h3 style={{margin:'6px 0'}}>Courses and itemised cost</h3>
       <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Course</th><th>Hours</th><th>Type</th><th>Price / hour</th><th>Subtotal</th></tr></thead>
        <tbody>{details.courses.map(c=><tr key={c.courseCode}><td>{c.courseCode}</td><td>{c.hours}</td><td>{c.hourType==='repeated'?'Repeated course':'New course'}</td><td>{money(c.pricePerHour)}</td><td>{money(c.subtotal)}</td></tr>)}</tbody></table></div></>}
+     {details&&<ReversalPanel details={details} reason={reason} setReason={setReason} reversing={reversing} reverseMsg={reverseMsg} onReverse={reverse}/>}
      {details?.statusHistory?.length>0&&<><h3 style={{margin:'14px 0 6px'}}>Status history</h3>
       <ol className="result-list">{details.statusHistory.map((h,i)=><li key={i}><b>{h.status}</b> · {when(h.at)}{h.note?` — ${h.note}`:''}</li>)}</ol></>}
     </>}
    </section>
   </div>
  </section>;
+}
+
+// Requirement 102: refund a paid charge / cancel an unpaid deferred charge, and show the reversal history.
+function ReversalPanel({details,reason,setReason,reversing,reverseMsg,onReverse}){
+ const check=details.reversalEligibility||{};
+ const rev=details.reversal;
+ const refund=check.action==='refund';
+ return <div style={{marginTop:16}}>
+  <h3 style={{margin:'6px 0'}}>Refund or cancel</h3>
+  {reverseMsg&&<div className={`notice ${reverseMsg.ok?'success-notice':'error-notice'}`} role="status" style={{marginBottom:10}}><span className="notice-icon">{reverseMsg.ok?'✓':'!'}</span><div>{reverseMsg.text}</div></div>}
+  {rev&&<div className="student-facts">
+   {[['Action',rev.type==='refund'?'Refunded to wallet':'Deferred charge cancelled'],['Amount',money(rev.amount)],['By',[rev.performedByName,rev.performedByEmail,rev.performedByRole].filter(Boolean).join(' · ')],['When',when(rev.performedAt)],['Reason',rev.reason],
+    ['Refunded payment',rev.walletTransactionRef],['Revoked courses',rev.revokedCourses.join(', ')||'—'],['Schedule additions removed',String(rev.scheduleEntriesRemoved)]]
+    .map(([k,v])=><div key={k}><span>{k}</span><b>{v||'—'}</b></div>)}
+  </div>}
+  {rev&&!rev.completed&&<div style={{marginTop:10}}>
+   <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>This reversal started but one step is unfinished.</div></div>
+   <button type="button" className="secondary-button" style={{marginTop:8}} disabled={reversing} onClick={()=>onReverse(rev.reason)}>{reversing?'Finishing…':'Finish reversal'}</button>
+  </div>}
+  {!rev&&check.eligible&&<div>
+   <p style={{margin:'0 0 8px'}}>{refund?'The paid amount will be credited to the student\'s wallet (once only).':'The unpaid deferred charge will be removed from the next installment. The wallet is not credited.'} The related extra hours and unapplied schedule additions are revoked.</p>
+   <label className="form-field"><span>Reason (required)</span><textarea rows={3} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Why is this charge being reversed?"/></label>
+   <button type="button" className="secondary-button" style={{marginTop:8}} disabled={reversing||reason.trim().length<5} onClick={()=>onReverse()}>{reversing?'Working…':refund?'Refund to wallet':'Cancel deferred charge'}</button>
+  </div>}
+  {!rev&&!check.eligible&&<p style={{margin:0,color:'var(--muted,#667085)'}}>Not available: {check.reason}</p>}
+ </div>;
 }
