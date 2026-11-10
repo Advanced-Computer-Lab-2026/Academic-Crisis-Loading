@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getStudentPreferencesForScheduleDraft } from '../controllers/scheduleDraftController.js';
 import { protect } from '../middleware/authMiddleware.js';
+import { addBachelorProject } from '../controllers/bachelorProjectController.js';
 
 const router = Router();
 
@@ -14,4 +15,8 @@ router.get('/student-preferences/:studentId', protect, (req, res, next) => {
   next();
 }, getStudentPreferencesForScheduleDraft);
 
-export default router;
+// POST /api/schedule-draft/:studentId/bachelor-project
+// Add the bachelor project to an eligible advising student's draft schedule (Winter or Spring)
+router.post('/:studentId/bachelor-project', protect, addBachelorProject);
+
+export default router;  

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const preferenceSections = [
   { key: 'preferredDays', title: 'Preferred days', description: 'Days the student prefers to attend classes.' },
@@ -59,6 +59,36 @@ function PreferenceSection({ section, entries = [] }) {
 
 export default function SubmittedPreferencesPage({ base, token }) {
   const [studentId, setStudentId] = useState('');
+  const [students, setStudents] = useState([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentsError, setStudentsError] = useState('');
+
+  // Staff pick from the advising students stored in the database.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadStudents() {
+      setStudentsLoading(true);
+      setStudentsError('');
+      try {
+        const response = await fetch(
+          `${base.replace(/\/$/, '')}/api/students?studentType=advising`,
+          { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+        );
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Could not load the advising students.');
+        if (!cancelled) {
+          setStudents((data.students || []).filter((s) => s.studentId && s.accountStatus !== 'inactive'));
+        }
+      } catch (requestError) {
+        if (!cancelled) setStudentsError(requestError.message);
+      } finally {
+        if (!cancelled) setStudentsLoading(false);
+      }
+    }
+    loadStudents();
+    return () => { cancelled = true; };
+  }, [base, token]);
+
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -102,13 +132,19 @@ export default function SubmittedPreferencesPage({ base, token }) {
       <form className="submitted-preferences-search" onSubmit={search}>
         <label className="form-field">
           <span>Advising student ID</span>
-          <input
-            required
-            value={studentId}
-            onChange={event => setStudentId(event.target.value)}
-            placeholder="e.g. 61-10007"
-            autoComplete="off"
-          />
+          <select
+              required
+              value={studentId}
+              onChange={(event) => setStudentId(event.target.value)}
+              disabled={studentsLoading}
+            >
+              <option value="">{studentsLoading ? 'Loading students…' : 'Select an advising student'}</option>
+              {students.map((student) => (
+                <option key={student.id || student.studentId} value={student.studentId}>
+                  {student.studentId} — {student.fullName}
+                </option>
+              ))}
+            </select>
         </label>
         <button className="action-submit" disabled={loading}>
           {loading ? 'Loading preferences…' : 'View submitted preferences'}
