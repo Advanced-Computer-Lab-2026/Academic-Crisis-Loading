@@ -20,6 +20,8 @@ import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
 import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
 import CourseCataloguePage from './CourseCataloguePage.jsx';
 import ProfilePage from './ProfilePage.jsx';
+import ExtraHoursFinancialRecordsPage from './Extrahoursfinancialrecordspage.jsx';
+
 
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 const fmt=value=>JSON.stringify(value,null,2);
@@ -596,7 +598,12 @@ return (
           <MandatoryCoursesPage base={base} token={token} />
         ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />
-        ) : selected ? (
+        
+           ) : selected &&
+     selected.id === 98 &&
+     ['coordinator', 'administrator'].includes(role) ? (
+     <ExtraHoursFinancialRecordsPage base={base} token={token} />
+    ) : selected ? (
           <FeatureView
             item={selected}
             user={user}

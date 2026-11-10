@@ -34,6 +34,8 @@ const students=feature(6,'Student directory, search and filters',[
  action('GET','/api/students/:id','Open student details by student ID.',[p('id','Student ID (e.g. 61-10007)')])
 ]);
 
+const financialRecords=feature(98,'Extra-hours financial records',[action('GET','/api/extra-hours-finance','List, search and filter extra-hours financial records, then export the filtered list.',[q('q','Search student ID, request ID or reference'),q('dateFrom','From date'),q('dateTo','To date'),q('settlementOption','Settlement option'),q('status','Status')])],'Review payments and deferred charges, open a record for details and export the filtered list.');
+
 const advisorManagement=feature(11,'Advisor membership',[
  action('GET','/api/advisors/lookup','Look up an existing advisor; response shows full name before adding.',[q('email','Advisor GUC email',{type:'email'})],{refreshSiblingResults:true}),
  action('POST','/api/advisors','Add an existing advisor to the advising system.',[b('email','Advisor GUC email','email')],{refreshSiblingResults:true,successMessage:'Advisor is successfully added to the advising system.'}),
@@ -88,7 +90,7 @@ export const dashboards={
   scheduleDraftPreferences
  ],
  coordinator:[
-  ...commonFeatures,students,advisorManagement,assignment,
+  ...commonFeatures,financialRecords,students,advisorManagement,assignment,
   feature(28,'Create normal-student schedule template',[action('POST','/api/schedule-templates','Create a cohort template from the published course offerings. Sessions are optional and can be added later.',[
    ...templateFields('body'),b('sessions','Sessions','sessions')
   ],{template:'create'})]),
@@ -98,7 +100,7 @@ export const dashboards={
   feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')])]),staffSchedule,academicHistory,transcript,preferenceView,mandatory
  ],
  administrator:[
-  ...commonFeatures,students,
+  ...commonFeatures,students,financialRecords,
   feature(10,'Activate/deactivate account',[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
   feature(16,'Create academic term',[action('POST','/api/terms','Create a term and its registration/advising dates.',[
    b('academicYear','Academic year (YYYY-YYYY)'),b('season','Season','select',{options:['Winter','Spring','Summer','Fall']}),b('termStart','Term starts','text'),b('termEnd','Term ends','text'),b('teachingStart','Teaching starts','text'),b('teachingEnd','Teaching ends','text'),b('advisingDeadline','Advising deadline','text'),b('swapDeadline','Swap deadline','text')
