@@ -14,6 +14,20 @@ Requirement 55 is implemented as a read-only transcript view. Advising Students 
 
 Requirement 28 is implemented as Coordinator-only creation of standard schedule templates for a major, semester, study group, academic year and term. Templates store course lecture/tutorial/lab meetings and reject overlapping times and duplicate cohort templates.
 
+## Advising Student schedule change request
+
+An Advising Student can request a change to one assigned lecture, tutorial or lab meeting from **My weekly schedule** while the current schedule status is **Ready for Student Review** and before the current term's advising deadline. The student selects a specific meeting, may provide a preference note (for example, a preferred group or day), and submits the request for review. The slot is not changed by the student; the request is stored separately and the workflow advances to **Change Request Pending**. A pending request prevents submitting another change request for that term. The student can use **View request/s** to review their request history, statuses (**Pending**, **Approved**, **Rejected** or **Withdrawn**), Advisor/Coordinator responses, and an approved replacement slot. A pending request can be withdrawn from its details; completed requests cannot be withdrawn.
+
+The authenticated endpoints are `GET /api/schedule-changes/me` to check eligibility and view request history, `POST /api/schedule-changes` to submit the assigned course/component/group/meeting and optional `preferenceNote` (up to 500 characters), and `POST /api/schedule-changes/:requestId/withdraw` to withdraw a student's own pending request. The server verifies the schedule status, deadline, registration, assigned group and current published meeting.
+
+## Duplicate course offerings
+
+Administrators can open an offering from **Course offerings list and details**, select **Duplicate offering**, choose an existing later target term, and confirm the copy. Only the selected offering is copied. Its source must be from a Winter, Spring or Summer term. The copy preserves instructors, eligible major/semester groups, offering hours and lecture/tutorial/lab group meetings, including each meeting's day, time, room and maximum capacity.
+
+Each copied offering is a new unpublished draft. Enrollment and assigned counts, remaining capacity, publication state and activity history are not copied; group assigned counts start at zero, so remaining capacity equals maximum capacity. Offerings already present for the same course in the target term are skipped, not overwritten. Room and instructor overlaps are reported as review warnings; copying does not publish the drafts. Administrators should review the drafts, resolve warnings and publish them before the scheduling workflow uses them.
+
+The authenticated API endpoint is `POST /api/offerings/duplicate` with `{ "sourceOfferingId": "<offering id>", "targetTermId": "<existing term id>" }`. Only an Administrator can call it.
+
 ## Run the backend
 
 From `University-Schedule-Management-System/server`:
@@ -247,7 +261,7 @@ For local Postman testing without login, set `SCHEDULE_TEMPLATE_TEST_MODE=true` 
 
 Supported terms are `Winter`, `Spring` and `Summer`. Use a valid academic year and at least one session; each session needs a course code/name, activity type (`lecture`, `tutorial`, or `lab`), group number, weekday, 24-hour start/end times and room. Expect **201 Created**. Repeating a template for the same academic year, term, major, semester and study group returns **409**. Invalid input or overlapping meetings returns **400**. In normal operation, send a Coordinator Bearer token instead and keep test mode off.
 
-Templates are stored in the `standardscheduletemplates` collection. Course offerings (requirement 23) are not implemented in this repository yet, so template sessions are validated for format and timetable clashes but are not checked against published offering records.
+Templates are stored in the `standardscheduletemplates` collection. Course offerings (requirement 23) are implemented separately; template sessions are validated for format and timetable clashes but are not cross-checked against published offering records.
 
 ## Verification
 
