@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-// Req 65-68, ONE page: the list of mandatory-course removal requests (65), a search box (66),
-// filters for advisor, request status and submission date (67), and a details panel that opens
-// when a row is selected (68). Search and filters work together.
+// Req 65-69, ONE page: the list of mandatory-course removal requests (65), a search box (66),
+// filters for advisor, request status and submission date (67), a details panel (68), and for a
+// pending request the Coordinator's decision: approve or reject (69). A response note is optional
+// when approving and required when rejecting.
 const STATUSES = ['pending', 'approved', 'rejected'];
 const REASON_LABELS = {
   'first-makeup': 'First makeup eligibility (incorrect mandatory designation)',
@@ -14,10 +15,11 @@ const cap = (text) => String(text).charAt(0).toUpperCase() + String(text).slice(
 const reasonLabel = (type) => REASON_LABELS[type] || (type ? cap(String(type).replace(/-/g, ' ')) : '—');
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+const NO_DETAIL = { loading: false, error: '', data: null, notice: '' };
 
 function friendlyError(status, message) {
   if (status === 401) return 'Your session has expired. Please sign in again.';
-  if (status === 403) return 'Only coordinators can view mandatory-course removal requests.';
+  if (status === 403) return 'Only coordinators can use mandatory-course removal requests.';
   if (status === 404) return 'That removal request could not be found. It may have been withdrawn.';
   return message || 'Please try again.';
 }
@@ -31,7 +33,64 @@ function Row({ label, children }) {
   );
 }
 
-function Details({ state, onClose }) {
+// Req 69: approve (note optional), or reject (note required).
+function DecisionForm({ onDecide }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(decision) {
+    const trimmed = note.trim();
+    if (decision === 'rejected' && !trimmed) {
+      setError('Write a response note first, so the advisor knows why you rejected it.');
+      return;
+    }
+    const question =
+      decision === 'approved'
+        ? 'Approve this request? The course is removed from the mandatory list and from any unprocessed draft schedule.'
+        : 'Reject this request? The course stays mandatory.';
+    if (!window.confirm(question)) return;
+    setBusy(true);
+    setError('');
+    const result = await onDecide(decision, trimmed);
+    if (!result.ok) setError(result.message);
+    setBusy(false);
+  }
+
+  return (
+    <div className="dx-decision">
+      <h4>Your decision</h4>
+      <label className="form-field">
+        <span>Response note (required only when rejecting)</span>
+        <textarea
+          rows={3}
+          maxLength={1000}
+          value={note}
+          onChange={(event) => {
+            setNote(event.target.value);
+            if (error) setError('');
+          }}
+          placeholder="If you reject, tell the advisor why"
+        />
+      </label>
+      <p className="dx-hint">
+        Approving removes the course from the mandatory list and from any unprocessed draft schedule. Rejecting leaves it
+        mandatory and needs a note.
+      </p>
+      {error && <p className="dx-error">{error}</p>}
+      <div className="gp-actions">
+        <button type="button" className="action-submit" disabled={busy} onClick={() => submit('approved')}>
+          {busy ? 'Please wait…' : 'Approve'}
+        </button>
+        <button type="button" className="action-submit danger-button" disabled={busy} onClick={() => submit('rejected')}>
+          Reject
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Details({ state, onClose, onDecide }) {
   const d = state.data;
   return (
     <aside className="rr-detail" aria-label="Removal request details">
@@ -47,6 +106,12 @@ function Details({ state, onClose }) {
         </div>
       )}
       {state.error && <p className="rr-error">{state.error}</p>}
+      {state.notice && (
+        <div className="notice success-notice" role="status">
+          <span className="notice-icon">✓</span>
+          <div>{state.notice}</div>
+        </div>
+      )}
       {d && (
         <>
           <span className={`pill ${d.status}`}>{cap(d.status)}</span>
@@ -85,22 +150,24 @@ function Details({ state, onClose }) {
               </>
             )}
           </dl>
+          {d.status === 'pending' && <DecisionForm key={d.id} onDecide={onDecide} />}
         </>
       )}
     </aside>
   );
 }
 
+const EMPTY = { status: '', advisor: '', submittedFrom: '', submittedTo: '' };
+
 export default function RemovalRequestsPage({ base, token }) {
-  const emptyFilters = { status: '', advisor: '', submittedFrom: '', submittedTo: '' };
-  const [filters, setFilters] = useState(emptyFilters);
+  const [filters, setFilters] = useState(EMPTY);
   const [text, setText] = useState('');
   const [data, setData] = useState(null);
   const [advisors, setAdvisors] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
-  const [detail, setDetail] = useState({ loading: false, error: '', data: null });
+  const [detail, setDetail] = useState(NO_DETAIL);
   const latest = useRef(0); // ignore list answers that arrive after a newer request
   const latestDetail = useRef(0);
 
@@ -110,7 +177,7 @@ export default function RemovalRequestsPage({ base, token }) {
   function closeDetails() {
     latestDetail.current++;
     setSelectedId(null);
-    setDetail({ loading: false, error: '', data: null });
+    setDetail(NO_DETAIL);
   }
 
   async function load(url) {
@@ -139,21 +206,49 @@ export default function RemovalRequestsPage({ base, token }) {
     }
   }
 
-  async function openDetails(id) {
-    if (id === selectedId) return closeDetails();
+  // `keep` is a message to keep showing after the reload (for example "already decided").
+  async function loadDetails(id, keep = '') {
     const ticket = ++latestDetail.current;
     setSelectedId(id);
-    setDetail({ loading: true, error: '', data: null });
+    setDetail({ ...NO_DETAIL, loading: true });
     try {
       const response = await fetch(`${root}/${id}`, { headers });
       const body = await response.json().catch(() => ({}));
       if (ticket !== latestDetail.current) return;
-      if (!response.ok) setDetail({ loading: false, error: friendlyError(response.status, body.message), data: null });
-      else setDetail({ loading: false, error: '', data: body });
+      if (!response.ok) setDetail({ ...NO_DETAIL, error: friendlyError(response.status, body.message) });
+      else setDetail({ ...NO_DETAIL, data: body, error: keep });
     } catch {
       if (ticket === latestDetail.current) {
-        setDetail({ loading: false, error: 'We could not reach the server. Check your connection and try again.', data: null });
+        setDetail({ ...NO_DETAIL, error: 'We could not reach the server. Check your connection and try again.' });
       }
+    }
+  }
+
+  const openDetails = (id) => (id === selectedId ? closeDetails() : loadDetails(id));
+
+  // Req 69. Returns { ok, message } for the form.
+  async function decide(decision, note) {
+    const id = selectedId;
+    try {
+      const response = await fetch(`${root}/${id}/decision`, {
+        method: 'PATCH',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, note })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = friendlyError(response.status, body.message);
+        if (response.status === 409) loadDetails(id, message); // decided by someone else: show it as it is now
+        return { ok: false, message };
+      }
+      latestDetail.current++;
+      setDetail({ ...NO_DETAIL, data: body, notice: body.message });
+      setData((current) =>
+        current ? { ...current, requests: current.requests.map((r) => (r.id === id ? { ...r, status: body.status } : r)) } : current
+      );
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'We could not reach the server. Check your connection and try again.' };
     }
   }
 
@@ -166,7 +261,8 @@ export default function RemovalRequestsPage({ base, token }) {
     const query = new URLSearchParams();
     if (nextText.trim()) query.set('q', nextText.trim());
     Object.entries(nextFilters).forEach(([key, value]) => value && query.set(key, value));
-    load(`${root}${query.size ? `?${query}` : ''}`);
+    const qs = query.toString();
+    load(`${root}${qs ? `?${qs}` : ''}`);
   }
 
   // The page starts by listing every request (and fills the advisor dropdown).
@@ -181,9 +277,9 @@ export default function RemovalRequestsPage({ base, token }) {
 
   const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
   const reset = () => {
-    setFilters(emptyFilters);
+    setFilters(EMPTY);
     setText('');
-    run('', emptyFilters);
+    run('', EMPTY);
   };
 
   const requests = data?.requests || [];
@@ -196,7 +292,8 @@ export default function RemovalRequestsPage({ base, token }) {
           <h1>Mandatory-course removal requests</h1>
           <p>
             Search by student ID, course code, advisor name or GUC email, narrow the list with the filters, then select a
-            request to open its details.
+            request to open its details. Approve it to remove the course from the mandatory list and any unprocessed draft
+            schedule, or reject it (with a note) to leave the course mandatory.
           </p>
         </div>
         <span className="status-chip">Available</span>
@@ -299,42 +396,41 @@ export default function RemovalRequestsPage({ base, token }) {
                 </thead>
                 <tbody>
                   {requests.map((request) => (
-                    <Fragment key={request.id}>
-                      <tr
-                        className={`gp-row ${selectedId === request.id ? 'open' : ''}`}
-                        tabIndex={0}
-                        aria-selected={selectedId === request.id}
-                        onClick={() => openDetails(request.id)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            openDetails(request.id);
-                          }
-                        }}
-                      >
-                        <td>
-                          {request.student.name || '—'}
-                          <small>{request.student.studentId || '—'}</small>
-                        </td>
-                        <td>
-                          {request.course.code || '—'}
-                          <small>{request.course.name || ''}</small>
-                        </td>
-                        <td>
-                          {request.advisor.name || '—'}
-                          <small>{request.advisor.email || ''}</small>
-                        </td>
-                        <td>
-                          <span className={`pill ${request.status}`}>{cap(request.status)}</span>
-                        </td>
-                        <td>{formatDate(request.submittedAt)}</td>
-                      </tr>
-                    </Fragment>
+                    <tr
+                      key={request.id}
+                      className={`gp-row ${selectedId === request.id ? 'open' : ''}`}
+                      tabIndex={0}
+                      aria-selected={selectedId === request.id}
+                      onClick={() => openDetails(request.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          openDetails(request.id);
+                        }
+                      }}
+                    >
+                      <td>
+                        {request.student.name || '—'}
+                        <small>{request.student.studentId || '—'}</small>
+                      </td>
+                      <td>
+                        {request.course.code || '—'}
+                        <small>{request.course.name || ''}</small>
+                      </td>
+                      <td>
+                        {request.advisor.name || '—'}
+                        <small>{request.advisor.email || ''}</small>
+                      </td>
+                      <td>
+                        <span className={`pill ${request.status}`}>{cap(request.status)}</span>
+                      </td>
+                      <td>{formatDate(request.submittedAt)}</td>
+                    </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            {selectedId && <Details state={detail} onClose={closeDetails} />}
+            {selectedId && <Details state={detail} onClose={closeDetails} onDecide={decide} />}
           </div>
         </>
       )}

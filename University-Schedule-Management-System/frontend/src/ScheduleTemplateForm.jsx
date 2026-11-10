@@ -193,6 +193,8 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
     }));
   }, [studyGroup, available, update]);
 
+  const GROUP_MSG = 'Study group must be a whole number from 1 up (1, 2, 3, …).';
+  const groupInvalid = !update && studyGroup !== '' && !/^[1-9]\d*$/.test(studyGroup);
   const duplicate = !update && ready && studyGroup &&
     templates.some((t) => t.academicYear === sel.academicYear && t.term === sel.term && t.major === sel.major &&
       String(t.semester) === sel.semester && t.studyGroup === studyGroup);
@@ -203,6 +205,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
     const fail = (message) => setResult({ok: false, status: 0, data: message});
     if (!ready) return fail('Choose the academic year, term, major and semester first.');
     if (!studyGroup) return fail(update ? 'Choose the study group to update.' : 'Enter a study group.');
+    if (groupInvalid) return fail(GROUP_MSG);
     const complete = rows.filter((r) => r.courseCode && r.activityType && r.groupNumber !== '');
     if (complete.length !== rows.length) return fail('Finish or remove the incomplete session rows.');
     if (update && !complete.length) return fail('An update needs at least one session.');
@@ -275,7 +278,8 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
           {update
             ? select('studyGroup')
             : <label className="form-field"><span>Study group{required}</span>
-                <input value={studyGroupText} onChange={(e) => { setStudyGroupText(e.target.value); setResult(null); }} placeholder="e.g. 1"/></label>}
+                <input value={studyGroupText} onChange={(e) => { setStudyGroupText(e.target.value); setResult(null); }} placeholder="e.g. 1" aria-invalid={!!groupInvalid} style={groupInvalid ? {borderColor: '#c43333'} : undefined}/>
+                {groupInvalid && <span style={{color: '#c43333', fontWeight: 500}}>{GROUP_MSG}</span>}</label>}
         </div>
         {duplicate && <p className="muted">A template already exists for this cohort and group. Use “Update normal-student schedule template” to change it.</p>}
 

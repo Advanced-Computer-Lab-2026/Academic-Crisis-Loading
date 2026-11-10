@@ -1,0 +1,301 @@
+import Joi from 'joi';
+import mongoose from 'mongoose';
+import { User } from '../models/User.js';
+import { Term } from '../models/Term.js';
+import { Registration } from '../models/Registration.js';
+import { CourseOffering } from '../models/CourseOffering.js';
+import { ScheduleChangeRequest } from '../models/ScheduleChangeRequest.js';
+import { getCurrentWorkflow, recordWorkflowAction } from './workflowController.js';
+
+const componentTypes = ['lecture', 'tutorial', 'lab'];
+const days = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const yearForOffering = year => String(year).replace('-', '/');
+const normalizedCode = value => String(value ?? '').replace(/\s+/g, '').toUpperCase();
+const requestStatuses = {
+  pending: 'Pending',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  withdrawn: 'Withdrawn',
+  resolved: 'Rejected',
+  cancelled: 'Withdrawn'
+};
+const requestSchema = Joi.object({
+  courseCode: Joi.string().trim().min(1).max(30).required(),
+  componentType: Joi.string().valid(...componentTypes).required(),
+  groupNumber: Joi.number().integer().min(1).required(),
+  day: Joi.string().valid(...days).required(),
+  startTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).required(),
+  endTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).required(),
+  room: Joi.string().trim().allow('').max(80).default(''),
+  preferenceNote: Joi.string().trim().max(500).allow('', null).default('')
+}).unknown(false);
+
+function isAdvisingStudent(user) {
+  const role = String(user.role || '').replace(/_/g, '-');
+  return ['advising-student'].includes(role) && user.studentType === 'advising';
+}
+
+async function loadCurrentTerm() {
+  const now = new Date();
+  return Term.findOne({ termStart: { $lte: now }, termEnd: { $gte: now } })
+    .sort({ termStart: -1 })
+    .lean();
+}
+
+function statusResult(workflow, student) {
+  return workflow?.workflowStatus ?? student.workflowStatus ?? student.scheduleStatus ?? 'Not Started';
+}
+
+async function loadSelf(req, res) {
+  const user = await User.findById(req.user.id).select('role studentType workflowStatus scheduleStatus').lean();
+  if (!user) {
+    res.status(404).json({ message: 'Student account not found' });
+    return null;
+  }
+  if (!isAdvisingStudent(user)) {
+    res.status(403).json({ message: 'Only Advising Students can submit schedule change requests' });
+    return null;
+  }
+  return user;
+}
+
+function publicRequest(request) {
+  return {
+    id: String(request._id),
+    courseCode: request.courseCode,
+    courseName: request.courseName,
+    componentType: request.componentType,
+    currentSlot: request.currentSlot,
+    preferenceNote: request.preferenceNote || '',
+    status: requestStatuses[request.status] || request.status,
+    academicYear: request.academicYear,
+    season: request.season,
+    response: {
+      message: request.response?.message || '',
+      responderName: request.response?.responderName || '',
+      responderRole: request.response?.responderRole || '',
+      respondedAt: request.response?.respondedAt || null
+    },
+    replacementSlot: request.replacementSlot || null,
+    createdAt: request.createdAt
+  };
+}
+
+// GET /api/schedule-changes/me
+export async function getMyScheduleChangeRequests(req, res, next) {
+  try {
+    const student = await loadSelf(req, res);
+    if (!student) return;
+
+    const workflow = await getCurrentWorkflow({ ...student, _id: new mongoose.Types.ObjectId(req.user.id) });
+    const requests = await ScheduleChangeRequest.find({
+      student: req.user.id
+    }).sort({ createdAt: -1 }).lean();
+    const term = await loadCurrentTerm();
+    if (!term) {
+      return res.json({
+        eligible: false,
+        status: statusResult(workflow, student),
+        message: 'No term is currently in progress',
+        requests: requests.map(publicRequest)
+      });
+    }
+
+    const currentStatus = statusResult(workflow, student);
+    const now = new Date();
+    const beforeDeadline = Boolean(term.advisingDeadline) && now < new Date(term.advisingDeadline);
+    const currentTermRequests = requests.filter(request => String(request.term) === String(term._id));
+    const hasPending = currentTermRequests.some(request => request.status === 'pending');
+    const eligible = currentStatus === 'Ready for Student Review' && beforeDeadline && !hasPending;
+
+    res.json({
+      eligible,
+      status: currentStatus,
+      deadline: term.advisingDeadline || null,
+      message: !beforeDeadline
+        ? 'The advising deadline has passed'
+        : hasPending
+          ? 'Your schedule change request is pending'
+          : currentStatus !== 'Ready for Student Review'
+            ? 'Schedule changes are available only while your schedule is Ready for Student Review'
+            : null,
+      requests: requests.map(publicRequest)
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/schedule-changes
+export async function createScheduleChangeRequest(req, res, next) {
+  try {
+    const { value, error } = requestSchema.validate(req.body, { abortEarly: false });
+    if (error) return res.status(400).json({ message: error.message });
+
+    const student = await loadSelf(req, res);
+    if (!student) return;
+
+    const workflow = await getCurrentWorkflow({ ...student, _id: new mongoose.Types.ObjectId(req.user.id) });
+    const currentStatus = statusResult(workflow, student);
+    if (currentStatus !== 'Ready for Student Review') {
+      return res.status(403).json({
+        message: 'A schedule change can be requested only while your schedule is Ready for Student Review'
+      });
+    }
+
+    const term = await loadCurrentTerm();
+    if (!term) return res.status(403).json({ message: 'No term is currently in progress' });
+    if (!term.advisingDeadline) {
+      return res.status(503).json({ message: 'No advising deadline is configured for this term. Contact your coordinator.' });
+    }
+    if (new Date() >= new Date(term.advisingDeadline)) {
+      return res.status(403).json({
+        message: 'The advising deadline has passed',
+        deadline: term.advisingDeadline
+      });
+    }
+
+    const pending = await ScheduleChangeRequest.findOne({
+      student: req.user.id,
+      term: term._id,
+      status: 'pending'
+    }).lean();
+    if (pending) {
+      return res.status(409).json({ message: 'You already have a pending schedule change request for this term' });
+    }
+
+    const registrations = await Registration.find({ student: req.user.id }).populate('course', 'code name');
+    const registration = registrations.find(item => normalizedCode(item.course?.code) === normalizedCode(value.courseCode));
+    if (!registration?.course) {
+      return res.status(404).json({ message: 'You are not registered in that course' });
+    }
+
+    const groupField = {
+      lecture: 'lectureGroup',
+      tutorial: 'tutorialGroup',
+      lab: 'labGroup'
+    }[value.componentType];
+    if (Number(registration[groupField]) !== value.groupNumber) {
+      return res.status(400).json({ message: 'The selected group is not currently assigned to you' });
+    }
+
+    const offering = await CourseOffering.findOne({
+      course: registration.course._id,
+      academicYear: yearForOffering(term.academicYear),
+      term: term.season,
+      status: 'published'
+    }).lean();
+    if (!offering) {
+      return res.status(404).json({ message: 'No published offering was found for this course in the current term' });
+    }
+
+    const slot = (offering.slots || []).find(item =>
+      item.type === value.componentType &&
+      Number(item.groupNumber) === value.groupNumber &&
+      item.day === value.day &&
+      item.startTime === value.startTime &&
+      item.endTime === value.endTime &&
+      String(item.room || '') === value.room
+    );
+    if (!slot) {
+      return res.status(400).json({ message: 'The selected meeting does not match your currently assigned slot' });
+    }
+
+    const request = await ScheduleChangeRequest.create({
+      student: req.user.id,
+      term: term._id,
+      course: registration.course._id,
+      courseCode: registration.course.code,
+      courseName: registration.course.name || '',
+      componentType: value.componentType,
+      academicYear: term.academicYear,
+      season: term.season,
+      currentSlot: {
+        groupNumber: slot.groupNumber,
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        room: slot.room || ''
+      },
+      preferenceNote: value.preferenceNote || ''
+    });
+
+    try {
+      await recordWorkflowAction({
+        student: { ...student, _id: new mongoose.Types.ObjectId(req.user.id) },
+        action: 'Schedule Change Request Submitted',
+        toStatus: 'Change Request Pending',
+        performedBy: req.user.id
+      });
+    } catch (err) {
+      await ScheduleChangeRequest.deleteOne({ _id: request._id });
+      throw err;
+    }
+
+    res.status(201).json({
+      message: 'Your schedule change request was submitted. Your assigned slot has not been changed.',
+      request: publicRequest(request)
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ message: 'You already have a pending schedule change request for this term' });
+    }
+    next(err);
+  }
+}
+
+// POST /api/schedule-changes/:requestId/withdraw
+export async function withdrawScheduleChangeRequest(req, res, next) {
+  try {
+    const student = await loadSelf(req, res);
+    if (!student) return;
+    if (!mongoose.isValidObjectId(req.params.requestId)) {
+      return res.status(400).json({ message: 'Invalid schedule change request ID' });
+    }
+
+    const filter = {
+      _id: req.params.requestId,
+      student: req.user.id,
+      status: 'pending'
+    };
+    const request = await ScheduleChangeRequest.findOneAndUpdate(
+      filter,
+      { $set: { status: 'withdrawn' } },
+      { new: true, runValidators: true }
+    ).lean();
+
+    if (!request) {
+      const existing = await ScheduleChangeRequest.findOne({
+        _id: req.params.requestId,
+        student: req.user.id
+      }).lean();
+      if (!existing) return res.status(404).json({ message: 'Schedule change request not found' });
+      return res.status(409).json({
+        message: `Only a Pending request may be withdrawn. This request is ${requestStatuses[existing.status] || existing.status}.`
+      });
+    }
+
+    try {
+      await recordWorkflowAction({
+        student: { ...student, _id: new mongoose.Types.ObjectId(req.user.id) },
+        action: 'Schedule Change Request Withdrawn',
+        toStatus: 'Ready for Student Review',
+        performedBy: req.user.id
+      });
+    } catch (err) {
+      await ScheduleChangeRequest.findOneAndUpdate(
+        { _id: request._id, student: req.user.id, status: 'withdrawn' },
+        { $set: { status: 'pending' } },
+        { runValidators: true }
+      );
+      throw err;
+    }
+
+    res.json({
+      message: 'Request has been successfully withdrawn',
+      request: publicRequest(request)
+    });
+  } catch (err) {
+    next(err);
+  }
+}
