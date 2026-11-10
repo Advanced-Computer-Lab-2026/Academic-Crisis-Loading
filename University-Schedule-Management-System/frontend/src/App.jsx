@@ -7,6 +7,7 @@ import FilteredAdvisingStudentList from './FilteredAdvisingStudentList.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
 import AcademicHistoryPage from './AcademicHistoryPage.jsx';
 import WalletPage from './WalletPage.jsx';
+import ApprovedExtraHoursPage from './ApprovedExtraHoursPage.jsx';
 import AcceptedGraduationPlanPage from './AcceptedGraduationPlanPage.jsx';
 import MyExitExamRequestsPage from './MyExitExamRequestsPage.jsx';
 import SwapPage from './Swappage.jsx';
@@ -34,6 +35,7 @@ import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
 import AdvisingSummaryPage from './AdvisingSummaryPage.jsx';
 import CalendarSyncPage from './Calendarsyncpage.jsx';
 import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
+import SubmittedGraduationPlansPage from './SubmittedGraduationPlansPage.jsx';
 
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -599,6 +601,10 @@ return (
           <WalletPage base={base} token={token} user={user} />
         ) : selected &&
           role === 'advising-student' &&
+          selected.id === 90 ? (
+          <ApprovedExtraHoursPage base={base} token={token} />
+        ) : selected &&
+          role === 'advising-student' &&
           selected.id === 57 ? (
           <SchedulingPreferencesPage base={base} token={token} />
         ) : selected && selected.id === 34 ? (
@@ -631,11 +637,13 @@ return (
           role === 'advisor' &&
           [50, 51, 52, 53].includes(selected.id) ? (
           <FilteredAdvisingStudentList base={base} token={token} />
+        ) : selected && selected.id === 110 && ['advisor', 'coordinator'].includes(role) ? (
+          <SubmittedGraduationPlansPage base={base} token={token} user={user} />
         ) : selected && role === 'coordinator' && selected.id === 111 ? (
           <GraduationPlansPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 109 ? (
           <ExitExamRequestsPage base={base} token={token} />
-        ) : selected && role === 'coordinator' && selected.id === 84 ? (
+        ) : selected && ['coordinator', 'advisor', 'advising-student'].includes(role) && selected.id === 84 ? (
           <ExtraHoursPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 65 ? (
           <RemovalRequestsPage base={base} token={token} />
