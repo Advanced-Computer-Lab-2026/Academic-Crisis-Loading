@@ -695,20 +695,16 @@ return (
           <MandatoryCoursesPage base={base} token={token} />
         ) : selected && selected.id === 103 && role === 'advisor' ? (
           <AdvisorWorkspace base={base} token={token} />
-        ) : selected && selected.id === 62 ? (
+                ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />
-        
-
-                  ) : selected &&
+        ) : selected &&
           selected.id === 123 &&
           ['coordinator', 'administrator'].includes(role) ? (
           <ScheduleActivityHistoryPage base={base} token={token} />
-           ) : selected &&
-    
-           selected.id === 98 &&
-     ['coordinator', 'administrator'].includes(role) ? (
-     <ExtraHoursFinancialRecordsPage base={base} token={token} />
-    ) : selected ? (
+        ) : selected &&
+          selected.id === 98 &&
+          ['coordinator', 'administrator'].includes(role) ? (
+          <ExtraHoursFinancialRecordsPage base={base} token={token} />
         ) : selected &&
           selected.id === 63 &&
           ['advisor', 'coordinator'].includes(role) ? (
