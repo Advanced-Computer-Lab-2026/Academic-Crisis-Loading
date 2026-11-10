@@ -70,7 +70,7 @@ const bachelorProject=feature(60,'Add bachelor project',[
 
 // Advising summary: advising reason, credit-hour allowance, schedule status and bachelor-project eligibility.
 const advisingSummary=feature(66,'Advising summary',[],'View each advising student’s advising reason, credit-hour allowance, schedule status and bachelor-project eligibility.');
-
+const graduationPlans=feature(110,'Submitted graduation plans',[],'View submitted graduation plans and their statuses.');
 // Advising student individual activity-slot change requests.
 const advisingSlotChanges=feature(63,'Advising Slot Change Requests',[
  action('GET','/api/advising-slot-changes','View, search and filter advising student slot-change requests.',[
@@ -98,7 +98,7 @@ export const dashboards={
   feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one of your registered courses.',[p('courseId','Course code (e.g. CSEN 102)')])]),
   feature(34,'Schedule swap',[action('GET','/api/schedule-swap/my-schedule','Request a whole-schedule swap, complete an open request, and follow your requests in one place.')]),
   feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),
- ],
+],
  'advising-student':[
   feature(119,'Slot-change requests',[action('GET','/api/advisors/slot-change-requests','View your requests.'),action('POST','/api/advisors/slot-change-requests','Submit a slot-change request and notify your assigned Advisor.',[b('offering','Published offering ID'),b('slot','Destination slot ID'),b('reason','Reason')]),action('POST','/api/advisors/slot-change-requests/:id/withdraw','Withdraw a pending request and notify your assigned Advisor.',[p('id','Request ID')])]),
   ...commonFeatures,
@@ -111,8 +111,9 @@ export const dashboards={
   academicHistory,feature(55,'My transcript',transcript.actions,'View your transcript and choose another academic year if needed.'),
   feature(56,'Print or save my transcript',[action('GET','/api/transcripts','Load your transcript and print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'Your own transcript is loaded automatically. You can print or save it as a PDF.','partial'),
   feature(57,'Scheduling preferences',[],'Submit or update your ranked scheduling preferences before the advising deadline.'),
-  feature(89,'My wallet',[action('GET','/api/wallet','View your wallet balance and transaction history. This service is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true})])]),
-  feature(90,'Extra hours',[action('GET','/api/extra-hours-requests/me','View Coordinator-approved extra-hours requests with course hours, hourly prices, subtotals and total cost.')])
+   feature(84,'Extra credit-hours requests',[],'View and manage extra credit-hours requests.'),
+ feature(89,'My wallet',[action('GET','/api/wallet','View your wallet balance and transaction history. This service is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true})])]),
+   feature(90,'Extra hours',[action('GET','/api/extra-hours-requests/me','View Coordinator-approved extra-hours requests with course hours, hourly prices, subtotals and total cost.')])
  ],
  advisor:[
   commonFeatures[0],
@@ -126,7 +127,9 @@ export const dashboards={
   academicHistory,transcript,
   feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF. Combined transcript by academic year is also available from the filter.','partial'),
   preferenceView,mandatory,
-  scheduleDraftPreferences,scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary
+  scheduleDraftPreferences,scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary,graduationPlans,
+    feature(84,'Extra credit-hours requests',[],'View and manage extra credit-hours requests.'),
+
  ],
  coordinator:[
   feature(103,'Submitted graduation plans',[action('GET','/api/advisors/graduation-plans','View submitted plans. Private drafts are excluded.')]),
@@ -140,7 +143,7 @@ export const dashboards={
   ],{template:'update'})]),
   feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')],{assignGroup:true})]),
   staffSchedule,academicHistory,transcript,preferenceView,mandatory,
-  scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary,
+  scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary,graduationPlans,
   feature(111,'Filter submitted graduation plans',[],'Filter by status, advisor and submission date.'),
   feature(112,'Search submitted graduation plans',[],'Search by student ID, advisor name or GUC email.'),
   feature(109,'Exit-exam requests',[],'Search and filter exit-exam requests, then approve or reject pending ones.'),

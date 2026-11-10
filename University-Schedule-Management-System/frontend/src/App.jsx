@@ -37,6 +37,8 @@ import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
 import AdvisingSummaryPage from './AdvisingSummaryPage.jsx';
 import CalendarSyncPage from './Calendarsyncpage.jsx';
 import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
+import SubmittedGraduationPlansPage from './SubmittedGraduationPlansPage.jsx';
+
 // Clear credentials saved before sign-in became scoped to each browser tab.
 localStorage.removeItem('ussmToken');
 localStorage.removeItem('ussmUser');
@@ -640,11 +642,13 @@ return (
           role === 'advisor' &&
           selected.id === 50 ? (
           <FilteredAdvisingStudentList base={base} token={token} />
+        ) : selected && selected.id === 110 && ['advisor', 'coordinator'].includes(role) ? (
+          <SubmittedGraduationPlansPage base={base} token={token} user={user} />
         ) : selected && role === 'coordinator' && selected.id === 111 ? (
           <GraduationPlansPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 109 ? (
           <ExitExamRequestsPage base={base} token={token} />
-        ) : selected && role === 'coordinator' && selected.id === 84 ? (
+        ) : selected && ['coordinator', 'advisor', 'advising-student'].includes(role) && selected.id === 84 ? (
           <ExtraHoursPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 65 ? (
           <RemovalRequestsPage base={base} token={token} />
