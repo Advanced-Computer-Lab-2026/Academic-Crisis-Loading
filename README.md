@@ -14,6 +14,20 @@ Requirement 55 is implemented as a read-only transcript view. Advising Students 
 
 Requirement 28 is implemented as Coordinator-only creation of standard schedule templates for a major, semester, study group, academic year and term. Templates store course lecture/tutorial/lab meetings and reject overlapping times and duplicate cohort templates.
 
+## Advising Student schedule change request
+
+An Advising Student can request a change to one assigned lecture, tutorial or lab meeting from **My weekly schedule** while the current schedule status is **Ready for Student Review** and before the current term's advising deadline. The student selects a specific meeting, may provide a preference note (for example, a preferred group or day), and submits the request for review. The slot is not changed by the student; the request is stored separately and the workflow advances to **Change Request Pending**. A pending request prevents submitting another change request for that term. The student can use **View request/s** to review their request history, statuses (**Pending**, **Approved**, **Rejected** or **Withdrawn**), Advisor/Coordinator responses, and an approved replacement slot. A pending request can be withdrawn from its details; completed requests cannot be withdrawn.
+
+The authenticated endpoints are `GET /api/schedule-changes/me` to check eligibility and view request history, `POST /api/schedule-changes` to submit the assigned course/component/group/meeting and optional `preferenceNote` (up to 500 characters), and `POST /api/schedule-changes/:requestId/withdraw` to withdraw a student's own pending request. The server verifies the schedule status, deadline, registration, assigned group and current published meeting.
+
+## Duplicate course offerings
+
+Administrators can open an offering from **Course offerings list and details**, select **Duplicate offering**, choose an existing later target term, and confirm the copy. Only the selected offering is copied. Its source must be from a Winter, Spring or Summer term. The copy preserves instructors, eligible major/semester groups, offering hours and lecture/tutorial/lab group meetings, including each meeting's day, time, room and maximum capacity.
+
+Each copied offering is a new unpublished draft. Enrollment and assigned counts, remaining capacity, publication state and activity history are not copied; group assigned counts start at zero, so remaining capacity equals maximum capacity. Offerings already present for the same course in the target term are skipped, not overwritten. Room and instructor overlaps are reported as review warnings; copying does not publish the drafts. Administrators should review the drafts, resolve warnings and publish them before the scheduling workflow uses them.
+
+The authenticated API endpoint is `POST /api/offerings/duplicate` with `{ "sourceOfferingId": "<offering id>", "targetTermId": "<existing term id>" }`. Only an Administrator can call it.
+
 ## Run the backend
 
 From `University-Schedule-Management-System/server`:
@@ -45,6 +59,28 @@ npm run dev
 ```
 
 The default API port is 4000. Startup fails if database configuration or connection fails. If startup reports a server-selection timeout, check that MongoDB is running (for local MongoDB) or that the Atlas IP access list, database user and connection string are correct.
+
+## Advising Student: accepted graduation plan
+
+Sign in as an Advising Student and open **My accepted graduation plan** from the dashboard. The page shows the most recently accepted plan, including its terms, courses, credit hours, advisor, acceptance date and note, and any exit-exam course. Until a Coordinator accepts a plan, the page shows an empty state. Use **Refresh** to check for an acceptance made while the page was open.
+
+`GET /api/graduation-plans/mine` requires the JWT returned by `/api/auth/login` in `Authorization: Bearer <token>`. The API rechecks the account's current role and activation, derives the student ID from the token, and only reads that student's plans with `status: approved`, the status written by Coordinator acceptance. It takes no query parameters. Drafts, submitted plans, rejected plans, and other students' plans are never returned. When more than one accepted plan exists, the latest acceptance is shown; a newer draft does not replace it. Responses use `Cache-Control: no-store` and contain `{ plan: ... }`, or `{ plan: null, message: ... }` when no accepted plan exists. Staff and Normal Students receive 403; missing, expired, or invalid authentication and inactive/missing accounts receive 401. The student endpoint is read-only.
+
+Run `npm test` in the server directory to verify acceptance visibility, rejection, account isolation, authentication, current role checks, and read-only behavior. These tests use mocked model operations and do not modify Atlas data.
+
+## Advising Student: exit-exam request status and response
+
+Sign in as an Advising Student and open **My exit-exam requests**. Requests submitted for your account appear newest first, with the course, advisor, submission date, reason, and current status (**Pending**, **Approved**, or **Rejected**). Decided requests show the Coordinator's response note, name, and decision date. Pending requests show that a response is awaited; approvals without a note explicitly show that no note was provided. Use **Refresh** to retrieve a new decision.
+
+`GET /api/exit-exam-requests/mine` requires the login JWT as `Authorization: Bearer <token>`. It rechecks the account's role and activation and queries only requests belonging to the signed-in student. Both `advising-student` and `advising_student` roles are supported. It accepts no query parameters or student selectors. Responses contain `{ total, requests }` and use `Cache-Control: no-store`; an empty list includes a message. Unauthenticated, expired, missing, and inactive accounts receive 401; other roles receive 403. Students can only read their requests; the existing Coordinator decision endpoint remains responsible for approvals and rejections.
+
+Run `node --test test/studentExitExamRequests.test.js test/studentGraduationPlans.test.js` from the server directory for student feature coverage, including decisions through the Coordinator API, request ownership, pending responses, role checks, and read-only behavior. Tests stub database operations without changing Atlas data.
+
+## Requirement 118: academic probation warning email
+
+After successful login, an `advising_student` with two consecutive saved probation semesters receives a warning email at their saved student GUC email. The latest saved history semester is treated as completed and must agree with the current academic standing. Repeated logins for the same qualifying semester do not resend the warning. The existing mail service tracks delivery in `users.probationWarning` with an atomic claim to prevent concurrent sends. `npm run test:probation` tests both the service and login with mocked email; `npm run probation:process -- --student-id <id> --finalized-semester <number>` previews eligibility without sending or writing.
+
+Login automatically invokes the warning check after verifying the password. Email failures do not block successful login; the login response includes `probationWarning.status` for Advising Students. A future academic-standing finalization workflow can also call the same service directly. Gmail SMTP is configured in the local Git-ignored `.env`, and SMTP authentication has been verified. See [Requirement 118 implementation and operating instructions](docs/requirement-118.md) for configuration, retry limits, testing, file list, and MongoDB verification.
 
 ## Existing account preparation
 
@@ -225,7 +261,7 @@ For local Postman testing without login, set `SCHEDULE_TEMPLATE_TEST_MODE=true` 
 
 Supported terms are `Winter`, `Spring` and `Summer`. Use a valid academic year and at least one session; each session needs a course code/name, activity type (`lecture`, `tutorial`, or `lab`), group number, weekday, 24-hour start/end times and room. Expect **201 Created**. Repeating a template for the same academic year, term, major, semester and study group returns **409**. Invalid input or overlapping meetings returns **400**. In normal operation, send a Coordinator Bearer token instead and keep test mode off.
 
-Templates are stored in the `standardscheduletemplates` collection. Course offerings (requirement 23) are not implemented in this repository yet, so template sessions are validated for format and timetable clashes but are not checked against published offering records.
+Templates are stored in the `standardscheduletemplates` collection. Course offerings (requirement 23) are implemented separately; template sessions are validated for format and timetable clashes but are not cross-checked against published offering records.
 
 ## Verification
 

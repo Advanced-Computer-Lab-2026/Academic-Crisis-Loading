@@ -4,6 +4,7 @@ import { visibleRegistrations } from './registeredCoursesController.js';
 import { findUserByRef } from '../utils/resolveRef.js';
 import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
+import { Instructor } from '../models/Instructor.js';
 
 const ObjectId = mongoose.Types.ObjectId;
 
@@ -38,9 +39,19 @@ const statusKind = (status) => isFinalProcessed(status) ? 'processed' : isReview
 // Weekly calendar (with days off) of a student's lectures, tutorials and labs.
 export async function getWeeklySchedule(req, res, next) {
   try {
+    const { status, body } = await buildWeeklySchedule(req);
+    res.status(status).json(body);
+  } catch (err) { next(err); }
+}
+
+// Builds the weekly schedule and returns { status, body } instead of writing the response,
+// so other features (e.g. calendar sync) can reuse exactly the same schedule logic.
+// Expects req.params.studentId and req.user (or req.query.viewerId).
+export async function buildWeeklySchedule(req) {
+  {
     const db = mongoose.connection.db;
     const viewerRef = req.user?.id || req.user?._id || req.query.viewerId;
-    if (!viewerRef) return res.status(401).json({ message: 'Authentication required' });
+    if (!viewerRef) return { status: 401, body: { message: 'Authentication required' } };
 
     // studentId can be a student ID, an email or a Mongo id.
     const student = await findUserByRef(req.params.studentId, {}, {
@@ -58,13 +69,13 @@ export async function getWeeklySchedule(req, res, next) {
       studyGroup: 1,
       schedule: 1
     });
-    if (!student) return res.status(404).json({ message: 'Student not found' });
+    if (!student) return { status: 404, body: { message: 'Student not found' } };
     const studentId = student._id.toString();
 
     const viewer = await findUserByRef(viewerRef, {}, { role: 1 });
     const isSelf = Boolean(viewer) && String(viewer._id) === studentId;
     if (!isSelf && (!viewer || !STAFF_ROLES.includes(viewer.role))) {
-      return res.status(403).json({ message: 'You are not allowed to view this schedule' });
+      return { status: 403, body: { message: 'You are not allowed to view this schedule' } };
     }
 
     const isAdvising = student.studentType === 'advising';
@@ -218,17 +229,38 @@ export async function getWeeklySchedule(req, res, next) {
       }
     }
 
-    if (isSelf && isAdvising && sessions.length === 0) {
+    // An advising student only sees the schedule once it is Ready for Student Review or processed.
+    // A Draft (or a reopened schedule) stays hidden even though its courses already exist.
+    if (isSelf && isAdvising) {
       const final = isFinalProcessed(status);
       const readyDraft = isReviewReady(status);
       if (!final && !readyDraft) {
-        return res.json({
-          available: false,
-          status,
-          scheduleKind: statusKind(status),
-          message: 'Your schedule is not available yet'
-        });
+        return {
+          status: 200,
+          body: {
+            available: false,
+            status,
+            scheduleKind: statusKind(status),
+            message: 'Your schedule is not available yet'
+          }
+        };
       }
+    }
+
+    // Instructor names come from the published offering of each course (when it lists any).
+    const instructorIds = [...offeringByCourse.values()].flatMap((o) => o.instructors || []);
+    const instructorDocs = instructorIds.length
+      ? await Instructor.find({ _id: { $in: instructorIds } }).select('name').lean()
+      : [];
+    const instructorName = new Map(instructorDocs.map((i) => [String(i._id), i.name]));
+    const instructorsByCode = new Map();
+    for (const c of courses) {
+      const offering = offeringByCourse.get(String(c._id));
+      const names = (offering?.instructors || []).map((id) => instructorName.get(String(id))).filter(Boolean);
+      if (names.length) instructorsByCode.set(norm(c.code), names.join(', '));
+    }
+    for (const s of sessions) {
+      if (!s.instructor) s.instructor = instructorsByCode.get(norm(s.courseCode)) || '';
     }
 
     const week = WEEK_DAYS.map((day) => ({
@@ -253,6 +285,6 @@ export async function getWeeklySchedule(req, res, next) {
     };
     if (!isSelf && completionProblems.length) body.completionProblems = completionProblems;
     if (sessions.length === 0) body.message = emptyMessage;
-    res.json(body);
-  } catch (err) { next(err); }
+    return { status: 200, body };
+  }
 }

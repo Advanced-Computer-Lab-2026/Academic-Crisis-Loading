@@ -9,14 +9,19 @@ export async function connectDB() {
     throw new Error('MONGO_URI is required in server/.env');
   }
   try {
-    await mongoose.connect(process.env.MONGO_URI, { autoIndex: false, autoCreate: false });
-    console.log('Connected to MongoDB');
+    if (!process.env.MONGODB_URI) {
+      throw new Error('MONGODB_URI is required');
+    }
+    await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+    console.log('You successfully connected to MongoDB!');
+    console.log('DB name:', mongoose.connection.name);
+    const cols = await mongoose.connection.db.listCollections().toArray();
+    console.log('Collections:', cols.map((c) => c.name));
     return mongoose;
   } catch (err) {
-    // Do not include connection strings or credentials in startup logs.
-    const error = new Error('MongoDB connection failed. Check MONGO_URI and database network access.');
-    error.name = err.name;
-    throw error;
+    const message = String(err.message).replace(/mongodb(?:\+srv)?:\/\/[^\s]+/g, '[MongoDB connection URI]');
+    console.error('MongoDB connection failed:', message);
+    throw err;
   }
 }
 
