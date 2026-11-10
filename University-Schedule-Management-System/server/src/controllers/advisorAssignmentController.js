@@ -1,3 +1,4 @@
+import { notifyUser } from '../services/notificationService.js';
 import Joi from 'joi';
 import { User } from '../models/User.js';
 
@@ -142,6 +143,7 @@ export async function assignAdvisor(req, res, next) {
       return res.status(409).json({ message: 'Student assignment changed; refresh and try again' });
     }
 
+    await notifyUser(advisor._id, { type: 'advisor-assignment', title: 'New advising student', message: `${student.fullName || student.name} (${student.studentId}) has been assigned to you.` });
     res.json({ student: publicStudentAssignment(updated, advisor) });
   } catch (err) {
     next(err);

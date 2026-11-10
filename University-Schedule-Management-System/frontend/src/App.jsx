@@ -1,3 +1,4 @@
+import { AdvisorWorkspace } from './AdvisingStudentList.jsx';
 import {useEffect, useMemo, useState} from 'react';
 import {commonFeatures,dashboards,normalizeRole,roleNames} from './features.js';
 import NotificationsPage from './NotificationsPage.jsx';
@@ -30,16 +31,19 @@ import RemovalRequestsPage from './RemovalRequestsPage.jsx';
 import ExtraHoursPage from './ExtraHoursPage.jsx';
 import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
+
 import PendingWorkPage from './PendingWorkPage.jsx';
 import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
 import AdvisingSummaryPage from './AdvisingSummaryPage.jsx';
 import CalendarSyncPage from './Calendarsyncpage.jsx';
 import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
-
+// Clear credentials saved before sign-in became scoped to each browser tab.
+localStorage.removeItem('ussmToken');
+localStorage.removeItem('ussmUser');
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const friendlyField=value=>String(value).replace(/MongoDB/gi,'').replace(/\(JSON array\)/gi,'').replace(/\(comma-separated\)/gi,'').replace(/\s+/g,' ').trim().replace(/\s*\(optional\)/gi,'');
-function savedUser(){try{return JSON.parse(localStorage.getItem('ussmUser')||'null')}catch{return null}}
+function savedUser(){try{return JSON.parse(sessionStorage.getItem('ussmUser')||'null')}catch{return null}}
 function fieldInitial(field,user){if(field.defaultUserId)return user?.studentId||user?.email||user?.id||'';if(field.defaultUserEmail)return user?.email||'';if(field.default!==undefined)return field.default;if(field.type==='checkbox')return false;if(field.type==='sessions')return [{...emptySession}];return '';}
 function responseRows(data){if(Array.isArray(data))return data; if(!data||typeof data!=='object')return null;const found=Object.entries(data).find(([,value])=>Array.isArray(value)&&value.length);return found?found[1]:null;}
 function readable(value){if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Yes':'No';if(Array.isArray(value))return value.map(readable).join(', ');if(typeof value==='object')return Object.entries(value).map(([key,item])=>`${titleCase(key)}: ${readable(item)}`).join(' · ');return String(value);}
@@ -447,7 +451,7 @@ function ActionForm({
 }
 
 export default function App(){
- const [base]=useState((import.meta.env.VITE_API_BASE_URL||'http://localhost:4000').replace(/\/$/,''));const [token,setToken]=useState(localStorage.getItem('ussmToken')||'');const [user,setUser]=useState(savedUser);
+ const [base]=useState((import.meta.env.VITE_API_BASE_URL||'http://localhost:4000').replace(/\/$/,''));const [token,setToken]=useState(sessionStorage.getItem('ussmToken')||'');const [user,setUser]=useState(savedUser);
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [authError,setAuthError]=useState('');const [busy,setBusy]=useState(false);
  const [recovery,setRecovery]=useState(false);const [resetEmail,setResetEmail]=useState('');const [resetOtp,setResetOtp]=useState('');const [newPassword,setNewPassword]=useState('');const [resetSent,setResetSent]=useState(false);const [resetMessage,setResetMessage]=useState('');const [resetCode,setResetCode]=useState('');const [resetError,setResetError]=useState(false);
  const [active, setActive] = useState(() =>
@@ -465,9 +469,9 @@ export default function App(){
   );
 
  const selected = features.find(item => String(item.id) === String(active));
- async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');localStorage.setItem('ussmToken',data.token);localStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
+ async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');sessionStorage.setItem('ussmToken',data.token);sessionStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
  async function sendReset(event){event.preventDefault();setBusy(true);setResetMessage('');setResetError(false);try{const endpoint=resetSent?'/api/auth/reset-password':'/api/auth/forgot-password';const normalizedEmail=resetEmail.trim().toLowerCase();const body=resetSent?{email:normalizedEmail,otp:resetOtp.trim(),newPassword}:{email:normalizedEmail};const response=await fetch(`${base}${endpoint}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json().catch(()=>({}));if(!response.ok){setResetError(true);setResetMessage(data.message||'We couldn’t process that request. Please try again.');}else if(resetSent){setRecovery(false);setResetSent(false);setResetEmail('');setResetOtp('');setNewPassword('');setResetCode('');setResetMessage('');setAuthError('');}else{setResetEmail(normalizedEmail);setResetMessage(data.message||'Check your email for the reset code.');setResetCode(data.otp||'');setResetSent(true);}}catch(error){setResetError(true);setResetMessage(`Cannot reach the API at ${base}. Make sure the backend server is running, then try again.`);}finally{setBusy(false);}}
- async function signOut(){setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{localStorage.removeItem('ussmToken');localStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
+ async function signOut(){setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
 
  if(!user)return <div className="login-shell"><div className="login-box"><div className="logo"><span>US</span><div><b>University Schedule</b><small>Management System</small></div></div>{!recovery?<><div className="login-kicker">UNIVERSITY SERVICES</div><h1>Welcome back</h1><p>Sign in to continue to your stakeholder workspace.</p><form onSubmit={signIn}><label>Email address<input type="email" autoComplete="username" required placeholder="name@guc.edu.eg" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button></form><button className="text-button" onClick={()=>{setRecovery(true);setResetSent(false);setResetMessage('');}}>Forgot password?</button>{authError&&<div className="error-banner" role="alert">{authError}</div>}<div className="login-hint">Use the account details provided by your university.</div></>:<><button className="text-button back-button" onClick={()=>{setRecovery(false);setResetMessage('');}}>← Back to sign in</button><div className="login-kicker">ACCOUNT RECOVERY</div><h1>{resetSent?'Create a new password':'Reset your password'}</h1><p>{resetSent?'Enter the code sent to your email and choose a new password.':'We’ll send a one-time code to your university email.'}</p><form onSubmit={sendReset}><label>Email address<input type="email" required value={resetEmail} onChange={e=>setResetEmail(e.target.value)}/></label>{resetSent&&<><label>One-time code<input required value={resetOtp} onChange={e=>setResetOtp(e.target.value)}/></label><label>New password<input type="password" required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label></>}<button className="primary-button" disabled={busy}>{busy?'Please wait…':resetSent?'Update password':'Send reset code'}</button></form>{resetCode&&<div className="verification-code"><span>Your verification code</span><b>{resetCode}</b></div>}{resetMessage&&<div className={`notice ${resetError?'error-notice':'success-notice'}`} role="status">{resetMessage}</div>}</>}</div></div>;
 
@@ -634,7 +638,7 @@ return (
           <CourseCataloguePage base={base} token={token} />
         ) : selected &&
           role === 'advisor' &&
-          [50, 51, 52, 53].includes(selected.id) ? (
+          selected.id === 50 ? (
           <FilteredAdvisingStudentList base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 111 ? (
           <GraduationPlansPage base={base} token={token} />
@@ -682,6 +686,8 @@ return (
           <MyExitExamRequestsPage key={token} base={base} token={token} />
         ) : selected && selected.id === 61 ? (
           <MandatoryCoursesPage base={base} token={token} />
+        ) : selected && selected.id === 103 && role === 'advisor' ? (
+          <AdvisorWorkspace base={base} token={token} />
         ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />
         ) : selected &&
