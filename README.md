@@ -46,6 +46,28 @@ npm run dev
 
 The default API port is 4000. Startup fails if database configuration or connection fails. If startup reports a server-selection timeout, check that MongoDB is running (for local MongoDB) or that the Atlas IP access list, database user and connection string are correct.
 
+## Advising Student: accepted graduation plan
+
+Sign in as an Advising Student and open **My accepted graduation plan** from the dashboard. The page shows the most recently accepted plan, including its terms, courses, credit hours, advisor, acceptance date and note, and any exit-exam course. Until a Coordinator accepts a plan, the page shows an empty state. Use **Refresh** to check for an acceptance made while the page was open.
+
+`GET /api/graduation-plans/mine` requires the JWT returned by `/api/auth/login` in `Authorization: Bearer <token>`. The API rechecks the account's current role and activation, derives the student ID from the token, and only reads that student's plans with `status: approved`, the status written by Coordinator acceptance. It takes no query parameters. Drafts, submitted plans, rejected plans, and other students' plans are never returned. When more than one accepted plan exists, the latest acceptance is shown; a newer draft does not replace it. Responses use `Cache-Control: no-store` and contain `{ plan: ... }`, or `{ plan: null, message: ... }` when no accepted plan exists. Staff and Normal Students receive 403; missing, expired, or invalid authentication and inactive/missing accounts receive 401. The student endpoint is read-only.
+
+Run `npm test` in the server directory to verify acceptance visibility, rejection, account isolation, authentication, current role checks, and read-only behavior. These tests use mocked model operations and do not modify Atlas data.
+
+## Advising Student: exit-exam request status and response
+
+Sign in as an Advising Student and open **My exit-exam requests**. Requests submitted for your account appear newest first, with the course, advisor, submission date, reason, and current status (**Pending**, **Approved**, or **Rejected**). Decided requests show the Coordinator's response note, name, and decision date. Pending requests show that a response is awaited; approvals without a note explicitly show that no note was provided. Use **Refresh** to retrieve a new decision.
+
+`GET /api/exit-exam-requests/mine` requires the login JWT as `Authorization: Bearer <token>`. It rechecks the account's role and activation and queries only requests belonging to the signed-in student. Both `advising-student` and `advising_student` roles are supported. It accepts no query parameters or student selectors. Responses contain `{ total, requests }` and use `Cache-Control: no-store`; an empty list includes a message. Unauthenticated, expired, missing, and inactive accounts receive 401; other roles receive 403. Students can only read their requests; the existing Coordinator decision endpoint remains responsible for approvals and rejections.
+
+Run `node --test test/studentExitExamRequests.test.js test/studentGraduationPlans.test.js` from the server directory for student feature coverage, including decisions through the Coordinator API, request ownership, pending responses, role checks, and read-only behavior. Tests stub database operations without changing Atlas data.
+
+## Requirement 118: academic probation warning email
+
+After successful login, an `advising_student` with two consecutive saved probation semesters receives a warning email at their saved student GUC email. The latest saved history semester is treated as completed and must agree with the current academic standing. Repeated logins for the same qualifying semester do not resend the warning. The existing mail service tracks delivery in `users.probationWarning` with an atomic claim to prevent concurrent sends. `npm run test:probation` tests both the service and login with mocked email; `npm run probation:process -- --student-id <id> --finalized-semester <number>` previews eligibility without sending or writing.
+
+Login automatically invokes the warning check after verifying the password. Email failures do not block successful login; the login response includes `probationWarning.status` for Advising Students. A future academic-standing finalization workflow can also call the same service directly. Gmail SMTP is configured in the local Git-ignored `.env`, and SMTP authentication has been verified. See [Requirement 118 implementation and operating instructions](docs/requirement-118.md) for configuration, retry limits, testing, file list, and MongoDB verification.
+
 ## Existing account preparation
 
 There is no public sign-up. Accounts must already exist in the MongoDB `users` collection with a full name in `name`, normalized GUC `email`, bcrypt-hashed `password`, `role` and `isActive`. Supported role values are `normal-student`, `advising-student`, `advisor`, `coordinator` and `administrator`. Students use `@student.guc.edu.eg`; staff use `@guc.edu.eg`.
