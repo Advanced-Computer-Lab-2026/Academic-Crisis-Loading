@@ -1,0 +1,67 @@
+import mongoose from 'mongoose';
+import User from '../models/User.js';
+import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
+import { calculateAllowance, bachelorEligibility, buildCourseIndex } from '../services/advisingRules.js';
+
+const ALLOWED = ['advisor', 'coordinator', 'administrator', 'admin'];
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// GET /api/advising-summary?search=...
+// Every advising student with: advising reason, credit-hour allowance, schedule status, bachelor-project eligibility.
+export async function getAdvisingSummaries(req, res, next) {
+  try {
+    const role = String(req.user?.role || '').replace(/_/g, '-').toLowerCase();
+    if (!ALLOWED.includes(role)) {
+      return res.status(403).json({ message: 'Only advisors, coordinators and administrators can view this' });
+    }
+
+    const filter = { role: { $in: ['advising_student', 'advising-student'] }, studentType: 'advising' };
+    const search = String(req.query.search || '').trim();
+    if (search) {
+      const rx = new RegExp(escapeRegex(search), 'i');
+      filter.$or = [{ studentId: rx }, { fullName: rx }, { name: rx }, { email: rx }];
+    }
+
+    const students = await User.find(filter)
+      .select('studentId fullName name email major currentSemester gpa academicStanding advisingReason assignedAdvisor workflowStatus scheduleStatus blockingStep updatedAt completedCourses remainingCourses')
+      .populate('assignedAdvisor', 'fullName name email')
+      .sort({ fullName: 1 })
+      .lean();
+
+    const courses = await mongoose.connection.db
+      .collection('courses')
+      .find({})
+      .project({ code: 1, name: 1, recommendedSemester: 1, recommendedSemesterByMajor: 1 })
+      .toArray();
+    const index = buildCourseIndex(courses);
+    const wfMap = await latestWorkflowByStudent(students.map((s) => s._id));
+
+    const result = students.map((s) => {
+      const wf = calculateWorkflow(s, wfMap.get(String(s._id)));
+      return {
+        id: s._id,
+        studentId: s.studentId,
+        fullName: s.fullName || s.name,
+        email: s.email,
+        major: s.major,
+        currentSemester: s.currentSemester,
+        gpa: s.gpa ?? null,
+        academicStanding: s.academicStanding ?? null,
+        assignedAdvisor: s.assignedAdvisor
+          ? { id: s.assignedAdvisor._id, fullName: s.assignedAdvisor.fullName || s.assignedAdvisor.name, email: s.assignedAdvisor.email }
+          : null,
+        advisingReason: s.advisingReason ?? null,
+        allowance: calculateAllowance(s),
+        // calculated from the logged workflow actions, never typed in by an advisor
+        scheduleStatus: wf.workflowStatus,
+        blockingStep: wf.blockingStep,
+        lastUpdate: wf.lastUpdate,
+        bachelorProject: bachelorEligibility(s, index)
+      };
+    });
+
+    res.json({ count: result.length, students: result });
+  } catch (err) {
+    next(err);
+  }
+}

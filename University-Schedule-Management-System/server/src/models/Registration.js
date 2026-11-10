@@ -16,7 +16,9 @@ const registrationSchema = new Schema(
     advisorApproved: { type: Boolean, default: false },
     lectureGroup: { type: Number, default: null },
     tutorialGroup: { type: Number, default: null },
-    labGroup: { type: Number, default: null }
+    labGroup: { type: Number, default: null },
+    bachelorProject: { type: Boolean, default: false },
+    projectTerm: { type: String, enum: ['Winter', 'Spring'], default: null }
   },
   { timestamps: true }
 );

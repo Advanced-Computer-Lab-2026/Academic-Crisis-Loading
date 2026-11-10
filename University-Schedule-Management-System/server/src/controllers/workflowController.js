@@ -1,4 +1,5 @@
-import Workflow, { DEFAULT_NORMAL_STATUS, DEFAULT_ADVISING_STATUS } from '../models/Workflow.js';
+import mongoose from 'mongoose';
+import Workflow, { ALL_STATUSES, DEFAULT_NORMAL_STATUS, DEFAULT_ADVISING_STATUS } from '../models/Workflow.js';
 
 /* ---------- workflow calculation (status comes only from logged actions) ---------- */
 
@@ -32,12 +33,23 @@ export const getCurrentWorkflow = async (student) =>
 // Every status change goes through here so the log is the single source of truth
 export async function recordWorkflowAction({ student, action, toStatus, blockingStep = null, performedBy = null }) {
   const { workflowStatus } = await getCurrentWorkflow(student);
-  return Workflow.create({
+  const entry = await Workflow.create({
     student: student._id,
     action,
-    fromStatus: workflowStatus,
+    // a stale/unknown stored value must not make the whole log entry fail validation
+    fromStatus: ALL_STATUSES.includes(workflowStatus) ? workflowStatus : null,
     toStatus,
     blockingStep,
     performedBy,
   });
+
+  // Mirror the new status onto the user document so every screen that reads the user
+  // (profile, lists, schedule) shows the current workflow. Raw update: no full validation.
+  await mongoose.connection.db
+    .collection('users')
+    .updateOne(
+      { _id: student._id },
+      { $set: { workflowStatus: toStatus, blockingStep, lastUpdate: entry.createdAt } }
+    );
+  return entry;
 }

@@ -4,6 +4,9 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { sendPasswordResetOtpEmail } from '../services/emailService.js';
+import { processLoginProbationWarning } from '../services/probationWarningService.js';
+import { expireStaleRequests } from '../services/swapService.js';
+import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
 
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
 
@@ -79,8 +82,24 @@ export const login = async (req, res) => {
       { expiresIn: '1d' }
     );
 
+    let probationWarning;
+    if (['advising_student', 'advising-student'].includes(user.role)) {
+      try {
+        probationWarning = await processLoginProbationWarning(user);
+        if (['failed', 'uncertain', 'reconciliation-required'].includes(probationWarning.status)) {
+          console.warn('Login probation warning delivery:', probationWarning.status);
+        }
+      } catch {
+        // Email delivery must not turn a valid login into an authentication error.
+        // The warning service retains any in-flight claim to prevent blind resends.
+        console.error('Login probation warning could not be completed. Check delivery tracking before retrying.');
+        probationWarning = { status: 'unavailable' };
+      }
+    }
+
     res.json({
       token,
+      ...(probationWarning ? { probationWarning } : {}),
       user: {
         id: user._id,
         studentId: user.studentId ?? null,
@@ -181,7 +200,16 @@ export const getProfile = async (req, res) => {
 
     if (!user) return res.status(404).json({ message: 'User profile not found.' });
 
-    res.json(user);
+    // Show the live workflow status (from logged swap/assignment actions), not a stale copy.
+    await expireStaleRequests();
+    const out = user.toObject();
+    if (STUDENT_ROLES.includes(out.role) || out.studentType) {
+      const wf = calculateWorkflow(out, (await latestWorkflowByStudent([user._id])).get(String(user._id)));
+      out.workflowStatus = wf.workflowStatus;
+      out.blockingStep = wf.blockingStep;
+      if (out.studentType !== 'advising') out.scheduleStatus = wf.workflowStatus;
+    }
+    res.json(out);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
