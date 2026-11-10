@@ -309,7 +309,13 @@ export function AdvisorWorkspace({base,token}){
 <p>Assign this student's remaining courses to the next Winter, Spring or Summer term. Drafts may be saved while you resolve warnings.</p>
 <div className="graduation-term-summary">{data.terms.map((t,i)=><span className="status-chip" key={t._id}>{t.season}: {draftIssues.totals[i]} / {data.limits?.[i]??'—'} hours</span>)}</div>
 {draftIssues.termErrors.map(message=><p key={message} className="advising-field-error" role="alert">{message}</p>)}
-{data.remaining.map(c=><label className="form-field" key={code(c)}>{code(c)} — {c.name||c.title}<select aria-invalid={visibleCourseErrors(code(c)).length>0} aria-describedby={`plan-course-${code(c).replace(/\s/g,'')}`} disabled={busy} value={assignments[code(c)]||''} onChange={e=>{setPlanFeedback('');setAssignments({...assignments,[code(c)]:e.target.value});}}><option value="">Unassigned</option>{data.terms.map(t=><option key={t._id} value={t._id}>{t.season} {t.academicYear}</option>)}</select>{visibleCourseErrors(code(c)).length>0&&<span id={`plan-course-${code(c).replace(/\s/g,'')}`} className="advising-field-error">{visibleCourseErrors(code(c)).join(' ')}</span>}</label>)}
+{data.remaining.map(c=>{
+ const subject=data.courses.find(item=>item.code.replace(/\s/g,'').toUpperCase()===code(c).replace(/\s/g,'').toUpperCase());
+ const offeredTerms=data.terms.filter(t=>subject?.offeringSeasons?.some(season=>season.toLowerCase()===t.season.toLowerCase()));
+ const assignedTerm=assignments[code(c)]||'';
+ const unavailableAssignment=assignedTerm&&!offeredTerms.some(t=>String(t._id)===String(assignedTerm));
+ return <label className="form-field" key={code(c)}>{code(c)} — {c.name||c.title}<select aria-invalid={Boolean(unavailableAssignment)||visibleCourseErrors(code(c)).length>0} aria-describedby={`plan-course-${code(c).replace(/\s/g,'')}`} disabled={busy} value={assignedTerm} onChange={e=>{setPlanFeedback('');setAssignments({...assignments,[code(c)]:e.target.value});}}><option value="">Unassigned</option>{unavailableAssignment&&<option value={assignedTerm} disabled>Previous term unavailable — choose again</option>}{offeredTerms.map(t=><option key={t._id} value={t._id}>{t.season} {t.academicYear}</option>)}</select><span id={`plan-course-${code(c).replace(/\s/g,'')}`}>{!offeredTerms.length&&<span className="advising-field-error">No offered terms are recorded for this course. Contact the coordinator.</span>}{visibleCourseErrors(code(c)).length>0&&<span className="advising-field-error">{visibleCourseErrors(code(c)).join(' ')}</span>}</span></label>;
+})}
 <button type="submit" className="action-submit" disabled={busy}>{busy?'Saving…':'Save private draft'}</button>
 
 </form></div>}</>}</section>;

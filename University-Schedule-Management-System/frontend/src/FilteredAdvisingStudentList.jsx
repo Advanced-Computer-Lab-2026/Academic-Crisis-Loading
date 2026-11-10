@@ -183,8 +183,12 @@ export default function FilteredAdvisingStudentList({ base, token }) {
 
     <section className="student-picker" style={{ marginTop: 20 }}>
       <form onSubmit={applyFilters}>
+        <div className="advising-search-row">
         <label className="student-search">
-          <span aria-hidden="true">S</span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m16 16 4 4" />
+          </svg>
           <input
             aria-label="Search students"
             placeholder="Search by student ID, full name or GUC email"
@@ -192,12 +196,29 @@ export default function FilteredAdvisingStudentList({ base, token }) {
             onChange={setFilter('search')}
           />
         </label>
+        <button type="submit" className="action-submit" disabled={loading}>Search</button>
+        </div>
         <div className="field-grid">
-          <label className="form-field"><span>Advisor</span><select value={filters.advisor} onChange={setFilter('advisor')}>
+          <div className="advising-advisor-filter"><div className="advising-advisor-heading"><label htmlFor="advising-advisor">Advisor</label>
+        {filterOptions.currentAdvisorId && (
+          <label className="advising-mine-toggle">
+            <input
+              type="checkbox"
+              checked={filters.advisor === 'me'}
+              disabled={loading}
+              onChange={(event) => {
+                const next = {...filters, advisor: event.target.checked ? 'me' : ''};
+                setFilters(next);
+                load(next);
+              }}
+            />
+            My assigned students
+          </label>
+        )}
+</div><label className="form-field"><select id="advising-advisor" value={filters.advisor === 'me' ? '' : filters.advisor} disabled={filters.advisor === 'me'} onChange={setFilter('advisor')}>
             <option value="">Any advisor</option>
-            {filterOptions.currentAdvisorId && <option value="me">My assigned students</option>}
             {otherAdvisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.name}{advisor.email ? ` (${advisor.email})` : ''}</option>)}
-          </select></label>
+          </select></label></div>
           <label className="form-field"><span>Major</span><select value={filters.major} onChange={setFilter('major')}>
             <option value="">Any major</option>{majors.map((value) => <option key={value}>{value}</option>)}
           </select></label>

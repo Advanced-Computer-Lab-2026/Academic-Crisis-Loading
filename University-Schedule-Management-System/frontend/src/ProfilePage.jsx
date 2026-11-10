@@ -102,6 +102,8 @@ function preparedProfile(profile) {
 
 function shouldShowField(profile, key) {
   if (HIDDEN.has(key) || key === '_id' || key === 'id') return false;
+  if (key === 'faculty' && normalizeRole(profile?.role) === 'advisor') return false;
+  if (key === 'standardCreditHours' || key === 'restrictedCoursePairs') return isStudentProfile(profile);
   if (key === 'isAdvisingAdvisor') return normalizeRole(profile?.role) === 'advisor';
   if (key === 'assignedAdvisorName' || key === 'assignedAdvisorEmail') return isAdvisingStudentProfile(profile);
   if (key === 'scheduleStatus') return isStudentProfile(profile);
