@@ -27,12 +27,16 @@ export const commonFeatures=[
 const mySchedule=feature(31,'My weekly schedule',[action('GET','/api/schedules/:studentId','View your weekly schedule for the current term.',[p('studentId','Student ID',{defaultUserId:true,hidden:true}),q('viewerId','Your viewer ID',{defaultUserId:true,hidden:true})])]);
 const staffSchedule=feature(31,'Student weekly schedule',[action('GET','/api/schedules/:studentId','View a student’s weekly schedule. Enter their student ID below.',[p('studentId','Student ID'),q('viewerId','Your viewer ID',{defaultUserId:true})])]);
 
+const scheduleActivity=feature(123,'Schedule activity history',[action('GET','/api/schedule-activity','View, search, filter and export the history of schedule processing and reopening actions.',[q('q','Search student ID, staff name or GUC email'),q('action','Action (Processed or Reopened)'),q('dateFrom','From date'),q('dateTo','To date'),q('studentId','Student ID (one student only)')])],'Review who processed or reopened advising schedules, and when.');
+
 const students=feature(6,'Student directory, search and filters',[
  action('GET','/api/students','List, search and filter students. Combine supported filters as needed.',[
   q('q','Search ID, name, or email'),q('studentType','Student type',{type:'select',options:['','normal','advising']}),q('assignedAdvisor','Assigned advisor email'),q('major','Major'),q('currentSemester','Current semester',{type:'number'}),q('academicStanding','Academic standing'),q('workflowStatus','Workflow status'),q('blockingStep','Blocking step (use none for no blocker)'),q('accountStatus','Account status',{type:'select',options:['','active','inactive']})
  ]),
  action('GET','/api/students/:id','Open student details by student ID.',[p('id','Student ID (e.g. 61-10007)')])
 ]);
+
+const financialRecords=feature(98,'Extra-hours financial records',[action('GET','/api/extra-hours-finance','List, search and filter extra-hours financial records, then export the filtered list.',[q('q','Search student ID, request ID or reference'),q('dateFrom','From date'),q('dateTo','To date'),q('settlementOption','Settlement option'),q('status','Status')])],'Review payments and deferred charges, open a record for details and export the filtered list.');
 
 const advisorOptions=(onlyActive)=>({path:'/api/users',map:d=>(d.users||[]).filter(u=>String(u.role||'').toLowerCase()==='advisor'&&(!onlyActive||u.isAdvisingAdvisor!==false)).map(a=>({value:a.email,label:(a.fullName||a.name)?`${a.fullName||a.name} (${a.email})`:a.email}))});
 const advisorManagement=feature(11,'Advisor membership',[
@@ -132,6 +136,7 @@ export const dashboards={
 
  ],
  coordinator:[
+  ...commonFeatures,financialRecords,students,scheduleActivity,advisorManagement,assignment,
   feature(103,'Submitted graduation plans',[action('GET','/api/advisors/graduation-plans','View submitted plans. Private drafts are excluded.')]),
   feature(83,'Advisor requests',[action('GET','/api/advisors/requests','View Advisor requests.')]),
   ...commonFeatures,students,advisorManagement,assignment,
@@ -152,7 +157,7 @@ export const dashboards={
   feature(122,'Pending-work dashboard',[],'See every student’s workflow status, blocking step and the requests awaiting action.')
  ],
  administrator:[
-  ...commonFeatures,students,advisingSummary,
+  ...commonFeatures,students,advisingSummary,scheduleActivity,financialRecords,
   feature(10,'Activate/deactivate account',[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
   feature(16,'Create academic term',[action('POST','/api/terms','Create a term and its registration/advising dates.',[
    b('academicYear','Academic year (YYYY-YYYY)'),b('season','Season','select',{options:['Winter','Spring','Summer','Fall']}),b('termStart','Term starts','text'),b('termEnd','Term ends','text'),b('teachingStart','Teaching starts','text'),b('teachingEnd','Teaching ends','text'),b('advisingDeadline','Advising deadline','text'),b('swapDeadline','Swap deadline','text')

@@ -24,6 +24,8 @@ import transcriptRoutes from './routes/transcripts.js';
 import scheduleTemplateRoutes from './routes/scheduleTemplates.js';
 import scheduleDraftRoutes from './routes/scheduleDraft.js';
 import studentRoutes from './routes/student.js';
+import ExtrahourfFinanceroutes from './routes/Extrahoursfinance.js';
+import scheduleActivityRoutes from './routes/scheduleActivity.js';
 import calendarRoutes from './routes/calendar.js';
 import advisingScheduleRoutes from './routes/advisingScheduleRoutes.js'
 import advisingSlotChangesRoutes from './routes/advisingSlotChanges.js';
@@ -54,6 +56,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/registered-courses', registeredCoursesRoutes);
 app.use('/api/schedule-swap', scheduleSwapRoutes);
 app.use('/api/schedules', weeklyScheduleRoutes);
+app.use('/api/schedule-activity', scheduleActivityRoutes);
 app.use('/api/schedule-changes', scheduleChangesRoutes);
 
 
@@ -71,6 +74,8 @@ app.use('/api/schedule-draft', scheduleDraftRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/calendar', calendarRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/extra-hours-finance', ExtrahourfFinanceroutes);
+
 app.use('/api/advising-slot-changes', advisingSlotChangesRoutes);
 app.use('/api/advising-summary', advisingSummaryRoutes);
 app.use('/api/academic', academicRoutes);

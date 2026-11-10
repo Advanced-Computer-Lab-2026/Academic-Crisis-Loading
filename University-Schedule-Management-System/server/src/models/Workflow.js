@@ -33,6 +33,7 @@ const workflowSchema = new mongoose.Schema(
     toStatus: { type: String, enum: ALL_STATUSES, required: true },
     blockingStep: { type: String, default: null },
     performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        reason: { type: String, trim: true, default: null }, // e.g. why a schedule was reopened
   },
   { timestamps: true }
 );

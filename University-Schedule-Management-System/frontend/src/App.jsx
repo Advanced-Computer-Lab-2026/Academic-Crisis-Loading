@@ -26,6 +26,9 @@ import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
 import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
 import CourseCataloguePage from './CourseCataloguePage.jsx';
 import ProfilePage from './ProfilePage.jsx';
+import ExtraHoursFinancialRecordsPage from './Extrahoursfinancialrecordspage.jsx';
+import ScheduleActivityHistoryPage from './ScheduleActivityHistoryPage.jsx';
+
 import GraduationPlansPage from './GraduationPlansPage.jsx';
 import RemovalRequestsPage from './RemovalRequestsPage.jsx';
 import ExtraHoursPage from './ExtraHoursPage.jsx';
@@ -694,6 +697,18 @@ return (
           <AdvisorWorkspace base={base} token={token} />
         ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />
+        
+
+                  ) : selected &&
+          selected.id === 123 &&
+          ['coordinator', 'administrator'].includes(role) ? (
+          <ScheduleActivityHistoryPage base={base} token={token} />
+           ) : selected &&
+    
+           selected.id === 98 &&
+     ['coordinator', 'administrator'].includes(role) ? (
+     <ExtraHoursFinancialRecordsPage base={base} token={token} />
+    ) : selected ? (
         ) : selected &&
           selected.id === 63 &&
           ['advisor', 'coordinator'].includes(role) ? (

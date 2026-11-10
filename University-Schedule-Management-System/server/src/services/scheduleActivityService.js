@@ -1,0 +1,32 @@
+import { ScheduleActivity } from '../models/ScheduleActivity.js';
+import { User } from '../models/User.js';
+
+// Workflow statuses that count as a schedule processing / reopening action.
+export const SCHEDULE_ACTIVITY_ACTIONS = ['Processed', 'Reopened'];
+
+// Called automatically from recordWorkflowAction (workflowController.js), so nobody has to remember it.
+// Version rule: the 1st processing is version 1, the 2nd (after a reopening) is version 2, and so on.
+// A reopening refers to the version that was being reopened.
+export async function recordScheduleActivity({ student, workflowId = null, action, staffId = null, reason = null, performedAt = new Date() }) {
+  if (!SCHEDULE_ACTIVITY_ACTIONS.includes(action)) return null;
+  const staff = staffId ? await User.findById(staffId).select('name fullName email role').lean() : null;
+  const processedBefore = await ScheduleActivity.countDocuments({ student: student._id, action: 'Processed' });
+  try {
+    return await ScheduleActivity.create({
+      student: student._id,
+      studentId: student.studentId,
+      action,
+      scheduleVersion: action === 'Processed' ? processedBefore + 1 : Math.max(processedBefore, 1),
+      staff: staff ? staff._id : null,
+      staffName: staff ? staff.fullName || staff.name || null : null,
+      staffEmail: staff ? staff.email || null : null,
+      staffRole: staff ? String(staff.role || '').replace(/_/g, '-') : null,
+      performedAt,
+      reopeningReason: action === 'Reopened' ? reason || null : null,
+      workflow: workflowId
+    });
+  } catch (err) {
+    if (err.code === 11000) return null; // this workflow entry was already recorded
+    throw err;
+  }
+}

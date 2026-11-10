@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
+import ScheduleActivityHistory from './ScheduleActivityHistory.jsx';
 
 const WORKFLOW=['Schedule Assigned','Swap Request Open','Swap Completed','Swap Withdrawn','Swap Expired','Not Started','Draft','Ready for Student Review','Change Request Pending','Pending Approval','Awaiting Payment Choice','Deferred to Next Installment','Ready to Process','Processed','Reopened'];
 const EMPTY={q:'',studentType:'',assignedAdvisor:'',major:'',currentSemester:'',academicStanding:'',workflowStatus:'',blockingStep:'',accountStatus:''};
@@ -66,7 +67,7 @@ export default function StudentDirectory({base,token}){
   </section>
   <div className="advisor-workflow-grid student-directory-grid">
    <section className="student-picker student-directory-list-card">{error?<div className="notice error-notice"><span className="notice-icon">!</span><div>{error}</div></div>:students.length?<div className="student-list" style={{alignContent:'start'}}>{students.map(s=><button key={s.id} className={`student-row ${selected?.id===s.id?'selected':''}`} onClick={()=>choose(s)}><span className="student-avatar">{(s.fullName||'?').split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase()}</span><span className="student-row-info"><b>{s.fullName}</b><small>{s.studentId} · {s.major} · Sem {s.currentSemester}</small></span><span className="assignment-indicator">{s.workflowStatus}</span></button>)}</div>:<div className="workflow-state">{loading?'Loading students…':'No students match these filters.'}</div>}</section>
-   <section className="student-detail-panel">{!selected?<div className="detail-placeholder"><span className="placeholder-icon">◎</span><h2>Select a student</h2><p>Student details will appear here.</p></div>:<><div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{d.fullName}</h2><p>{d.email}</p></div></div>{detailError&&<div className="notice error-notice"><span className="notice-icon">!</span><div>{detailError}</div></div>}<div className="student-facts">{facts.map(([k,v])=><div key={k}><span>{k}</span><b>{v===null||v===undefined||v===''?'—':v}</b></div>)}</div></>}</section>
+   <section className="student-detail-panel">{!selected?<div className="detail-placeholder"><span className="placeholder-icon">◎</span><h2>Select a student</h2><p>Student details will appear here.</p></div>:<><div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{d.fullName}</h2><p>{d.email}</p></div></div>{detailError&&<div className="notice error-notice"><span className="notice-icon">!</span><div>{detailError}</div></div>}<div className="student-facts">{facts.map(([k,v])=><div key={k}><span>{k}</span><b>{v===null||v===undefined||v===''?'—':v}</b></div>)}</div>{d.studentType==='advising'&&<ScheduleActivityHistory key={d.studentId} base={base} token={token} studentId={d.studentId} compact/>}</>}</section>
   </div>
  </section>;
 }
