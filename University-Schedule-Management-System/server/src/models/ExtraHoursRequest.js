@@ -6,19 +6,21 @@ const schema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     advisor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    reason: String,
     studentInfo: Schema.Types.Mixed,
     advisorInfo: Schema.Types.Mixed,
     term: new Schema({ academicYear: String, season: String }, { _id: false }),
     courses: [new Schema({ code: String, name: String, kind: { type: String, enum: ['new', 'repeated'] }, hours: Number }, { _id: false })],
     eligibility: Schema.Types.Mixed,
     cost: Schema.Types.Mixed,
-    decision: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    // Keep withdrawal support used by the advisor request workflow.
+    decision: { type: String, enum: ['pending', 'approved', 'rejected', 'withdrawn'], default: 'pending' },
     decidedBy: Schema.Types.ObjectId,
     decidedAt: Date,
     decisionNote: String,
     approvalCheck: Schema.Types.Mixed,
     settlementOption: { type: String, enum: ['wallet', 'next-installment', null], default: null },
-    settlementStatus: { type: String, enum: ['not-applicable', 'awaiting-choice', 'paid', 'deferred'], default: 'not-applicable' },
+    settlementStatus: { type: String, enum: ['not-applicable', 'awaiting-choice', 'paid', 'deferred', 'unpaid', 'refunded', 'cancelled'], default: 'not-applicable' },
     submittedAt: { type: Date, default: Date.now }
   },
   { timestamps: true, collection: 'extrahoursrequests' }

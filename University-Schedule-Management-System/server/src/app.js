@@ -83,6 +83,7 @@ app.use('/api/exit-exam-requests', studentExitExamRoutes);
 app.use('/api/coordinator/mandatory-course-removal-requests', coordinatorRemovalRequestRoutes);
 app.use('/api/extra-hours-requests', studentExtraHoursRoutes);
 app.use('/api/coordinator/extra-hours-requests', coordinatorExtraHoursRoutes);
+app.use('/api/extra-hours-requests', studentExtraHoursRoutes);
 app.use('/api/coordinator/exit-exam-requests', coordinatorExitExamRequestRoutes);
 app.use('/api/coordinator/pending-work', pendingWorkRoutes);
 

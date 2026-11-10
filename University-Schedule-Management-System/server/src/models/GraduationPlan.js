@@ -16,7 +16,7 @@ const schema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     advisor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    status: { type: String, enum: ['draft', 'submitted', 'approved'], default: 'draft' },
+    status: { type: String, enum: ['draft', 'submitted', 'approved', 'rejected'], default: 'draft' },
     submittedAt: { type: Date, default: null },
     terms: [planTerm],
     exitExam: new Schema(

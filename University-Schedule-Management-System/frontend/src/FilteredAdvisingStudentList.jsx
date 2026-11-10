@@ -199,30 +199,60 @@ export default function FilteredAdvisingStudentList({ base, token }) {
     </div></div>
 
     <section className="student-picker" style={{ marginTop: 20 }}>
-      <label className="student-search">
-        <span aria-hidden="true">⌕</span>
-        <input
-          aria-label="Search students"
-          placeholder="Search by student ID, full name or GUC email"
-          value={filters.search}
-          onChange={setFilter('search')}
-        />
-      </label>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr)) auto', gap: 12, alignItems: 'end' }}>
-        {['advisor', 'major'].map(renderDropdown)}
-        <button type="button" className="quiet-button" aria-expanded={showMore} aria-controls="more-filters-panel" onClick={() => setShowMore((v) => !v)} style={{ margin: 0, height: 42, padding: '0 16px', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <span>{showMore ? 'Fewer filters' : 'More filters'}</span>
-          {moreActive > 0 && <span style={{ display: 'inline-grid', placeItems: 'center', minWidth: 18, height: 18, padding: '0 5px', borderRadius: 9, background: '#294fae', color: '#fff', fontSize: 10, fontWeight: 700 }}>{moreActive}</span>}
-          <span aria-hidden="true" style={{ fontSize: 11, transform: showMore ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}>▾</span>
-        </button>
-      </div>
-      {showMore && <div id="more-filters-panel" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12, marginTop: 12, padding: 14, border: '1px solid #e5e8ef', borderRadius: 10, background: '#fbfcfe' }}>
-        {moreFilters.map(renderDropdown)}
-      </div>}
-      <div className="picker-head" style={{ marginTop: 14 }}>
-        <p>{loading && !students.length ? 'Loading...' : `${students.length} student${students.length === 1 ? '' : 's'}`}</p>
-        <button type="button" className="quiet-button" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
-      </div>
+      <form onSubmit={applyFilters}>
+        <div className="advising-search-row">
+        <label className="student-search">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m16 16 4 4" />
+          </svg>
+          <input
+            aria-label="Search students"
+            placeholder="Search by student ID, full name or GUC email"
+            value={filters.search}
+            onChange={setFilter('search')}
+          />
+        </label>
+        <button type="submit" className="action-submit" disabled={loading}>Search</button>
+        </div>
+        <div className="field-grid">
+          <div className="advising-advisor-filter"><div className="advising-advisor-heading"><label htmlFor="advising-advisor">Advisor</label>
+        {filterOptions.currentAdvisorId && (
+          <label className="advising-mine-toggle">
+            <input
+              type="checkbox"
+              checked={filters.advisor === 'me'}
+              disabled={loading}
+              onChange={(event) => {
+                const next = {...filters, advisor: event.target.checked ? 'me' : ''};
+                setFilters(next);
+                load(next);
+              }}
+            />
+            My assigned students
+          </label>
+        )}
+</div><label className="form-field"><select id="advising-advisor" value={filters.advisor === 'me' ? '' : filters.advisor} disabled={filters.advisor === 'me'} onChange={setFilter('advisor')}>
+            <option value="">Any advisor</option>
+            {otherAdvisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.name}{advisor.email ? ` (${advisor.email})` : ''}</option>)}
+          </select></label></div>
+          <label className="form-field"><span>Major</span><select value={filters.major} onChange={setFilter('major')}>
+            <option value="">Any major</option>{majors.map((value) => <option key={value}>{value}</option>)}
+          </select></label>
+          <label className="form-field"><span>Advising reason</span><select value={filters.reason} onChange={setFilter('reason')}>
+            <option value="">Any reason</option>{advisingReasons.map((value) => <option key={value}>{value}</option>)}
+          </select></label>
+          <label className="form-field"><span>Schedule status</span><select value={filters.scheduleStatus} onChange={setFilter('scheduleStatus')}>
+            <option value="">Any status</option>{scheduleStatuses.map((value) => <option key={value}>{value}</option>)}
+          </select></label>
+          <label className="form-field"><span>Pending request type</span><select value={filters.requestType} onChange={setFilter('requestType')}>
+            <option value="">Any request</option>{pendingRequestTypes.map((value) => <option key={value}>{value}</option>)}
+          </select></label>
+        </div>
+        <button className="action-submit" disabled={loading}>{loading ? 'Please wait...' : 'Apply filters'}</button>{' '}
+        <button type="button" className="secondary-button" onClick={clearFilters} disabled={loading}>Clear</button>
+      </form>
+      <div className="picker-head" style={{ marginTop: 14 }}><p>{loading ? 'Loading...' : `${students.length} student${students.length === 1 ? '' : 's'}`}</p></div>
     </section>
 
     <div className="advisor-workflow-grid student-directory-grid" style={{ gridTemplateRows: 'auto' }}>

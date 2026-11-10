@@ -2,8 +2,11 @@ import { Router } from 'express';
 import { protect } from '../middleware/authMiddleware.js';
 // TODO: use the model that coordinatorExtraHoursController.js imports (check its first lines).
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import { getMyApprovedExtraHoursRequests } from '../controllers/studentExtraHoursController.js';
 
 const router = Router();
+
+router.get('/me', protect, getMyApprovedExtraHoursRequests);
 
 // Same role normalisation as the coordinator router (advising_student -> advising-student).
 function advisingStudentOnly(req, res, next) {

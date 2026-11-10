@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { ALL_STATUSES } from '../models/Workflow.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
 import { userFilter, resolveUserId } from '../utils/resolveRef.js';
+import { notifyUser } from '../services/notificationService.js';
 import {
   sendAdvisorAddedEmail,
   sendAdvisorRemovedEmail
@@ -272,6 +273,12 @@ export async function addAdvisor(req, res, next) {
       console.error('Failed to send addition email to advisor:', emailErr);
     }
 
+    await notifyUser(advisor._id, {
+      type: 'advising-membership',
+      title: 'Added to the advising system',
+      message: 'Your coordinator has added you to the advising system. You can now view and manage your assigned advising students.'
+    });
+
     res.status(201).json({ advisor: publicAdvisor(advisor) });
   } catch (err) {
     next(err);
@@ -367,6 +374,12 @@ export async function removeAdvisor(req, res, next) {
     } catch (emailErr) {
       console.error('Failed to send removal email to advisor:', emailErr);
     }
+
+    await notifyUser(advisor._id, {
+      type: 'advising-membership',
+      title: 'Removed from the advising system',
+      message: 'Your coordinator has removed you from the advising system. You no longer have access to advising services. Contact your coordinator if you have questions.'
+    });
 
     res.json({
       advisor: removedAdvisorResponse(advisor, unassignment.modifiedCount || 0),

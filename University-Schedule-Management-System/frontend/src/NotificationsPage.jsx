@@ -12,6 +12,7 @@ function formatTime(value) {
 }
 
 function targetFor(notification) {
+  if (notification.type === 'advising-membership') return 'profile';
   const text = `${notification.type || ''} ${notification.title || ''} ${notification.message || ''}`.toLowerCase();
   if (/wallet|payment|refund|balance/.test(text)) return '89';
   if (/transcript/.test(text)) return '55';
@@ -144,6 +145,7 @@ export default function NotificationsPage({base, token, user, onOpen}) {
           type="button"
           className="mark-read-button"
           disabled={!unreadCount || busyId === 'all'}
+          aria-busy={busyId === 'all'}
           onClick={markAllRead}
         >
           {busyId === 'all' ? 'Marking...' : 'Mark all as read'}
