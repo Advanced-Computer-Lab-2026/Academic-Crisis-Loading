@@ -7,6 +7,7 @@ import FilteredAdvisingStudentList from './FilteredAdvisingStudentList.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
 import AcademicHistoryPage from './AcademicHistoryPage.jsx';
 import WalletPage from './WalletPage.jsx';
+import ApprovedExtraHoursPage from './ApprovedExtraHoursPage.jsx';
 import AcceptedGraduationPlanPage from './AcceptedGraduationPlanPage.jsx';
 import MyExitExamRequestsPage from './MyExitExamRequestsPage.jsx';
 import SwapPage from './Swappage.jsx';
@@ -597,6 +598,10 @@ return (
           role === 'advising-student' &&
           selected.id === 89 ? (
           <WalletPage base={base} token={token} user={user} />
+        ) : selected &&
+          role === 'advising-student' &&
+          selected.id === 90 ? (
+          <ApprovedExtraHoursPage base={base} token={token} />
         ) : selected &&
           role === 'advising-student' &&
           selected.id === 57 ? (

@@ -40,6 +40,7 @@ import studentGraduationPlanRoutes from './routes/studentGraduationPlans.js';
 import studentExitExamRoutes from './routes/studentExitExamRequests.js';
  import coordinatorRemovalRequestRoutes from './routes/coordinatorRemovalRequests.js';
 import coordinatorExtraHoursRoutes from './routes/coordinatorExtraHours.js';
+import studentExtraHoursRoutes from './routes/studentExtraHours.js';
 import coordinatorExitExamRequestRoutes from './routes/coordinatorExitExamRequests.js';
 import pendingWorkRoutes from './routes/coordinatorPendingWorkRoutes.js';
 const app = express();
@@ -80,6 +81,7 @@ app.use('/api/graduation-plans', studentGraduationPlanRoutes);
 app.use('/api/exit-exam-requests', studentExitExamRoutes);
 app.use('/api/coordinator/mandatory-course-removal-requests', coordinatorRemovalRequestRoutes);
 app.use('/api/coordinator/extra-hours-requests', coordinatorExtraHoursRoutes);
+app.use('/api/extra-hours-requests', studentExtraHoursRoutes);
 app.use('/api/coordinator/exit-exam-requests', coordinatorExitExamRequestRoutes);
 app.use('/api/coordinator/pending-work', pendingWorkRoutes);
 
