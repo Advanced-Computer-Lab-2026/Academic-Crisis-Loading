@@ -31,9 +31,15 @@ function getTransporter() {
     host,
     port,
     secure,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: { user, pass }
   } : {
     service: process.env.EMAIL_SERVICE || 'gmail',
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: { user, pass }
   });
 
@@ -54,6 +60,24 @@ export async function sendMail({ to, subject, text, html }) {
 
 export async function sendSystemEmail(to, subject, text, html) {
   return sendMail({ to, subject, text, html });
+}
+
+export async function sendProbationWarningEmail(email) {
+  return sendMail({
+    to: email,
+    subject: 'Academic Probation Warning \u2013 GUC',
+    text: `Dear Student,
+
+We would like to inform you that you have remained on academic probation for two consecutive semesters.
+
+Please be advised that if you do not improve your academic standing and leave probation in the following semester, you may be exposed to termination from the university.
+
+We strongly encourage you to contact your academic advisor to discuss your academic progress and the necessary steps to improve your standing.
+
+Best regards,
+Academic Advising Office
+German University in Cairo`
+  });
 }
 
 export async function sendPasswordResetOtpEmail(email, name, otp) {

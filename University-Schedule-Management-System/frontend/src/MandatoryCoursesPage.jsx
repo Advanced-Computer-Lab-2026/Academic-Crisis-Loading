@@ -17,6 +17,36 @@ async function request(base, path, token, options = {}) {
 
 export default function MandatoryCoursesPage({ base, token }) {
   const [studentId, setStudentId] = useState('');
+  const [students, setStudents] = useState([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentsError, setStudentsError] = useState('');
+
+  // Staff pick from the advising students stored in the database.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadStudents() {
+      setStudentsLoading(true);
+      setStudentsError('');
+      try {
+        const response = await fetch(
+          `${base.replace(/\/$/, '')}/api/students?studentType=advising`,
+          { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+        );
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Could not load the advising students.');
+        if (!cancelled) {
+          setStudents((data.students || []).filter((s) => s.studentId && s.accountStatus !== 'inactive'));
+        }
+      } catch (requestError) {
+        if (!cancelled) setStudentsError(requestError.message);
+      } finally {
+        if (!cancelled) setStudentsLoading(false);
+      }
+    }
+    loadStudents();
+    return () => { cancelled = true; };
+  }, [base, token]);
+
   const [courses, setCourses] = useState([]);
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -69,19 +99,25 @@ export default function MandatoryCoursesPage({ base, token }) {
           <span>1</span>
           <div>
             <h2>Find a student</h2>
-            <p>Enter the student ID to view their failed and unattended mandatory course candidates.</p>
+            <p>Choose a student to view their failed and unattended mandatory course candidates.</p>
           </div>
         </div>
         <form onSubmit={loadCourses} className="transcript-search-form">
           <label className="form-field">
             <span>Student ID<i className="required-mark">Required</i></span>
-            <input
+            <select
               required
               value={studentId}
-              onChange={(e) => setStudentId(e.target.value)}
-              placeholder="e.g. 61-10007"
-              autoComplete="off"
-            />
+              onChange={(event) => setStudentId(event.target.value)}
+              disabled={studentsLoading}
+            >
+              <option value="">{studentsLoading ? 'Loading students…' : 'Select an advising student'}</option>
+              {students.map((student) => (
+                <option key={student.id || student.studentId} value={student.studentId}>
+                  {student.studentId} — {student.fullName}
+                </option>
+              ))}
+            </select>
           </label>
           <button className="action-submit" disabled={loading}>
             {loading ? 'Loading…' : 'View mandatory courses'}

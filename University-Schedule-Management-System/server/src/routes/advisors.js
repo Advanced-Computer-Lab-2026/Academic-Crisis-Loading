@@ -1,10 +1,160 @@
+import {presentExtraRequest,withdrawableExtraFilter} from '../services/requestCompatibility.js';
+import { GraduationPlan, AdvisorRequest, ExitExamRequest, ExtraHoursRecord, MandatoryRemovalRequest } from '../models/AdvisorRequest.js';
+import slotChangeRequests from './slotChangeRequests.js';
 import { Router } from 'express';
 import { getAdvisingStudents, getStudentDetails, lookupAdvisor, addAdvisor, removeAdvisor } from '../controllers/advisorController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { advisorOrCoordinatorAccess } from '../middleware/advisorAccess.js';
 import { getAdvisorAssignment, assignAdvisor, searchAdvisingStudents } from '../controllers/advisorAssignmentController.js';
 
+import {Registration} from '../models/Registration.js';
+import {flattenPlan,presentPlan,groupPlan,termLimits,canRepeatCourse} from '../services/graduationPlanService.js';
+import Joi from 'joi';
+import mongoose from 'mongoose';
+import {User} from '../models/User.js';
+import {Course} from '../models/Course.js';
+import {Term} from '../models/Term.js';
+import {StudentCourse} from '../models/StudentCourse.js';
+import {userFilter} from '../utils/resolveRef.js';
+import {codeKey,extraHoursPolicy,validatePlan} from '../services/advisorPolicy.js';
+
+const studentAdvisorRouter=Router({mergeParams:true});
+studentAdvisorRouter.use(protect,async(req,res,next)=>{
+ try {
+ const advisor=await User.findById(req.user.id||req.user._id);
+ if(advisor?.role!=='advisor'||!advisor.isAdvisingAdvisor||advisor.isActive===false) return res.status(403).json({message:'Active advising advisor required'});
+ const ref=userFilter(req.params.studentId);
+ if(!ref) return res.status(400).json({message:'Invalid student reference'});
+ const student=await User.findOne({...ref,assignedAdvisor:advisor._id,role:'advising_student'}).select('-password -resetOtp -resetOtpExpires').lean();
+ if(!student) return res.status(404).json({message:'Assigned advising student not found'});
+ student.standardCreditHours ??= 34;
+ req.advisorId=advisor._id;req.student=student;next();
+ }catch(e){next(e);}
+});
+const wrap=fn=>async(req,res,next)=>{try{await fn(req,res);}catch(e){if(e.name==='ValidationError'||e.name==='CastError')return res.status(400).json({message:e.message});next(e);}};
+const scope=req=>({student:req.student._id,advisor:req.advisorId});
+async function context(req){
+ const terms=await Term.find({season:{$in:['Winter','Spring','Summer']},termStart:{$gt:new Date()}}).sort({termStart:1}).lean();
+ const nextTerms=['Winter','Spring','Summer'].map(s=>terms.find(t=>t.season===s)).filter(Boolean).sort((a,b)=>a.termStart-b.termStart);
+ const records=await StudentCourse.find({student:req.student._id}).populate('course').lean();
+ const courses=await Course.find().lean();
+ const registrations=await Registration.find({student:req.student._id}).populate('course').lean();
+ req.student.registeredCreditHours=registrations.reduce((n,r)=>n+(r.course?.creditHours||0),0);
+ // Course history includes failed attempts; explicit course records take precedence.
+ const recordPassed=new Set(records.filter(r=>r.status==='passed').map(r=>codeKey(r.course?.code)));
+ const recordUnpassed=new Set(records.filter(r=>r.status!=='passed').map(r=>codeKey(r.course?.code)));
+ const history=req.student.completedCourses?.length?req.student.completedCourses:req.student.academicHistory?.completedCourses||[];
+ const completed=[...history.filter(c=>{const key=codeKey(c.code||c.courseCode);return recordPassed.has(key)||(!recordUnpassed.has(key)&&!['F','FAIL','FAILED','UNATTENDED'].includes(String(c.grade||c.status||'').trim().toUpperCase()));}).map(c=>c.code||c.courseCode),...records.filter(r=>r.status==='passed').map(r=>r.course?.code)].filter(Boolean);
+ const passed=new Set(completed.map(codeKey));
+ const remainingMap=new Map(((req.student.remainingCourses?.length?req.student.remainingCourses:req.student.academicHistory?.remainingCourses)||[]).map(c=>[codeKey(c.code||c.courseCode),c]));
+ for(const r of records.filter(r=>r.status!=='passed'&&r.course))remainingMap.set(codeKey(r.course.code),r.course);
+ const remaining=[...remainingMap.values()].filter(c=>!passed.has(codeKey(c.code||c.courseCode)));
+ const failed=records.filter(r=>r.status==='failed'&&r.course&&!passed.has(codeKey(r.course.code)));
+ return {terms:nextTerms,records,courses,remaining,completed,failed};
+}
+studentAdvisorRouter.get('/workspace',wrap(async(req,res)=>{
+ const ctx=await context(req);
+ const requests=await AdvisorRequest.find(scope(req)).sort({createdAt:-1}).lean();
+ const requestTerms=await Term.find({_id:{$in:requests.filter(r=>r.type==='extra-hours'&&r.term).map(r=>r.term)}}).lean();
+ for(const request of requests.filter(r=>r.type==='extra-hours')){const term=requestTerms.find(t=>String(t._id)===String(request.term));if(term)request.term={season:term.season,academicYear:term.academicYear};}
+ const extraRequests=await ExtraHoursRecord.find(scope(req)).lean();
+ const removals=await MandatoryRemovalRequest.find(scope(req)).lean();
+ const exits=await ExitExamRequest.find(scope(req)).sort({createdAt:-1}).lean();
+ const approved=await AdvisorRequest.find({student:req.student._id,status:{$in:['approved','paid']}}).lean();
+ const extra=await ExtraHoursRecord.find({student:req.student._id,decision:'approved'}).lean();
+ const approvedExits=await ExitExamRequest.find({student:req.student._id,status:'approved'}).lean();
+ const limits=termLimits(req.student,ctx.terms,extra,approved);
+ const approvedExitCodes=new Set(ctx.failed.map(f=>codeKey(f.course.code))).size===1?[...approvedExits.map(r=>r.course?.code),...approved.filter(r=>r.type==='exit-exam').map(r=>r.courseCode)].filter(code=>ctx.failed.some(f=>codeKey(f.course.code)===codeKey(code))).map(codeKey):[];
+ res.json({...ctx,limits,approvedExitCodes,student:req.student,requests:[...requests,...extraRequests.map(presentExtraRequest),...removals.map(r=>({...r,type:'mandatory-removal',courseCode:r.course?.code})),...exits.map(r=>({...r,type:'exit-exam',courseCode:r.course?.code}))],plans:(await GraduationPlan.find(scope(req)).sort({createdAt:-1}).lean()).map(presentPlan)});
+}));
+const requestInput=Joi.object({type:Joi.string().valid('mandatory-removal','extra-hours','exit-exam').required(),term:Joi.string().hex().length(24),courseCode:Joi.string().trim(),reason:Joi.string().trim().min(5).max(2000).required(),reasonType:Joi.string().valid('first-makeup','second-makeup','completed-hours','restricted-pair'),courses:Joi.array().items(Joi.string().trim()).unique().min(1),requestedHours:Joi.number().positive()});
+studentAdvisorRouter.post('/requests',wrap(async(req,res)=>{
+ const {value,error}=requestInput.validate(req.body);if(error)return res.status(400).json({message:error.message});
+ const ctx=await context(req),s=req.student;
+ const reject=message=>res.status(400).json({message});
+ if(!ctx.terms.some(t=>String(t._id)===value.term))return reject('Choose one of the next Winter, Spring or Summer terms');
+ const course=ctx.courses.find(c=>codeKey(c.code)===codeKey(value.courseCode));
+ if(value.type==='extra-hours'){
+ if(!value.courses?.length)return reject('Select courses');
+ const selected=value.courses.map(code=>ctx.courses.find(c=>codeKey(c.code)===codeKey(code)));
+ if(selected.some(c=>!c)||new Set(selected.map(c=>codeKey(c.code))).size!==selected.length)return reject('Invalid or duplicate course');
+ if(selected.some(c=>!ctx.remaining.some(r=>codeKey(r.code||r.courseCode)===codeKey(c.code))))return reject('Only remaining courses may be requested');
+ value.courses=selected.map(c=>({code:c.code,hours:c.creditHours,repeated:ctx.failed.some(r=>codeKey(r.course.code)===codeKey(c.code))}));
+ value.requestedHours=value.courses.reduce((total,course)=>total+course.hours,0);
+ try{Object.assign(value,extraHoursPolicy(s,value.courses,value.requestedHours,s.registeredCreditHours));}catch(e){return reject(e.message);}
+ const termDoc=ctx.terms.find(t=>String(t._id)===value.term);
+ const storedActive=await ExtraHoursRecord.exists({student:s._id,'term.season':termDoc.season,'term.academicYear':{$in:[termDoc.academicYear,termDoc.academicYear.replaceAll('-','/')]},decision:{$in:['pending','approved']},settlementStatus:{$nin:['cancelled','refunded']}});
+ if(storedActive)return res.status(409).json({message:'An active extra-hours request already exists for this term'});
+ const existing=await AdvisorRequest.exists({student:s._id,type:'extra-hours',term:value.term,status:{$in:['pending','approved','paid','deferred']}});
+ if(existing)return res.status(409).json({message:'An active extra-hours request already exists for this term'});
+ }else{
+ if(!course)return reject('Select a valid course');value.courseCode=course.code;
+ if(value.type==='mandatory-removal'){
+ const mandatory=ctx.records.find(r=>r.course&&codeKey(r.course.code)===codeKey(course.code)&&['failed','unattended'].includes(r.status)&&!r.hasApprovedRemoval);
+ if(!mandatory)return reject('Course is not mandatory');
+ const failed=ctx.failed.some(r=>codeKey(r.course.code)===codeKey(course.code));
+ if(value.reasonType==='restricted-pair'&&!s.restrictedCoursePairs?.length)return reject('Restricted course pairs have not been configured for this student. Contact the Coordinator.');
+ const valid=(value.reasonType==='first-makeup'&&failed)||(value.reasonType==='second-makeup'&&failed&&new Set(ctx.failed.map(r=>codeKey(r.course.code))).size<=2)||(value.reasonType==='completed-hours'&&(s.completedHours??s.academicHistory?.completedHours)>157)||(value.reasonType==='restricted-pair'&&(s.restrictedCoursePairs||[]).some(pair=>pair.map(codeKey).includes(codeKey(course.code))&&pair.every(code=>(s.currentCourses||[]).some(c=>codeKey(c.code||c.courseCode)===codeKey(code))||codeKey(code)===codeKey(course.code))));
+ if(!valid)return reject('Student does not meet the selected removal reason');
+ const removal=await MandatoryRemovalRequest.create({...scope(req),course:{code:course.code,creditHours:course.creditHours},courseStatus:mandatory.status,reasonType:value.reasonType,reason:value.reason,submittedAt:new Date()});
+ return res.status(201).json({request:{...removal.toObject(),type:'mandatory-removal'}});
+ }else{
+ if(!ctx.remaining.some(c=>codeKey(c.code||c.courseCode)===codeKey(course.code))||new Set(ctx.failed.map(r=>codeKey(r.course.code))).size!==1||codeKey(ctx.failed[0].course.code)!==codeKey(course.code))return reject('Exit exam requires exactly one remaining failed course');
+ const approved=await ExtraHoursRecord.find({student:s._id,decision:'approved'}).lean();
+ const legacy=await AdvisorRequest.find({student:s._id,type:'extra-hours',status:{$in:['approved','paid']}}).lean();
+ let canPlace;
+ try{canPlace=canRepeatCourse(course.code,ctx.remaining,ctx.completed,ctx.courses,ctx.terms,termLimits(s,ctx.terms,approved,legacy),{fullPlan:true});
+ }catch(e){return reject(e.message);}
+ if(canPlace)return reject('Course can be repeated in an upcoming term');
+ const request=await ExitExamRequest.create({...scope(req),course:{code:course.code,creditHours:course.creditHours},reason:value.reason,submittedAt:new Date()});
+ return res.status(201).json({request:{...request.toObject(),type:'exit-exam',courseCode:course.code}});
+ }
+ }
+ const termDoc=ctx.terms.find(t=>String(t._id)===value.term);
+ const request=await ExtraHoursRecord.create({...scope(req),term:{academicYear:termDoc.academicYear,season:termDoc.season},reason:value.reason,courses:value.courses.map(c=>({code:c.code,hours:c.hours,kind:c.repeated?'repeated':'new'})),eligibility:{eligible:true,standardAllowance:s.standardCreditHours,graduatingWithinOneYear:s.graduatingWithinOneYear===true,requestedHours:value.requestedHours,totalHoursAfter:value.totalHours},cost:{currency:'EGP',total:value.feeEGP,items:value.courses.map(c=>({code:c.code,kind:c.repeated?'repeated':'new',hours:c.hours,ratePerHour:c.repeated?1000:800,amount:c.hours*(c.repeated?1000:800)}))},decision:'pending',settlementStatus:'unpaid',submittedAt:new Date()});
+ res.status(201).json({request:presentExtraRequest(request.toObject())});
+}));
+studentAdvisorRouter.post('/requests/:id/withdraw',wrap(async(req,res)=>{
+ if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({message:'Invalid request ID'});
+ const stored=await ExtraHoursRecord.findOneAndUpdate(withdrawableExtraFilter({...scope(req),_id:req.params.id}),{$set:{decision:'withdrawn'}},{new:true});
+ if(stored)return res.json({request:presentExtraRequest(stored.toObject())});
+ const request=await AdvisorRequest.findOneAndUpdate({...scope(req),_id:req.params.id,type:'extra-hours',status:'pending'},{$set:{status:'withdrawn'}},{new:true});
+ if(!request)return res.status(409).json({message:'Only pending extra-hours requests can be withdrawn. Approved requests require cancellation or refund.'});
+ res.json({request});
+}));
+const planInput=Joi.object({assignments:Joi.array().items(Joi.object({code:Joi.string().trim().required(),term:Joi.string().hex().length(24).required()})).required()});
+studentAdvisorRouter.post('/plans',wrap(async(req,res)=>{
+ const {value,error}=planInput.validate(req.body);if(error)return res.status(400).json({message:error.message});
+ const ctx=await context(req);let terms;try{terms=groupPlan(value.assignments,ctx.terms,ctx.courses);}catch(e){return res.status(400).json({message:e.message});}
+ res.status(201).json({plan:presentPlan(await GraduationPlan.create({...scope(req),terms,status:'draft'}))});
+}));
+studentAdvisorRouter.patch('/plans/:id',wrap(async(req,res)=>{
+ const {value,error}=planInput.validate(req.body);if(error)return res.status(400).json({message:error.message});
+ const ctx=await context(req);let terms;try{terms=groupPlan(value.assignments,ctx.terms,ctx.courses);}catch(e){return res.status(400).json({message:e.message});}
+ const plan=await GraduationPlan.findOneAndUpdate({...scope(req),_id:req.params.id,status:'draft'},{$set:{terms},$unset:{assignments:1}},{new:true,runValidators:true});
+ if(!plan)return res.status(409).json({message:'Only your own draft may be updated'});res.json({plan:presentPlan(plan)});
+}));
+studentAdvisorRouter.delete('/plans/:id',wrap(async(req,res)=>{
+ const plan=await GraduationPlan.findOneAndDelete({...scope(req),_id:req.params.id,status:'draft'});
+ if(!plan)return res.status(409).json({message:'Only your own draft may be deleted'});res.json({message:'Draft deleted'});
+}));
+studentAdvisorRouter.post('/plans/:id/submit',wrap(async(req,res)=>{
+ const plan=await GraduationPlan.findOne({...scope(req),_id:req.params.id,status:'draft'});
+ if(!plan)return res.status(409).json({message:'Only your own draft may be submitted'});
+ const ctx=await context(req),approved=await AdvisorRequest.find({student:req.student._id,status:{$in:['approved','paid']}}).lean();
+ const extra=await ExtraHoursRecord.find({student:req.student._id,decision:'approved'}).lean();
+ const exits=await ExitExamRequest.find({student:req.student._id,status:'approved'}).lean();
+ const limits=termLimits(req.student,ctx.terms,extra,approved);
+ const approvedExitCodes=new Set(ctx.failed.map(f=>codeKey(f.course.code))).size===1?[...exits.map(r=>r.course?.code),...approved.filter(r=>r.type==='exit-exam').map(r=>r.courseCode)].filter(code=>ctx.failed.some(f=>codeKey(f.course.code)===codeKey(code))).map(codeKey):[];
+ try{validatePlan(flattenPlan(plan),ctx.remaining,ctx.completed,ctx.courses,ctx.terms,limits,approvedExitCodes);}catch(e){return res.status(400).json({message:e.message});}
+ const submitted=await GraduationPlan.findOneAndUpdate({_id:plan._id,status:'draft',updatedAt:plan.updatedAt},{$set:{status:'submitted',submittedAt:new Date()}},{new:true});
+ if(!submitted)return res.status(409).json({message:'Draft changed; reload before submitting'});res.json({plan:presentPlan(submitted)});
+}));
+
 const router = Router();
+router.use('/students/:studentId/sprint2', studentAdvisorRouter);
+router.use('/slot-change-requests', slotChangeRequests);
+
 
 function coordinatorOnly(req, res, next) {
   const role = String(req.user?.role || '').replace(/_/g, '-');
@@ -13,6 +163,13 @@ function coordinatorOnly(req, res, next) {
   }
   next();
 }
+
+router.get('/graduation-plans', protect, coordinatorOnly, async (req,res,next) => {
+  try { res.json({plans: await GraduationPlan.find({status: {$ne: 'draft'}}).sort({submittedAt:-1})}); } catch(e) { next(e); }
+});
+router.get('/requests', protect, coordinatorOnly, async (req,res,next) => {
+  try { res.json({requests: [...(await ExtraHoursRecord.find().lean()).map(presentExtraRequest),...(await MandatoryRemovalRequest.find().lean()).map(r=>({...r,type:'mandatory-removal'})),...await AdvisorRequest.find().sort({createdAt:-1}).lean(),...(await ExitExamRequest.find().lean()).map(r=>({...r,type:'exit-exam'}))]}); } catch(e) { next(e); }
+});
 
 // GET /students handles the listing, filtering, and our updated search logic
 router.get('/students', protect, advisorOrCoordinatorAccess, getAdvisingStudents);

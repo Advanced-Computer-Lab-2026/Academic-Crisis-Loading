@@ -14,7 +14,8 @@
     ],
     "recommendedSemester": 1,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -33,7 +34,8 @@
     ],
     "recommendedSemester": 1,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -52,7 +54,8 @@
     ],
     "recommendedSemester": 1,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -71,7 +74,8 @@
     ],
     "recommendedSemester": 1,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -90,7 +94,8 @@
     ],
     "recommendedSemester": 1,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -109,7 +114,8 @@
     ],
     "recommendedSemester": 1,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -128,7 +134,8 @@
     ],
     "recommendedSemester": 2,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "MATH 103"
@@ -149,7 +156,8 @@
     ],
     "recommendedSemester": 2,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "PHYS 101"
@@ -170,7 +178,8 @@
     ],
     "recommendedSemester": 2,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 102"
@@ -191,7 +200,8 @@
     ],
     "recommendedSemester": 2,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -210,7 +220,8 @@
     ],
     "recommendedSemester": 2,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -229,7 +240,8 @@
     ],
     "recommendedSemester": 3,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "MATH 103",
@@ -251,7 +263,8 @@
     ],
     "recommendedSemester": 3,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -270,7 +283,8 @@
     ],
     "recommendedSemester": 3,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "PHYS 101",
@@ -292,7 +306,8 @@
     ],
     "recommendedSemester": 3,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -311,7 +326,8 @@
     ],
     "recommendedSemester": 3,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 102",
@@ -333,7 +349,8 @@
     ],
     "recommendedSemester": 4,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "MATH 103",
@@ -356,7 +373,8 @@
     ],
     "recommendedSemester": 4,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202"
@@ -377,7 +395,8 @@
     ],
     "recommendedSemester": 4,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "ELCT 201"
@@ -398,7 +417,8 @@
     ],
     "recommendedSemester": 4,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202",
@@ -420,7 +440,8 @@
     ],
     "recommendedSemester": 4,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "ELCT 301"
@@ -441,7 +462,8 @@
     ],
     "recommendedSemester": 4,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "MATH 103"
@@ -462,7 +484,8 @@
     ],
     "recommendedSemester": 5,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -481,7 +504,8 @@
     ],
     "recommendedSemester": 5,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202"
@@ -502,7 +526,8 @@
     ],
     "recommendedSemester": 5,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -521,7 +546,8 @@
     ],
     "recommendedSemester": 5,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 301"
@@ -542,7 +568,8 @@
     ],
     "recommendedSemester": 5,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -560,7 +587,8 @@
     ],
     "recommendedSemester": 5,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202"
@@ -581,7 +609,8 @@
     ],
     "recommendedSemester": 5,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202",
@@ -607,7 +636,8 @@
     ],
     "recommendedSemester": 6,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "ELCT 201",
@@ -629,7 +659,8 @@
     ],
     "recommendedSemester": 6,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 301"
@@ -650,7 +681,8 @@
     ],
     "recommendedSemester": 6,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -669,7 +701,8 @@
     ],
     "recommendedSemester": 6,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 503"
@@ -689,7 +722,8 @@
     ],
     "recommendedSemester": 6,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -707,7 +741,8 @@
     ],
     "recommendedSemester": 6,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 501"
@@ -727,7 +762,8 @@
     ],
     "recommendedSemester": 6,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202"
@@ -747,7 +783,8 @@
     ],
     "recommendedSemester": 6,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "COMM 401"
@@ -768,7 +805,8 @@
     ],
     "recommendedSemester": 7,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -786,7 +824,8 @@
     ],
     "recommendedSemester": 7,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -804,7 +843,8 @@
     ],
     "recommendedSemester": 7,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 601"
@@ -824,7 +864,8 @@
     ],
     "recommendedSemester": 7,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -842,7 +883,8 @@
     ],
     "recommendedSemester": 7,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202",
@@ -864,7 +906,8 @@
     ],
     "recommendedSemester": 7,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "DMET 603"
@@ -884,7 +927,8 @@
     ],
     "recommendedSemester": 7,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 503"
@@ -904,7 +948,8 @@
     ],
     "recommendedSemester": 7,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -923,7 +968,8 @@
     ],
     "recommendedSemester": 9,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "DMET 502"
@@ -943,7 +989,8 @@
     ],
     "recommendedSemester": 9,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 301"
@@ -963,7 +1010,8 @@
     ],
     "recommendedSemester": 9,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -981,7 +1029,8 @@
     ],
     "recommendedSemester": 9,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "DMET 603",
@@ -1002,7 +1051,8 @@
     ],
     "recommendedSemester": 9,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1021,7 +1071,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1040,7 +1091,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1058,7 +1110,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1076,7 +1129,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1094,7 +1148,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 502"
@@ -1114,7 +1169,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "DMET 603"
@@ -1134,7 +1190,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1152,7 +1209,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "DMET 603",
@@ -1174,7 +1232,8 @@
     ],
     "recommendedSemester": 1,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1193,7 +1252,8 @@
     ],
     "recommendedSemester": 2,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1212,7 +1272,8 @@
     ],
     "recommendedSemester": 4,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1231,7 +1292,8 @@
     ],
     "recommendedSemester": 4,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1250,7 +1312,8 @@
     ],
     "recommendedSemester": 1,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": []
   },
@@ -1269,7 +1332,8 @@
     ],
     "recommendedSemester": 2,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "DE 101"
@@ -1290,7 +1354,8 @@
     ],
     "recommendedSemester": 3,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "DE 202"
@@ -1311,7 +1376,8 @@
     ],
     "recommendedSemester": 4,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "DE 303"
@@ -1331,7 +1397,8 @@
     ],
     "recommendedSemester": 9,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 301"
@@ -1351,7 +1418,8 @@
     ],
     "recommendedSemester": 9,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 301"
@@ -1371,7 +1439,8 @@
     ],
     "recommendedSemester": 9,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 301"
@@ -1391,7 +1460,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 301"
@@ -1411,7 +1481,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 301"
@@ -1431,7 +1502,8 @@
     ],
     "recommendedSemester": 9,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202"
@@ -1451,7 +1523,8 @@
     ],
     "recommendedSemester": 9,
     "offeringSeasons": [
-      "Winter"
+      "Winter",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202"
@@ -1471,7 +1544,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202"
@@ -1491,7 +1565,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202"
@@ -1511,7 +1586,8 @@
     ],
     "recommendedSemester": 10,
     "offeringSeasons": [
-      "Spring"
+      "Spring",
+      "Summer"
     ],
     "prerequisites": [
       "CSEN 202"

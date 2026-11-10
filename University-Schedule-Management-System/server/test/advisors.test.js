@@ -1,4 +1,4 @@
-import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
+import test, { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
 import app from '../src/app.js';
@@ -292,4 +292,108 @@ describe('Requirement 11 advisor API and its authentication dependency', () => {
     assert.equal(listed.body.users[0]._id, users[0]._id);
     assert.equal('password' in listed.body.users[0], false);
   });
+});
+
+
+import {extraHoursPolicy,validatePlan} from '../src/services/advisorPolicy.js';
+test('extra hours boundaries and fees',()=>{
+ const s={standardCreditHours:20};
+ assert.deepEqual(extraHoursPolicy(s,[{hours:2,repeated:true},{hours:1,repeated:false}],3,20),{totalHours:23,feeEGP:2800});
+ assert.throws(()=>extraHoursPolicy(s,[{hours:4}],4,20));
+ assert.throws(()=>extraHoursPolicy({...s,academicStanding:'Probation'},[{hours:1}],1,20));
+ assert.equal(extraHoursPolicy({...s,graduatingWithinOneYear:true},[{hours:14}],14,20).totalHours,34);
+ assert.throws(()=>extraHoursPolicy({...s,graduatingWithinOneYear:true},[{hours:15}],15,20));
+ assert.throws(()=>extraHoursPolicy(s,[{hours:2}],3,20));
+});
+test('plans enforce coverage, seasons, prerequisites, limits and exit exception',()=>{
+ const terms=[{_id:'w',season:'Winter'},{_id:'s',season:'Spring'}];
+ const courses=[{code:'A',creditHours:3,offeringSeasons:['Winter'],prerequisites:[]},{code:'B',creditHours:3,offeringSeasons:['Spring'],prerequisites:['A']}];
+ const valid=[{code:'A',term:'w'},{code:'B',term:'s'}];
+ const check=(a,limits=[3,3],exits=[])=>validatePlan(a,courses,[],courses,terms,limits,exits);
+ check(valid);assert.throws(()=>check(valid,[2,3]));assert.throws(()=>check([valid[0]]));
+ assert.throws(()=>check([{code:'A',term:'s'},{code:'B',term:'w'}]));
+ assert.throws(()=>check([...valid,valid[0]]));check([valid[0]],[3,3],['B']);
+ assert.throws(()=>check([],[3,3],['A','B']));
+});
+import {flattenPlan,groupPlan,presentPlan,termLimits,canRepeatCourse} from '../src/services/graduationPlanService.js';
+import {GraduationPlan,ExitExamRequest} from '../src/models/AdvisorRequest.js';
+const terms=[{_id:'w',season:'Winter',academicYear:'2026-2027'},{_id:'s',season:'Spring',academicYear:'2026-2027'},{_id:'u',season:'Summer',academicYear:'2026-2027'}];
+const courses=[{code:'A',creditHours:4,prerequisites:[],offeringSeasons:['Winter']},{code:'B',creditHours:4,prerequisites:['A'],offeringSeasons:['Spring']}];
+test('stored terms preserve course metadata and the Advisor editor assignments',()=>{
+ const assignments=[{code:'A',term:'w'},{code:'B',term:'s'}];
+ const grouped=groupPlan(assignments,terms,courses);
+ assert.equal(grouped[0].totalCreditHours,4);assert.equal(grouped[0].courses[0].creditHours,4);
+ assert.deepEqual(flattenPlan({terms:grouped}),assignments);
+ assert.deepEqual(presentPlan({terms:grouped,status:'draft'}).assignments,assignments);
+ assert.throws(()=>groupPlan([...assignments,assignments[0]],terms,courses));
+});
+test('actual Mongoose schema stores the database terms format and exit requests collection',()=>{
+ const id='507f1f77bcf86cd799439011';
+ const plan=new GraduationPlan({student:id,advisor:id,terms:[{term:id,season:'Spring',academicYear:'2026-2027',totalCreditHours:4,courses:[{code:'B',creditHours:4}]}]});
+ assert.equal(plan.validateSync(),undefined);assert.equal(plan.toObject().terms[0].courses[0].code,'B');
+ assert.equal(ExitExamRequest.collection.name,'exitexamrequests');
+});
+test('exit exam rejects repeatable courses even if prerequisites need an earlier upcoming term',()=>{
+ assert.equal(canRepeatCourse('B',courses,[],courses,terms,[34,34,34]),true);
+ assert.equal(canRepeatCourse('B',courses,[],courses,terms,[3,34,34]),false);
+ assert.equal(canRepeatCourse('B',courses,['A'],courses,terms,[3,4,34]),true);
+ assert.throws(()=>canRepeatCourse('B',courses,[],courses,terms,[undefined,34,34]));
+ assert.throws(()=>canRepeatCourse('B',courses,[],courses,terms.slice(0,2),[34,34]));
+ assert.throws(()=>canRepeatCourse('B',[courses[1]],[],courses,terms,[34,34,34]));
+});
+test('stored extra-hours decisions increase only the matching term limit and remain capped at 34',()=>{
+ const request={decision:'approved',settlementStatus:'paid',term:{academicYear:'2026/2027',season:'Spring'},eligibility:{totalHoursAfter:33}};
+ assert.deepEqual(termLimits({standardCreditHours:30},terms,[request]),[30,33,30]);
+ assert.deepEqual(termLimits({standardCreditHours:30},terms,[{...request,settlementStatus:'deferred'}]),[30,30,30]);
+ assert.deepEqual(termLimits({},terms,[]),[34,34,34]);
+});
+test('Advisor API reads stored terms and saves drafts using terms, without MongoDB',async()=>{
+ const {default:express}=await import('express');const {default:jwt}=await import('jsonwebtoken');
+ const {default:router}=await import('../src/routes/advisors.js');
+ const {User}=await import('../src/models/User.js');const {Course}=await import('../src/models/Course.js');const {Term}=await import('../src/models/Term.js');const {StudentCourse}=await import('../src/models/StudentCourse.js');const {Registration}=await import('../src/models/Registration.js');const {AdvisorRequest,ExitExamRequest,ExtraHoursRecord,MandatoryRemovalRequest}=await import('../src/models/AdvisorRequest.js');
+ const advisor='507f1f77bcf86cd799439011',student='507f1f77bcf86cd799439012',term='507f1f77bcf86cd799439013';
+ const saved={_id:'507f1f77bcf86cd799439014',student,advisor,status:'draft',terms:[{term,season:'Winter',academicYear:'2027-2028',totalCreditHours:4,courses:[{code:'A',creditHours:4}]}]};
+ const chain=value=>({select(){return this},populate(){return this},sort(){return this},lean:async()=>value});
+ const originals=[];function stub(obj,key,value){const old=obj[key];originals.push(()=>obj[key]=old);obj[key]=value;}
+ let created;
+ stub(User,'findById',async()=>({_id:advisor,role:'advisor',isAdvisingAdvisor:true}));
+ stub(User,'findOne',()=>chain({_id:student,role:'advising_student',assignedAdvisor:advisor,completedCourses:[{code:'A',grade:'F'}],remainingCourses:[{code:'A'}]}));
+ stub(Term,'find',()=>chain([{_id:term,season:'Winter',academicYear:'2027-2028'}]));
+ stub(Course,'find',()=>chain([courses[0]]));stub(StudentCourse,'find',()=>chain([{status:'failed',course:courses[0]}]));stub(Registration,'find',()=>chain([]));stub(ExtraHoursRecord,'find',()=>chain([]));stub(MandatoryRemovalRequest,'find',()=>chain([]));stub(AdvisorRequest,'find',()=>chain([]));stub(ExitExamRequest,'find',()=>chain([]));stub(GraduationPlan,'find',()=>chain([saved]));stub(GraduationPlan,'create',async value=>{created=value;return {...saved,...value};});
+ const app=express();app.use(express.json());app.use('/api/advisors',router);app.use((err,req,res,next)=>res.status(500).json({message:err.message}));
+ const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
+ const headers={Authorization:`Bearer ${jwt.sign({id:advisor,role:'advisor'},process.env.JWT_SECRET||'supersecretkey123')}`,'Content-Type':'application/json'};
+ try{const base=`http://127.0.0.1:${server.address().port}/api/advisors/students/${student}/sprint2`;
+ const response=await fetch(base+'/workspace',{headers});assert.equal(response.status,200);const data=await response.json();assert.deepEqual(data.plans[0].assignments,[{code:'A',term}]);assert.equal(data.failed.length,1);assert.equal(data.failed[0].course.code,'A');assert.equal(data.completed.includes('A'),false);assert.equal(data.remaining.some(c=>c.code==='A'),true);assert.equal(data.student.standardCreditHours,34);assert.equal(data.student.registeredCreditHours,0);
+ const blockedQueries=[];
+ stub(GraduationPlan,'findOneAndUpdate',async query=>{blockedQueries.push(query);return null;});
+ stub(GraduationPlan,'findOneAndDelete',async query=>{blockedQueries.push(query);return null;});
+ for(const method of ['PATCH','DELETE']){const locked=await fetch(base+'/plans/'+saved._id,{method,headers,...(method==='PATCH'?{body:JSON.stringify({assignments:[{code:'A',term}]})}:{})});assert.equal(locked.status,409);}
+ for(const query of blockedQueries){assert.equal(query.status,'draft');assert.equal(String(query.advisor),advisor);assert.equal(String(query.student),student);}
+ const result=await fetch(base+'/plans',{method:'POST',headers,body:JSON.stringify({assignments:[{code:'A',term}]})});assert.equal(result.status,201);assert.equal(created.status,'draft');assert.equal((await result.json()).plan.status,'draft');assert.equal(created.assignments,undefined);assert.equal(created.terms[0].courses[0].code,'A');assert.equal(created.terms[0].totalCreditHours,4);
+ }finally{await new Promise(resolve=>server.close(resolve));for(const restore of originals.reverse())restore();}
+});
+import {extraRequestStatus,presentExtraRequest,withdrawableExtraFilter} from '../src/services/requestCompatibility.js';
+test('extra-hours compatibility preserves settlement restrictions and fees',()=>{
+ for(const status of ['paid','deferred','refunded','cancelled'])assert.equal(extraRequestStatus({decision:'pending',settlementStatus:status}),status);
+ for(const decision of ['approved','rejected','withdrawn'])assert.equal(extraRequestStatus({decision,settlementStatus:'unpaid'}),decision);
+ const request=presentExtraRequest({decision:'pending',eligibility:{requestedHours:3,totalHoursAfter:33},cost:{total:2400}});
+ assert.equal(request.status,'pending');assert.equal(request.requestedHours,3);assert.equal(request.totalHours,33);assert.equal(request.feeEGP,2400);
+ const filter=withdrawableExtraFilter({student:'s',advisor:'a',_id:'r'});
+ assert.equal(filter.decision,'pending');assert.equal(filter.advisor,'a');assert.deepEqual(filter.settlementStatus.$nin,['paid','deferred','refunded','cancelled']);
+});
+test('exit exams account for competition from the rest of the graduation plan',()=>{
+ const remaining=[{code:'X',creditHours:4,prerequisites:[],offeringSeasons:['Winter']},{code:'Y',creditHours:4,prerequisites:[],offeringSeasons:['Winter']}];
+ assert.equal(canRepeatCourse('X',remaining,[],remaining,terms,[4,4,4],{fullPlan:true}),false);
+ assert.equal(canRepeatCourse('X',remaining,[],remaining,terms,[8,4,4],{fullPlan:true}),true);
+ const dependent={code:'Y',creditHours:4,prerequisites:['X'],offeringSeasons:['Spring']};
+ const unavailable={...remaining[0],offeringSeasons:['Fall']};
+ assert.equal(canRepeatCourse('X',[unavailable,dependent],[],[unavailable,dependent],terms,[34,34,34],{fullPlan:true}),false);
+});
+
+
+test('exit exam placement detects unavailable seasons and respects missing metadata',()=>{
+ const failed={code:'X',creditHours:4,prerequisites:[],offeringSeasons:['Fall']};
+ assert.equal(canRepeatCourse('X',[failed],[],[failed],terms,[34,34,34],{fullPlan:true}),false);
+ assert.throws(()=>canRepeatCourse('X',[failed],[],[{...failed,offeringSeasons:[]}],terms,[34,34,34],{fullPlan:true}),/data must be complete/);
 });

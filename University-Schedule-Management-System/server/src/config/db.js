@@ -1,23 +1,26 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
-import dns from 'node:dns';
+import { fileURLToPath } from 'node:url';
 
-// Local fix for networks whose DNS refuses the SRV lookup that mongodb+srv:// needs.
-dns.setServers(['8.8.8.8', '1.1.1.1']);
-
-dotenv.config();
+dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 
 export async function connectDB() {
+  if (!process.env.MONGO_URI?.trim()) {
+    throw new Error('MONGO_URI is required in server/.env');
+  }
   try {
-    if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing from server/.env');
-    await mongoose.connect(process.env.MONGODB_URI);
+    if (!process.env.MONGODB_URI) {
+      throw new Error('MONGODB_URI is required');
+    }
+    await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
     console.log('You successfully connected to MongoDB!');
     console.log('DB name:', mongoose.connection.name);
     const cols = await mongoose.connection.db.listCollections().toArray();
     console.log('Collections:', cols.map((c) => c.name));
     return mongoose;
   } catch (err) {
-    console.error('MongoDB connection failed:', err.message);
+    const message = String(err.message).replace(/mongodb(?:\+srv)?:\/\/[^\s]+/g, '[MongoDB connection URI]');
+    console.error('MongoDB connection failed:', message);
     throw err;
   }
 }

@@ -4,7 +4,7 @@ const { Schema } = mongoose;
 
 export const SLOT_TYPES = ['lecture', 'tutorial', 'lab'];
 export const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
-export const TERMS = ['Winter', 'Spring', 'Summer'];
+export const TERMS = ['Winter', 'Spring', 'Summer', 'Fall'];
 export const MAJORS = ['CSEN', 'DMET'];
 export const STATUSES = ['draft', 'published'];
 

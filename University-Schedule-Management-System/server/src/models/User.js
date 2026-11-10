@@ -105,6 +105,27 @@ const schedulingPreferencesSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const probationHistorySchema = new mongoose.Schema({
+  semester: { type: Number, min: 1, required: true, validate: Number.isSafeInteger },
+  academicStanding: { type: String, required: true }
+}, { _id: false });
+
+const probationDeliverySchema = new mongoose.Schema({
+  state: { type: String, enum: ['sending', 'sent', 'failed', 'uncertain'] },
+  semester: { type: Number, min: 1 },
+  token: String,
+  startedAt: Date,
+  messageId: String,
+  lastErrorCode: String
+}, { _id: false });
+
+const probationWarningSchema = new mongoose.Schema({
+  lastWarningSemester: { type: Number, min: 1, default: null },
+  emailSent: { type: Boolean, default: false },
+  sentAt: { type: Date, default: null },
+  delivery: { type: probationDeliverySchema, default: undefined }
+}, { _id: false });
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
@@ -158,7 +179,13 @@ const userSchema = new mongoose.Schema(
     schedulingPreferences: schedulingPreferencesSchema,
     faculty: String,
     department: String,
+    standardCreditHours: { type: Number, min: 0, max: 34, default: 34 },
+    registeredCreditHours: { type: Number, min: 0, max: 34 },
+    graduatingWithinOneYear: Boolean,
+    restrictedCoursePairs: [[String]],
     academicStanding: String,
+    probationHistory: { type: [probationHistorySchema], default: undefined },
+    probationWarning: { type: probationWarningSchema, default: undefined },
     enrollmentStatus: String,
     phoneNumber: String,
 
