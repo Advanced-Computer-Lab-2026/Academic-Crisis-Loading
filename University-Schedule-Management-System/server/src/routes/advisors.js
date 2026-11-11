@@ -17,6 +17,7 @@ import {Term} from '../models/Term.js';
 import {StudentCourse} from '../models/StudentCourse.js';
 import {userFilter} from '../utils/resolveRef.js';
 import {codeKey,extraHoursPolicy,validatePlan} from '../services/advisorPolicy.js';
+import { notifyCoordinators, COORDINATOR_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 
 const studentAdvisorRouter=Router({mergeParams:true});
 studentAdvisorRouter.use(protect,async(req,res,next)=>{
@@ -28,11 +29,13 @@ studentAdvisorRouter.use(protect,async(req,res,next)=>{
  const student=await User.findOne({...ref,assignedAdvisor:advisor._id,role:'advising_student'}).select('-password -resetOtp -resetOtpExpires').lean();
  if(!student) return res.status(404).json({message:'Assigned advising student not found'});
  student.standardCreditHours ??= 34;
- req.advisorId=advisor._id;req.student=student;next();
+ req.advisorId=advisor._id;req.advisorName=advisor.fullName||advisor.name;req.student=student;next();
  }catch(e){next(e);}
 });
 const wrap=fn=>async(req,res,next)=>{try{await fn(req,res);}catch(e){if(e.name==='ValidationError'||e.name==='CastError')return res.status(400).json({message:e.message});next(e);}};
 const scope=req=>({student:req.student._id,advisor:req.advisorId});
+const who=s=>`${s.fullName||s.name}${s.studentId?` (ID: ${s.studentId})`:''}`;
+const byAdvisor=req=>req.advisorName||'An advisor';
 async function context(req){
  const terms=await Term.find({season:{$in:['Winter','Spring','Summer']},termStart:{$gt:new Date()}}).sort({termStart:1}).lean();
  const nextTerms=['Winter','Spring','Summer'].map(s=>terms.find(t=>t.season===s)).filter(Boolean).sort((a,b)=>a.termStart-b.termStart);
@@ -97,6 +100,7 @@ studentAdvisorRouter.post('/requests',wrap(async(req,res)=>{
  const valid=(value.reasonType==='first-makeup'&&failed)||(value.reasonType==='second-makeup'&&failed&&new Set(ctx.failed.map(r=>codeKey(r.course.code))).size<=2)||(value.reasonType==='completed-hours'&&(s.completedHours??s.academicHistory?.completedHours)>157)||(value.reasonType==='restricted-pair'&&(s.restrictedCoursePairs||[]).some(pair=>pair.map(codeKey).includes(codeKey(course.code))&&pair.every(code=>(s.currentCourses||[]).some(c=>codeKey(c.code||c.courseCode)===codeKey(code))||codeKey(code)===codeKey(course.code))));
  if(!valid)return reject('Student does not meet the selected removal reason');
  const removal=await MandatoryRemovalRequest.create({...scope(req),course:{code:course.code,creditHours:course.creditHours},courseStatus:mandatory.status,reasonType:value.reasonType,reason:value.reason,submittedAt:new Date()});
+ await notifyCoordinators({type:NT.MANDATORY_REMOVAL,title:'Mandatory course removal request',message:`${byAdvisor(req)} submitted a mandatory-course removal request for student ${who(s)}, course ${course.code}.`});
  return res.status(201).json({request:{...removal.toObject(),type:'mandatory-removal'}});
  }else{
  if(!ctx.remaining.some(c=>codeKey(c.code||c.courseCode)===codeKey(course.code))||new Set(ctx.failed.map(r=>codeKey(r.course.code))).size!==1||codeKey(ctx.failed[0].course.code)!==codeKey(course.code))return reject('Exit exam requires exactly one remaining failed course');
@@ -107,11 +111,13 @@ studentAdvisorRouter.post('/requests',wrap(async(req,res)=>{
  }catch(e){return reject(e.message);}
  if(canPlace)return reject('Course can be repeated in an upcoming term');
  const request=await ExitExamRequest.create({...scope(req),course:{code:course.code,creditHours:course.creditHours},reason:value.reason,submittedAt:new Date()});
+ await notifyCoordinators({type:NT.EXIT_EXAM,title:'Exit-exam request',message:`${byAdvisor(req)} submitted an exit-exam request for student ${who(s)}, course ${course.code}.`});
  return res.status(201).json({request:{...request.toObject(),type:'exit-exam',courseCode:course.code}});
  }
  }
  const termDoc=ctx.terms.find(t=>String(t._id)===value.term);
  const request=await ExtraHoursRecord.create({...scope(req),term:{academicYear:termDoc.academicYear,season:termDoc.season},reason:value.reason,courses:value.courses.map(c=>({code:c.code,hours:c.hours,kind:c.repeated?'repeated':'new'})),eligibility:{eligible:true,standardAllowance:s.standardCreditHours,graduatingWithinOneYear:s.graduatingWithinOneYear===true,requestedHours:value.requestedHours,totalHoursAfter:value.totalHours},cost:{currency:'EGP',total:value.feeEGP,items:value.courses.map(c=>({code:c.code,kind:c.repeated?'repeated':'new',hours:c.hours,ratePerHour:c.repeated?1000:800,amount:c.hours*(c.repeated?1000:800)}))},decision:'pending',settlementStatus:'unpaid',submittedAt:new Date()});
+ await notifyCoordinators({type:NT.EXTRA_HOURS,title:'Extra-hours request',message:`${byAdvisor(req)} submitted an extra-hours request for student ${who(s)}: ${value.requestedHours} hours.`});
  res.status(201).json({request:presentExtraRequest(request.toObject())});
 }));
 studentAdvisorRouter.post('/requests/:id/withdraw',wrap(async(req,res)=>{
@@ -148,7 +154,9 @@ studentAdvisorRouter.post('/plans/:id/submit',wrap(async(req,res)=>{
  const approvedExitCodes=new Set(ctx.failed.map(f=>codeKey(f.course.code))).size===1?[...exits.map(r=>r.course?.code),...approved.filter(r=>r.type==='exit-exam').map(r=>r.courseCode)].filter(code=>ctx.failed.some(f=>codeKey(f.course.code)===codeKey(code))).map(codeKey):[];
  try{validatePlan(flattenPlan(plan),ctx.remaining,ctx.completed,ctx.courses,ctx.terms,limits,approvedExitCodes);}catch(e){return res.status(400).json({message:e.message});}
  const submitted=await GraduationPlan.findOneAndUpdate({_id:plan._id,status:'draft',updatedAt:plan.updatedAt},{$set:{status:'submitted',submittedAt:new Date()}},{new:true});
- if(!submitted)return res.status(409).json({message:'Draft changed; reload before submitting'});res.json({plan:presentPlan(submitted)});
+ if(!submitted)return res.status(409).json({message:'Draft changed; reload before submitting'});
+ await notifyCoordinators({type:NT.GRADUATION_PLAN,title:'Graduation plan submitted',message:`${byAdvisor(req)} submitted a graduation plan for student ${who(req.student)}.`});
+ res.json({plan:presentPlan(submitted)});
 }));
 
 const router = Router();

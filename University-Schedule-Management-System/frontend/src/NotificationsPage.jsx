@@ -11,7 +11,18 @@ function formatTime(value) {
   return new Intl.DateTimeFormat('en-GB', {dateStyle: 'medium', timeStyle: 'short'}).format(date);
 }
 
+// Coordinator notifications are plain messages: clicking one only marks it as read.
+// (Listed here so words like "refund" in their text don't send the coordinator to the student wallet page.)
+const COORDINATOR_TYPES = new Set([
+  'graduation-plan-submitted',
+  'exit-exam-request',
+  'mandatory-removal-request',
+  'extra-hours-request',
+  'financial-reversal-request'
+]);
+
 function targetFor(notification) {
+  if (COORDINATOR_TYPES.has(notification.type)) return null;
   if (notification.type === 'advising-membership') return 'profile';
   const text = `${notification.type || ''} ${notification.title || ''} ${notification.message || ''}`.toLowerCase();
   if (/wallet|payment|refund|balance/.test(text)) return '89';
@@ -177,7 +188,7 @@ export default function NotificationsPage({base, token, user, onOpen}) {
               >
                 <div className="notification-content">
                   <div className="notification-header">
-                    <span className="notification-type">{notification.type || 'general'}</span>
+                    <span className="notification-type">{(notification.type || 'general').replace(/-/g, ' ')}</span>
                     <span className="notification-time">{formatTime(notification.createdAt)}</span>
                   </div>
                   <h3>{notification.title}</h3>
