@@ -35,6 +35,27 @@ const isReviewReady = (status) => REVIEW_READY_STATUSES.includes(status);
 const isFinalProcessed = (status) => FINAL_PROCESSED_STATUSES.includes(status);
 const statusKind = (status) => isFinalProcessed(status) ? 'processed' : isReviewReady(status) ? 'review-ready-draft' : 'draft';
 
+export function advisingScheduleStatus(student, latestWorkflow, workflow) {
+  const visibleStatus = [
+    student.workflowStatus,
+    student.scheduleStatus,
+    latestWorkflow?.toStatus
+  ].find((status) => isReviewReady(status) || isFinalProcessed(status));
+
+  if (visibleStatus) return visibleStatus;
+
+  if ([student.workflowStatus, student.scheduleStatus, latestWorkflow?.toStatus]
+    .includes('Change Request Pending')) {
+    return 'Ready for Student Review';
+  }
+
+  return latestWorkflow?.toStatus ??
+    student.workflowStatus ??
+    student.scheduleStatus ??
+    workflow.workflowStatus ??
+    DEFAULT_ADVISING_STATUS;
+}
+
 // GET /api/schedules/:studentId?viewerId=...
 // Weekly calendar (with days off) of a student's lectures, tutorials and labs.
 export async function getWeeklySchedule(req, res, next) {
@@ -81,11 +102,12 @@ export async function buildWeeklySchedule(req) {
     const isAdvising = student.studentType === 'advising';
     const latestWorkflow = (await latestWorkflowByStudent([student._id])).get(String(student._id));
     const workflow = calculateWorkflow(student, latestWorkflow);
-    const status =
-      latestWorkflow?.toStatus ||
-      student.scheduleStatus ||
-      workflow.workflowStatus ||
-      (isAdvising ? DEFAULT_ADVISING_STATUS : DEFAULT_NORMAL_STATUS);
+    const status = isAdvising
+      ? advisingScheduleStatus(student, latestWorkflow, workflow)
+      : latestWorkflow?.toStatus ||
+        student.scheduleStatus ||
+        workflow.workflowStatus ||
+        DEFAULT_NORMAL_STATUS;
     const blockingStep = workflow.blockingStep ?? student.blockingStep ?? null;
 
     const registrations = await Registration.find(visibleRegistrations(studentId, student.studentType));

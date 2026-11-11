@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import app from '../src/app.js';
 import { CourseOffering } from '../src/models/CourseOffering.js';
+import { Course } from '../src/models/Course.js';
+import { CurriculumHours } from '../src/models/CurriculumHours.js';
 import { Term } from '../src/models/Term.js';
 
 const adminToken = jwt.sign({ id: 'a'.repeat(24), role: 'administrator' }, process.env.JWT_SECRET || 'supersecretkey123');
@@ -16,6 +18,7 @@ let server;
 let baseUrl;
 let createCalls;
 let sourceOffering;
+let sourceOfferings;
 let targetOfferings;
 let targetTerm;
 
@@ -68,6 +71,7 @@ describe('Administrator course-offering duplication', () => {
         maxCapacity: 24, assignedCount: 4
       }]
     };
+    sourceOfferings = [sourceOffering];
     targetOfferings = [{
       course: { _id: '7'.repeat(24), code: 'MATH 101', name: 'Mathematics' },
       courseCode: 'MATH 101',
@@ -81,13 +85,20 @@ describe('Administrator course-offering duplication', () => {
     targetTerm = { _id: targetTermId, academicYear: '2026-2027', season: 'Winter' };
 
     mock.method(Term, 'findById', async id => id === targetTermId ? targetTerm : null);
-    mock.method(CourseOffering, 'findById', id => ({
-      populate: async () => id === sourceOfferingId ? sourceOffering : null
+    mock.method(CourseOffering, 'findById', () => ({
+      populate: async () => sourceOffering
     }));
-    mock.method(CourseOffering, 'find', () => ({ populate: async () => targetOfferings }));
-    mock.method(CourseOffering, 'findOne', async filter =>
-      targetOfferings.find(offering => String(offering.course?._id ?? offering.course) === String(filter.course)) || null
-    );
+    mock.method(CourseOffering, 'find', filter => ({
+      populate: async () => filter.academicYear === sourceOffering.academicYear && filter.term === sourceOffering.term
+        ? sourceOfferings
+        : targetOfferings
+    }));
+    mock.method(Course, 'findById', () => ({
+      lean: async () => ({ code: 'CSEN 101', courseType: 'required' })
+    }));
+    mock.method(CurriculumHours, 'findOne', () => ({
+      lean: async () => null
+    }));
     mock.method(CourseOffering, 'create', async payload => {
       const created = { _id: '8'.repeat(24), ...payload };
       createCalls.push(payload);
@@ -97,10 +108,10 @@ describe('Administrator course-offering duplication', () => {
 
   afterEach(() => mock.restoreAll());
 
-  it('creates a sanitized unpublished copy of the selected offering and reports conflicts', async () => {
+  it('creates sanitized unpublished copies of all source-term offerings and reports conflicts', async () => {
     const response = await request('/api/offerings/duplicate', {
       token: adminToken,
-      body: { sourceOfferingId, targetTermId }
+      body: { sourceAcademicYear: '2025/2026', sourceSeason: 'Winter', targetTermId }
     });
 
     assert.equal(response.status, 201);
@@ -108,7 +119,7 @@ describe('Administrator course-offering duplication', () => {
     assert.equal(response.body.copied[0].status, 'draft');
     assert.ok(response.body.copied[0].conflicts.some(message => message.includes('Room H1')));
     assert.ok(response.body.copied[0].conflicts.some(message => message.includes('Dr. Example')));
-    assert.equal(response.body.source.courseCode, 'CSEN 101');
+    assert.deepEqual(response.body.source, { academicYear: '2025/2026', season: 'Winter' });
     assert.equal(createCalls.length, 1);
 
     const [copy] = createCalls;
@@ -138,11 +149,11 @@ describe('Administrator course-offering duplication', () => {
     }
   });
 
-  it('can copy the selected offering to an existing Fall term while retaining draft status', async () => {
+  it('can copy a source term to an existing Fall term while retaining draft status', async () => {
     targetTerm.season = 'Fall';
     const response = await request('/api/offerings/duplicate', {
       token: adminToken,
-      body: { sourceOfferingId, targetTermId }
+      body: { sourceAcademicYear: '2025/2026', sourceSeason: 'Winter', targetTermId }
     });
 
     assert.equal(response.status, 201);
@@ -153,16 +164,15 @@ describe('Administrator course-offering duplication', () => {
   });
 
   it('requires authentication and an Administrator role', async () => {
-    const body = { sourceOfferingId, targetTermId };
+    const body = { sourceAcademicYear: '2025/2026', sourceSeason: 'Winter', targetTermId };
     assert.equal((await request('/api/offerings/duplicate', { body })).status, 401);
     assert.equal((await request('/api/offerings/duplicate', { token: advisorToken, body })).status, 403);
   });
 
   it('rejects source terms that are not earlier than the target', async () => {
-    sourceOffering.academicYear = '2026/2027';
     const response = await request('/api/offerings/duplicate', {
       token: adminToken,
-      body: { sourceOfferingId, targetTermId }
+      body: { sourceAcademicYear: '2026/2027', sourceSeason: 'Winter', targetTermId }
     });
     assert.equal(response.status, 400);
     assert.equal(createCalls.length, 0);
@@ -175,12 +185,116 @@ describe('Administrator course-offering duplication', () => {
     });
     const response = await request('/api/offerings/duplicate', {
       token: adminToken,
-      body: { sourceOfferingId, targetTermId }
+      body: { sourceAcademicYear: '2025/2026', sourceSeason: 'Winter', targetTermId }
     });
 
     assert.equal(response.status, 201);
     assert.deepEqual(response.body.summary, { copied: 0, skipped: 1, withConflicts: 0 });
     assert.equal(response.body.skipped[0].courseCode, 'CSEN 101');
     assert.equal(createCalls.length, 0);
+  });
+
+  it('duplicates every offering in the selected term as a sanitized draft and flags conflicts between copies', async () => {
+    const secondOffering = {
+      ...sourceOffering,
+      _id: '6'.repeat(24),
+      course: { _id: '2'.repeat(24), code: 'CSEN 102', name: 'Data Structures' },
+      courseCode: 'CSEN 102',
+      courseName: 'Data Structures',
+      slots: [{
+        type: 'lecture', groupNumber: 1, day: 'Sunday', startTime: '09:00',
+        endTime: '10:30', room: 'H1', maxCapacity: 32, assignedCount: 5
+      }, {
+        type: 'lab', groupNumber: 1, parentGroup: 1, day: 'Wednesday',
+        startTime: '14:00', endTime: '15:30', room: 'L3',
+        maxCapacity: 18, assignedCount: 3
+      }],
+      eligibleGroups: [{ major: 'CSEN', semester: 1 }, { major: 'DMET', semester: 3 }],
+      assignedStudents: ['student-id'],
+      scheduleAssignments: ['schedule-id'],
+      swapRequests: ['request-id'],
+      changeRequests: ['change-id'],
+      activityHistory: ['activity-id']
+    };
+    sourceOfferings = [sourceOffering, secondOffering];
+
+    const response = await request('/api/offerings/duplicate', {
+      token: adminToken,
+      body: { sourceAcademicYear: '2025-2026', sourceSeason: 'Winter', targetTermId }
+    });
+
+    assert.equal(response.status, 201);
+    assert.deepEqual(response.body.summary, { copied: 2, skipped: 0, withConflicts: 2 });
+    assert.deepEqual(createCalls.map(copy => copy.courseCode), ['CSEN 101', 'CSEN 102']);
+    assert.deepEqual(createCalls[1].eligibleGroups, [
+      { major: 'CSEN', semester: 1 },
+      { major: 'DMET', semester: 3 }
+    ]);
+    assert.deepEqual(createCalls[1].slots[1], {
+      type: 'lab',
+      groupNumber: 1,
+      parentGroup: 1,
+      day: 'Wednesday',
+      startTime: '14:00',
+      endTime: '15:30',
+      room: 'L3',
+      maxCapacity: 18,
+      assignedCount: 0
+    });
+    assert.ok(response.body.copied[1].conflicts.some(message => message.includes('CSEN 101')));
+    assert.ok(response.body.copied[1].conflicts.some(message => message.includes('Room H1')));
+    for (const copy of createCalls) {
+      assert.equal(copy.academicYear, '2026/2027');
+      assert.equal(copy.term, 'Winter');
+      assert.equal(copy.status, 'draft');
+      assert.equal('publishedAt' in copy, false);
+      assert.ok(copy.slots.every(slot => slot.assignedCount === 0));
+      assert.ok(copy.slots.every(slot => slot.maxCapacity > 0));
+      assert.equal(new CourseOffering(copy).slots[0].remainingCapacity, copy.slots[0].maxCapacity);
+      for (const omitted of [
+        'assignedStudents', 'scheduleAssignments', 'swapRequests', 'changeRequests',
+        'publicationStatus', 'statusHistory', 'activityHistory'
+      ]) {
+        assert.equal(omitted in copy, false);
+      }
+    }
+  });
+
+  it('skips existing target offerings without overwriting them', async () => {
+    targetOfferings.push({
+      course: { _id: sourceCourseId, code: 'CSEN 101', name: 'Programming' },
+      courseCode: 'CSEN 101'
+    });
+
+    const response = await request('/api/offerings/duplicate', {
+      token: adminToken,
+      body: { sourceAcademicYear: '2025/2026', sourceSeason: 'Winter', targetTermId }
+    });
+
+    assert.equal(response.status, 201);
+    assert.deepEqual(response.body.summary, { copied: 0, skipped: 1, withConflicts: 0 });
+    assert.equal(response.body.skipped[0].courseCode, 'CSEN 101');
+    assert.equal(createCalls.length, 0);
+  });
+
+  it('requires an Administrator role for entire-term duplication', async () => {
+    const body = { sourceAcademicYear: '2025/2026', sourceSeason: 'Winter', targetTermId };
+    assert.equal((await request('/api/offerings/duplicate', { body })).status, 401);
+    assert.equal((await request('/api/offerings/duplicate', { token: advisorToken, body })).status, 403);
+  });
+
+  it('returns the exact publish blockers when fetching an unpublished offering', async () => {
+    sourceOffering.status = 'draft';
+    sourceOffering.slots = sourceOffering.slots
+      .filter(slot => slot.type !== 'lecture')
+      .map((slot, index) => ({ ...slot, _id: `${'9'.repeat(23)}${index}` }));
+
+    const response = await request(`/api/offerings/${sourceOfferingId}`, { method: 'GET' });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.offering.publishReadiness.ready, false);
+    assert.ok(response.body.offering.publishReadiness.problems.some(problem =>
+      problem.includes('still needs at least one lecture')
+    ));
   });
 });

@@ -11,25 +11,25 @@ const advisingSlotChangeRequestSchema = new mongoose.Schema({
   registration: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Registration',
-    required: true
+    default: null
   },
 
   course: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Course',
-    required: true
+    default: null
   },
 
   courseOffering: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'CourseOffering',
-    required: true
+    default: null
   },
 
   activityType: {
     type: String,
     enum: ['lecture', 'tutorial', 'lab'],
-    required: true
+    default: null
   },
 
   fromGroupNumber: {
@@ -39,12 +39,38 @@ const advisingSlotChangeRequestSchema = new mongoose.Schema({
 
   toGroupNumber: {
     type: Number,
-    required: true
+    default: null
+  },
+
+  term: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Term',
+    default: null
+  },
+
+  academicYear: { type: String, default: '' },
+  season: { type: String, default: '' },
+  courseCode: { type: String, trim: true, default: '' },
+  courseName: { type: String, trim: true, default: '' },
+  currentSlot: {
+    groupNumber: Number,
+    day: String,
+    startTime: String,
+    endTime: String,
+    room: { type: String, default: '' }
+  },
+  preferenceNote: { type: String, trim: true, maxlength: 500, default: '' },
+  replacementSlot: {
+    groupNumber: Number,
+    day: String,
+    startTime: String,
+    endTime: String,
+    room: { type: String, default: '' }
   },
 
   status: {
     type: String,
-    enum: ['pending', 'approved', 'rejected'],
+    enum: ['pending', 'withdrawn', 'approved', 'rejected'],
     default: 'pending',
     index: true
   },

@@ -62,9 +62,17 @@ export async function creditRefund({ studentId, amountPiasters, requestId, payme
 // Convention: schedule entries added for an extra-hours request carry `extraHoursRequestId`.
 export async function revokeExtraHours(record) {
   const user = await User.findById(record.student).select('schedule').lean();
-  const entries = (user?.schedule || []).filter((e) => e && e.extraHoursRequestId === record.requestId);
+  const courseCodes = new Set((record.courses || []).map((course) => course.courseCode));
+  const entries = (user?.schedule || []).filter((entry) =>
+    entry &&
+    entry.extraHoursRequestId === record.requestId &&
+    courseCodes.has(entry.courseCode)
+  );
   if (entries.length) {
-    await User.updateOne({ _id: record.student }, { $pull: { schedule: { extraHoursRequestId: record.requestId } } });
+    await User.updateOne(
+      { _id: record.student },
+      { $pull: { schedule: { extraHoursRequestId: record.requestId, courseCode: { $in: [...courseCodes] } } } }
+    );
   }
   return { revokedCourses: (record.courses || []).map((c) => c.courseCode), scheduleEntriesRemoved: entries.length };
 }

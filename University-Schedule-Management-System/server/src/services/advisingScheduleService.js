@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { allExtraHoursCoursesSettled, confirmedSettlementStatus } from '../utils/extraHoursSettlement.js';
 import { Course } from '../models/Course.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Registration } from '../models/Registration.js';
@@ -159,6 +160,7 @@ export async function creditSummary(student, draft) {
 
 const EXTERNAL_MODELS = {
   extraHours: '../models/ExtraHoursRequest.js',
+  extraHoursFinance: '../models/Extrahoursfinancialrecord.js',
   slotChange: '../models/SlotChangeRequest.js',
   removal: '../models/MandatoryCourseRemovalRequest.js',
   notification: '../models/Notification.js',
@@ -180,13 +182,17 @@ function externalModel(key) {
 // Hours that are really active: approved AND settled (paid, or deferred to the next installment).
 // Approval alone does not activate extra hours (requirement 87).
 export async function activeExtraHours(student) {
-  const Model = await externalModel('extraHours');
-  if (!Model) return 0;
-  const rows = await Model.find({
+  const Finance = await externalModel('extraHoursFinance');
+  if (!Finance) return 0;
+  const records = await Finance.find({
     student: student._id,
-    settlementStatus: { $in: ['Paid', 'Deferred to Next Installment'] }
+    status: { $in: ['Paid', 'Deferred to Next Installment'] }
   }).lean();
-  return sum(rows, (r) => r.totalHours ?? r.requestedHours ?? r.hours ?? 0);
+  const settledRecordHours = sum(
+    records.filter((record) => confirmedSettlementStatus(record)),
+    (record) => sum(record.courses ?? [], (course) => course.hours ?? 0)
+  );
+  return settledRecordHours;
 }
 
 // Course references whose mandatory designation was removed by an approved removal request.
@@ -200,10 +206,11 @@ async function approvedRemovalItems(student) {
 // Things that must be resolved before a schedule can be processed.
 export async function unresolvedApprovals(student) {
   const problems = [];
-  const [SlotChange, Removal, ExtraHours] = await Promise.all([
+  const [SlotChange, Removal, ExtraHours, Finance] = await Promise.all([
     externalModel('slotChange'),
     externalModel('removal'),
-    externalModel('extraHours')
+    externalModel('extraHours'),
+    externalModel('extraHoursFinance')
   ]);
   if (SlotChange) {
     const n = await SlotChange.countDocuments({ student: student._id, status: 'Pending' });
@@ -214,14 +221,30 @@ export async function unresolvedApprovals(student) {
     if (n) problems.push(`${n} mandatory-course removal request(s) are still Pending`);
   }
   if (ExtraHours) {
-    const n = await ExtraHours.countDocuments({
+    const pending = await ExtraHours.countDocuments({ student: student._id, decision: 'pending' });
+    let awaitingChoice = await ExtraHours.find({
       student: student._id,
-      $or: [
-        { status: 'Pending' },
-        { status: 'Awaiting Payment Choice' },
-        { settlementStatus: 'Awaiting Payment Choice' }
-      ]
-    });
+      decision: 'approved',
+      settlementStatus: { $in: ['awaiting-choice', 'Awaiting Payment Choice'] }
+    }).select('_id cost').lean();
+    if (Finance && awaitingChoice.length) {
+      const requestIds = awaitingChoice.map((request) => String(request._id));
+      const records = await Finance.find({
+        requestId: { $in: requestIds },
+        status: { $in: ['Paid', 'Deferred to Next Installment'] }
+      }).select('requestId courseIndex courses status').lean();
+      const recordsByRequest = new Map();
+      for (const record of records) {
+        const requestRecords = recordsByRequest.get(record.requestId) || [];
+        requestRecords.push(record);
+        recordsByRequest.set(record.requestId, requestRecords);
+      }
+      awaitingChoice = awaitingChoice.filter((request) => {
+        const requestRecords = recordsByRequest.get(String(request._id)) || [];
+        return !allExtraHoursCoursesSettled(request, requestRecords);
+      });
+    }
+    const n = pending + awaitingChoice.length;
     if (n) problems.push(`${n} extra-hours request(s) still need a decision or a payment choice`);
   }
   return problems;

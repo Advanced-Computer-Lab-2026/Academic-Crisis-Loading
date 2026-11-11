@@ -58,6 +58,7 @@ export function toFinanceDto(r, { detailed = false } = {}) {
     studentId: r.studentId,
     studentName: r.studentName || null,
     requestId: r.requestId,
+    courseIndex: Number.isSafeInteger(r.courseIndex) ? r.courseIndex : null,
     amount: r.amountPiasters / 100,
     currency: 'EGP',
     settlementOption: r.settlementOption || null,

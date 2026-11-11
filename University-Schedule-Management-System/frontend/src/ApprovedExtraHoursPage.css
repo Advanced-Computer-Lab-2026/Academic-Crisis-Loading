@@ -1,0 +1,93 @@
+.approved-extra-hours-response {
+  direction: ltr;
+  text-align: left;
+  margin: 0 22px 18px;
+  padding: 13px 15px;
+  border: 1px solid #e4e9f1;
+  border-radius: 9px;
+  background: #f7f8fb;
+}
+
+.approved-extra-hours-response b {
+  color: #46536b;
+  font: 700 11px Manrope;
+}
+
+.approved-extra-hours-response p {
+  margin: 6px 0 0;
+  color: #68758a;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.approved-extra-hours-empty {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  margin-top: 22px;
+  padding: 42px 18px;
+  border: 1px solid #e3e8f1;
+  border-radius: 13px;
+  background: #fff;
+  text-align: center;
+}
+
+.approved-extra-hours-empty > span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #edf2ff;
+  color: #3155ad;
+  font: 700 11px Manrope;
+}
+
+.approved-extra-hours-empty > b {
+  margin-top: 4px;
+  color: #35435b;
+  font: 700 13px Manrope;
+}
+
+.approved-extra-hours-empty > p {
+  max-width: 440px;
+  margin: 0;
+  color: #8791a1;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.approved-extra-hours-settlement-badge {
+  display: inline-block;
+  padding: 5px 8px;
+  border: 1px solid #cfe5d4;
+  border-radius: 12px;
+  background: #edf7ef;
+  color: #327148;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.approved-extra-hours-settlement-error {
+  margin-top: 12px !important;
+  color: #a52e38 !important;
+}
+
+.approved-extra-hours-payment-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.approved-extra-hours-payment-notice .quiet-button {
+  flex: none;
+}
+
+@media (max-width: 700px) {
+  .approved-extra-hours-response {
+    margin: 0 14px 14px;
+  }
+}

@@ -77,6 +77,27 @@ function ResultPanel({ result, onPrint, showPrint = true }) {
               ))}
             </ul>
           )}
+          {Array.isArray(result.data?.errors) && result.data.errors.length > 0 && (
+            <section aria-label="Validation details">
+              <b>Offerings that need attention</b>
+              <ul className="result-list">
+                {result.data.errors.map((item, i) => (
+                  <li key={item.offeringId || i}>
+                    {typeof item === 'string' ? item : <>
+                      <b>{item.courseCode || 'Offering'}</b>
+                      {Array.isArray(item.problems) && (
+                        <ul className="result-list">
+                          {item.problems.map((problem, problemIndex) => (
+                            <li key={problemIndex}>{problem}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       </div>
     );
@@ -460,7 +481,9 @@ export default function App(){
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [authError,setAuthError]=useState('');const [busy,setBusy]=useState(false);
  const [recovery,setRecovery]=useState(false);const [resetEmail,setResetEmail]=useState('');const [resetOtp,setResetOtp]=useState('');const [newPassword,setNewPassword]=useState('');const [resetSent,setResetSent]=useState(false);const [resetMessage,setResetMessage]=useState('');const [resetCode,setResetCode]=useState('');const [resetError,setResetError]=useState(false);
  const [active, setActive] = useState(() =>
-  new URLSearchParams(window.location.search).has('calendar') ? '31' : 'home'
+  new URLSearchParams(window.location.search).has('calendar')
+    ? '31'
+    : new URLSearchParams(window.location.search).has('extraHoursPayment') ? '90' : 'home'
  );
 
  const role = normalizeRole(user?.role);

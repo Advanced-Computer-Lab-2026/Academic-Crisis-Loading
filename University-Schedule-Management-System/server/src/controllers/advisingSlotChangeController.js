@@ -4,11 +4,12 @@ import User from '../models/User.js';
 import { Registration } from '../models/Registration.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import AdvisingSlotChangeRequest from '../models/AdvisingSlotChangeRequest.js';
+import { recordWorkflowAction } from './workflowController.js';
 
 const GROUP_FIELD = { lecture: 'lectureGroup', tutorial: 'tutorialGroup', lab: 'labGroup' };
 const STAFF_ROLES = ['advisor', 'coordinator'];
 const ADVISING_ROLES = ['advising_student', 'advising-student'];
-const STATUSES = ['pending', 'approved', 'rejected'];
+const STATUSES = ['pending', 'approved', 'rejected', 'withdrawn'];
 const MAX_NOTE = 500;
 
 const normalizedRole = (role) => String(role || '').replace(/-/g, '_');
@@ -210,6 +211,7 @@ export async function getSlotChangeRequests(req, res, next) {
         activityType: request.activityType,
         fromGroupNumber: request.fromGroupNumber,
         toGroupNumber: request.toGroupNumber,
+        preferenceNote: request.preferenceNote || request.reason || '',
         status: request.status,
         submittedAt: request.submittedAt,
         responseNote: request.responseNote
@@ -277,6 +279,7 @@ export async function getSlotChangeRequestDetails(req, res, next) {
         fromGroupNumber: request.fromGroupNumber,
         toGroupNumber: request.toGroupNumber,
         responseNote: request.responseNote,
+        preferenceNote: request.preferenceNote || request.reason || '',
         currentGroupChanged: isPending && Number(currentGroup) !== Number(request.fromGroupNumber),
         offeringPublished: offering.status === 'published'
       },
@@ -306,6 +309,15 @@ const freeSeat = (offeringId, slot) =>
 const giveBackSeat = (offeringId, slot) =>
   CourseOffering.updateOne({ _id: offeringId, 'slots._id': slot._id }, { $inc: { 'slots.$.assignedCount': 1 } });
 
+async function statusAfterDecision(studentId, termId) {
+  const pendingRequest = await AdvisingSlotChangeRequest.findOne({
+    student: studentId,
+    term: termId,
+    status: 'pending'
+  }).lean();
+  return pendingRequest ? 'Change Request Pending' : 'Ready for Student Review';
+}
+
 // PATCH /api/advising-slot-changes/:requestId/decision
 export async function decideSlotChangeRequest(req, res) {
   try {
@@ -326,8 +338,14 @@ export async function decideSlotChangeRequest(req, res) {
     const access = await getStudent(req, request.student);
     if (access.error) throw httpError(access.error.status, access.error.message);
 
-    const decided = (status) => ({
-      $set: { status, responseNote, reviewedBy: viewerId, reviewedAt: new Date() }
+    const decided = (status, replacementSlot = null) => ({
+      $set: {
+        status,
+        responseNote,
+        reviewedBy: viewerId,
+        reviewedAt: new Date(),
+        ...(status === 'approved' ? { replacementSlot } : {})
+      }
     });
 
     /* ----- reject ----- */
@@ -336,13 +354,23 @@ export async function decideSlotChangeRequest(req, res) {
         { _id: request._id, status: 'pending' }, decided('rejected'), { new: true }
       );
       if (!updated) throw httpError(409, 'This request has already been reviewed');
+      const toStatus = await statusAfterDecision(request.student, request.term);
+      await recordWorkflowAction({
+        student: access.student,
+        action: 'Schedule Change Request Rejected',
+        toStatus,
+        performedBy: viewerId
+      });
       return res.json({ message: 'Request rejected successfully', request: updated });
     }
 
     /* ----- approve: revalidate everything ----- */
     const selectedGroup = Number(replacementGroupNumber);
-    if (!Number.isInteger(selectedGroup) || selectedGroup !== Number(request.toGroupNumber)) {
-      throw httpError(400, 'Select the exact replacement group requested');
+    if (!Number.isInteger(selectedGroup) ||
+      (request.toGroupNumber != null && selectedGroup !== Number(request.toGroupNumber))) {
+      throw httpError(400, request.toGroupNumber == null
+        ? 'Select a replacement group'
+        : 'Select the exact replacement group requested');
     }
 
     const field = GROUP_FIELD[request.activityType];
@@ -414,13 +442,27 @@ export async function decideSlotChangeRequest(req, res) {
       registrationChanged = true;
       // 4. mark the request approved (only if still pending)
       const updated = await AdvisingSlotChangeRequest.findOneAndUpdate(
-        { _id: request._id, status: 'pending' }, decided('approved'), { new: true }
+        { _id: request._id, status: 'pending' },
+        decided('approved', {
+          groupNumber: selectedGroup,
+          day: newSlots[0].day,
+          startTime: newSlots[0].startTime,
+          endTime: newSlots[0].endTime,
+          room: newSlots[0].room || ''
+        }),
+        { new: true }
       );
       if (!updated) {
         await rollback();
         throw httpError(409, 'This request has already been reviewed');
       }
-      // Workflow status is intentionally NOT changed: the schedule stays "Ready for Student Review".
+      const toStatus = await statusAfterDecision(request.student, request.term);
+      await recordWorkflowAction({
+        student: access.student,
+        action: 'Schedule Change Request Approved',
+        toStatus,
+        performedBy: viewerId
+      });
       return res.json({ message: 'Request approved and student schedule updated', request: updated, updatedGroup: selectedGroup });
     } catch (err) {
       if (!err.status) await rollback().catch(() => {});

@@ -321,9 +321,9 @@ export default function ProcessedSchedulePage({
       if (!response.ok) throw Error(body.message || 'Could not submit your schedule change request.');
       setChangeRequestInfo(info => ({
         ...info,
-        eligible: false,
-        status: 'Change Request Pending',
-        message: 'Your schedule change request is pending',
+        eligible: Boolean(info?.deadline && Date.now() < new Date(info.deadline).getTime()),
+        status: 'Ready for Student Review',
+        message: null,
         requests: [body.request, ...(info?.requests || [])]
       }));
       setSelectedSession(null);
@@ -361,8 +361,7 @@ export default function ProcessedSchedulePage({
           status: 'Ready for Student Review',
           eligible: Boolean(
             info?.deadline &&
-            Date.now() < new Date(info.deadline).getTime() &&
-            !requests.some(request => request.status === 'Pending')
+            Date.now() < new Date(info.deadline).getTime()
           ),
           message: info?.deadline && Date.now() >= new Date(info.deadline).getTime()
             ? 'The advising deadline has passed'

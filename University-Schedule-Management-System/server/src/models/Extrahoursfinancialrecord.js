@@ -66,6 +66,8 @@ const financialRecordSchema = new Schema(
     studentId: { type: String, required: true, trim: true, index: true },
     studentName: { type: String, trim: true },
     requestId: { type: String, required: true, trim: true, index: true }, // the extra-hours request
+    courseIndex: { type: Number, min: 0, default: null },
+    gatewayCheckoutSessionId: { type: String, trim: true, default: null },
     amountPiasters: piasters(1),
     settlementOption: { type: String, enum: [...SETTLEMENT_OPTIONS, null], default: null },
     paymentMethod: { type: String, enum: [...PAYMENT_METHODS, null], default: null },
@@ -92,6 +94,10 @@ financialRecordSchema.index(
 financialRecordSchema.index(
   { deferredChargeReference: 1 },
   { unique: true, partialFilterExpression: { deferredChargeReference: { $type: 'string' } } }
+);
+financialRecordSchema.index(
+  { requestId: 1, courseIndex: 1 },
+  { unique: true, partialFilterExpression: { courseIndex: { $type: 'number' } } }
 );
 
 financialRecordSchema.pre('validate', function (next) {

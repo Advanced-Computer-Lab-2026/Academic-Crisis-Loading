@@ -1,5 +1,7 @@
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import ExtraHoursFinancialRecord from '../models/Extrahoursfinancialrecord.js';
 import { User } from '../models/User.js';
+import { allExtraHoursCoursesSettled } from '../utils/extraHoursSettlement.js';
 
 const DECISIONS = ExtraHoursRequest.schema.path('decision').enumValues;
 const SETTLEMENT_OPTIONS = ['wallet', 'next-installment'];
@@ -118,7 +120,7 @@ const person = (live, copy, id) => ({
   email: live?.email ?? copy?.email ?? null
 });
 
-export function shapeRequest(doc, users) {
+export function shapeRequest(doc, users, financeRecords = []) {
   const live = users.get(String(doc.student)) || {};
   const copy = doc.studentInfo || {};
   const courses = doc.courses || [];
@@ -159,7 +161,12 @@ export function shapeRequest(doc, users) {
       decidedBy: decided ? person(users.get(String(doc.decidedBy)), null, doc.decidedBy) : null,
       note: doc.decisionNote ?? null
     },
-    settlement: { option: doc.settlementOption ?? null, status: doc.settlementStatus ?? 'not-applicable' },
+    settlement: allExtraHoursCoursesSettled(doc, financeRecords)
+      ? {
+          option: financeRecords[0]?.settlementOption ?? 'next-installment',
+          status: financeRecords.some((record) => record.status === 'Paid') ? 'paid' : 'deferred'
+        }
+      : { option: doc.settlementOption ?? null, status: doc.settlementStatus ?? 'not-applicable' },
     createdAt: doc.createdAt ?? null,
     updatedAt: doc.updatedAt ?? null
   };
@@ -187,11 +194,23 @@ export async function runList(query) {
 
   const docs = await ExtraHoursRequest.find(await buildMatch(filter)).sort({ submittedAt: -1, _id: -1 }).lean();
   const users = await loadUsers(docs.flatMap((d) => [d.student, d.advisor, d.decidedBy]));
+  const financeRecords = docs.length
+    ? await ExtraHoursFinancialRecord.find({
+      requestId: { $in: docs.map((doc) => String(doc._id)) },
+      status: { $in: ['Paid', 'Deferred to Next Installment'] }
+    }).lean()
+    : [];
+  const financeByRequest = new Map();
+  for (const record of financeRecords) {
+    const requestRecords = financeByRequest.get(record.requestId) || [];
+    requestRecords.push(record);
+    financeByRequest.set(record.requestId, requestRecords);
+  }
   const narrowed = Object.keys(filter.match).length > 0 || filter.advisorText || filter.studentPattern;
 
   const body = {
     total: docs.length,
-    requests: docs.map((d) => shapeRequest(d, users)),
+    requests: docs.map((d) => shapeRequest(d, users, financeByRequest.get(String(d._id)) || [])),
     filterOptions: {
       advisors: await advisorOptions(),
       decisions: DECISIONS,
@@ -208,7 +227,11 @@ export async function runDetails(id) {
   const doc = await ExtraHoursRequest.findById(id).lean();
   if (!doc) return { status: 404, error: 'Extra-hours request not found' };
   const users = await loadUsers([doc.student, doc.advisor, doc.decidedBy]);
-  return { body: shapeRequest(doc, users) };
+  const financeRecords = await ExtraHoursFinancialRecord.find({
+    requestId: String(doc._id),
+    status: { $in: ['Paid', 'Deferred to Next Installment'] }
+  }).lean();
+  return { body: shapeRequest(doc, users, financeRecords) };
 }
 
 // ───────────── REQ 87: approve or reject ─────────────

@@ -1,5 +1,6 @@
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import app from '../src/app.js';
 import { User } from '../src/models/User.js';
@@ -7,7 +8,7 @@ import Workflow from '../src/models/Workflow.js';
 import { Term } from '../src/models/Term.js';
 import { Registration } from '../src/models/Registration.js';
 import { CourseOffering } from '../src/models/CourseOffering.js';
-import { ScheduleChangeRequest } from '../src/models/ScheduleChangeRequest.js';
+import AdvisingSlotChangeRequest from '../src/models/AdvisingSlotChangeRequest.js';
 
 const studentId = '1'.repeat(24);
 const termId = '2'.repeat(24);
@@ -28,11 +29,13 @@ let server;
 let baseUrl;
 let student;
 let term;
+let latestWorkflowStatus;
 let existingRequests;
 let registrations;
 let workflowActions;
 let offering;
 let createdRequest;
+let originalDb;
 
 async function request(path, { token, body, method = 'POST' } = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -58,12 +61,17 @@ describe('Advising Student schedule change requests', () => {
   });
 
   beforeEach(() => {
+    originalDb = mongoose.connection.db;
+    mongoose.connection.db = {
+      collection: () => ({ updateOne: async () => ({ matchedCount: 1 }) })
+    };
     student = {
       _id: studentId,
       role: 'advising_student',
       studentType: 'advising',
       workflowStatus: 'Ready for Student Review'
     };
+    latestWorkflowStatus = null;
     term = {
       _id: termId,
       academicYear: '2026-2027',
@@ -74,6 +82,7 @@ describe('Advising Student schedule change requests', () => {
     };
     existingRequests = [];
     registrations = [{
+      _id: '9'.repeat(24),
       student: studentId,
       course: { _id: courseId, code: 'CSEN 102', name: 'Introduction to Computer Science' },
       lectureGroup: 1,
@@ -82,6 +91,7 @@ describe('Advising Student schedule change requests', () => {
     }];
     workflowActions = [];
     offering = {
+      _id: '8'.repeat(24),
       course: courseId,
       academicYear: '2026/2027',
       term: 'Winter',
@@ -97,7 +107,9 @@ describe('Advising Student schedule change requests', () => {
           : { ...student, _id: id, role: 'normal-student', studentType: 'normal' }
       })
     }));
-    mock.method(Workflow, 'aggregate', async () => []);
+    mock.method(Workflow, 'aggregate', async () => latestWorkflowStatus
+      ? [{ _id: studentId, toStatus: latestWorkflowStatus }]
+      : []);
     mock.method(Workflow, 'create', async action => {
       workflowActions.push(action);
       return action;
@@ -105,7 +117,7 @@ describe('Advising Student schedule change requests', () => {
     mock.method(Term, 'findOne', () => ({
       sort: () => ({ lean: async () => term })
     }));
-    mock.method(ScheduleChangeRequest, 'findOne', filter => ({
+    mock.method(AdvisingSlotChangeRequest, 'findOne', filter => ({
       lean: async () => existingRequests.find(item =>
         (!filter.status || item.status === filter.status) &&
         (!filter.student || item.student === filter.student) &&
@@ -113,7 +125,7 @@ describe('Advising Student schedule change requests', () => {
         (!filter._id || String(item._id) === String(filter._id))
       ) || null
     }));
-    mock.method(ScheduleChangeRequest, 'findOneAndUpdate', (filter, update) => ({
+    mock.method(AdvisingSlotChangeRequest, 'findOneAndUpdate', (filter, update) => ({
       lean: async () => {
         const request = existingRequests.find(item =>
           String(item._id) === String(filter._id) &&
@@ -125,15 +137,20 @@ describe('Advising Student schedule change requests', () => {
         return { ...request };
       }
     }));
-    mock.method(ScheduleChangeRequest, 'find', () => ({
-      sort: () => ({ lean: async () => existingRequests })
-    }));
-    mock.method(ScheduleChangeRequest, 'create', async value => {
+    mock.method(AdvisingSlotChangeRequest, 'find', () => {
+      const query = {
+        populate() { return this; },
+        sort() { return this; },
+        lean: async () => existingRequests
+      };
+      return query;
+    });
+    mock.method(AdvisingSlotChangeRequest, 'create', async value => {
       createdRequest = { _id: requestId, ...value, status: 'pending', createdAt: new Date() };
       existingRequests.push(createdRequest);
       return createdRequest;
     });
-    mock.method(ScheduleChangeRequest, 'deleteOne', async filter => {
+    mock.method(AdvisingSlotChangeRequest, 'deleteOne', async filter => {
       existingRequests = existingRequests.filter(item => String(item._id) !== String(filter._id));
       createdRequest = null;
     });
@@ -145,7 +162,10 @@ describe('Advising Student schedule change requests', () => {
     }));
   });
 
-  afterEach(() => mock.restoreAll());
+  afterEach(() => {
+    mock.restoreAll();
+    mongoose.connection.db = originalDb;
+  });
 
   it('submits one request with the exact current slot and optional note without changing registration', async () => {
     const body = {
@@ -171,6 +191,11 @@ describe('Advising Student schedule change requests', () => {
     assert.equal(response.body.request.status, 'Pending');
     assert.equal(response.body.request.academicYear, term.academicYear);
     assert.equal(response.body.request.season, term.season);
+    assert.equal(String(createdRequest.courseOffering), String(offering._id));
+    assert.equal(String(createdRequest.registration), String(registrations[0]._id));
+    assert.equal(createdRequest.activityType, 'tutorial');
+    assert.equal(createdRequest.fromGroupNumber, 2);
+    assert.equal(createdRequest.toGroupNumber, null);
     assert.equal(registrations[0].tutorialGroup, 2);
     assert.equal(workflowActions[0].toStatus, 'Change Request Pending');
     assert.equal(workflowActions[0].action, 'Schedule Change Request Submitted');
@@ -184,6 +209,52 @@ describe('Advising Student schedule change requests', () => {
     assert.equal(response.body.deadline, term.advisingDeadline.toISOString());
   });
 
+  it('keeps schedule-change requests available when the workflow log is stale but the schedule is review-ready', async () => {
+    latestWorkflowStatus = 'Change Request Pending';
+    student.workflowStatus = 'Change Request Pending';
+
+    const response = await request('/api/schedule-changes/me', { token: studentToken, method: 'GET' });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.eligible, true);
+    assert.equal(response.body.status, 'Ready for Student Review');
+  });
+
+  it('normalizes the review-ready status before checking request eligibility', async () => {
+    student.workflowStatus = 'ready_for_student_review';
+
+    const response = await request('/api/schedule-changes/me', { token: studentToken, method: 'GET' });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.eligible, true);
+    assert.equal(response.body.status, 'Ready for Student Review');
+  });
+
+  it('allows another slot request while a different request is pending', async () => {
+    existingRequests.push({
+      _id: '7'.repeat(24),
+      student: studentId,
+      term: termId,
+      registration: '6'.repeat(24),
+      activityType: 'lecture',
+      fromGroupNumber: 1,
+      status: 'pending'
+    });
+
+    const body = {
+      courseCode: 'CSEN 102',
+      componentType: 'tutorial',
+      groupNumber: 2,
+      ...requestSlot,
+      preferenceNote: 'A different slot change.'
+    };
+    const response = await request('/api/schedule-changes', { token: studentToken, body });
+
+    assert.equal(response.status, 201);
+    assert.equal(existingRequests.length, 2);
+    assert.equal(workflowActions[0].toStatus, 'Change Request Pending');
+  });
+
   it('returns request history with response and an approved replacement slot', async () => {
     existingRequests.push({
       _id: requestId,
@@ -191,17 +262,14 @@ describe('Advising Student schedule change requests', () => {
       term: termId,
       courseCode: 'CSEN 102',
       courseName: 'Introduction to Computer Science',
-      componentType: 'tutorial',
+      activityType: 'tutorial',
       currentSlot: requestSlot,
       academicYear: term.academicYear,
       season: term.season,
       status: 'approved',
-      response: {
-        message: 'Approved. Please attend the replacement group.',
-        responderName: 'Advisor Example',
-        responderRole: 'Advisor',
-        respondedAt: new Date('2026-10-29T10:00:00Z')
-      },
+      responseNote: 'Approved. Please attend the replacement group.',
+      reviewedBy: { name: 'Advisor Example', role: 'advisor' },
+      reviewedAt: new Date('2026-10-29T10:00:00Z'),
       replacementSlot: {
         groupNumber: 3,
         day: 'Tuesday',
@@ -213,6 +281,7 @@ describe('Advising Student schedule change requests', () => {
     });
     const response = await request('/api/schedule-changes/me', { token: studentToken, method: 'GET' });
     assert.equal(response.status, 200);
+    assert.equal(response.body.eligible, true);
     assert.equal(response.body.requests.length, 1);
     assert.equal(response.body.requests[0].status, 'Approved');
     assert.equal(response.body.requests[0].response.responderName, 'Advisor Example');
@@ -318,7 +387,7 @@ describe('Advising Student schedule change requests', () => {
     assert.equal(createdRequest, null);
   });
 
-  it('rejects stale meeting data and duplicate pending requests', async () => {
+  it('rejects stale meeting data but allows other pending slot requests', async () => {
     const stale = await request('/api/schedule-changes', {
       token: studentToken,
       body: {
@@ -335,12 +404,13 @@ describe('Advising Student schedule change requests', () => {
     existingRequests.push({
       _id: '7'.repeat(24), student: studentId, term: termId, status: 'pending'
     });
-    const duplicate = await request('/api/schedule-changes', {
+    const additionalRequest = await request('/api/schedule-changes', {
       token: studentToken,
       body: { courseCode: 'CSEN 102', componentType: 'tutorial', ...requestSlot }
     });
-    assert.equal(duplicate.status, 409);
-    assert.equal(createdRequest, null);
+    assert.equal(additionalRequest.status, 201);
+    assert.equal(existingRequests.length, 2);
+    assert.equal(createdRequest.status, 'pending');
   });
 
   it('requires an authenticated session', async () => {

@@ -24,20 +24,24 @@ const awaitingChoice = {
 
 describe('real extra-hours requests -> financial records', () => {
   it('maps a request paid from the wallet', () => {
-    const { record } = mapRequestToRecord(paidWithWallet);
+    const { record } = mapRequestToRecord(paidWithWallet, { paymentRef: 'WTX-77' });
     assert.equal(record.status, 'Paid');
     assert.equal(record.settlementOption, 'pay-now');
     assert.equal(record.paymentMethod, 'wallet');
     assert.equal(record.amountPiasters, 240000);
     assert.equal(record.studentId, '52-60733');
     assert.equal(record.requestId, '65f0e0000000000000000009');
-    assert.equal(record.transactionReference, 'PAY-000000000009');
+    assert.equal(record.transactionReference, 'WTX-77');
     assert.deepEqual(record.courses, [{ courseCode: 'DMET 502', hours: 3, hourType: 'new', pricePerHourPiasters: 80000 }]);
     assert.equal(record.date.toISOString(), '2026-02-14T11:00:00.000Z');
   });
 
   it('uses the real wallet payment reference when one is known', () => {
     assert.equal(mapRequestToRecord(paidWithWallet, { paymentRef: 'WTX-77' }).record.transactionReference, 'WTX-77');
+  });
+
+  it('does not fabricate a successful payment reference from an approved request status', () => {
+    assert.match(mapRequestToRecord(paidWithWallet).skip, /no confirmed payment reference/);
   });
 
   it('maps a request still awaiting the payment choice, with both course lines', () => {
@@ -71,14 +75,16 @@ describe('real extra-hours requests -> financial records', () => {
   });
 
   it('every mapped record passes the real model validation', async () => {
-    const variants = [paidWithWallet, awaitingChoice,
+    const variants = [[paidWithWallet, 'WTX-77'], [awaitingChoice, null],
       { ...awaitingChoice, settlementOption: 'next-installment', settlementStatus: 'deferred' },
       { ...paidWithWallet, settlementOption: 'gateway' },
       { ...paidWithWallet, settlementStatus: 'failed' },
       { ...paidWithWallet, settlementStatus: 'refunded' },
-      { ...awaitingChoice, settlementOption: 'next-installment', settlementStatus: 'cancelled' }];
-    for (const v of variants) {
-      const { record } = mapRequestToRecord({ ...v, student: '64a00000000000000000000f' });
+      { ...awaitingChoice, settlementOption: 'next-installment', settlementStatus: 'cancelled' }
+    ].map((value) => Array.isArray(value) ? value : [value, value.settlementOption === 'gateway' ? 'GTW-1' : null]);
+    for (const [v, paymentRef] of variants) {
+      const { record, skip } = mapRequestToRecord({ ...v, student: '64a00000000000000000000f' }, { paymentRef });
+      assert.equal(skip, undefined);
       await new ExtraHoursFinancialRecord(record).validate();
     }
   });
@@ -120,11 +126,11 @@ describe('snapshot of the real extrahoursrequests collection (12 requests)', () 
     { ...mk('a3', '55-41872', 'pending', 'unpaid'), _id: '6af0795f764dec34676231b3' }
   ];
 
-  it('creates 5 records (2 Paid, 3 Awaiting) and skips the 7 that are never charged', () => {
+  it('creates only the 3 awaiting-choice records and skips unverified paid statuses', () => {
     const plan = planSync(snapshot, new Map());
-    assert.equal(plan.creates.length, 5);
-    assert.deepEqual(plan.creates.map((r) => r.status).sort(), ['Awaiting Payment Choice', 'Awaiting Payment Choice', 'Awaiting Payment Choice', 'Paid', 'Paid']);
-    assert.equal(plan.skipped.length, 7);
+    assert.equal(plan.creates.length, 3);
+    assert.deepEqual(plan.creates.map((r) => r.status), ['Awaiting Payment Choice', 'Awaiting Payment Choice', 'Awaiting Payment Choice']);
+    assert.equal(plan.skipped.length, 9);
     assert.equal(plan.flags.length, 0);
   });
 
@@ -133,7 +139,8 @@ describe('snapshot of the real extrahoursrequests collection (12 requests)', () 
     const existing = new Map(first.creates.map((r, i) => [r.requestId, { _id: `r${i}`, requestId: r.requestId, reversal: null }]));
     const second = planSync(snapshot, existing);
     assert.equal(second.creates.length, 0);
-    assert.equal(second.updates.length, 5);
+    assert.equal(second.updates.length, 3);
+    assert.equal(second.skipped.length, 9);
   });
 
   it('marks a record refundable when its approved request is later cancelled or withdrawn', () => {

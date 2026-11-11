@@ -11,6 +11,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
   const [advisors, setAdvisors] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [details, setDetails] = useState(null);
+  const [replacementGroupNumber, setReplacementGroupNumber] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [responseNote, setResponseNote] = useState('');
   const [loading, setLoading] = useState(false);
@@ -59,6 +60,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
       setSelectedId(request._id);
       setDetails(data);
       setResponseNote('');
+      setReplacementGroupNumber(data.request?.toGroupNumber == null ? '' : String(data.request.toGroupNumber));
     } catch (error) {
       setNotice({ type: 'error', text: error.message });
     } finally {
@@ -70,6 +72,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
     setSelectedId(null);
     setDetails(null);
     setResponseNote('');
+    setReplacementGroupNumber('');
   }
 
   async function submitDecision(decision) {
@@ -78,7 +81,9 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
       setLoading(true);
       setNotice(null);
       const body = { decision, responseNote };
-      if (decision === 'approve') body.replacementGroupNumber = details.request.toGroupNumber;
+      if (decision === 'approve') {
+        body.replacementGroupNumber = details.request.toGroupNumber ?? Number(replacementGroupNumber);
+      }
       const data = await apiRequest(`${API}/${selectedId}/decision`, { method: 'PATCH', body: JSON.stringify(body) });
       closeDetails();
       await loadRequests();
@@ -102,8 +107,9 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
   }, []);
 
   const isPending = details?.request?.status === 'pending';
+  const selectedReplacementGroup = details?.request?.toGroupNumber ?? replacementGroupNumber;
   const requestedAlternative = details?.alternatives?.find(
-    (a) => Number(a.groupNumber) === Number(details.request.toGroupNumber)
+    (a) => Number(a.groupNumber) === Number(selectedReplacementGroup)
   );
   const canApprove =
     !loading && isPending && requestedAlternative && requestedAlternative.remainingSeats > 0 &&
@@ -128,7 +134,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
         <div>
           <div className="eyebrow">{isCoordinator ? 'COORDINATOR WORKSPACE' : 'ADVISOR WORKSPACE'}</div>
           <h1>Slot change requests</h1>
-          <p>Review advising students’ requests to change an activity group. Compare the current and requested slots before deciding.</p>
+          <p>Review advising students’ requests to change an activity group. Compare the current slot, the student’s preference and available alternatives before deciding.</p>
         </div>
       </div>
 
@@ -159,6 +165,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
+              <option value="withdrawn">Withdrawn</option>
             </select>
           </label>
           <label className="form-field"><span>Course code</span>
@@ -224,7 +231,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
                     <td>{r.course?.code || 'N/A'}<small> {r.course?.name}</small></td>
                     <td>{cap(r.activityType)}</td>
                     <td>{r.fromGroupNumber ?? 'Not assigned'}</td>
-                    <td>{r.toGroupNumber}</td>
+                    <td>{r.toGroupNumber ?? 'Advisor selects'}</td>
                     <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</td>
                     <td><span className="status-chip">{cap(r.status)}</span></td>
                     <td><button type="button" className="quiet-button" onClick={() => openRequest(r)} disabled={loading}>View details</button></td>
@@ -253,10 +260,13 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
             <div className="data-card">
               <h3>Course</h3>
               <div className="data-pair"><span>Course</span><b>{details.course?.code} - {details.course?.name}</b></div>
-              <div className="data-pair"><span>Activity</span><b>{cap(details.request.activityType)}</b></div>
+                <div className="data-pair"><span>Activity</span><b>{cap(details.request.activityType)}</b></div>
               <div className="data-pair"><span>Status</span><b>{cap(details.request.status)}</b></div>
             </div>
           </div>
+          {details.request.preferenceNote && (
+              <div className="notice" role="note"><b>Student preference:</b> {details.request.preferenceNote}</div>
+          )}
 
           {isPending && details.request.currentGroupChanged && (
             <div className="notice error-notice"><span className="notice-icon">!</span>
@@ -276,8 +286,31 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
           </div>
 
           <div className="result-panel">
-            <div className="result-heading"><h3>Requested replacement</h3><span>Group {details.request.toGroupNumber}</span></div>
-            {requestedAlternative ? (
+            <div className="result-heading">
+              <h3>{details.request.toGroupNumber == null ? 'Replacement options' : 'Requested replacement'}</h3>
+              {details.request.toGroupNumber != null && <span>Group {details.request.toGroupNumber}</span>}
+            </div>
+            {isPending && details.request.toGroupNumber == null && (
+              <label className="form-field">
+                <span>Replacement group</span>
+                <select
+                  required
+                  value={replacementGroupNumber}
+                  onChange={(event) => setReplacementGroupNumber(event.target.value)}
+                >
+                  <option value="">Choose an available group</option>
+                  {details.alternatives?.map((alternative) => (
+                    <option key={alternative.groupNumber} value={alternative.groupNumber}>
+                      Group {alternative.groupNumber} · {alternative.remainingSeats} seats remaining
+                      {alternative.hasClashes ? ' · timetable clash' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {details.request.toGroupNumber == null && !replacementGroupNumber ? (
+              <p className="muted">Choose an available group above to compare it with the student’s current schedule.</p>
+            ) : requestedAlternative ? (
               <>
                 <div className="data-cards">
                   <div className="data-card">

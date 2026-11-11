@@ -56,6 +56,9 @@ export function mapRequestToRecord(request, { paymentRef = null } = {}) {
   if (status === 'Awaiting Payment Choice') { settlementOption = null; paymentMethod = null; }
 
   const needsPayment = settlementOption === 'pay-now' && ['Paid', 'Refunded', 'Failed'].includes(status);
+  if (status === 'Paid' && settlementOption === 'pay-now' && !paymentRef) {
+    return { skip: 'the request is marked paid but has no confirmed payment reference' };
+  }
   const needsDeferred = settlementOption === 'next-installment' && status !== 'Awaiting Payment Choice';
   const date = status === 'Awaiting Payment Choice'
     ? request.decidedAt || request.createdAt
@@ -73,7 +76,7 @@ export function mapRequestToRecord(request, { paymentRef = null } = {}) {
       amountPiasters: Math.round(total * 100),
       settlementOption,
       paymentMethod,
-      transactionReference: needsPayment ? paymentRef || `PAY-${tail(id)}` : null,
+      transactionReference: needsPayment ? paymentRef : null,
       deferredChargeReference: needsDeferred ? `DEF-${tail(id)}` : null,
       date,
       status,
@@ -106,11 +109,14 @@ export function planSync(requests, existing, paymentRefFor = () => null) {
       }
       continue; // the record stays as it is until staff refund / cancel the charge (requirement 102)
     }
+    if (current?.reversal) {
+      plan.skipped.push({ requestId, reason: 'already refunded/cancelled by staff, left untouched' });
+      continue;
+    }
 
     const { record, skip } = mapRequestToRecord(request, { paymentRef: paymentRefFor(request) });
     if (skip) { plan.skipped.push({ requestId, reason: skip }); continue; }
     if (!current) plan.creates.push(record);
-    else if (current.reversal) plan.skipped.push({ requestId, reason: 'already refunded/cancelled by staff, left untouched' });
     else plan.updates.push({ _id: current._id, record });
   }
   return plan;

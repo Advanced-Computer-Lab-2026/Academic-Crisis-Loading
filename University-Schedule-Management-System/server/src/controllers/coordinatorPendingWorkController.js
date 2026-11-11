@@ -3,8 +3,10 @@ import { ALL_STATUSES } from '../models/Workflow.js';
 import ExitExamRequest from '../models/ExitExamRequest.js';
 import MandatoryCourseRemovalRequest from '../models/MandatoryCourseRemovalRequest.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import ExtraHoursFinancialRecord from '../models/Extrahoursfinancialrecord.js';
 import GraduationPlan from '../models/GraduationPlan.js';
 import { calculateWorkflow, latestWorkflowByStudent } from './workflowController.js';
+import { allExtraHoursCoursesSettled, settledCourseIndexes } from '../utils/extraHoursSettlement.js';
 
 // Req 122: the Coordinator's PENDING-WORK DASHBOARD.   GET /api/coordinator/pending-work
 // For EVERY student: workflow status, blocking step and the requests awaiting action, grouped by
@@ -88,12 +90,29 @@ export async function buildDashboard() {
   const byId = new Map(students.map((s) => [s.id, s]));
 
   // ---- requests awaiting action ---------------------------------------------------------------
-  const [exits, removals, extras, plans] = await Promise.all([
+  const [exits, removals, extraDocs, plans] = await Promise.all([
     ExitExamRequest.find({ status: pending }).lean(),
     MandatoryCourseRemovalRequest.find({ status: pending }).lean(),
     ExtraHoursRequest.find({ $or: [{ decision: pending }, { decision: 'approved', settlementStatus: 'awaiting-choice' }] }).lean(),
     GraduationPlan.find({ status: 'submitted' }).lean()
   ]);
+  const waitingForPayment = extraDocs.filter((doc) => doc.decision === 'approved');
+  const financialRecords = waitingForPayment.length
+    ? await ExtraHoursFinancialRecord.find({
+      requestId: { $in: waitingForPayment.map((doc) => String(doc._id)) },
+      status: { $in: ['Paid', 'Deferred to Next Installment'] }
+    }).lean()
+    : [];
+  const recordsByRequest = new Map();
+  for (const record of financialRecords) {
+    const requestRecords = recordsByRequest.get(record.requestId) || [];
+    requestRecords.push(record);
+    recordsByRequest.set(record.requestId, requestRecords);
+  }
+  const extras = extraDocs.filter((doc) => {
+    if (doc.decision !== 'approved') return true;
+    return !allExtraHoursCoursesSettled(doc, recordsByRequest.get(String(doc._id)) || []);
+  });
 
   const raw = [];
   const add = (type, doc, summary, since) => raw.push({ type, doc, summary, since: since ?? null });
@@ -102,7 +121,14 @@ export async function buildDashboard() {
   for (const d of extras) {
     const hours = d.eligibility?.requestedHours ?? (d.courses || []).reduce((sum, c) => sum + (Number(c.hours) || 0), 0);
     if ((d.decision ?? 'pending') === 'pending') add('extra-hours', d, `${hours} extra hours, EGP ${number(d.cost?.total)}`, d.submittedAt);
-    else add('extra-hours-payment', d, `EGP ${number(d.cost?.total)} to settle`, d.decidedAt ?? d.submittedAt);
+    else {
+      const requestRecords = recordsByRequest.get(String(d._id)) || [];
+      const settled = settledCourseIndexes(d, requestRecords);
+      const items = d.cost?.items || [];
+      const outstanding = items.reduce((total, item, index) =>
+        settled.has(index) ? total : total + (Number(item.amount) || 0), 0);
+      add('extra-hours-payment', d, `EGP ${number(outstanding)} to settle`, d.decidedAt ?? d.submittedAt);
+    }
   }
   for (const d of plans) {
     const courses = (d.terms || []).reduce((sum, t) => sum + (t.courses || []).length, 0);
