@@ -44,13 +44,7 @@ export async function recordWorkflowAction({ student, action, toStatus, blocking
     performedBy,
       reason
   });
- if (SCHEDULE_ACTIVITY_ACTIONS.includes(toStatus)) {
-    try {
-      await recordScheduleActivity({ student, workflowId: entry._id, action: toStatus, staffId: performedBy, reason });
-    } catch (err) {
-      console.error('Schedule activity history was not recorded:', err.message); // never block the workflow action
-    }
-  }
+
 
   // Mirror the new status onto the user document so every screen that reads the user
   // (profile, lists, schedule) shows the current workflow. Raw update: no full validation.

@@ -30,3 +30,31 @@ export async function recordScheduleActivity({ student, workflowId = null, actio
     throw err;
   }
 }
+
+// Which history action (if any) a workflow-log entry stands for.
+// Reopening sends a schedule back to "Draft", so the entry's ACTION NAME is what tells us it was a reopening.
+const ACTION_NAMES = { 'schedule processed': 'Processed', 'schedule reopened': 'Reopened' };
+export function activityFor(entry) {
+  if (!entry) return null;
+  if (SCHEDULE_ACTIVITY_ACTIONS.includes(entry.toStatus)) return entry.toStatus;
+  return ACTION_NAMES[String(entry.action || '').trim().toLowerCase()] || null;
+}
+
+// Turns one workflow-log entry into a history row (used by the Workflow model hook).
+export async function recordFromWorkflowEntry(entry) {
+  const activity = activityFor(entry);
+  if (!activity) return null;
+  const student = await User.findById(entry.student).select('studentId').lean();
+  if (!student?.studentId) {
+    console.error(`Schedule activity history: student ${entry.student} has no studentId, entry skipped`);
+    return null;
+  }
+  return recordScheduleActivity({
+    student,
+    workflowId: entry._id,
+    action: activity,
+    staffId: entry.performedBy,
+    reason: entry.reason,
+    performedAt: entry.createdAt || new Date()
+  });
+}

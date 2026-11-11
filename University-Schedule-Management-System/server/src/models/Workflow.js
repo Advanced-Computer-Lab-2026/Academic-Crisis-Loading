@@ -38,4 +38,17 @@ const workflowSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Req 123: whenever a schedule is Processed or Reopened, copy that log entry into the schedule activity
+// history. It lives here (not in one controller) so it works however the log entry gets written.
+async function copyToScheduleHistory(entries) {
+  try {
+    const { recordFromWorkflowEntry } = await import('../services/scheduleActivityService.js');
+    for (const entry of [].concat(entries)) await recordFromWorkflowEntry(entry);
+  } catch (err) {
+    console.error('Schedule activity history was not recorded:', err.message); // never block the workflow action
+  }
+}
+workflowSchema.post('save', function (doc) { return copyToScheduleHistory(doc); });
+workflowSchema.post('insertMany', function (docs) { return copyToScheduleHistory(docs); });
+
 export default mongoose.models.Workflow || mongoose.model('Workflow', workflowSchema);
