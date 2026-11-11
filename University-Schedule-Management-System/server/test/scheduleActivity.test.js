@@ -7,7 +7,7 @@ import Workflow from '../src/models/Workflow.js';
 import { ScheduleActivity } from '../src/models/ScheduleActivity.js';
 import mongoose from 'mongoose';
 import { recordWorkflowAction } from '../src/controllers/workflowController.js';
-import { recordScheduleActivity, recordFromWorkflowEntry } from '../src/services/scheduleActivityService.js';
+import { recordScheduleActivity, recordFromWorkflowEntry, activityFor } from '../src/services/scheduleActivityService.js';
 
 const secret = process.env.JWT_SECRET || 'supersecretkey123';
 const STAFF = '1'.repeat(24);
@@ -131,6 +131,18 @@ describe('Requirements 123-126: schedule activity history', () => {
     assert.equal(created[0].performedAt.toISOString(), '2026-11-09T10:00:00.000Z');
     assert.equal(await recordFromWorkflowEntry({ ...base, toStatus: 'Draft' }), null);
     assert.equal(created.length, 1, 'other status changes are not part of this history');
+  });
+
+  it('recognises a reopening even though it sends the schedule back to Draft (the advising controller)', async () => {
+    assert.equal(activityFor({ action: 'Schedule Reopened', toStatus: 'Draft' }), 'Reopened');
+    assert.equal(activityFor({ action: 'Schedule Processed', toStatus: 'Processed' }), 'Processed');
+    assert.equal(activityFor({ action: 'Schedule Processed', toStatus: 'Ready to Process' }), 'Processed');
+    assert.equal(activityFor({ action: 'Draft Created', toStatus: 'Draft' }), null);
+    assert.equal(activityFor({ action: 'Marked Ready for Student Review', toStatus: 'Ready for Student Review' }), null);
+    await recordFromWorkflowEntry({ _id: 'w9', student: 's1', action: 'Schedule Reopened', toStatus: 'Draft', performedBy: STAFF, reason: 'Wrong group', createdAt: new Date() });
+    assert.equal(created.length, 1);
+    assert.equal(created[0].action, 'Reopened');
+    assert.equal(created[0].reopeningReason, 'Wrong group');
   });
 
   it('is recorded however the workflow entry is saved (hook on the Workflow model), and never blocks it', async () => {

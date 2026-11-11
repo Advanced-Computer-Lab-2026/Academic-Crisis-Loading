@@ -219,7 +219,7 @@ async function transition({ student, draft, actor, action, toStatus, reason }) {
   // Record the workflow step FIRST, exactly as the other controllers do. If the workflow rejects it,
   // nothing has been saved. A status the workflow does not know is kept on the schedule only.
   if (isWorkflowStatus(toStatus)) {
-    await recordWorkflowAction({ student, action, toStatus, performedBy: actor._id });
+        await recordWorkflowAction({ student, action, toStatus, performedBy: actor._id, reason });
   }
   await draft.save();
   await Student.updateOne({ _id: student._id }, { $set: { scheduleStatus: toStatus } });

@@ -6,26 +6,30 @@ import { connectDB } from '../src/config/db.js';
 import { User } from '../src/models/User.js';
 import Workflow from '../src/models/Workflow.js';
 import { ScheduleActivity } from '../src/models/ScheduleActivity.js';
+import { activityFor } from '../src/services/scheduleActivityService.js';
 
 const roleOf = (u) => String(u?.role || '').replace(/_/g, '-');
 const snap = (u) => ({ staff: u?._id || null, staffName: u?.fullName || u?.name || null, staffEmail: u?.email || null, staffRole: u ? roleOf(u) : null });
 const daysAgo = (n, h = 0) => new Date(Date.now() - n * 86400000 - h * 3600000);
 
 async function backfill() {
-  const log = await Workflow.find({ toStatus: { $in: ['Processed', 'Reopened'] } }).sort({ createdAt: 1, _id: 1 }).lean();
+  // Processed/Reopened by status, or by action name (reopening sends a schedule back to Draft)
+  const log = (await Workflow.find({ $or: [{ toStatus: { $in: ['Processed', 'Reopened'] } }, { action: { $in: ['Schedule Processed', 'Schedule Reopened'] } }] }).sort({ createdAt: 1, _id: 1 }).lean())
+    .filter((w) => activityFor(w));
   const done = new Set((await ScheduleActivity.find({ workflow: { $ne: null } }).select('workflow').lean()).map((a) => String(a.workflow)));
   const processed = new Map();
   let added = 0;
   for (const w of log) {
     const key = String(w.student);
-    if (w.toStatus === 'Processed') processed.set(key, (processed.get(key) || 0) + 1);
+    const kind = activityFor(w);
+    if (kind === 'Processed') processed.set(key, (processed.get(key) || 0) + 1);
     if (done.has(String(w._id))) continue;
     const [student, staff] = await Promise.all([User.findById(w.student).lean(), w.performedBy ? User.findById(w.performedBy).lean() : null]);
     if (!student?.studentId) continue;
     await ScheduleActivity.create({
-      student: student._id, studentId: student.studentId, action: w.toStatus,
-      scheduleVersion: w.toStatus === 'Processed' ? processed.get(key) : Math.max(processed.get(key) || 0, 1),
-      ...snap(staff), performedAt: w.createdAt, reopeningReason: w.toStatus === 'Reopened' ? w.reason || null : null, workflow: w._id
+      student: student._id, studentId: student.studentId, action: kind,
+      scheduleVersion: kind === 'Processed' ? processed.get(key) : Math.max(processed.get(key) || 0, 1),
+      ...snap(staff), performedAt: w.createdAt, reopeningReason: kind === 'Reopened' ? w.reason || null : null, workflow: w._id
     });
     added += 1;
   }
