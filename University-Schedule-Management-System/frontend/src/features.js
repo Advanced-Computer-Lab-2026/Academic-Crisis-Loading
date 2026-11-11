@@ -59,6 +59,7 @@ const scheduleDraftPreferences=feature(62,'View preferences while drafting sched
 
 // NOTE: ids 64 (scheduleBuilder) and 66 (advisingSummary) are placeholders to avoid clashing with 63 / 65. Replace with the real requirement numbers (and match App.jsx).
 const scheduleBuilder=feature(64,'Build advising schedule',[],'Create a draft schedule for an advising student, choose courses and slots, validate it, then mark it ready, process it or reopen it.');
+const graduationPlans=feature(110,'Submitted graduation plans',[],'View submitted graduation plans and their statuses.');
 
 // Add the bachelor project to an eligible student's schedule (Winter or Spring).
 const bachelorProject=feature(60,'Add bachelor project',[
@@ -120,7 +121,7 @@ export const dashboards={
   academicHistory,transcript,
   feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF. Combined transcript by academic year is also available from the filter.','partial'),
   preferenceView,mandatory,
-  scheduleDraftPreferences,scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary
+  scheduleDraftPreferences,scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary,graduationPlans
  ],
  coordinator:[
   ...commonFeatures,students,advisorManagement,assignment,
@@ -132,7 +133,7 @@ export const dashboards={
   ],{template:'update'})]),
   feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')],{assignGroup:true})]),
   staffSchedule,academicHistory,transcript,preferenceView,mandatory,
-  scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary,
+    scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary,graduationPlans,
   feature(111,'Filter submitted graduation plans',[],'Filter by status, advisor and submission date.'),
   feature(112,'Search submitted graduation plans',[],'Search by student ID, advisor name or GUC email.'),
   feature(109,'Exit-exam requests',[],'Search and filter exit-exam requests, then approve or reject pending ones.'),

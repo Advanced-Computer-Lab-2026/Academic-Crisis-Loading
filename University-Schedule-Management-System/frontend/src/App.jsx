@@ -32,6 +32,7 @@ import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
 import AdvisingSummaryPage from './AdvisingSummaryPage.jsx';
 import CalendarSyncPage from './Calendarsyncpage.jsx';
 import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
+import SubmittedGraduationPlansPage from './SubmittedGraduationPlansPage.jsx';
 
 const fmt=value=>JSON.stringify(value,null,2);
 const titleCase=value=>String(value).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -625,13 +626,15 @@ return (
           <DeleteOfferingPage base={base} token={token} />
         ) : selected && role === 'administrator' && selected.id === 19 ? (
           <CourseCataloguePage base={base} token={token} />
-        ) : selected &&
+                ) : selected &&
           role === 'advisor' &&
           [50, 51, 52, 53].includes(selected.id) ? (
           <FilteredAdvisingStudentList base={base} token={token} />
+        ) : selected && selected.id === 110 && ['advisor', 'coordinator'].includes(role) ? (
+          <SubmittedGraduationPlansPage base={base} token={token} user={user} />
         ) : selected && role === 'coordinator' && selected.id === 111 ? (
           <GraduationPlansPage base={base} token={token} />
-        ) : selected && role === 'coordinator' && selected.id === 109 ? (
+                ) : selected && role === 'coordinator' && selected.id === 109 ? (
           <ExitExamRequestsPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 84 ? (
           <ExtraHoursPage base={base} token={token} />

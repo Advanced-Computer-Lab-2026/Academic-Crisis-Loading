@@ -27,8 +27,7 @@ import calendarRoutes from './routes/calendar.js';
 import advisingScheduleRoutes from './routes/advisingScheduleRoutes.js'
 import advisingSlotChangesRoutes from './routes/advisingSlotChanges.js';
 import advisingSummaryRoutes from './routes/advisingSummary.routes.js';
-
-
+import graduationPlansRoutes from './routes/graduationPlans.routes.js';
 
 
 
@@ -76,6 +75,8 @@ app.use('/api/coordinator/mandatory-course-removal-requests', coordinatorRemoval
 app.use('/api/coordinator/extra-hours-requests', coordinatorExtraHoursRoutes);
 app.use('/api/coordinator/exit-exam-requests', coordinatorExitExamRequestRoutes);
 app.use('/api/coordinator/pending-work', pendingWorkRoutes);
+app.use('/api/graduation-plans', graduationPlansRoutes);
+
 
  
 app.get('/api/health', (req, res) => res.json({ ok: true }));
