@@ -3,10 +3,10 @@ import dotenv from 'dotenv';
 import {fileURLToPath} from 'node:url';
 import {writeFile} from 'node:fs/promises';
 dotenv.config({path:fileURLToPath(new URL('../.env',import.meta.url))});
-if(!process.env.MONGO_URI)throw Error('MONGO_URI is required');
+if(!process.env.MONGODB_URI)throw Error('MONGODB_URI is required');
 // Native driver only: no Mongoose models, schema initialization, seeds or app startup.
 // The script issues only listCollections, countDocuments and projected find queries.
-const client=new MongoClient(process.env.MONGO_URI,{serverSelectionTimeoutMS:15000,connectTimeoutMS:15000,appName:'AdvisorReadOnlyInspection'});
+const client=new MongoClient(process.env.MONGODB_URI,{serverSelectionTimeoutMS:15000,connectTimeoutMS:15000,appName:'AdvisorReadOnlyInspection'});
 const deadline=setTimeout(()=>{console.error('Read-only inspection connection timed out; no database writes were requested.');process.exit(2);},35000);
 try{
  await client.connect();const db=client.db();

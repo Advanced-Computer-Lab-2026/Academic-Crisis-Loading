@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 
 export async function connectDB() {
-  if (!process.env.MONGO_URI?.trim()) {
-    throw new Error('MONGO_URI is required in server/.env');
+  if (!process.env.MONGODB_URI?.trim()) {
+    throw new Error('MONGODB_URI is required in server/.env');
   }
   try {
     if (!process.env.MONGODB_URI) {

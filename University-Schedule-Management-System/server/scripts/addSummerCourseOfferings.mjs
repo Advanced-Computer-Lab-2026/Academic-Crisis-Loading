@@ -3,8 +3,8 @@ import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
 
 dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
-if (!process.env.MONGO_URI) throw Error('MONGO_URI is required');
-const client = new MongoClient(process.env.MONGO_URI, {
+if (!process.env.MONGODB_URI) throw Error('MONGODB_URI is required');
+const client = new MongoClient(process.env.MONGODB_URI, {
   serverSelectionTimeoutMS: 10000, connectTimeoutMS: 10000
 });
 const deadline = setTimeout(() => {
