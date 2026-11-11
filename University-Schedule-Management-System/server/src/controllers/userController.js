@@ -2,7 +2,6 @@ import Joi from 'joi';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { User } from '../models/User.js';
-import { processSavedProbationWarning } from '../services/probationWarningService.js';
 import { isAdvisingStudent, probationStandingForGpa } from '../utils/probationEligibility.js';
 import { Term } from '../models/Term.js';
 import { userFilter } from '../utils/resolveRef.js';
@@ -646,16 +645,8 @@ export async function updateUser(req, res, next) {
     const doc = await User.findByIdAndUpdate(oldDoc._id, { $set: changes }, { new: true, runValidators: true })
       .populate('assignedAdvisor', 'name fullName email role removedFromAdvisingSystemAt');
     if (!doc) return res.status(404).json({ message: 'User not found' });
-    let probationWarning;
-    if (gpa !== undefined && isAdvisingStudent(doc)) {
-      try {
-        probationWarning = await processSavedProbationWarning(doc);
-      } catch {
-        console.error('GPA probation warning could not be completed. Check delivery tracking before retrying.');
-        probationWarning = { status: 'unavailable' };
-      }
-    }
-    res.json({ user: publicUser(doc), ...(probationWarning ? { probationWarning } : {}) });
+    // Warning delivery is triggered by successful login, not by a GPA edit.
+    res.json({ user: publicUser(doc) });
   } catch (err) { next(err); }
 }
 

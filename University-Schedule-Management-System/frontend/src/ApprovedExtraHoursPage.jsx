@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './ApprovedExtraHoursPage.css';
+import ExtraHoursReceiptDialog from './ExtraHoursReceiptDialog.jsx';
 
 const money = (value, currency = 'EGP') =>
   new Intl.NumberFormat('en-EG', {
@@ -32,6 +33,7 @@ export default function ApprovedExtraHoursPage({ base, token }) {
   const [settling, setSettling] = useState(false);
   const [settlementError, setSettlementError] = useState('');
   const [paymentNotice, setPaymentNotice] = useState('');
+  const [receiptCourse, setReceiptCourse] = useState(null);
   const handledStripeReturn = useRef(false);
 
   const authHeaders = () => token ? { Authorization: 'Bearer ' + token } : {};
@@ -249,6 +251,7 @@ export default function ApprovedExtraHoursPage({ base, token }) {
                       <th>Credit hours</th>
                       <th>Price per hour</th>
                       <th>Subtotal</th>
+                      <th>Receipt</th>
                       <th>Action</th>
                     </tr>
                   </thead>
@@ -263,6 +266,18 @@ export default function ApprovedExtraHoursPage({ base, token }) {
                         <td>{course.hours}</td>
                         <td>{money(course.pricePerHour, request.currency)} / hour</td>
                         <td><b>{money(course.subtotal, request.currency)}</b></td>
+                        <td>
+                          {['paid', 'deferred'].includes(course.settlement?.status) ? (
+                            <button
+                              type="button"
+                              className="approved-extra-hours-pay-link"
+                              aria-label={`View receipt for ${course.code || 'course'}`}
+                              onClick={() => setReceiptCourse({ requestId: request.id, courseIndex: index })}
+                            >
+                              View receipt
+                            </button>
+                          ) : <span className="approved-extra-hours-awaiting">Awaiting</span>}
+                        </td>
                         <td>
                           {course.settlement?.status === 'paid' ? (
                             <span className="approved-extra-hours-settlement-badge">Paid</span>
@@ -299,6 +314,7 @@ export default function ApprovedExtraHoursPage({ base, token }) {
                       <td colSpan={4}>Total cost</td>
                       <td>{money(request.totalCost, request.currency)}</td>
                       <td />
+                      <td />
                     </tr>
                   </tfoot>
                 </table>
@@ -313,6 +329,15 @@ export default function ApprovedExtraHoursPage({ base, token }) {
             </article>
           ))}
         </div>
+      )}
+
+      {receiptCourse && (
+        <ExtraHoursReceiptDialog
+          base={base}
+          token={token}
+          selection={receiptCourse}
+          onClose={() => setReceiptCourse(null)}
+        />
       )}
 
       {paymentCourse && (

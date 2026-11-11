@@ -19,6 +19,15 @@ const schema = new Schema(
     decidedAt: Date,
     decisionNote: String,
     approvalCheck: Schema.Types.Mixed,
+    settlementHistory: { type: [new Schema({
+      courseIndex: { type: Number, min: 0, required: true },
+      courseCode: String,
+      attemptId: String,
+      status: { type: String, enum: ['Awaiting Payment Choice', 'Paid', 'Deferred to Next Installment', 'Failed', 'Cancelled', 'Refunded'], required: true },
+      at: { type: Date, required: true },
+      note: String,
+      settlementOption: { type: String, enum: ['pay-now', 'next-installment', null], default: null }
+    }, { _id: false })], default: undefined },
     settlementOption: { type: String, enum: ['wallet', 'next-installment', null], default: null },
     settlementStatus: { type: String, enum: ['not-applicable', 'awaiting-choice', 'paid', 'deferred', 'unpaid', 'refunded', 'cancelled'], default: 'not-applicable' },
     submittedAt: { type: Date, default: Date.now }

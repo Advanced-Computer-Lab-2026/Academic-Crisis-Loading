@@ -1,12 +1,31 @@
 import { randomUUID } from 'node:crypto';
 import Joi from 'joi';
 import { User } from '../models/User.js';
+import ProbationHistory from '../models/ProbationHistory.js';
 import { sendProbationWarningEmail } from './emailService.js';
 import { isAdvisingStudent, latestRecordedProbationSemester, qualifyingProbationSemester } from '../utils/probationEligibility.js';
 
 const studentEmail = Joi.string().trim().lowercase().email()
   .pattern(/^[^@]+@student\.guc\.edu\.eg$/).required();
 const selection = 'role email gpa academicHistory.gpa academicStanding probationHistory probationWarning';
+
+async function collectionHistory(studentId, histories) {
+  const records = await histories.find({ student: studentId })
+    .select('semester academicStanding').sort({ semester: 1, _id: 1 }).lean();
+  return records.map(({ semester, academicStanding }) => ({ semester, academicStanding }));
+}
+
+async function loadHistory(student, histories = ProbationHistory) {
+  const saved = student?.toObject ? student.toObject() : student;
+  if (!saved || saved.probationHistory != null &&
+      (!Array.isArray(saved.probationHistory) || saved.probationHistory.length > 0)) return saved;
+  return { ...saved, probationHistory: await collectionHistory(saved._id, histories) };
+}
+
+export async function inspectSavedProbationWarning(student, finalizedSemester) {
+  const saved = await loadHistory(student);
+  return inspectProbationWarning(saved, finalizedSemester ?? latestRecordedProbationSemester(saved));
+}
 
 export function inspectProbationWarning(student, finalizedSemester) {
   if (!student) return { status: 'not-found' };
@@ -15,11 +34,11 @@ export function inspectProbationWarning(student, finalizedSemester) {
   const { error } = studentEmail.validate(student.email);
   if (error) return { status: 'invalid-email', semester };
   const warning = student.probationWarning;
-  // Completed deliveries do not suppress later qualifying triggers.
-  // Only an in-flight or unresolved delivery blocks another attempt.
   if (['sending', 'uncertain'].includes(warning?.delivery?.state)) {
     return { status: 'reconciliation-required', semester };
   }
+  // A completed warning does not suppress the next qualifying login.
+  // The delivery claim still prevents overlapping or unresolved sends.
   return { status: 'eligible', semester };
 }
 
@@ -31,9 +50,10 @@ function definitelyNotAccepted(error) {
     || (error.code === 'ETIMEDOUT' && ['CONN', 'GREETING', 'EHLO', 'HELO', 'AUTH'].includes(error.command));
 }
 
-export function createProbationWarningService({ users = User, sendEmail = sendProbationWarningEmail, now = () => new Date() } = {}) {
+export function createProbationWarningService({ users = User, histories = ProbationHistory, sendEmail = sendProbationWarningEmail, now = () => new Date() } = {}) {
   return async function processFinalizedProbationStanding(studentId, { finalizedSemester } = {}) {
-    const student = await users.findById(studentId).select(selection).lean();
+    const storedStudent = await users.findById(studentId).select(selection).lean();
+    const student = await loadHistory(storedStudent, histories);
     const eligibility = inspectProbationWarning(student, finalizedSemester);
     if (eligibility.status !== 'eligible') return eligibility;
     const { semester } = eligibility;
@@ -49,7 +69,7 @@ export function createProbationWarningService({ users = User, sendEmail = sendPr
       role: student.role, email: student.email, academicStanding: 'Probation',
       gpa: { $eq: student.gpa ?? null },
       'academicHistory.gpa': { $eq: student.academicHistory?.gpa ?? null },
-      probationHistory: { $eq: student.probationHistory },
+      probationHistory: { $eq: storedStudent.probationHistory ?? null },
       probationWarning: { $eq: student.probationWarning ?? null }
     }, { $set: { probationWarning: {
       lastWarningSemester: null, emailSent: false, sentAt: null,
@@ -69,6 +89,21 @@ export function createProbationWarningService({ users = User, sendEmail = sendPr
       } });
       if (result.matchedCount !== 1) throw new Error('Probation warning claim changed; reconcile delivery before retrying.');
       return { status: state, semester };
+    }
+
+    if (!storedStudent.probationHistory?.length) {
+      // Separate collection writes are outside the user snapshot. Recheck after
+      // claiming so a history correction made before the claim cannot send mail.
+      let latestHistory;
+      try {
+        latestHistory = await collectionHistory(student._id, histories);
+      } catch {
+        return recordFailure('failed', 'HISTORY_CHECK_FAILED');
+      }
+      if (JSON.stringify(latestHistory) !== JSON.stringify(student.probationHistory)) {
+        await recordFailure('failed', 'ACADEMIC_HISTORY_CHANGED');
+        return { status: 'changed-or-claimed', semester };
+      }
     }
 
     const { value: email } = studentEmail.validate(student.email);
@@ -102,16 +137,16 @@ export function createProbationWarningService({ users = User, sendEmail = sendPr
   };
 }
 
-// Also available to a future results-finalization workflow after its write commits.
+// Shared delivery operation; successful login is the automatic trigger.
 export const processFinalizedProbationStanding = createProbationWarningService();
 
-// Login and GPA updates use the latest saved completed history entry.
+// Every qualifying login uses the latest saved completed history entry.
 // Re-read standing, GPA and history before claiming delivery.
 export async function processSavedProbationWarning(student) {
   if (!isAdvisingStudent(student)) return { status: 'not-eligible' };
-  const semester = latestRecordedProbationSemester(student);
-  if (!semester || !qualifyingProbationSemester(student, semester)) return { status: 'not-eligible' };
-  return processFinalizedProbationStanding(student._id, { finalizedSemester: semester });
+  const eligibility = await inspectSavedProbationWarning(student);
+  if (eligibility.status !== 'eligible') return eligibility;
+  return processFinalizedProbationStanding(student._id, { finalizedSemester: eligibility.semester });
 }
 
 export const processLoginProbationWarning = processSavedProbationWarning;

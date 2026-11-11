@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import mongoose from 'mongoose';
 import { User } from '../src/models/User.js';
-import { inspectProbationWarning, processFinalizedProbationStanding } from '../src/services/probationWarningService.js';
+import { inspectSavedProbationWarning, processFinalizedProbationStanding } from '../src/services/probationWarningService.js';
 import { semesterNumber } from '../src/utils/probationEligibility.js';
 
 dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
@@ -23,7 +23,7 @@ async function main() {
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000, autoIndex: false, autoCreate: false });
   const result = values.send
     ? await processFinalizedProbationStanding(id, { finalizedSemester })
-    : inspectProbationWarning(await User.findById(id).lean(), finalizedSemester);
+    : await inspectSavedProbationWarning(await User.findById(id).lean(), finalizedSemester);
   console.log(JSON.stringify({ dryRun: !values.send, ...result }));
   if (['failed', 'uncertain', 'reconciliation-required', 'invalid-email'].includes(result.status)) process.exitCode = 1;
 }

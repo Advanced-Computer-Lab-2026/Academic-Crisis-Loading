@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import nodemailer from 'nodemailer';
 import { User } from '../src/models/User.js';
 import { updateUser } from '../src/controllers/userController.js';
+import { processLoginProbationWarning } from '../src/services/probationWarningService.js';
 
 const id = '1'.repeat(24);
 const get = (doc, key) => key.split('.').reduce((value, part) => value?.[part], doc);
@@ -14,14 +15,14 @@ function apply(doc, changes) {
     keys.reduce((target, part) => target[part] ||= {}, doc)[last] = structuredClone(value);
   }
 }
-let student, emails, mailFailure, previousEnv;
+let student, emails, previousEnv;
 async function update(body) {
   const response = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; } };
   await updateUser({ params: { id }, body }, response, error => { throw error; });
   return response;
 }
 
-describe('Requirement 118 checks on every accepted GPA update', () => {
+describe('Requirement 118 GPA updates wait for a qualifying login', () => {
   before(() => {
     previousEnv = Object.fromEntries(['NODE_ENV', 'EMAIL_USER', 'EMAIL_PASS'].map(key => [key, process.env[key]]));
     process.env.NODE_ENV = 'development';
@@ -38,7 +39,6 @@ describe('Requirement 118 checks on every accepted GPA update', () => {
       gpa: 3.9, academicStanding: 'Probation', academicHistory: { gpa: 3.9, completedHours: 30 },
       probationHistory: [1, 2].map(semester => ({ semester, academicStanding: 'Probation' })) };
     emails = [];
-    mailFailure = false;
     mock.method(User, 'findOne', async () => structuredClone(student));
     mock.method(User, 'findByIdAndUpdate', (userId, update) => ({ async populate() {
       apply(student, update.$set);
@@ -52,46 +52,54 @@ describe('Requirement 118 checks on every accepted GPA update', () => {
     });
     mock.method(nodemailer, 'createTransport', () => ({ async sendMail(message) {
       emails.push(message);
-      if (mailFailure) throw Object.assign(new Error('Rejected'), { code: 'EAUTH' });
       return { accepted: [message.to], messageId: 'mock-gpa-warning' };
     } }));
   });
   afterEach(() => mock.restoreAll());
 
   for (const body of [{ gpa: 3.71 }, { academicHistory: { gpa: 3.71 } }]) {
-    it('checks after saving ' + JSON.stringify(body) + ' without requiring login', async () => {
+    it('saves ' + JSON.stringify(body) + ' and standing without sending or claiming a warning', async () => {
       student.academicStanding = 'Good Academic Standing';
       const result = await update(body);
       assert.equal(result.statusCode, 200);
-      assert.deepEqual(result.body.probationWarning, { status: 'sent', semester: 2 });
+      assert.equal(result.body.probationWarning, undefined);
       assert.equal(student.gpa, 3.71);
       assert.equal(student.academicHistory.gpa, 3.71);
       assert.equal(student.academicHistory.completedHours, 30);
       assert.equal(student.academicStanding, 'Probation');
-      assert.equal(emails[0].to, student.email);
-      assert.match(emails[0].text, /may be exposed to termination/);
+      assert.equal(emails.length, 0);
+      assert.equal(User.findById.mock.calls.length, 0);
+      assert.equal(User.collection.updateOne.mock.calls.length, 0);
     });
   }
   for (const gpa of [0, 3.69, 3.7]) it('does not warn at GPA ' + gpa, async () => {
     const result = await update({ gpa });
     assert.equal(student.academicStanding, 'Good Academic Standing');
-    assert.equal(result.body.probationWarning.status, 'not-eligible');
+    assert.equal(result.body.probationWarning, undefined);
     assert.equal(emails.length, 0);
   });
   it('does not invent completed semesters from repeated GPA saves', async () => {
     student.probationHistory = [{ semester: 1, academicStanding: 'Probation' }];
-    for (const gpa of [3.8, 3.9, 4]) assert.equal((await update({ gpa })).body.probationWarning.status, 'not-eligible');
+    for (const gpa of [3.8, 3.9, 4]) assert.equal((await update({ gpa })).body.probationWarning, undefined);
     assert.equal(student.probationHistory.length, 1);
     assert.equal(emails.length, 0);
   });
-  it('resends for the same semester on later GPA changes', async () => {
-    assert.equal((await update({ gpa: 3.8 })).body.probationWarning.status, 'sent');
-    assert.equal((await update({ academicHistory: { gpa: 3.9 } })).body.probationWarning.status, 'sent');
+  it('sends at each qualifying login and does not send on GPA changes', async () => {
+    assert.equal((await update({ gpa: 3.8 })).body.probationWarning, undefined);
+    assert.equal((await update({ academicHistory: { gpa: 3.9 } })).body.probationWarning, undefined);
+    assert.equal(emails.length, 0);
+    assert.equal((await processLoginProbationWarning(student)).status, 'sent');
+    const savedWarning = structuredClone(student.probationWarning);
+    await update({ gpa: 3.85 });
+    assert.deepEqual(student.probationWarning, savedWarning);
+    assert.equal((await processLoginProbationWarning(student)).status, 'sent');
     assert.equal(emails.length, 2);
   });
   it('supports the hyphenated Advising Student role', async () => {
     student.role = 'advising-student';
-    assert.equal((await update({ gpa: 3.8 })).body.probationWarning.status, 'sent');
+    assert.equal((await update({ gpa: 3.8 })).body.probationWarning, undefined);
+    assert.equal(student.academicStanding, 'Probation');
+    assert.equal(emails.length, 0);
   });
   it('does not trigger a warning for unrelated updates or other roles', async () => {
     assert.equal((await update({ major: 'MET' })).body.probationWarning, undefined);
@@ -106,13 +114,14 @@ describe('Requirement 118 checks on every accepted GPA update', () => {
     assert.equal(User.findByIdAndUpdate.mock.calls.length, 0);
     assert.equal(emails.length, 0);
   });
-  it('keeps the GPA saved if email delivery fails and retries safely', async () => {
-    mailFailure = true;
+  it('preserves unresolved delivery metadata without retrying on a GPA update', async () => {
+    student.probationWarning = { emailSent: false, delivery: { state: 'uncertain', token: 'existing-claim' } };
+    const savedWarning = structuredClone(student.probationWarning);
     const result = await update({ gpa: 3.8 });
     assert.equal(result.statusCode, 200);
-    assert.equal(result.body.probationWarning.status, 'failed');
     assert.equal(student.gpa, 3.8);
-    mailFailure = false;
-    assert.equal((await update({ gpa: 3.8 })).body.probationWarning.status, 'sent');
+    assert.deepEqual(student.probationWarning, savedWarning);
+    assert.equal(User.collection.updateOne.mock.calls.length, 0);
+    assert.equal(emails.length, 0);
   });
 });

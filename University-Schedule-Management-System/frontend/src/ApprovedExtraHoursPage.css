@@ -8,6 +8,95 @@
   background: #f7f8fb;
 }
 
+.approved-extra-hours-awaiting {
+  color: #8791a1;
+}
+
+.approved-extra-hours-table td:nth-last-child(2) {
+  white-space: nowrap;
+}
+
+.extra-hours-receipt-dialog {
+  width: min(760px, calc(100% - 32px));
+  max-height: calc(100dvh - 40px);
+  padding: 0;
+  border: 1px solid #e2e6ed;
+  border-radius: 16px;
+  background: #fff;
+  color: #26354e;
+  box-shadow: 0 24px 70px #1a233a40;
+}
+
+.extra-hours-receipt-dialog::backdrop {
+  background: #1a233a73;
+}
+
+.extra-hours-receipt-content {
+  position: relative;
+  padding: 30px;
+  direction: ltr;
+  text-align: left;
+}
+
+.extra-hours-receipt-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 30px 20px 0;
+  border-bottom: 1px solid #e8ebf0;
+}
+
+.extra-hours-receipt-header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+}
+
+.extra-hours-receipt-status {
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #edf7ef;
+  color: #327148;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.extra-hours-receipt-status.is-deferred {
+  background: #fce5d9;
+  color: #a54216;
+}
+
+.extra-hours-receipt-subtitle,
+.extra-hours-receipt-notice {
+  color: #657189;
+  line-height: 1.6;
+}
+
+.extra-hours-receipt-details {
+  margin: 20px 0;
+  font-size: 14px;
+}
+
+.extra-hours-receipt-details > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #eff1f5;
+}
+
+.extra-hours-receipt-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .extra-hours-receipt-content { padding: 24px 18px; }
+  .extra-hours-receipt-details > div { grid-template-columns: 1fr; gap: 5px; }
+  .extra-hours-receipt-details dt { font-weight: 700; }
+}
+
 .approved-extra-hours-response b {
   color: #46536b;
   font: 700 11px Manrope;

@@ -101,8 +101,20 @@ describe('Advising Student approved extra-hours request view', () => {
         item.decision === filter.decision
       ) || null
     }));
+    mock.method(ExtraHoursRequest, 'updateOne', async (filter, update) => {
+      const item = requests.find(request => request._id === String(filter._id) && request.student === String(filter.student));
+      if (!item) return { matchedCount: 0 };
+      if (update.$push?.settlementHistory) {
+        const entry = update.$push.settlementHistory;
+        if (!(item.settlementHistory || []).some(previous => previous.attemptId === entry.attemptId && previous.status === entry.status)) {
+          item.settlementHistory = [...(item.settlementHistory || []), entry];
+        }
+      }
+      return { matchedCount: 1 };
+    });
     mock.method(ExtraHoursFinancialRecord, 'find', filter => ({
       lean: async () => financialRecords.filter(record =>
+        (!filter.student || record.student === String(filter.student)) &&
         filter.requestId.$in.includes(record.requestId) &&
         filter.status.$in.includes(record.status)
       )
@@ -225,6 +237,121 @@ describe('Advising Student approved extra-hours request view', () => {
     assert.equal(financialRecords.length, 1);
   });
 
+  const receiptPath = index => `/api/extra-hours-requests/${'3'.repeat(24)}/courses/${index}/receipt`;
+
+  it('returns a paid receipt with the saved amount, date, wallet method and transaction reference', async () => {
+    await postRequest(`/api/extra-hours-requests/${'3'.repeat(24)}/courses/0/pay-wallet`);
+    const before = structuredClone(financialRecords);
+    const response = await fetch(`${baseUrl}${receiptPath(0)}`, {
+      headers: { Authorization: `Bearer ${studentToken}` }
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    const { document } = await response.json();
+    assert.equal(document.type, 'paid-receipt');
+    assert.equal(document.title, 'Payment receipt');
+    assert.equal(document.amount, 1600);
+    assert.equal(document.paymentMethod, 'wallet');
+    assert.equal(document.transactionReference, financialRecords[0].transactionReference);
+    assert.equal(document.date, financialRecords[0].date.toISOString());
+    assert.equal(document.studentName, 'Test Student');
+    assert.equal(document.studentId, '55-12345');
+    assert.deepEqual(document.courses, ['CSEN 102']);
+    assert.equal(document.notice, null);
+    assert.deepEqual(financialRecords, before);
+    assert.equal(wallets[0].transactions.length, 1);
+  });
+
+  it('returns a deferred confirmation with the related installment, amount due and original confirmation date', async () => {
+    await postRequest(`/api/extra-hours-requests/${'3'.repeat(24)}/courses/1/next-installment`);
+    const response = await request(receiptPath(1));
+    assert.equal(response.status, 200);
+    const { document } = response.body;
+    assert.equal(document.type, 'deferred-confirmation');
+    assert.equal(document.title, 'Deferred-payment confirmation');
+    assert.equal(document.status, 'Not Paid – Deferred');
+    assert.equal(document.installment, 'Next installment');
+    assert.equal(document.amount, 3000);
+    assert.equal(document.date, financialRecords[0].date.toISOString());
+    assert.equal(document.deferredChargeReference, financialRecords[0].deferredChargeReference);
+    assert.equal(document.paymentMethod, null);
+    assert.equal(document.transactionReference, null);
+    assert.match(document.notice, /does not constitute proof of payment/);
+    assert.equal(wallets[0].transactions.length, 0);
+  });
+
+  it('includes the verified gateway method and transaction reference in a Stripe receipt', async () => {
+    financialRecords.push({
+      student: studentId, studentId: '55-12345', requestId: '3'.repeat(24), courseIndex: 0,
+      status: 'Paid', settlementOption: 'pay-now', paymentMethod: 'gateway',
+      transactionReference: 'pi_test_paid', amountPiasters: 160000,
+      date: new Date('2026-11-01T10:00:00Z'), courses: [{ courseCode: 'CSEN 102' }]
+    });
+    const response = await request(receiptPath(0));
+    assert.equal(response.status, 200);
+    assert.equal(response.body.document.paymentMethod, 'gateway');
+    assert.equal(response.body.document.transactionReference, 'pi_test_paid');
+  });
+
+  it('does not issue documents for awaiting, failed, cancelled, refunded or unverified payments', async () => {
+    assert.equal((await request(receiptPath(0))).status, 404);
+    for (const status of ['Awaiting Payment Choice', 'Failed', 'Cancelled', 'Refunded', 'Paid']) {
+      financialRecords = [{
+        student: studentId, requestId: '3'.repeat(24), courseIndex: 0, status,
+        settlementOption: 'pay-now', paymentMethod: 'wallet',
+        transactionReference: 'PAY-333333333333', amountPiasters: 160000, date: new Date()
+      }];
+      assert.equal((await request(receiptPath(0))).status, 404, status);
+    }
+  });
+
+  it('protects documents by authentication, current role, request ownership and course selection', async () => {
+    await postRequest(`/api/extra-hours-requests/${'3'.repeat(24)}/courses/0/pay-wallet`);
+    assert.equal((await request(receiptPath(0), null)).status, 401);
+    assert.equal((await request(receiptPath(0), normalStudentToken)).status, 403);
+    assert.equal((await request(receiptPath(0), otherAdvisingStudentToken)).status, 404);
+    assert.equal((await request(receiptPath(1))).status, 404);
+    assert.equal((await request(receiptPath(20))).status, 404);
+    assert.equal((await request(receiptPath(-1))).status, 400);
+    assert.equal((await request(receiptPath('invalid'))).status, 400);
+    assert.equal((await request('/api/extra-hours-requests/invalid/courses/0/receipt')).status, 400);
+    requests[0].decision = 'withdrawn';
+    assert.equal((await request(receiptPath(0))).status, 404);
+  });
+
+  it('excludes financial records owned by another student from documents and course settlement status', async () => {
+    await postRequest(`/api/extra-hours-requests/${'3'.repeat(24)}/courses/0/pay-wallet`);
+    financialRecords[0].student = otherAdvisingStudentId;
+    assert.equal((await request(receiptPath(0))).status, 404);
+    assert.equal((await request()).body.requests[0].courses[0].settlement.status, 'awaiting-choice');
+  });
+
+  it('keeps all courses and the full total on a legacy request-wide document', async () => {
+    await postRequest(`/api/extra-hours-requests/${'3'.repeat(24)}/courses/0/pay-wallet`);
+    financialRecords[0].courseIndex = null;
+    financialRecords[0].amountPiasters = 460000;
+    financialRecords[0].courses.push({ courseCode: 'MATH 101' });
+    const response = await request(receiptPath(1));
+    assert.equal(response.status, 200);
+    assert.equal(response.body.document.amount, 4600);
+    assert.deepEqual(response.body.document.courses, ['CSEN 102', 'MATH 101']);
+  });
+
+  it('refuses incomplete financial records instead of inventing receipt details', async () => {
+    await postRequest(`/api/extra-hours-requests/${'3'.repeat(24)}/courses/0/pay-wallet`);
+    financialRecords[0].date = null;
+    assert.equal((await request(receiptPath(0))).status, 409);
+    financialRecords[0].date = new Date();
+    financialRecords[0].amountPiasters = 0;
+    assert.equal((await request(receiptPath(0))).status, 409);
+    financialRecords[0].amountPiasters = 160000;
+    financialRecords[0].settlementOption = 'next-installment';
+    financialRecords[0].deferredChargeReference = 'DEF-COLLECTED';
+    financialRecords[0].deferredChargePaidAt = new Date();
+    financialRecords[0].paymentMethod = null;
+    assert.equal((await request(receiptPath(0))).status, 409);
+  });
+
   it('rejects attempts from another role without creating a financial record', async () => {
     const response = await postRequest(
       `/api/extra-hours-requests/${'3'.repeat(24)}/courses/0/next-installment`,
@@ -276,6 +403,29 @@ describe('Advising Student approved extra-hours request view', () => {
     assert.equal(wallets[0].balancePiasters, 50000);
     assert.equal(wallets[0].transactions.length, 0);
     assert.equal(financialRecords.length, 0);
+    assert.equal(requests[0].settlementHistory[0].status, 'Failed');
+    assert.equal(requests[0].settlementHistory[0].courseCode, 'CSEN 102');
+    wallets[0].balancePiasters = 500000;
+    assert.equal((await postRequest(`/api/extra-hours-requests/${'3'.repeat(24)}/courses/0/pay-wallet`)).status, 200);
+    assert.equal(requests[0].settlementHistory[0].status, 'Failed');
+    assert.equal(financialRecords[0].status, 'Paid');
+  });
+
+  it('preserves a cancelled Stripe checkout in request history after clearing its temporary payment record', async () => {
+    financialRecords.push({ _id: '6'.repeat(24), student: studentId,
+      requestId: '3'.repeat(24), courseIndex: 0, paymentMethod: 'gateway',
+      status: 'Awaiting Payment Choice', gatewayCheckoutSessionId: 'cs_test_cancelled' });
+    process.env.STRIPE_SECRET_KEY = 'sk_test_local_only';
+    const originalFetch = globalThis.fetch;
+    mock.method(globalThis, 'fetch', async (url, options) => String(url).startsWith('https://api.stripe.com/')
+      ? { ok: true, json: async () => ({ id: 'cs_test_cancelled', status: 'expired', payment_status: 'unpaid' }) }
+      : originalFetch(url, options));
+    const path = `/api/extra-hours-requests/${'3'.repeat(24)}/courses/0/stripe-cancel`;
+    assert.equal((await postRequest(path)).status, 200);
+    assert.equal(financialRecords.length, 0);
+    assert.equal(requests[0].settlementHistory[0].status, 'Cancelled');
+    assert.equal((await postRequest(path)).status, 200);
+    assert.equal(requests[0].settlementHistory.length, 1);
   });
 
   it('creates a Stripe test checkout without sending card data to this application', async () => {

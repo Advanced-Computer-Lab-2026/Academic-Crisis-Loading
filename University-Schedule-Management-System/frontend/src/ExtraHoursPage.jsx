@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ExtraHoursRequestTimeline } from './ExtraHoursRequestHistoryPage.jsx';
 
 // Req 84-86, ONE page: every extra credit-hours request with its details (84), a search by student
 // ID (85), and filters for the requesting advisor, Coordinator decision, settlement option and
@@ -136,7 +137,7 @@ function DecisionPanel({ request: r, root, token, onDecided }) {
   );
 }
 
-function Details({ request: r, onClose, root, token, onDecided }) {
+function Details({ request: r, onClose, root, token, onDecided, base }) {
   const e = r.eligibility;
   return (
     <aside className="rr-detail" aria-label="Extra-hours request details">
@@ -148,7 +149,7 @@ function Details({ request: r, onClose, root, token, onDecided }) {
       </div>
       <div className="eh-pills">
         <span className={`pill ${r.decision.status}`}>{label(DECISION_LABELS, r.decision.status)}</span>
-        <span className={`pill ${r.settlement.status}`}>{label(STATUS_LABELS, r.settlement.status)}</span>
+        {(r.settlement.statuses?.length ? r.settlement.statuses : [label(STATUS_LABELS, r.settlement.status)]).map(value => <span className="pill" key={value}>{value}</span>)}
       </div>
 
       <h4>Student</h4>
@@ -268,9 +269,10 @@ function Details({ request: r, onClose, root, token, onDecided }) {
       <h4>Settlement</h4>
       <dl>
         <Row name="Option">{r.settlement.option ? label(OPTION_LABELS, r.settlement.option) : 'Not chosen yet'}</Row>
-        <Row name="Status">{label(STATUS_LABELS, r.settlement.status)}</Row>
+        <Row name="Status">{r.settlement.statuses?.join(' · ') || label(STATUS_LABELS, r.settlement.status)}</Row>
       </dl>
 
+      <ExtraHoursRequestTimeline key={`${r.id}-${r.decision.status}`} base={base} token={token} requestId={r.id} />
       <h4>Submitted</h4>
       <dl>
         <Row name="Submission date">{formatDateTime(r.submittedAt)}</Row>
@@ -526,7 +528,7 @@ export default function ExtraHoursPage({ base, token }) {
                         <span className={`pill ${r.decision.status}`}>{label(DECISION_LABELS, r.decision.status)}</span>
                       </td>
                       <td>
-                        <span className={`pill ${r.settlement.status}`}>{label(STATUS_LABELS, r.settlement.status)}</span>
+                        {(r.settlement.statuses?.length ? r.settlement.statuses : [label(STATUS_LABELS, r.settlement.status)]).map(value => <span className="pill" key={value}>{value}</span>)}
                         {r.settlement.option && <small>{label(OPTION_LABELS, r.settlement.option)}</small>}
                       </td>
                       <td>{formatDate(r.submittedAt)}</td>
@@ -536,7 +538,7 @@ export default function ExtraHoursPage({ base, token }) {
               </table>
             </div>
             {selected && (
-              <Details request={selected} onClose={() => setSelectedId(null)} root={root} token={token} onDecided={decided} />
+              <Details request={selected} onClose={() => setSelectedId(null)} root={root} token={token} onDecided={decided} base={base} />
             )}
           </div>
         </>

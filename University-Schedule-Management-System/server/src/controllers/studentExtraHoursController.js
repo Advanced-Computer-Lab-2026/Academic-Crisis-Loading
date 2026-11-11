@@ -18,6 +18,17 @@ function isDuplicateKey(err) {
   return err?.code === 11000;
 }
 
+async function saveSettlementAttempt(context, record, status, note) {
+  const attemptId = String(record._id) + (record.gatewayCheckoutSessionId || '');
+  await ExtraHoursRequest.updateOne({
+    _id: context.requestId, student: context.student._id,
+    settlementHistory: { $not: { $elemMatch: { attemptId, status } } }
+  }, { $push: { settlementHistory: {
+    courseIndex: context.courseIndex, courseCode: context.course.code,
+    attemptId, status, at: new Date(), note, settlementOption: 'pay-now'
+  } } });
+}
+
 function validCourseAmount(course) {
   const amountPiasters = Math.round(Number(course.amount) * 100);
   const hours = Number(course.hours);
@@ -187,6 +198,7 @@ export async function getMyApprovedExtraHoursRequests(req, res, next) {
     }).sort({ decidedAt: -1, submittedAt: -1, _id: -1 }).lean();
     const records = requests.length
       ? await ExtraHoursFinancialRecord.find({
+        student: student._id,
         requestId: { $in: requests.map(request => String(request._id)) },
         status: { $in: settlementStatuses }
       }).lean()
@@ -257,6 +269,60 @@ export async function getMyApprovedExtraHoursRequests(req, res, next) {
           settlement
         };
       })
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getMyExtraHoursCourseReceipt(req, res, next) {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const context = await loadOwnedApprovedCourse(req, res);
+    if (!context) return;
+    const records = await ExtraHoursFinancialRecord.find({
+      student: context.student._id,
+      requestId: { $in: [context.requestId] },
+      status: { $in: settlementStatuses }
+    }).lean();
+    // Older records cover a whole request; keep their complete course list and total.
+    const record = records.find(item => item.courseIndex === context.courseIndex) ||
+      records.find(item => item.courseIndex == null &&
+        item.courses?.some(course => course.courseCode === context.course.code));
+    const status = record && confirmedSettlementStatus(record);
+    if (!status) {
+      return res.status(404).json({ message: 'No confirmed payment or deferral document is available for this course.' });
+    }
+    if (!Number.isSafeInteger(record.amountPiasters) || record.amountPiasters <= 0 ||
+        !record.date || !Number.isFinite(new Date(record.date).getTime())) {
+      return res.status(409).json({ message: 'The financial record is incomplete. Contact the Coordinator.' });
+    }
+    if (status === 'paid' && (!record.paymentMethod || !record.transactionReference)) {
+      return res.status(409).json({ message: 'The payment method or transaction reference is missing. Contact the Coordinator.' });
+    }
+    return res.json({
+      document: {
+        type: status === 'paid' ? 'paid-receipt' : 'deferred-confirmation',
+        title: status === 'paid' ? 'Payment receipt' : 'Deferred-payment confirmation',
+        status: status === 'paid' ? 'Paid' : 'Not Paid – Deferred',
+        studentName: record.studentName || context.student.name || context.student.fullName || '',
+        studentId: record.studentId || context.studentId,
+        requestId: context.requestId,
+        courses: record.courses?.length
+          ? record.courses.map(course => course.courseCode)
+          : [context.course.code],
+        term: context.request.term || null,
+        currency: 'EGP',
+        amount: record.amountPiasters / 100,
+        date: record.date,
+        installment: record.settlementOption === 'next-installment' ? 'Next installment' : null,
+        paymentMethod: status === 'paid' ? record.paymentMethod : null,
+        transactionReference: status === 'paid' ? record.transactionReference : null,
+        deferredChargeReference: status === 'deferred' ? record.deferredChargeReference : null,
+        notice: status === 'deferred'
+          ? 'This document confirms that the charge has been added to the next installment. It does not constitute proof of payment.'
+          : null
+      }
     });
   } catch (err) {
     next(err);
@@ -430,6 +496,7 @@ export async function payApprovedExtraHoursCourseFromWallet(req, res, next) {
     }
 
     if (resultingBalancePiasters === null) {
+      await saveSettlementAttempt(context, record, 'Failed', 'Wallet payment was not completed. No wallet debit was recorded for this attempt.');
       if (record.paymentMethod === 'wallet' && !record.transactionReference) {
         await ExtraHoursFinancialRecord.deleteOne({
           _id: record._id,
@@ -609,6 +676,7 @@ export async function cancelStripeExtraHoursCheckout(req, res, next) {
     }).lean();
     if (!record) return res.json({ cancelled: true });
     if (!record.gatewayCheckoutSessionId) {
+      await saveSettlementAttempt(context, record, 'Cancelled', 'Stripe checkout was cancelled without a completed payment.');
       await ExtraHoursFinancialRecord.deleteOne({ _id: record._id, status: 'Awaiting Payment Choice' });
       return res.json({ cancelled: true });
     }
@@ -619,6 +687,7 @@ export async function cancelStripeExtraHoursCheckout(req, res, next) {
       return res.json({ cancelled: false, paid: true });
     }
     if (session.status === 'open') await expireStripeCheckoutSession(session.id);
+    await saveSettlementAttempt(context, record, 'Cancelled', 'Stripe checkout was cancelled without a completed payment.');
     await ExtraHoursFinancialRecord.deleteOne({
       _id: record._id,
       status: 'Awaiting Payment Choice',

@@ -9,6 +9,8 @@ import TranscriptPage from './TranscriptPage.jsx';
 import AcademicHistoryPage from './AcademicHistoryPage.jsx';
 import WalletPage from './WalletPage.jsx';
 import ApprovedExtraHoursPage from './ApprovedExtraHoursPage.jsx';
+import ExtraHoursPaymentHistoryPage from './ExtraHoursPaymentHistoryPage.jsx';
+import ExtraHoursRequestHistoryPage from './ExtraHoursRequestHistoryPage.jsx';
 import AcceptedGraduationPlanPage from './AcceptedGraduationPlanPage.jsx';
 import MyExitExamRequestsPage from './MyExitExamRequestsPage.jsx';
 import SwapPage from './Swappage.jsx';
@@ -634,6 +636,8 @@ return (
           role === 'advising-student' &&
           selected.id === 90 ? (
           <ApprovedExtraHoursPage base={base} token={token} />
+        ) : selected && role === 'advising-student' && selected.id === 'extra-hours-payment-history' ? (
+          <ExtraHoursPaymentHistoryPage key={token} base={base} token={token} />
         ) : selected &&
           role === 'advising-student' &&
           selected.id === 57 ? (
@@ -674,7 +678,11 @@ return (
           <GraduationPlansPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 109 ? (
           <ExitExamRequestsPage base={base} token={token} />
-        ) : selected && ['coordinator', 'advisor', 'advising-student'].includes(role) && selected.id === 84 ? (
+        ) : selected && ['coordinator', 'advisor', 'advising-student'].includes(role) && selected.id === 'extra-hours-request-history' ? (
+          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} />
+        ) : selected && ['advisor', 'advising-student'].includes(role) && selected.id === 84 ? (
+          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} />
+        ) : selected && role === 'coordinator' && selected.id === 84 ? (
           <ExtraHoursPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 65 ? (
           <RemovalRequestsPage base={base} token={token} />

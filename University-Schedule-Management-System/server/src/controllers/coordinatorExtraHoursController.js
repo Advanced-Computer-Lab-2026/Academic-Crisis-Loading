@@ -2,6 +2,7 @@ import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import ExtraHoursFinancialRecord from '../models/Extrahoursfinancialrecord.js';
 import { User } from '../models/User.js';
 import { allExtraHoursCoursesSettled } from '../utils/extraHoursSettlement.js';
+import { buildExtraHoursRequestHistory } from '../utils/extraHoursRequestHistory.js';
 
 const DECISIONS = ExtraHoursRequest.schema.path('decision').enumValues;
 const SETTLEMENT_OPTIONS = ['wallet', 'next-installment'];
@@ -161,12 +162,14 @@ export function shapeRequest(doc, users, financeRecords = []) {
       decidedBy: decided ? person(users.get(String(doc.decidedBy)), null, doc.decidedBy) : null,
       note: doc.decisionNote ?? null
     },
-    settlement: allExtraHoursCoursesSettled(doc, financeRecords)
+    settlement: { ...(allExtraHoursCoursesSettled(doc, financeRecords)
       ? {
           option: financeRecords[0]?.settlementOption ?? 'next-installment',
           status: financeRecords.some((record) => record.status === 'Paid') ? 'paid' : 'deferred'
         }
-      : { option: doc.settlementOption ?? null, status: doc.settlementStatus ?? 'not-applicable' },
+      : { option: doc.settlementOption ?? null, status: doc.settlementStatus ?? 'not-applicable' }),
+      statuses: buildExtraHoursRequestHistory(doc, financeRecords, users).currentStatuses
+    },
     createdAt: doc.createdAt ?? null,
     updatedAt: doc.updatedAt ?? null
   };
@@ -196,8 +199,7 @@ export async function runList(query) {
   const users = await loadUsers(docs.flatMap((d) => [d.student, d.advisor, d.decidedBy]));
   const financeRecords = docs.length
     ? await ExtraHoursFinancialRecord.find({
-      requestId: { $in: docs.map((doc) => String(doc._id)) },
-      status: { $in: ['Paid', 'Deferred to Next Installment'] }
+      requestId: { $in: docs.map((doc) => String(doc._id)) }
     }).lean()
     : [];
   const financeByRequest = new Map();
@@ -229,7 +231,7 @@ export async function runDetails(id) {
   const users = await loadUsers([doc.student, doc.advisor, doc.decidedBy]);
   const financeRecords = await ExtraHoursFinancialRecord.find({
     requestId: String(doc._id),
-    status: { $in: ['Paid', 'Deferred to Next Installment'] }
+    student: doc.student
   }).lean();
   return { body: shapeRequest(doc, users, financeRecords) };
 }
