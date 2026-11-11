@@ -5,8 +5,9 @@ import app from '../src/app.js';
 import { User } from '../src/models/User.js';
 import Workflow from '../src/models/Workflow.js';
 import { ScheduleActivity } from '../src/models/ScheduleActivity.js';
+import mongoose from 'mongoose';
 import { recordWorkflowAction } from '../src/controllers/workflowController.js';
-import { recordScheduleActivity } from '../src/services/scheduleActivityService.js';
+import { recordScheduleActivity, recordFromWorkflowEntry } from '../src/services/scheduleActivityService.js';
 
 const secret = process.env.JWT_SECRET || 'supersecretkey123';
 const STAFF = '1'.repeat(24);
@@ -38,9 +39,10 @@ describe('Requirements 123-126: schedule activity history', () => {
     account = { _id: STAFF, role: 'coordinator', isActive: true, fullName: 'Dr. Sara Nabil Farouk', email: 'sara.nabil@guc.edu.eg' };
     captured = null; created = []; processedCount = 0;
     mock.method(User, 'findById', () => ({
-      select: (fields) => (fields.includes('fullName') && !fields.includes('isActive')
-        ? { lean: async () => account }
-        : Promise.resolve(account))
+      select: (fields) => {
+        if (fields === 'studentId') return { lean: async () => ({ _id: 's1', studentId: '52-60733' }) };
+        return fields.includes('fullName') && !fields.includes('isActive') ? { lean: async () => account } : Promise.resolve(account);
+      }
     }));
     mock.method(ScheduleActivity, 'find', (filter) => {
       captured = filter;
@@ -118,24 +120,41 @@ describe('Requirements 123-126: schedule activity history', () => {
     assert.equal(await recordScheduleActivity({ student, action: 'Swap Open' }), null);
   });
 
-  it('is recorded automatically by recordWorkflowAction, and never blocks it', async () => {
-    const student = { _id: 's1', studentId: '52-60733', studentType: 'advising' };
-    mock.method(Workflow, 'aggregate', async () => []);
-    mock.method(Workflow, 'create', async (doc) => ({ _id: 'w1', ...doc }));
-
-    await recordWorkflowAction({ student, action: 'Schedule Reopened', toStatus: 'Reopened', performedBy: STAFF, reason: 'Wrong group' });
+  it('copies a Processed/Reopened workflow entry into the history, and ignores every other status', async () => {
+    const base = { _id: 'w1', student: 's1', performedBy: STAFF, createdAt: new Date('2026-11-09T10:00:00Z') };
+    await recordFromWorkflowEntry({ ...base, toStatus: 'Reopened', reason: 'Wrong group' });
     assert.equal(created.length, 1);
+    assert.equal(created[0].action, 'Reopened');
     assert.equal(created[0].reopeningReason, 'Wrong group');
+    assert.equal(created[0].studentId, '52-60733');
     assert.equal(String(created[0].workflow), 'w1');
-
-    await recordWorkflowAction({ student, action: 'Draft Started', toStatus: 'Draft', performedBy: STAFF });
+    assert.equal(created[0].performedAt.toISOString(), '2026-11-09T10:00:00.000Z');
+    assert.equal(await recordFromWorkflowEntry({ ...base, toStatus: 'Draft' }), null);
     assert.equal(created.length, 1, 'other status changes are not part of this history');
+  });
+
+  it('is recorded however the workflow entry is saved (hook on the Workflow model), and never blocks it', async () => {
+    const oid = () => new mongoose.Types.ObjectId();
+    mock.method(Workflow.collection, 'insertOne', async () => ({ acknowledged: true }));
+    const entry = () => new Workflow({ student: oid(), action: 'Schedule Reopened', fromStatus: 'Processed', toStatus: 'Reopened', performedBy: oid(), reason: 'Wrong group' });
+    await entry().save();
+    assert.equal(created.length, 1, 'new Workflow().save()');
+    assert.equal(created[0].reopeningReason, 'Wrong group');
 
     ScheduleActivity.create.mock.restore();
     mock.method(ScheduleActivity, 'create', async () => { throw new Error('db down'); });
     const originalError = console.error; console.error = () => {};
-    const entry = await recordWorkflowAction({ student, action: 'Schedule Processed', toStatus: 'Processed', performedBy: STAFF });
+    const saved = await entry().save(); // must not throw
     console.error = originalError;
-    assert.equal(entry.toStatus, 'Processed');
+    assert.equal(saved.toStatus, 'Reopened');
+  });
+
+  it('recordWorkflowAction passes the reopening reason through to the workflow log', async () => {
+    mock.method(Workflow, 'aggregate', async () => []);
+    let logged;
+    mock.method(Workflow, 'create', async (doc) => { logged = doc; return { _id: 'w1', ...doc }; });
+    await recordWorkflowAction({ student: { _id: 's1', studentId: '52-60733', studentType: 'advising' }, action: 'Schedule Reopened', toStatus: 'Reopened', performedBy: STAFF, reason: 'Wrong group' });
+    assert.equal(logged.reason, 'Wrong group');
+    assert.equal(logged.toStatus, 'Reopened');
   });
 });

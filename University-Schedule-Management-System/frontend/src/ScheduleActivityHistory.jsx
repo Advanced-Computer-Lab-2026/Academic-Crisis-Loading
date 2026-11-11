@@ -21,6 +21,7 @@ export default function ScheduleActivityHistory({base,token,studentId='',compact
  const [error,setError]=useState('');
  const [exporting,setExporting]=useState(false);
  const [exportMsg,setExportMsg]=useState(null);
+ const [reloadKey,setReloadKey]=useState(0);
  const version=useRef(0);
  const set=(key,value)=>setFilters(f=>({...f,[key]:value}));
  const query=toQuery({...filters,studentId});
@@ -37,7 +38,7 @@ export default function ScheduleActivityHistory({base,token,studentId='',compact
    finally{if(id===version.current)setLoading(false);}
   },filters.q?300:0);
   return()=>clearTimeout(timer);
- },[query,base,token,filters.q]);
+ },[query,base,token,filters.q,reloadKey]);
 
  async function exportCsv(){
   setExporting(true);setExportMsg(null);
@@ -66,6 +67,7 @@ export default function ScheduleActivityHistory({base,token,studentId='',compact
   <div className="picker-head" style={{marginTop:14}}>
    <p>{loading?'Loading…':`${entries.length} entr${entries.length===1?'y':'ies'}${truncated?' (showing the newest 1,000 — narrow the filters to see others)':''}`}</p>
    <span style={{display:'flex',gap:8}}>
+    <button type="button" className="quiet-button" onClick={()=>setReloadKey(k=>k+1)}>Refresh</button>
     <button type="button" className="quiet-button" disabled={!hasFilters} onClick={()=>setFilters(EMPTY)}>Clear filters</button>
     <button type="button" className="secondary-button" disabled={exporting||loading||!entries.length} onClick={exportCsv}>{exporting?'Exporting…':'Export CSV'}</button>
    </span>
