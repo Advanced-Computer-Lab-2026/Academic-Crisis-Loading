@@ -42,3 +42,37 @@ export async function notifyCoordinators(payload, { excludeIds = [] } = {}) {
     return [];
   }
 }
+
+// ---- Advising-student notifications ----
+
+export const ADVISING_STUDENT_NOTIFICATION_TYPES = {
+  SCHEDULE_REVIEW: 'advising-schedule-review',
+  SLOT_CHANGE_DECISION: 'slot-change-decision',
+  SCHEDULE_PROCESSED: 'schedule-processed',
+  SCHEDULE_REOPENED: 'schedule-reopened',
+  EXTRA_HOURS_DECISION: 'extra-hours-decision',
+  PAYMENT: 'payment',
+  DEFERRED_CHARGE: 'deferred-charge',
+  REFUND: 'refund',
+  GRADUATION_PLAN_DECISION: 'graduation-plan-decision',
+  EXIT_EXAM_DECISION: 'exit-exam-decision'
+};
+
+const ADVISING_STUDENT_ROLES = ['advising_student', 'advising-student'];
+
+// Notifies one student, but only if they are an advising student. This keeps the rule
+// "only events relevant to the student's type and own requests are sent" in one place.
+// Never throws: a notification failure must not break the main request.
+export async function notifyAdvisingStudent(studentId, payload) {
+  try {
+    if (!studentId) return null;
+    const student = await User.findOne({ _id: studentId, role: { $in: ADVISING_STUDENT_ROLES } })
+      .select('_id')
+      .lean();
+    if (!student) return null;
+    return await notifyUser(student._id, payload);
+  } catch (err) {
+    console.error('notifyAdvisingStudent failed:', err);
+    return null;
+  }
+}

@@ -1,4 +1,5 @@
 import GraduationPlan from '../models/GraduationPlan.js';
+import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 import ExitExamRequest from '../models/ExitExamRequest.js';
 import { User } from '../models/User.js';
 import { Term } from '../models/Term.js';
@@ -324,6 +325,14 @@ export async function runDecision(id, body, coordinatorRef) {
   // Only a plan that is still 'submitted' can be decided, even if two coordinators click at once.
   const result = await GraduationPlan.updateOne({ _id: raw._id, status: 'submitted' }, { $set: set, $push: { decisionHistory: entry } });
   if (result.matchedCount === 0) return { status: 409, error: 'This plan was just decided by someone else.' };
+
+  await notifyAdvisingStudent(raw.student, {
+    type: NT.GRADUATION_PLAN_DECISION,
+    title: decision === 'accepted' ? 'Graduation plan accepted' : 'Graduation plan returned',
+    message: decision === 'accepted'
+      ? `Your graduation plan was accepted. You can complete the remaining graduation requirements within one year.${note ? ` Note: ${note}` : ''}`
+      : `Your graduation plan was not accepted and was returned to your advisor for correction. Note: ${note}`
+  });
 
   if (decision === 'rejected') {
     return {

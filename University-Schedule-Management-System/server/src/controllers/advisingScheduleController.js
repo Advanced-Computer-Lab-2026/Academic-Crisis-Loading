@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 import * as StudentModule from '../models/Student.js';
 import { Term } from '../models/Term.js';
 import { ScheduleDraft } from '../models/ScheduleDraft.js';
@@ -803,6 +804,11 @@ export const markReady = route(async ({ res, actor, student, draft }) => {
   await transition({ student, draft, actor, action: 'Marked Ready for Student Review', toStatus: STATUS.READY });
   // Read-only copy for the legacy schedule endpoint the student uses.
   await Student.updateOne({ _id: student._id }, { $set: { schedule: await buildScheduleSnapshot(draft) } });
+  await notifyAdvisingStudent(student._id, {
+    type: NT.SCHEDULE_REVIEW,
+    title: 'Your schedule is ready for review',
+    message: 'Your advisor has finished your schedule and marked it ready for your review. You can now view it.'
+  });
   await respond(res, 200, draft, student, { message: 'The schedule is now visible to the student for review' });
 });
 
@@ -833,6 +839,11 @@ export const processSchedule = route(async ({ res, actor, student, draft }) => {
   draft.processedBy = actor._id;
   await transition({ student, draft, actor, action: 'Schedule Processed', toStatus: STATUS.PROCESSED });
   await Student.updateOne({ _id: student._id }, { $set: { schedule: await buildScheduleSnapshot(draft) } });
+  await notifyAdvisingStudent(student._id, {
+    type: NT.SCHEDULE_PROCESSED,
+    title: 'Your schedule has been processed',
+    message: 'Your schedule has been processed. You can now view and download it.'
+  });
   await respond(res, 200, draft, student, { message: 'The schedule is processed. The student can view and download it.' });
 });
 
@@ -862,5 +873,10 @@ export const reopenSchedule = route(async ({ req, res, actor, student, draft }) 
   });
   // Hidden from the student again until it is completed, validated and marked Ready.
   await Student.updateOne({ _id: student._id }, { $set: { schedule: [] } });
+  await notifyAdvisingStudent(student._id, {
+    type: NT.SCHEDULE_REOPENED,
+    title: 'Your schedule has been reopened',
+    message: `Your processed schedule was reopened for changes. Reason: ${value.reason}. It will be hidden until it is ready for review again.`
+  });
   await respond(res, 200, draft, student, { message: 'The schedule is back in Draft and hidden from the student' });
 });

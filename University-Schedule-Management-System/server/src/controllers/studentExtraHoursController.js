@@ -1,4 +1,5 @@
 import { User } from '../models/User.js';
+import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import ExtraHoursFinancialRecord from '../models/Extrahoursfinancialrecord.js';
 import { Wallet } from '../models/Wallet.js';
@@ -176,7 +177,14 @@ async function finalizeStripePayment(context, record, session) {
     },
     { new: true }
   ).lean();
-  if (updated) return { record: updated, alreadyPaid: false };
+  if (updated) {
+    await notifyAdvisingStudent(context.student._id, {
+      type: NT.PAYMENT,
+      title: 'Extra-hours payment received',
+      message: `Your payment of EGP ${(context.amount.amountPiasters / 100).toFixed(2)} for ${context.course.code} was confirmed.`
+    });
+    return { record: updated, alreadyPaid: false };
+  }
   const latest = await ExtraHoursFinancialRecord.findOne(context.recordKey).lean();
   if (latest?.status === 'Paid' && latest.transactionReference === intent) {
     return { record: latest, alreadyPaid: true };
@@ -423,6 +431,11 @@ export async function deferApprovedExtraHoursCourse(req, res, next) {
       return res.status(409).json({ message: 'This course settlement was recorded concurrently. Refresh and try again.' });
     }
 
+    await notifyAdvisingStudent(student._id, {
+      type: NT.DEFERRED_CHARGE,
+      title: 'Charge deferred to next installment',
+      message: `EGP ${(amountPiasters / 100).toFixed(2)} for ${course.code} was added to your next installment.`
+    });
     return res.status(201).json({
       settlement: { option: 'next-installment', status: 'deferred' },
       alreadyConfirmed: false
@@ -541,6 +554,11 @@ export async function payApprovedExtraHoursCourseFromWallet(req, res, next) {
       return res.status(409).json({ message: 'Wallet was charged, but the payment record needs reconciliation. Contact the Coordinator before retrying.' });
     }
 
+    await notifyAdvisingStudent(context.student._id, {
+      type: NT.PAYMENT,
+      title: 'Extra-hours payment received',
+      message: `EGP ${(context.amount.amountPiasters / 100).toFixed(2)} was paid from your wallet for ${context.course.code}.`
+    });
     return res.status(200).json({
       settlement: { option: 'pay-now', status: 'paid' },
       balance: resultingBalancePiasters / 100,

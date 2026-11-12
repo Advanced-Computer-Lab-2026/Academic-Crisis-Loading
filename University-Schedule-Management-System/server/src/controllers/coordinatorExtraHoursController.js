@@ -1,4 +1,5 @@
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 import ExtraHoursFinancialRecord from '../models/Extrahoursfinancialrecord.js';
 import { User } from '../models/User.js';
 import { allExtraHoursCoursesSettled } from '../utils/extraHoursSettlement.js';
@@ -360,6 +361,18 @@ export async function runDecision(id, body, coordinatorRef) {
   // Only a request that is still pending can be decided, even if two coordinators click at once.
   const result = await ExtraHoursRequest.updateOne({ _id: doc._id, decision: { $in: ['pending', null] } }, { $set: set });
   if (result.matchedCount === 0) return { status: 409, error: 'This request was just decided by someone else.' };
+
+  await notifyAdvisingStudent(doc.student, decision === 'approved'
+    ? {
+        type: NT.EXTRA_HOURS_DECISION,
+        title: 'Extra-hours request approved',
+        message: `Your extra-hours request was approved. You can now choose how to settle EGP ${Number(doc.cost?.total ?? 0).toLocaleString('en-US')}.${note ? ` Note: ${note}` : ''}`
+      }
+    : {
+        type: NT.EXTRA_HOURS_DECISION,
+        title: 'Extra-hours request rejected',
+        message: `Your extra-hours request was rejected. Nothing was charged. Note: ${note}`
+      });
 
   const updated = await runDetails(id);
   const total = Number(doc.cost?.total ?? 0).toLocaleString('en-US');

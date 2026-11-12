@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 import ExitExamRequest from '../models/ExitExamRequest.js';
 import { User } from '../models/User.js';
 
@@ -168,6 +169,12 @@ export async function runDecision(id, body, coordinatorRef) {
     { $set: { status: decision, decidedBy: coordinatorRef, decidedAt: now, decisionNote: note || null } }
   );
   if (result.matchedCount === 0) return { status: 409, error: 'This request was just decided by someone else.' };
+
+  await notifyAdvisingStudent(doc.student, {
+    type: NT.EXIT_EXAM_DECISION,
+    title: decision === 'approved' ? 'Exit-exam request approved' : 'Exit-exam request rejected',
+    message: `Your exit-exam request for ${doc.course?.code || 'the course'} was ${decision}.${note ? ` Note: ${note}` : ''}`
+  });
 
   const updated = await runDetails(id);
   updated.body.message =

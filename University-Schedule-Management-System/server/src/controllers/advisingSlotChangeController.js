@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 
 import User from '../models/User.js';
 import { Registration } from '../models/Registration.js';
@@ -361,6 +362,11 @@ export async function decideSlotChangeRequest(req, res) {
         toStatus,
         performedBy: viewerId
       });
+      await notifyAdvisingStudent(request.student, {
+        type: NT.SLOT_CHANGE_DECISION,
+        title: 'Slot-change request rejected',
+        message: `Your slot-change request was rejected.${responseNote ? ` Advisor note: ${responseNote}` : ''}`
+      });
       return res.json({ message: 'Request rejected successfully', request: updated });
     }
 
@@ -462,6 +468,11 @@ export async function decideSlotChangeRequest(req, res) {
         action: 'Schedule Change Request Approved',
         toStatus,
         performedBy: viewerId
+      });
+      await notifyAdvisingStudent(request.student, {
+        type: NT.SLOT_CHANGE_DECISION,
+        title: 'Slot-change request approved',
+        message: `Your slot-change request was approved. You are now in group ${selectedGroup}.${responseNote ? ` Advisor note: ${responseNote}` : ''}`
       });
       return res.json({ message: 'Request approved and student schedule updated', request: updated, updatedGroup: selectedGroup });
     } catch (err) {
