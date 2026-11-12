@@ -106,20 +106,13 @@ export const dashboards={
  'advising-student':[
   feature(119,'Slot-change requests',[action('GET','/api/advisors/slot-change-requests','View your requests.'),action('POST','/api/advisors/slot-change-requests','Submit a slot-change request and notify your assigned Advisor.',[b('offering','Published offering ID'),b('slot','Destination slot ID'),b('reason','Reason')]),action('POST','/api/advisors/slot-change-requests/:id/withdraw','Withdraw a pending request and notify your assigned Advisor.',[p('id','Request ID')])]),
   ...commonFeatures,
-  feature('extra-hours-request-history','Extra-hours request history',[],'View Coordinator decisions and payment status history.'),
   feature(15,'Assigned advisor',[],'View the advisor assigned to your account, or see whether you currently have no assignment.'),
-  feature('accepted-graduation-plan','My accepted graduation plan',[],'View your graduation plan after Coordinator acceptance.'),
-  feature('my-exit-exam-requests','My exit-exam requests',[],'View the status and Coordinator response for requests submitted for you.'),
-  mySchedule,
-  feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one of your registered courses.',[p('courseId','Course code (e.g. CSEN 102)')])]),
-  feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),
-  academicHistory,feature(55,'My transcript',transcript.actions,'View your transcript and choose another academic year if needed.'),
-  feature(56,'Print or save my transcript',[action('GET','/api/transcripts','Load your transcript and print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'Your own transcript is loaded automatically. You can print or save it as a PDF.','partial'),
   feature(57,'Scheduling preferences',[],'Submit or update your ranked scheduling preferences before the advising deadline.'),
-   feature(84,'Extra credit-hours requests',[],'View and manage extra credit-hours requests.'),
- feature(89,'My wallet',[action('GET','/api/wallet','View your wallet balance and transaction history. This service is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true})])]),
-   feature(90,'Extra hours',[action('GET','/api/extra-hours-requests/me','View Coordinator-approved extra-hours requests with course hours, hourly prices, subtotals and total cost.')]),
-   feature('extra-hours-payment-history','Extra-hours payment history',[],'View your extra-hours payments and deferred charges, including each record’s settlement option and status.')
+  feature('hub-graduation','Graduation plan and exit exam',[],'Your accepted graduation plan and the exit-exam requests submitted for you.'),
+  feature('hub-schedule','My schedule',[],'Your weekly schedule, registered course details, and the processed schedule you can print or save.'),
+  feature('hub-transcript','Transcript and academic history',[],'Your transcript by academic year (print or save as PDF) and your academic history.'),
+  feature('hub-extra-hours','Extra credit hours',[],'Your extra credit-hours request history, Coordinator-approved extra hours where you choose how to pay, and your payment history.'),
+  feature('hub-wallet','My wallet',[],'Your wallet balance and transaction history.')
  ],
  advisor:[
   feature('extra-hours-request-history','Extra-hours request history',[],'View Coordinator decisions and payment status history for your requests.'),

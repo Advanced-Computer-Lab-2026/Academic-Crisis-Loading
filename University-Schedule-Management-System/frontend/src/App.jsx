@@ -14,6 +14,8 @@ import ExtraHoursRequestHistoryPage from './ExtraHoursRequestHistoryPage.jsx';
 import AcceptedGraduationPlanPage from './AcceptedGraduationPlanPage.jsx';
 import MyExitExamRequestsPage from './MyExitExamRequestsPage.jsx';
 import SwapPage from './Swappage.jsx';
+import SlotChangePage from './Slotchangepage.jsx';
+import SectionHub from './Sectionhub.jsx';
 import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
 import CreateOfferingPage from './CreateOfferingPage.jsx';
 import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
@@ -498,7 +500,18 @@ export default function App(){
       : item
   );
 
- const selected = features.find(item => String(item.id) === String(active));
+ // Advising students: the old page ids now live as tabs inside four hub pages, so anything that
+ // still opens an old id (notifications, payment return links) lands on the right tab.
+ const HUB_ALIAS = {
+  '31': ['hub-schedule', 'weekly'], '33': ['hub-schedule', 'courses'], '49': ['hub-schedule', 'processed'],
+  '54': ['hub-transcript', 'history'], '55': ['hub-transcript', 'transcript'], '56': ['hub-transcript', 'transcript'],
+  '84': ['hub-extra-hours', 'history'], 'extra-hours-request-history': ['hub-extra-hours', 'history'], '90': ['hub-extra-hours', 'approved'],
+  '89': ['hub-wallet', 'wallet'], 'extra-hours-payment-history': ['hub-extra-hours', 'payments'],
+  'accepted-graduation-plan': ['hub-graduation', 'plan'], 'my-exit-exam-requests': ['hub-graduation', 'exit']
+ };
+ const hubAlias = role === 'advising-student' ? HUB_ALIAS[String(active)] : null;
+ const activeId = hubAlias ? hubAlias[0] : String(active);
+ const selected = features.find(item => String(item.id) === activeId);
  async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');sessionStorage.setItem('ussmToken',data.token);sessionStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
  async function sendReset(event){event.preventDefault();setBusy(true);setResetMessage('');setResetError(false);try{const endpoint=resetSent?'/api/auth/reset-password':'/api/auth/forgot-password';const normalizedEmail=resetEmail.trim().toLowerCase();const body=resetSent?{email:normalizedEmail,otp:resetOtp.trim(),newPassword}:{email:normalizedEmail};const response=await fetch(`${base}${endpoint}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json().catch(()=>({}));if(!response.ok){setResetError(true);setResetMessage(data.message||'We couldn’t process that request. Please try again.');}else if(resetSent){setRecovery(false);setResetSent(false);setResetEmail('');setResetOtp('');setNewPassword('');setResetCode('');setResetMessage('');setAuthError('');}else{setResetEmail(normalizedEmail);setResetMessage(data.message||'Check your email for the reset code.');setResetCode(data.otp||'');setResetSent(true);}}catch(error){setResetError(true);setResetMessage(`Cannot reach the API at ${base}. Make sure the backend server is running, then try again.`);}finally{setBusy(false);}}
  async function signOut(){setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
@@ -552,7 +565,7 @@ return (
           <button
             key={`${item.id}-${index}`}
             className={`side-link ${
-              active === String(item.id) || (active === 'profile' && item.id === 4) ? 'chosen' : ''
+              activeId === String(item.id) || (active === 'profile' && item.id === 4) ? 'chosen' : ''
             }`}
             onClick={() => setActive(String(item.id))}
           >
@@ -628,6 +641,54 @@ return (
             token={token}
             user={user}
           />
+        ) : selected && role === 'advising-student' && selected.id === 'hub-schedule' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="My schedule"
+            intro="Your weekly schedule, registered course details, and the processed schedule you can print or save."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'weekly', label: 'Weekly schedule', render: () => <ProcessedSchedulePage base={base} token={token} user={user} mode="weekly" allowStudentSelection={false} />},
+              {id: 'courses', label: 'Registered course details', render: () => <RegisteredCoursesPage base={base} token={token} itemId={33} />},
+              {id: 'processed', label: 'Print or save schedule', render: () => <ProcessedSchedulePage base={base} token={token} user={user} />},
+            ]}
+          />
+        ) : selected && role === 'advising-student' && selected.id === 'hub-transcript' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="Transcript and academic history"
+            intro="Your transcript by academic year, which you can print or save as a PDF, and your academic history."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'transcript', label: 'Transcript', render: () => <TranscriptPage item={selected} base={base} token={token} user={user} selfView />},
+              {id: 'history', label: 'Academic history', render: () => <AcademicHistoryPage base={base} token={token} user={user} selfView />},
+            ]}
+          />
+        ) : selected && role === 'advising-student' && selected.id === 'hub-extra-hours' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="Extra credit hours"
+            intro="Follow your extra credit-hours requests, pay or defer the ones the Coordinator approved, and review your payments."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'history', label: 'Request history', render: () => <ExtraHoursRequestHistoryPage key={token} base={base} token={token} />},
+              {id: 'approved', label: 'Approved extra hours', render: () => <ApprovedExtraHoursPage base={base} token={token} />},
+              {id: 'payments', label: 'Payment history', render: () => <ExtraHoursPaymentHistoryPage key={token} base={base} token={token} />},
+            ]}
+          />
+        ) : selected && role === 'advising-student' && selected.id === 'hub-graduation' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="Graduation plan and exit exam"
+            intro="Your accepted graduation plan and the status of exit-exam requests submitted for you."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'plan', label: 'Accepted graduation plan', render: () => <AcceptedGraduationPlanPage key={token} base={base} token={token} />},
+              {id: 'exit', label: 'Exit-exam requests', render: () => <MyExitExamRequestsPage key={token} base={base} token={token} />},
+            ]}
+          />
+        ) : selected && role === 'advising-student' && selected.id === 'hub-wallet' ? (
+          <WalletPage base={base} token={token} user={user} />
         ) : selected &&
           role === 'advising-student' &&
           selected.id === 89 ? (
@@ -642,6 +703,8 @@ return (
           role === 'advising-student' &&
           selected.id === 57 ? (
           <SchedulingPreferencesPage base={base} token={token} />
+        ) : selected && role === 'advising-student' && selected.id === 119 ? (
+          <SlotChangePage base={base} token={token} />
         ) : selected && selected.id === 34 ? (
           <SwapPage base={base} token={token} user={user} />
         ) : selected && selected.id === 31 ? (
@@ -718,10 +781,6 @@ return (
             user={user}
             selfView={role === 'advising-student'}
           />
-        ) : selected && role === 'advising-student' && selected.id === 'accepted-graduation-plan' ? (
-          <AcceptedGraduationPlanPage key={token} base={base} token={token} />
-        ) : selected && role === 'advising-student' && selected.id === 'my-exit-exam-requests' ? (
-          <MyExitExamRequestsPage key={token} base={base} token={token} />
         ) : selected && selected.id === 61 ? (
           <MandatoryCoursesPage base={base} token={token} />
         ) : selected && selected.id === 103 && role === 'advisor' ? (

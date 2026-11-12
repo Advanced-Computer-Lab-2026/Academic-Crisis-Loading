@@ -434,3 +434,39 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 .pw-sub{margin:18px 0 8px;color:#3155ad;font:700 12px Manrope;text-transform:uppercase;letter-spacing:.04em}
 .pw-empty{padding:12px 0}
 .approved-extra-hours-page{width:100%}.approved-extra-hours-error{margin-top:20px}.approved-extra-hours-error p{margin:6px 0 10px}.approved-extra-hours-list{display:grid;gap:17px;margin-top:22px}.approved-extra-hours-card{overflow:hidden;border:1px solid #e3e8f1;border-radius:14px;background:#fff;box-shadow:0 5px 18px #24324d08}.approved-extra-hours-header{direction:ltr;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 22px;border-bottom:1px solid #edf0f4;background:linear-gradient(110deg,#fff,#f8faff)}.approved-extra-hours-eyebrow{direction:ltr;text-align:left;unicode-bidi:plaintext;color:#5470b2;font-size:9px;font-weight:800;letter-spacing:.13em}.approved-extra-hours-header h2{margin:6px 0 4px;color:#2c3a52;font:700 16px Manrope}.approved-extra-hours-header p{margin:0;color:#8791a1;font-size:10px}.approved-extra-hours-badge{flex:none;padding:7px 11px;border:1px solid #cfe5d4;border-radius:18px;background:#edf7ef;color:#327148;font-size:10px;font-weight:800}.approved-extra-hours-table-wrap{overflow-x:auto;padding:7px 20px 14px}.approved-extra-hours-table{width:100%;border-collapse:collapse;text-align:left;font-size:11px}.approved-extra-hours-table th{padding:12px 10px;color:#8791a1;font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}.approved-extra-hours-table td{padding:13px 10px;border-top:1px solid #eff1f5;color:#59667d;vertical-align:top}.approved-extra-hours-table td:first-child{min-width:170px}.approved-extra-hours-table td:first-child b,.approved-extra-hours-table td:first-child small{display:block}.approved-extra-hours-table td:first-child b{color:#35435b;font-size:11px}.approved-extra-hours-table td:first-child small{margin-top:4px;color:#8791a1;font-size:9px}.approved-extra-hours-table td:last-child{white-space:nowrap;color:#35435b}.approved-extra-hours-table tfoot td{border-top:2px solid #e2e7f0;color:#2c3a52;font-weight:800}.approved-extra-hours-table tfoot td:first-child{text-align:right}.approved-extra-hours-table tfoot td:nth-child(2){text-align:left;white-space:nowrap}.approved-extra-hours-pay-link{border:0;padding:0;background:transparent;color:#3155ad;font:inherit;font-size:11px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.approved-extra-hours-pay-link:hover{color:#203f91}.approved-extra-hours-payment-backdrop{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:#1a233a73}.approved-extra-hours-payment-modal{direction:ltr;text-align:left;position:relative;width:min(100%,460px);padding:30px;border:1px solid #e2e6ed;border-radius:14px;background:#fff;box-shadow:0 24px 70px #1a233a40}.approved-extra-hours-payment-modal h2{margin:0 40px 10px 0;color:#26354e;font:700 19px Manrope}.approved-extra-hours-payment-modal>p{margin:0;color:#657189;font-size:13px;line-height:1.6}.approved-extra-hours-payment-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:24px}.approved-extra-hours-payment-actions button{margin:0}.approved-extra-hours-payment-actions button:disabled{opacity:.55;cursor:not-allowed}@media(max-width:700px){.approved-extra-hours-header{align-items:flex-start;padding:17px}.approved-extra-hours-table-wrap{padding:5px 12px 12px}.approved-extra-hours-response{margin:0 14px 14px}.approved-extra-hours-payment-modal{padding:26px 20px}}
+
+/* ---------- Slot-change requests page (student) ---------- */
+.slot-status-fix,.swap-status-pending{background:#fff4dd;color:#8a5a00}
+.swap-status-approved{background:#e6f5ec;color:#2b6a46}
+.swap-status-rejected{background:#f6e9e9;color:#8d3b3b}
+.slot-activity{display:grid;gap:10px;padding:12px 14px;border:1px solid #eef1f6;border-radius:12px;background:#fbfcfe}
+.slot-activity-head{display:flex;align-items:center;gap:8px}
+.slot-activity-head h3{margin:0;font:700 13px Manrope;color:#172033}
+.slot-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.slot-option{display:grid;gap:8px;padding:10px 12px;border:1px solid #e6eaf1;border-radius:10px;background:#fff}
+.slot-block{display:grid;gap:3px;padding:8px 10px;border:1px solid #e6eaf1;border-radius:10px;background:#fff;font-size:12px;color:#172033}
+.slot-block-title{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#69758a}
+.slot-block-current{background:#f7f9fc}
+.slot-block-next{border-color:#bcd0f5;background:#eef3ff}
+.slot-compare{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
+.slot-arrow{color:#69758a;font-size:18px}
+.slot-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.slot-field{display:grid;gap:5px;font-size:12px;font-weight:600;color:#44516a}
+.slot-field-wide{grid-column:1/-1}
+.slot-field select,.slot-field textarea{width:100%;padding:10px 12px;border:1px solid #dfe4ed;border-radius:10px;background:#fff;font:inherit;font-weight:400;color:#172033}
+.slot-field select:disabled{background:#f3f5f9;color:#9aa4b6}
+.slot-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;margin:0}
+.slot-details div{display:grid;gap:2px}
+.slot-details dt{font-size:11px;color:#758097}
+.slot-details dd{margin:0;font-size:13px;line-height:1.5}
+@media(max-width:700px){.slot-form{grid-template-columns:1fr}.slot-compare{grid-template-columns:1fr}.slot-arrow{transform:rotate(90deg);justify-self:center}}
+
+.slot-reason{font-family:inherit!important;font-size:12px!important;font-weight:400;line-height:1.6}
+.slot-reason::placeholder{font-family:inherit;font-size:inherit;font-weight:400}
+.form-field.span-2 .slot-compare{margin-top:2px}
+
+/* ---------- Tabbed hub pages: the hub shows the title, so tabs hide their own title and breadcrumb ---------- */
+.hub-page{display:grid;gap:16px;max-width:1100px}
+.hub-body{min-width:0}
+.hub-body .feature-view-head{margin-top:0}
+.hub-body .feature-view-head h1,.hub-body .feature-view-head .breadcrumb{display:none}
