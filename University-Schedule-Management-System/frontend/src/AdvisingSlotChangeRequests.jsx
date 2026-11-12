@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 const EMPTY_FILTERS = { search: '', status: '', course: '', advisorId: '', fromDate: '', toDate: '' };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
@@ -101,10 +101,14 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
 
   const setFilter = (key) => (e) => setFilters((old) => ({ ...old, [key]: e.target.value }));
 
+  // search and filter as you change them (no Search button), like the student directory
+  const first = useRef(true);
   useEffect(() => {
-    loadRequests(EMPTY_FILTERS);
+    const t = setTimeout(() => { closeDetails(); loadRequests(filters); }, first.current ? 0 : 300);
+    first.current = false;
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [filters]);
 
   const isPending = details?.request?.status === 'pending';
   const selectedReplacementGroup = details?.request?.toGroupNumber ?? replacementGroupNumber;
@@ -146,35 +150,26 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
       )}
 
       {/* Search and filters (reqs 44, 45) */}
-      <section className="action-card" style={{ marginTop: 20 }}>
-        <div className="action-card-head">
-          <div className="action-symbol">⌕</div>
-          <div>
-            <h2>Search and filter requests</h2>
-            <p>Find requests by student, course, status{isCoordinator ? ', advisor' : ''} or submission date.</p>
-          </div>
-        </div>
-
-        <div className="field-grid">
-          <label className="form-field span-2"><span>Search</span>
-            <input type="text" placeholder="Student ID, student name or course code" value={filters.search} onChange={setFilter('search')} />
-          </label>
+      <section className="student-picker" style={{ marginTop: 20 }}>
+        <label className="student-search" style={{ marginTop: 0 }}>
+          <span aria-hidden="true">⌕</span>
+          <input aria-label="Search requests" placeholder="Search by student ID, student name or course code"
+            value={filters.search} onChange={setFilter('search')} />
+        </label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12, alignItems: 'end' }}>
           <label className="form-field"><span>Request status</span>
             <select value={filters.status} onChange={setFilter('status')}>
-              <option value="">All statuses</option>
+              <option value="">All</option>
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
               <option value="withdrawn">Withdrawn</option>
             </select>
           </label>
-          <label className="form-field"><span>Course code</span>
-            <input type="text" placeholder="e.g. CSEN 701" value={filters.course} onChange={setFilter('course')} />
-          </label>
           {isCoordinator && (
             <label className="form-field"><span>Advisor</span>
               <select value={filters.advisorId} onChange={setFilter('advisorId')}>
-                <option value="">All advisors</option>
+                <option value="">All</option>
                 {advisors.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.email})</option>)}
               </select>
             </label>
@@ -186,17 +181,13 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
             <input type="date" value={filters.toDate} onChange={setFilter('toDate')} />
           </label>
         </div>
-
-        <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
-          <button type="button" className="action-submit" onClick={() => loadRequests()} disabled={loading}>Search requests</button>
-          <button type="button" className="quiet-button" disabled={loading}
-            onClick={() => { setFilters(EMPTY_FILTERS); loadRequests(EMPTY_FILTERS); }}>
-            Clear filters
-          </button>
+        <div className="picker-head" style={{ marginTop: 14 }}>
+          <p>{loading ? 'Loading…' : `${requests.length} ${requests.length === 1 ? 'request' : 'requests'}`}</p>
+          <button type="button" className="quiet-button" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
         </div>
       </section>
 
-      {/* Requests list (req 43, 46) */}
+      {/* Requests list (req 43, 46) + inline details (reqs 46, 47, 48) */}
       <section className="action-card" style={{ marginTop: 18 }}>
         <div className="result-heading">
           <h3>Submitted requests</h3>
@@ -215,37 +206,35 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
 
         {requests.length > 0 && (
           <div className="data-table-wrap">
-            <table className="data-table">
+            <table className="data-table gp-table">
               <thead>
                 <tr>
-                  <th>Student</th><th>Student ID</th><th>Advisor</th><th>Course</th><th>Activity</th>
-                  <th>Current group</th><th>Requested group</th><th>Submitted</th><th>Status</th><th>Details</th>
+                  <th>Student</th><th>Advisor</th><th>Course</th><th>Activity</th>
+                  <th>Current group</th><th>Requested group</th><th>Submitted</th><th>Status</th><th />
                 </tr>
               </thead>
               <tbody>
-                {requests.map((r) => (
-                  <tr key={r._id} style={r._id === selectedId ? { background: 'rgba(0,0,0,.04)' } : undefined}>
-                    <td><b>{r.student?.name || 'N/A'}</b></td>
-                    <td>{r.student?.studentId || 'N/A'}</td>
-                    <td>{r.advisor?.name || '—'}</td>
-                    <td>{r.course?.code || 'N/A'}<small> {r.course?.name}</small></td>
-                    <td>{cap(r.activityType)}</td>
-                    <td>{r.fromGroupNumber ?? 'Not assigned'}</td>
-                    <td>{r.toGroupNumber ?? 'Advisor selects'}</td>
-                    <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</td>
-                    <td><span className="status-chip">{cap(r.status)}</span></td>
-                    <td><button type="button" className="quiet-button" onClick={() => openRequest(r)} disabled={loading}>View details</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* Details + comparison (reqs 46, 47, 48) */}
-      {details && (
-        <section className="action-card" style={{ marginTop: 18 }}>
+                {requests.map((r) => {
+                  const open = r._id === selectedId;
+                  return (
+                    <Fragment key={r._id}>
+                      <tr className={`gp-row ${open ? 'open' : ''}`} onClick={() => (open ? closeDetails() : openRequest(r))}>
+                        <td><b>{r.student?.name || 'N/A'}</b><small>{r.student?.studentId || 'N/A'}</small></td>
+                        <td>{r.advisor?.name || '—'}</td>
+                        <td>{r.course?.code || 'N/A'}<small>{r.course?.name}</small></td>
+                        <td>{cap(r.activityType)}</td>
+                        <td>{r.fromGroupNumber ?? 'Not assigned'}</td>
+                        <td>{r.toGroupNumber ?? 'Advisor selects'}</td>
+                        <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</td>
+                        <td><span className="status-chip">{cap(r.status)}</span></td>
+                        <td className="gp-toggle">{open ? 'Hide ▴' : 'Review ▾'}</td>
+                      </tr>
+                      {open && (
+                        <tr className="gp-detail">
+                          <td colSpan={9}>
+                            <div style={{ padding: '16px 18px' }}>
+                              {details ? (
+                                <>
           <div className="action-card-head">
             <div className="action-symbol">i</div>
             <div><h2>Request details</h2><p>Compare the student’s current slot with the requested replacement.</p></div>
@@ -382,10 +371,22 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
               </div>
             )}
           </div>
-
-          <button type="button" className="quiet-button" onClick={closeDetails}>Close details</button>
-        </section>
-      )}
+                                </>
+                              ) : (
+                                <div className="workflow-state">Loading request…</div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

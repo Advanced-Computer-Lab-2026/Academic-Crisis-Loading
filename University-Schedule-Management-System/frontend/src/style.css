@@ -470,3 +470,58 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 .hub-body{min-width:0}
 .hub-body .feature-view-head{margin-top:0}
 .hub-body .feature-view-head h1,.hub-body .feature-view-head .breadcrumb{display:none}
+/* Student lists: rows keep their natural height (a single search result no longer stretches to fill the card) */
+.student-list{align-content:start;grid-auto-rows:max-content}
+.pill.paid{background:#e2f2e8;color:#2f6b47}
+.pill.deferred{background:#e8f0ff;color:#3155ad}
+.pill.withdrawn{background:#f0f2f6;color:#5d687b}
+
+/* ===== Hub pages: every student picker looks the same: one card, label on top, the student list fills the row, button at the far end ===== */
+.hub-body .history-search,
+.hub-body .submitted-preferences-search,
+.hub-body .transcript-search-card,
+.hub-body .mandatory-search-card,
+.hub-body .schedule-student-picker{max-width:none;margin:20px 0;padding:18px 20px;border:1px solid #e5e8ef;border-radius:12px;background:#fff;box-shadow:none}
+.hub-body .transcript-search-card .transcript-step,
+.hub-body .mandatory-search-card .transcript-step{display:none}
+.hub-body .history-search,
+.hub-body .submitted-preferences-search,
+.hub-body .transcript-search-form,
+.hub-body .transcript-year-form{display:flex;align-items:flex-end;gap:16px;max-width:none;margin:0}
+.hub-body .history-search .form-field,
+.hub-body .submitted-preferences-search .form-field,
+.hub-body .transcript-search-form .form-field,
+.hub-body .transcript-year-form .form-field{flex:1;min-width:0;max-width:none}
+.hub-body .history-search .action-submit,
+.hub-body .submitted-preferences-search .action-submit,
+.hub-body .transcript-search-form .action-submit,
+.hub-body .transcript-year-form .action-submit,
+.hub-body .schedule-student-picker .action-submit{flex:none;margin:0 0 1px;min-width:0;white-space:nowrap}
+.hub-body .transcript-year-form{margin-top:16px}
+.hub-body .student-found{max-width:none;margin:16px 0 0}
+.hub-body .transcript-page .error-notice{max-width:none;margin-left:0}
+/* the weekly-schedule picker: same label style, a real dropdown, button at the end */
+.hub-body .schedule-student-picker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 16px;align-items:end;font-size:12px}
+.hub-body .schedule-student-picker label{color:#4e5b71;font-size:11px;font-weight:600}
+.hub-body .schedule-student-picker select{width:100%;min-width:0;padding:11px 12px;border:1px solid #dfe4ed;border-radius:8px;background:#fff;color:#172033;font:inherit;font-size:12px}
+@media(max-width:650px){
+  .hub-body .history-search,.hub-body .submitted-preferences-search,.hub-body .transcript-search-form,.hub-body .transcript-year-form{flex-direction:column;align-items:stretch}
+  .hub-body .schedule-student-picker{grid-template-columns:1fr}
+  .hub-body .history-search .action-submit,.hub-body .submitted-preferences-search .action-submit,.hub-body .transcript-search-form .action-submit,.hub-body .transcript-year-form .action-submit{width:100%}
+}
+/* Extra-hours requests: compact list, wide details */
+.eh-split{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2fr);gap:18px;align-items:start}
+.eh-split-list .student-list{max-height:640px}
+.eh-split .rr-detail{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+.eh-split .student-row .pill{flex:none}
+@media(max-width:900px){.eh-split{grid-template-columns:1fr}.eh-split .rr-detail{position:static;max-height:none}}
+.gp-form .student-search.rr-search-field{margin:0;grid-column:1/-1}.gp-form .student-search:focus-within{border-color:#3559ad;outline:2px solid #3559ad33}
+
+.pw-filters .student-search.rr-search-field{margin:0;grid-column:1/-1}
+.pw-filters .student-search:focus-within{border-color:#3559ad;outline:2px solid #3559ad33}
+.pw-filter-actions{align-self:end}
+.pw-filters .quiet-button{margin:0;min-height:40px;padding:0 14px;font-size:12px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.pw-filters .quiet-button:disabled{opacity:.5;cursor:default}
+.pw-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#294fae;color:#fff;font-size:10px;font-weight:700}
+.pw-caret{font-size:11px;transition:transform .15s}.pw-caret.open{transform:rotate(180deg)}
+.pw-more{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;padding:14px;border:1px solid #e5e8ef;border-radius:10px;background:#fbfcfe}

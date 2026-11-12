@@ -249,15 +249,22 @@ export default function GraduationPlansPage({ base, token }) {
     load(`${root}${query.size ? `?${query}` : ''}`);
   }
 
-  // The page starts by listing every submitted plan, and fills the advisor dropdown.
+  // Like the student directory: no Apply button. The list updates as you type (short pause) or change a filter.
+  const first = useRef(true);
   useEffect(() => {
-    run();
-    return () => {
+    const wait = first.current ? 0 : 250;
+    first.current = false;
+    const timer = setTimeout(() => run(text, filters), wait);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, filters]);
+  useEffect(
+    () => () => {
       latest.current++;
       latestDetail.current++;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    },
+    []
+  );
 
   // Opening a plan loads its exit exam and the completion check.
   // `keep` is a message to keep showing after the reload (for example "already decided").
@@ -319,7 +326,6 @@ export default function GraduationPlansPage({ base, token }) {
   const reset = () => {
     setFilters(EMPTY);
     setText('');
-    run('', EMPTY);
   };
 
   const plans = data?.plans || [];
@@ -343,17 +349,19 @@ export default function GraduationPlansPage({ base, token }) {
         className="gp-form"
         onSubmit={(event) => {
           event.preventDefault();
-          run();
         }}
       >
-        <label className="form-field rr-search-field">
-          <span>Search</span>
-          <input
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="Student ID, advisor name or GUC email — e.g. 64-20456, Reda, or name@guc.edu.eg"
-          />
-        </label>
+        <div className="rr-search-field">
+          <label className="student-search" style={{ margin: 0 }}>
+            <span aria-hidden="true">⌕</span>
+            <input
+              aria-label="Search graduation plans"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="Search by student ID, advisor name or GUC email — e.g. 64-20456, Reda, or name@guc.edu.eg"
+            />
+          </label>
+        </div>
         <label className="form-field">
           <span>Status</span>
           <select value={filters.status} onChange={setFilter('status')}>
@@ -385,11 +393,8 @@ export default function GraduationPlansPage({ base, token }) {
           <input type="date" value={filters.submittedTo} onChange={setFilter('submittedTo')} />
         </label>
         <div className="gp-actions">
-          <button type="submit" className="action-submit" disabled={busy}>
-            Apply
-          </button>
-          <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
-            Reset
+          <button type="button" className="secondary-button" onClick={reset}>
+            Clear filters
           </button>
         </div>
       </form>
@@ -411,17 +416,17 @@ export default function GraduationPlansPage({ base, token }) {
         </div>
       )}
 
-      {busy && (
+      {busy && !data && (
         <div className="gp-loading">
           <span className="transcript-spinner" /> Loading graduation plans…
         </div>
       )}
 
-      {!busy && data && plans.length === 0 && (
+      {data && plans.length === 0 && (
         <div className="gp-empty">{data.message || 'No submitted graduation plans found.'}</div>
       )}
 
-      {!busy && plans.length > 0 && (
+      {plans.length > 0 && (
         <>
           <div className="gp-summary">
             <b>Results</b>
@@ -429,7 +434,7 @@ export default function GraduationPlansPage({ base, token }) {
               {data.total} {data.total === 1 ? 'plan' : 'plans'} · select a row to review it
             </span>
           </div>
-          <div className="data-table-wrap">
+          <div className="data-table-wrap" style={{ opacity: busy ? 0.6 : 1, transition: 'opacity .15s' }}>
             <table className="data-table gp-table">
               <thead>
                 <tr>

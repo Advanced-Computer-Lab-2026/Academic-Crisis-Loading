@@ -941,7 +941,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
-          <div className="asb-filters" role="group" aria-label="Filter students">
+          <div role="group" aria-label="Filter students" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 12, alignItems: 'end' }}>
             <label className="form-field">
               <span>ID group</span>
               <select value={fPrefix} onChange={(e) => setFPrefix(e.target.value)}>
@@ -964,15 +964,6 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
                 {hasNoStatus && <option value="__none__">No schedule</option>}
               </select>
             </label>
-            {filtersActive && (
-              <button
-                type="button"
-                className="quiet-button asb-filters-clear"
-                onClick={() => { setFPrefix(''); setFMajor(''); setFStatus(''); }}
-              >
-                Clear filters
-              </button>
-            )}
           </div>
           <div className="picker-head" style={{ marginTop: 14 }}>
             <p>
@@ -980,6 +971,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
                 ? 'Loading...'
                 : `${filtered.length}${filtered.length !== students.length ? ` of ${students.length}` : ''} advising student${students.length === 1 ? '' : 's'}`}
             </p>
+            <button type="button" className="quiet-button" onClick={() => { setSearch(''); setFPrefix(''); setFMajor(''); setFStatus(''); }}>Clear filters</button>
           </div>
           {listError ? (
             <div className="notice error-notice"><span className="notice-icon">!</span><div>{listError}</div></div>

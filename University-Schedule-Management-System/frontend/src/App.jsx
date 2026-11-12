@@ -1,9 +1,11 @@
 import { AdvisorWorkspace } from './AdvisingStudentList.jsx';
 import {useEffect, useMemo, useState} from 'react';
-import {commonFeatures,dashboards,normalizeRole,roleNames} from './features.js';
+import {commonFeatures,dashboards,normalizeRole,roleNames,coordinatorParts} from './features.js';
 import NotificationsPage from './NotificationsPage.jsx';
 import MandatoryCoursesPage from './MandatoryCoursesPage.jsx';
 import AdvisorAssignments from './AdvisorAssignments.jsx';
+import AdvisorMembershipPage from './AdvisorMembershipPage.jsx';
+import AdvisorRequestsPage from './AdvisorRequestsPage.jsx';
 import FilteredAdvisingStudentList from './FilteredAdvisingStudentList.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
 import AcademicHistoryPage from './AcademicHistoryPage.jsx';
@@ -256,11 +258,12 @@ function DynamicOptionsField({field,value,onChange,base,token,reloadKey}){
   },[loading,error,options]);// eslint-disable-line react-hooks/exhaustive-deps
   const toggle=v=>onChange((chosen.includes(v)?chosen.filter(x=>x!==v):[...chosen,v]).join(','));
   let control;
-  if(loading)control=<div className="workflow-state">Loading choices…</div>;
-  else if(error)control=<div className="notice error-notice"><span className="notice-icon">!</span><div>{error}</div></div>;
-  else if(!options.length)control=<div className="workflow-state">{note||'Nothing to choose from right now.'}</div>;
-  else if(field.multi)control=<div className="choice-list" role="group">{options.map(o=><label key={o.value} className="choice-item"><input type="checkbox" checked={chosen.includes(String(o.value))} onChange={()=>toggle(String(o.value))}/> {o.label}</label>)}</div>;
-  else control=<select value={value??''} onChange={e=>onChange(e.target.value)} required={Boolean(field.required)}><option value="">Choose an option</option>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>;
+  if(field.multi&&!loading&&!error&&options.length)control=<div className="choice-list" role="group">{options.map(o=><label key={o.value} className="choice-item"><input type="checkbox" checked={chosen.includes(String(o.value))} onChange={()=>toggle(String(o.value))}/> {o.label}</label>)}</div>;
+  else{
+    // always a normal dropdown; loading / error / empty states are shown inside it
+    const placeholder=loading?'Loading…':error?'Could not load the choices':!options.length?(note||'Nothing to choose from right now'):'Choose an option';
+    control=<select value={value??''} onChange={e=>onChange(e.target.value)} required={Boolean(field.required)} disabled={loading||Boolean(error)||!options.length} title={error||undefined}><option value="">{placeholder}</option>{!loading&&!error&&options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>;
+  }
   return <div className={`form-field ${field.multi?'span-2':''}`}>{label}{control}</div>;
 }
 function FormField({field,value,onChange,base,token,values,reloadKey}){if(field.hidden)return null;if(field.optionsFrom)return <DynamicOptionsField field={field} value={value} onChange={onChange} base={base} token={token} reloadKey={reloadKey}/>;if(field.type==='sessions')return <SessionsEditor field={field} value={value} onChange={onChange} base={base} token={token}/>;const common={value:value??'',onChange:e=>onChange(field.type==='checkbox'?e.target.checked:e.target.value),required:Boolean(field.required),placeholder:field.placeholder||''};const label=<span>{friendlyField(field.label)}{field.required&&<i className="required-mark">Required</i>}</span>;const bounds=termDateFields.includes(field.key)?academicYearBounds(values?.academicYear||values?.currentYear):null;return <label className={`form-field ${field.type==='textarea'||field.type==='json'?'span-2':''}`}>{label}{field.type==='textarea'||field.type==='json'?<textarea {...common} rows={field.type==='json'?5:3} spellCheck="false"/>:field.type==='select'||field.type==='boolean-select'?<select {...common}><option value="">Choose an option</option>{(field.options||[]).filter(Boolean).map(option=><option key={option} value={option}>{field.rawOptions?option:titleCase(option)}</option>)}</select>:field.type==='checkbox'?<input type="checkbox" checked={Boolean(value)} onChange={common.onChange}/>:<input type={termDateFields.includes(field.key)?'date':['email','number'].includes(field.type)?field.type:'text'} min={bounds?.min} max={bounds?.max} {...common}/>}</label>}
@@ -509,7 +512,18 @@ export default function App(){
   '89': ['hub-wallet', 'wallet'], 'extra-hours-payment-history': ['hub-extra-hours', 'payments'],
   'accepted-graduation-plan': ['hub-graduation', 'plan'], 'my-exit-exam-requests': ['hub-graduation', 'exit']
  };
- const hubAlias = role === 'advising-student' ? HUB_ALIAS[String(active)] : null;
+ // Coordinator: the same idea. Old page ids open the matching tab of the new hub pages.
+ const COORD_ALIAS = {
+  '6': ['hub-c-students', 'directory'], '11': ['hub-c-students', 'membership'], '14': ['hub-c-students', 'assignment'], '83': ['hub-c-students', 'requests'],
+  '28': ['hub-c-templates', 'create'], '29': ['hub-c-templates', 'update'], '30': ['hub-c-templates', 'assign'],
+  '31': ['hub-c-records', 'weekly'], '54': ['hub-c-records', 'history'], '55': ['hub-c-records', 'transcript'], '56': ['hub-c-records', 'transcript'],
+  '58': ['hub-c-records', 'preferences'], '61': ['hub-c-records', 'mandatory'],
+  '64': ['hub-c-advising', 'builder'], '60': ['hub-c-advising', 'bachelor'], '63': ['hub-c-advising', 'slots'], '66': ['hub-c-advising', 'summary'], '123': ['hub-c-advising', 'activity'],
+  '103': ['hub-c-graduation', 'filter'], '110': ['hub-c-graduation', 'filter'], '111': ['hub-c-graduation', 'filter'], '112': ['hub-c-graduation', 'filter'], '109': ['hub-c-graduation', 'exit'],
+  '84': ['hub-c-extra-hours', 'requests'], 'extra-hours-request-history': ['hub-c-extra-hours', 'history'], '98': ['hub-c-extra-hours', 'finance'],
+  '122': ['hub-c-pending', 'pending'], '65': ['hub-c-pending', 'removals']
+ };
+ const hubAlias = role === 'advising-student' ? HUB_ALIAS[String(active)] : role === 'coordinator' ? COORD_ALIAS[String(active)] : null;
  const activeId = hubAlias ? hubAlias[0] : String(active);
  const selected = features.find(item => String(item.id) === activeId);
  async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');sessionStorage.setItem('ussmToken',data.token);sessionStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
@@ -685,6 +699,93 @@ return (
             tabs={[
               {id: 'plan', label: 'Accepted graduation plan', render: () => <AcceptedGraduationPlanPage key={token} base={base} token={token} />},
               {id: 'exit', label: 'Exit-exam requests', render: () => <MyExitExamRequestsPage key={token} base={base} token={token} />},
+            ]}
+          />
+        ) : selected && role === 'coordinator' && selected.id === 'hub-c-students' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="Students and advisors"
+            intro="Search the student directory, manage advisor membership, assign advisors and review advisor requests."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'directory', label: 'Student directory', render: () => <StudentDirectory base={base} token={token} />},
+              {id: 'membership', label: 'Advisor membership', render: () => <AdvisorMembershipPage base={base} token={token} user={user} />},
+              {id: 'assignment', label: 'Advisor assignment', render: () => <AdvisorAssignments base={base} token={token} />},
+              {id: 'requests', label: 'Advisor requests', render: () => <AdvisorRequestsPage base={base} token={token} />},
+            ]}
+          />
+        ) : selected && role === 'coordinator' && selected.id === 'hub-c-templates' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="Schedule templates and groups"
+            intro="Create or update normal-student schedule templates and assign students to study groups."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'create', label: 'Create template', render: () => <FeatureView item={coordinatorParts.tplCreate} user={user} token={token} base={base} />},
+              {id: 'update', label: 'Update template', render: () => <FeatureView item={coordinatorParts.tplUpdate} user={user} token={token} base={base} />},
+              {id: 'assign', label: 'Assign student to group', render: () => <FeatureView item={coordinatorParts.tplAssign} user={user} token={token} base={base} />},
+            ]}
+          />
+        ) : selected && role === 'coordinator' && selected.id === 'hub-c-records' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="Student records"
+            intro="Look up a student’s weekly schedule, academic history, transcript, submitted preferences and mandatory-course candidates."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'weekly', label: 'Weekly schedule', render: () => <ProcessedSchedulePage base={base} token={token} user={user} mode="weekly" allowStudentSelection />},
+              {id: 'history', label: 'Academic history', render: () => <AcademicHistoryPage base={base} token={token} user={user} selfView={false} />},
+              {id: 'transcript', label: 'Transcript', render: () => <TranscriptPage item={coordinatorParts.transcript} base={base} token={token} user={user} selfView={false} />},
+              {id: 'preferences', label: 'Submitted preferences', render: () => <SubmittedPreferencesPage base={base} token={token} />},
+              {id: 'mandatory', label: 'Mandatory courses', render: () => <MandatoryCoursesPage base={base} token={token} />},
+            ]}
+          />
+        ) : selected && role === 'coordinator' && selected.id === 'hub-c-advising' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="Advising schedules"
+            intro="Build advising schedules, add bachelor projects, review slot-change requests and follow advising activity."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'builder', label: 'Build schedule', render: () => <AdvisingScheduleBuilderPage base={base} token={token} user={user} />},
+              {id: 'bachelor', label: 'Bachelor project', render: () => <FeatureView item={coordinatorParts.bachelorProject} user={user} token={token} base={base} />},
+              {id: 'slots', label: 'Slot-change requests', render: () => <AdvisingSlotChangeRequests base={base} token={token} user={user} />},
+              {id: 'summary', label: 'Advising summary', render: () => <AdvisingSummaryPage base={base} token={token} />},
+              {id: 'activity', label: 'Schedule activity', render: () => <ScheduleActivityHistoryPage base={base} token={token} />},
+            ]}
+          />
+        ) : selected && role === 'coordinator' && selected.id === 'hub-c-graduation' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="Graduation plans and exit exams"
+            intro="Search and filter submitted graduation plans, review them, and handle exit-exam requests."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'filter', label: 'Search and filter plans', render: () => <GraduationPlansPage base={base} token={token} />},
+              {id: 'exit', label: 'Exit-exam requests', render: () => <ExitExamRequestsPage base={base} token={token} />},
+            ]}
+          />
+        ) : selected && role === 'coordinator' && selected.id === 'hub-c-extra-hours' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="Extra credit hours"
+            intro="Approve or reject extra credit-hours requests, follow request history and review financial records."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'requests', label: 'Requests', render: () => <ExtraHoursPage base={base} token={token} />},
+              {id: 'history', label: 'Request history', render: () => <ExtraHoursRequestHistoryPage key={token} base={base} token={token} />},
+              {id: 'finance', label: 'Financial records', render: () => <ExtraHoursFinancialRecordsPage base={base} token={token} />},
+            ]}
+          />
+        ) : selected && role === 'coordinator' && selected.id === 'hub-c-pending' ? (
+          <SectionHub
+            key={`${activeId}-${hubAlias?.[1] || ''}`}
+            title="Pending work and removals"
+            intro="See what is waiting for action and review mandatory-course removal requests."
+            initialTab={hubAlias?.[1]}
+            tabs={[
+              {id: 'pending', label: 'Pending-work dashboard', render: () => <PendingWorkPage base={base} token={token} />},
+              {id: 'removals', label: 'Removal requests', render: () => <RemovalRequestsPage base={base} token={token} />},
             ]}
           />
         ) : selected && role === 'advising-student' && selected.id === 'hub-wallet' ? (

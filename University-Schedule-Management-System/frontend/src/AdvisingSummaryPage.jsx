@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 const courseList = (list) => (list.length ? list.map((c) => `${c.code}${c.name ? ` – ${c.name}` : ''}`).join(', ') : 'None');
 
@@ -30,12 +30,14 @@ export default function AdvisingSummaryPage({ base, token }) {
     }
   }
 
+  // search as you type (no Search / Clear buttons), like the student directory
+  const first = useRef(true);
   useEffect(() => {
-    load('');
+    const t = setTimeout(() => load(search), first.current ? 0 : 300);
+    first.current = false;
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const selected = students.find((s) => String(s.id) === String(selectedId));
+  }, [search]);
 
   return (
     <section className="feature-view">
@@ -55,19 +57,13 @@ export default function AdvisingSummaryPage({ base, token }) {
         </div>
       )}
 
-      <article className="action-card">
-        <div className="field-grid">
-          <label className="form-field span-2">
-            <span>Search</span>
-            <input type="text" placeholder="Student ID, full name or GUC email" value={search}
-              onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && load()} />
-          </label>
-        </div>
-        <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
-          <button type="button" className="action-submit" onClick={() => load()} disabled={loading}>Search</button>
-          <button type="button" className="quiet-button" disabled={loading} onClick={() => { setSearch(''); load(''); }}>Clear</button>
-        </div>
-      </article>
+      <section className="student-picker" style={{ marginTop: 20 }}>
+        <label className="student-search" style={{ margin: 0 }}>
+          <span aria-hidden="true">⌕</span>
+          <input aria-label="Search advising students" placeholder="Search by student ID, full name or GUC email"
+            value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+      </section>
 
       <article className="action-card" style={{ marginTop: 18 }}>
         <div className="result-heading">
@@ -83,101 +79,103 @@ export default function AdvisingSummaryPage({ base, token }) {
 
         {students.length > 0 && (
           <div className="data-table-wrap">
-            <table className="data-table">
+            <table className="data-table gp-table">
               <thead>
                 <tr>
-                  <th>Student</th><th>Student ID</th><th>Advising reason</th><th>Credit-hour allowance</th>
-                  <th>Schedule status</th><th>Bachelor project</th><th>Details</th>
+                  <th>Student</th><th>Advising reason</th><th>Credit-hour allowance</th>
+                  <th>Schedule status</th><th>Bachelor project</th><th />
                 </tr>
               </thead>
               <tbody>
-                {students.map((s) => (
-                  <tr key={s.id} style={String(s.id) === String(selectedId) ? { background: 'rgba(0,0,0,.04)' } : undefined}>
-                    <td><b>{s.fullName}</b></td>
-                    <td>{s.studentId}</td>
-                    <td>{s.advisingReason || '—'}</td>
-                    <td>
-                      {s.allowance.creditHourAllowance ?? '—'}
-                      {s.allowance.isProbation && <small> Probation</small>}
-                    </td>
-                    <td>{s.scheduleStatus}</td>
-                    <td><span className="status-chip">{s.bachelorProject.eligible ? 'Eligible' : 'Not eligible'}</span></td>
-                    <td>
-                      <button type="button" className="quiet-button"
-                        onClick={() => setSelectedId(String(s.id) === String(selectedId) ? null : s.id)}>
-                        {String(s.id) === String(selectedId) ? 'Hide' : 'View'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </article>
-
-      {selected && (
-        <article className="action-card" style={{ marginTop: 18 }}>
+                {students.map((s) => {
+                  const open = String(s.id) === String(selectedId);
+                  return (
+                    <Fragment key={s.id}>
+                      <tr className={`gp-row ${open ? 'open' : ''}`} onClick={() => setSelectedId(open ? null : s.id)}>
+                        <td><b>{s.fullName}</b><small>{s.studentId}{s.email ? ` · ${s.email}` : ''}</small></td>
+                        <td>{s.advisingReason || '—'}</td>
+                        <td>
+                          {s.allowance.creditHourAllowance ?? '—'}
+                          {s.allowance.isProbation && <small> Probation</small>}
+                        </td>
+                        <td>{s.scheduleStatus}</td>
+                        <td><span className="status-chip">{s.bachelorProject.eligible ? 'Eligible' : 'Not eligible'}</span></td>
+                        <td className="gp-toggle">{open ? 'Hide ▴' : 'Review ▾'}</td>
+                      </tr>
+                      {open && (
+                        <tr className="gp-detail">
+                          <td colSpan={6}>
+                            <div style={{ padding: '16px 18px' }}>
           <div className="action-card-head">
             <div className="action-symbol">i</div>
             <div>
-              <h2>{selected.fullName}</h2>
-              <p>{selected.studentId} · {selected.major || '—'} · semester {selected.currentSemester ?? '—'}
-                {selected.assignedAdvisor ? ` · Advisor: ${selected.assignedAdvisor.fullName}` : ' · No assigned advisor'}</p>
+              <h2>{s.fullName}</h2>
+              <p>{s.studentId} · {s.major || '—'} · semester {s.currentSemester ?? '—'}
+                {s.assignedAdvisor ? ` · Advisor: ${s.assignedAdvisor.fullName}` : ' · No assigned advisor'}</p>
             </div>
           </div>
 
           <div className="data-cards">
             <div className="data-card">
               <h3>Advising reason</h3>
-              <div className="data-pair"><span>Reason</span><b>{selected.advisingReason || '—'}</b></div>
-              <div className="data-pair"><span>GPA</span><b>{selected.gpa ?? '—'}</b></div>
-              <div className="data-pair"><span>Academic standing</span><b>{selected.academicStanding || '—'}</b></div>
+              <div className="data-pair"><span>Reason</span><b>{s.advisingReason || '—'}</b></div>
+              <div className="data-pair"><span>GPA</span><b>{s.gpa ?? '—'}</b></div>
+              <div className="data-pair"><span>Academic standing</span><b>{s.academicStanding || '—'}</b></div>
             </div>
 
             <div className="data-card">
               <h3>Credit-hour allowance</h3>
-              <div className="data-pair"><span>Allowance</span><b>{selected.allowance.creditHourAllowance ?? '—'} hours</b></div>
-              <div className="data-pair"><span>Standard for semester {selected.allowance.semester ?? '—'}</span><b>{selected.allowance.standardAllowance ?? '—'} hours</b></div>
-              <div className="data-pair"><span>Can receive extra hours</span><b>{selected.allowance.canReceiveExtraHours ? 'Yes' : 'No'}</b></div>
-              {selected.allowance.note && <p className="muted">{selected.allowance.note}</p>}
+              <div className="data-pair"><span>Allowance</span><b>{s.allowance.creditHourAllowance ?? '—'} hours</b></div>
+              <div className="data-pair"><span>Standard for semester {s.allowance.semester ?? '—'}</span><b>{s.allowance.standardAllowance ?? '—'} hours</b></div>
+              <div className="data-pair"><span>Can receive extra hours</span><b>{s.allowance.canReceiveExtraHours ? 'Yes' : 'No'}</b></div>
+              {s.allowance.note && <p className="muted">{s.allowance.note}</p>}
             </div>
 
             <div className="data-card">
               <h3>Schedule status</h3>
-              <div className="data-pair"><span>Status</span><b>{selected.scheduleStatus}</b></div>
-              <div className="data-pair"><span>Blocking step</span><b>{selected.blockingStep || 'None'}</b></div>
-              <div className="data-pair"><span>Last update</span><b>{selected.lastUpdate ? new Date(selected.lastUpdate).toLocaleString() : '—'}</b></div>
+              <div className="data-pair"><span>Status</span><b>{s.scheduleStatus}</b></div>
+              <div className="data-pair"><span>Blocking step</span><b>{s.blockingStep || 'None'}</b></div>
+              <div className="data-pair"><span>Last update</span><b>{s.lastUpdate ? new Date(s.lastUpdate).toLocaleString() : '—'}</b></div>
             </div>
           </div>
 
           <div className="result-panel">
             <div className="result-heading">
               <h3>Bachelor-project eligibility</h3>
-              <span>{selected.bachelorProject.eligible ? 'Eligible' : 'Not eligible'}</span>
+              <span>{s.bachelorProject.eligible ? 'Eligible' : 'Not eligible'}</span>
             </div>
-            {selected.bachelorProject.eligible ? (
+            {s.bachelorProject.eligible ? (
               <div className="notice success-notice"><span className="notice-icon">✓</span>
                 <div><b>All English courses and all courses of semesters 1–6 are complete.</b>
-                  {selected.bachelorProject.failedCourses.length > 0 && (
-                    <p>Failed courses from semesters 1–6 ({selected.bachelorProject.failedCourses.length}, within the limit of two): {courseList(selected.bachelorProject.failedCourses)}</p>
+                  {s.bachelorProject.failedCourses.length > 0 && (
+                    <p>Failed courses from semesters 1–6 ({s.bachelorProject.failedCourses.length}, within the limit of two): {courseList(s.bachelorProject.failedCourses)}</p>
                   )}
                 </div></div>
             ) : (
               <div className="notice error-notice"><span className="notice-icon">!</span>
                 <div><b>Not eligible yet</b>
                   <ul className="result-list">
-                    {selected.bachelorProject.reasons.map((r) => <li key={r}>{r}</li>)}
+                    {s.bachelorProject.reasons.map((r) => <li key={r}>{r}</li>)}
                   </ul></div></div>
             )}
             <div className="data-cards">
-              <div className="data-card"><h3>Failed (semesters 1–6)</h3><p>{courseList(selected.bachelorProject.failedCourses)}</p></div>
-              <div className="data-card"><h3>Not yet taken (semesters 1–6)</h3><p>{courseList(selected.bachelorProject.unattendedCourses)}</p></div>
-              <div className="data-card"><h3>English courses missing</h3><p>{courseList(selected.bachelorProject.missingEnglish)}</p></div>
+              <div className="data-card"><h3>Failed (semesters 1–6)</h3><p>{courseList(s.bachelorProject.failedCourses)}</p></div>
+              <div className="data-card"><h3>Not yet taken (semesters 1–6)</h3><p>{courseList(s.bachelorProject.unattendedCourses)}</p></div>
+              <div className="data-card"><h3>English courses missing</h3><p>{courseList(s.bachelorProject.missingEnglish)}</p></div>
             </div>
           </div>
-        </article>
-      )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </article>
     </section>
   );
 }

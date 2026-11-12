@@ -226,14 +226,22 @@ export default function ExitExamRequestsPage({ base, token }) {
     load(`${root}${query.size ? `?${query}` : ''}`);
   }
 
+  // Like the student directory: no Apply button. The list updates as you type (short pause) or change the status.
+  const first = useRef(true);
   useEffect(() => {
-    run();
-    return () => {
+    const wait = first.current ? 0 : 250;
+    first.current = false;
+    const timer = setTimeout(() => run(filters), wait);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters]);
+  useEffect(
+    () => () => {
       latest.current++;
       latestDetail.current++;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    },
+    []
+  );
 
   // `keep` is a message to keep showing after the reload (for example "already decided").
   async function loadDetail(id, keep = '') {
@@ -283,7 +291,6 @@ export default function ExitExamRequestsPage({ base, token }) {
   const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
   const reset = () => {
     setFilters(EMPTY);
-    run(EMPTY);
   };
 
   return (
@@ -304,17 +311,19 @@ export default function ExitExamRequestsPage({ base, token }) {
         className="gp-form"
         onSubmit={(event) => {
           event.preventDefault();
-          run();
         }}
       >
-        <label className="form-field rr-search-field">
-          <span>Search</span>
-          <input
-            value={filters.q}
-            onChange={setFilter('q')}
-            placeholder="Student ID, course code, advisor name or GUC email — e.g. 64-12345, CSEN 401, Reda"
-          />
-        </label>
+        <div className="rr-search-field">
+          <label className="student-search" style={{ margin: 0 }}>
+            <span aria-hidden="true">⌕</span>
+            <input
+              aria-label="Search exit-exam requests"
+              value={filters.q}
+              onChange={setFilter('q')}
+              placeholder="Search by student ID, course code, advisor name or GUC email — e.g. 64-12345, CSEN 401, Reda"
+            />
+          </label>
+        </div>
         <label className="form-field">
           <span>Status</span>
           <select value={filters.status} onChange={setFilter('status')}>
@@ -327,11 +336,8 @@ export default function ExitExamRequestsPage({ base, token }) {
           </select>
         </label>
         <div className="gp-actions">
-          <button type="submit" className="action-submit" disabled={busy}>
-            Apply
-          </button>
-          <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
-            Reset
+          <button type="button" className="secondary-button" onClick={reset}>
+            Clear filters
           </button>
         </div>
       </form>
@@ -346,15 +352,15 @@ export default function ExitExamRequestsPage({ base, token }) {
         </div>
       )}
 
-      {busy && (
+      {busy && !data && (
         <div className="gp-loading">
           <span className="transcript-spinner" /> Loading exit-exam requests…
         </div>
       )}
 
-      {!busy && data && requests.length === 0 && <div className="gp-empty">{data.message || 'There are no exit-exam requests yet.'}</div>}
+      {data && requests.length === 0 && <div className="gp-empty">{data.message || 'There are no exit-exam requests yet.'}</div>}
 
-      {!busy && requests.length > 0 && (
+      {requests.length > 0 && (
         <>
           <div className="gp-summary">
             <b>Results</b>

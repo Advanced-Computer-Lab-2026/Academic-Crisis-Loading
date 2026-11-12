@@ -65,10 +65,12 @@ const scheduleDraftPreferences=feature(62,'View preferences while drafting sched
 const scheduleBuilder=feature(64,'Build advising schedule',[],'Create a draft schedule for an advising student, choose courses and slots, validate it, then mark it ready, process it or reopen it.');
 
 // Add the bachelor project to an eligible student's schedule (Winter or Spring).
+// Dropdown of advising students who are eligible for the bachelor project (from the advising summary).
+const eligibleBachelorStudents={path:'/api/advising-summary',map:d=>(d.students||[]).filter(s=>s.bachelorProject?.eligible).map(s=>({value:s.studentId,label:`${s.studentId} — ${s.fullName||s.email}`})),};
 const bachelorProject=feature(60,'Add bachelor project',[
  action('POST','/api/schedule-draft/:studentId/bachelor-project','Add the bachelor project to an eligible advising student’s schedule and choose Winter or Spring.',[
-  p('studentId','Student ID (e.g. 61-10007)'),
-  b('season','Term','select',{options:['Winter','Spring']})
+  p('studentId','Student',{required:true,optionsFrom:eligibleBachelorStudents}),
+  b('season','Term','select',{options:['Winter','Spring'],required:true})
  ],{successMessage:'Bachelor project added to the student’s schedule.'})
 ],'A bachelor student may take up to four other courses with the project: at most two core and two humanities.');
 
@@ -95,6 +97,17 @@ const advisingSlotChanges=feature(63,'Advising Slot Change Requests',[
   b('responseNote','Optional response note')
  ])
 ],'Review individual lecture, tutorial and lab group change requests submitted by advising students. Advisors see requests from their assigned students; Coordinators can see all requests.');
+
+const tplCreate=feature(28,'Create normal-student schedule template',[action('POST','/api/schedule-templates','Create a cohort template from the published course offerings. Sessions are optional and can be added later.',[
+   ...templateFields('body'),b('sessions','Sessions','sessions')
+  ],{template:'create'})]);
+const tplUpdate=feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions of an existing cohort template. At least one session is required.',[
+   ...templateFields('path'),b('sessions','Replacement sessions','sessions')
+  ],{template:'update'})]);
+const tplAssign=feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')],{assignGroup:true})]);
+
+const advisorRequests=feature(83,'Advisor requests',[action('GET','/api/advisors/requests','View Advisor requests.')]);
+export const coordinatorParts={advisorManagement,tplCreate,tplUpdate,tplAssign,advisorRequests,bachelorProject,transcript};
 
 export const dashboards={
  'normal-student':[
@@ -132,26 +145,14 @@ export const dashboards={
 
  ],
  coordinator:[
-  feature('extra-hours-request-history','Extra-hours request history',[],'View Coordinator decisions and payment status history for all extra-hours requests.'),
-  ...commonFeatures,financialRecords,students,scheduleActivity,advisorManagement,assignment,
-  feature(103,'Submitted graduation plans',[action('GET','/api/advisors/graduation-plans','View submitted plans. Private drafts are excluded.')]),
-  feature(83,'Advisor requests',[action('GET','/api/advisors/requests','View Advisor requests.')]),
-  ...commonFeatures,students,advisorManagement,assignment,
-  feature(28,'Create normal-student schedule template',[action('POST','/api/schedule-templates','Create a cohort template from the published course offerings. Sessions are optional and can be added later.',[
-   ...templateFields('body'),b('sessions','Sessions','sessions')
-  ],{template:'create'})]),
-  feature(29,'Update normal-student schedule template',[action('PATCH','/api/schedule-templates/:academicYear/:term/:major/:semester/:studyGroup','Replace the sessions of an existing cohort template. At least one session is required.',[
-   ...templateFields('path'),b('sessions','Replacement sessions','sessions')
-  ],{template:'update'})]),
-  feature(30,'Assign normal student to schedule group',[action('PATCH','/api/students/:id/study-group','Assign/reassign a normal student to a group with a matching template.',[p('id','Student ID (e.g. 61-10007)'),b('studyGroup','Study group'),b('academicYear','Academic year (optional)'),b('term','Term (optional)')],{assignGroup:true})]),
-  staffSchedule,academicHistory,transcript,preferenceView,mandatory,
-  scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary,graduationPlans,
-  feature(111,'Filter submitted graduation plans',[],'Filter by status, advisor and submission date.'),
-  feature(112,'Search submitted graduation plans',[],'Search by student ID, advisor name or GUC email.'),
-  feature(109,'Exit-exam requests',[],'Search and filter exit-exam requests, then approve or reject pending ones.'),
-  feature(84,'Extra credit-hours requests',[],'View and manage extra credit-hours requests.'),
-  feature(65,'Mandatory-course removal requests',[],'View, search and filter removal requests, and open any request to see its details.'),
-  feature(122,'Pending-work dashboard',[],'See every student’s workflow status, blocking step and the requests awaiting action.')
+  ...commonFeatures,
+  feature('hub-c-students','Students and advisors',[],'Student directory, advisor membership, advisor assignment and advisor requests.'),
+  feature('hub-c-templates','Schedule templates and groups',[],'Create and update normal-student schedule templates and assign students to groups.'),
+  feature('hub-c-records','Student records',[],'A student’s weekly schedule, academic history, transcript, submitted preferences and mandatory-course candidates.'),
+  feature('hub-c-advising','Advising schedules',[],'Build advising schedules, add bachelor projects, review slot-change requests, the advising summary and schedule activity.'),
+  feature('hub-c-graduation','Graduation plans and exit exams',[],'Submitted graduation plans (search and filter) and exit-exam requests.'),
+  feature('hub-c-extra-hours','Extra credit hours',[],'Extra credit-hours requests, request history and financial records.'),
+  feature('hub-c-pending','Pending work and removals',[],'The pending-work dashboard and mandatory-course removal requests.')
  ],
  administrator:[
   ...commonFeatures,students,advisingSummary,scheduleActivity,financialRecords,

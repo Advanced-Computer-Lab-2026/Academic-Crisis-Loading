@@ -34,7 +34,7 @@ function friendlyError(status, message) {
 function decisionError(status, message) {
   if (status === 401) return 'Your session has expired. Please sign in again.';
   if (status === 403) return 'Only coordinators can approve or reject extra-hours requests.';
-  if (status === 409) return `${message || 'This request has already been decided.'} Press Apply to refresh the list.`;
+  if (status === 409) return `${message || 'This request has already been decided.'} Change a filter or clear the filters to refresh the list.`;
   return message || 'Please try again.';
 }
 
@@ -300,7 +300,6 @@ export default function ExtraHoursPage({ base, token }) {
     setBusy(true);
     setError('');
     setNotice('');
-    setSelectedId(null);
     try {
       const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const body = await response.json().catch(() => ({}));
@@ -310,6 +309,7 @@ export default function ExtraHoursPage({ base, token }) {
         setError(friendlyError(response.status, body.message));
       } else {
         setData(body);
+        setSelectedId((current) => ((body.requests || []).some((r) => r.id === current) ? current : null));
         if (body.filterOptions) setOptions(body.filterOptions);
       }
     } catch {
@@ -337,20 +337,21 @@ export default function ExtraHoursPage({ base, token }) {
     load(`${root}${query.size ? `?${query}` : ''}`);
   }
 
-  // The page starts by listing every request (and fills the dropdowns).
+  // Results update automatically: dropdowns apply at once, typing in the search waits a moment.
+  const lastSearch = useRef(null);
   useEffect(() => {
-    run();
-    return () => {
-      latest.current++;
-    };
+    const typing = lastSearch.current !== null && lastSearch.current !== filters.studentId;
+    lastSearch.current = filters.studentId;
+    const timer = setTimeout(() => run(filters), typing ? 350 : 0);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters]);
+  useEffect(() => () => {
+    latest.current++;
   }, []);
 
   const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
-  const reset = () => {
-    setFilters(EMPTY);
-    run(EMPTY);
-  };
+  const reset = () => setFilters(EMPTY);
 
   // Req 87: the server returns the updated request; swap it into the list and keep it open.
   function decided(updated) {
@@ -384,12 +385,13 @@ export default function ExtraHoursPage({ base, token }) {
           run();
         }}
       >
-        <label className="form-field rr-search-field">
-          <span>Search by student ID</span>
+        <label className="student-search rr-search-field">
+          <span aria-hidden="true">⌕</span>
           <input
+            aria-label="Search by student ID"
             value={filters.studentId}
             onChange={setFilter('studentId')}
-            placeholder="e.g. 61-10007"
+            placeholder="Search by student ID, e.g. 61-10007"
             inputMode="numeric"
           />
         </label>
@@ -439,11 +441,8 @@ export default function ExtraHoursPage({ base, token }) {
           </select>
         </label>
         <div className="gp-actions">
-          <button type="submit" className="action-submit" disabled={busy}>
-            Apply
-          </button>
-          <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
-            Reset
+          <button type="button" className="quiet-button" onClick={reset}>
+            Clear filters
           </button>
         </div>
       </form>
@@ -467,17 +466,17 @@ export default function ExtraHoursPage({ base, token }) {
         </div>
       )}
 
-      {busy && (
+      {busy && !data && (
         <div className="gp-loading">
           <span className="transcript-spinner" /> Loading extra-hours requests…
         </div>
       )}
 
-      {!busy && data && requests.length === 0 && (
+      {data && requests.length === 0 && (
         <div className="gp-empty">{data.message || 'There are no extra-hours requests yet.'}</div>
       )}
 
-      {!busy && requests.length > 0 && (
+      {requests.length > 0 && (
         <>
           <div className="gp-summary">
             <b>Results</b>

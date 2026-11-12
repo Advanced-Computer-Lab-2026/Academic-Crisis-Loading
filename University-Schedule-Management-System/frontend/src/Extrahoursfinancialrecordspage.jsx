@@ -101,28 +101,26 @@ export default function ExtraHoursFinancialRecordsPage({base,token}){
    <p>Search and filter payment and deferred-charge records, open one for details, or export the filtered list.</p>
   </div></div>
 
-  <section className="student-picker" style={{marginTop:20}}>
-   <label className="student-search"><span aria-hidden="true">⌕</span>
-    <input aria-label="Search financial records" placeholder="Search by student ID, request ID, transaction reference or deferred-charge reference" value={filters.q} onChange={e=>set('q',e.target.value)}/>
+  <div className="gp-form">
+   <label className="form-field rr-search-field"><span>Search by student ID</span>
+    <input aria-label="Search financial records" placeholder="e.g. 61-10007, request ID, transaction or deferred-charge reference" value={filters.q} onChange={e=>set('q',e.target.value)}/>
    </label>
-   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:12}}>
-    <label className="form-field"><span>From date</span><input type="date" value={filters.dateFrom} max={filters.dateTo||undefined} onChange={e=>set('dateFrom',e.target.value)}/></label>
-    <label className="form-field"><span>To date</span><input type="date" value={filters.dateTo} min={filters.dateFrom||undefined} onChange={e=>set('dateTo',e.target.value)}/></label>
-    <label className="form-field"><span>Settlement option</span><select value={filters.settlementOption} onChange={e=>set('settlementOption',e.target.value)}><option value="">All</option>{OPTIONS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-    <label className="form-field"><span>Status</span><select value={filters.status} onChange={e=>set('status',e.target.value)}><option value="">All</option>{STATUSES.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
-   </div>
-   <div className="picker-head" style={{marginTop:14}}>
+   <label className="form-field"><span>From date</span><input type="date" value={filters.dateFrom} max={filters.dateTo||undefined} onChange={e=>set('dateFrom',e.target.value)}/></label>
+   <label className="form-field"><span>To date</span><input type="date" value={filters.dateTo} min={filters.dateFrom||undefined} onChange={e=>set('dateTo',e.target.value)}/></label>
+   <label className="form-field"><span>Settlement option</span><select value={filters.settlementOption} onChange={e=>set('settlementOption',e.target.value)}><option value="">Any option</option>{OPTIONS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+   <label className="form-field"><span>Status</span><select value={filters.status} onChange={e=>set('status',e.target.value)}><option value="">Any status</option>{STATUSES.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
+   <div className="picker-head" style={{gridColumn:'1/-1'}}>
     <p>{loading?'Loading…':`${records.length} record${records.length===1?'':'s'} · total ${money(total)}`}</p>
     <span style={{display:'flex',gap:8}}>
      <button type="button" className="quiet-button" onClick={()=>setFilters(EMPTY)}>Clear filters</button>
      <button type="button" className="secondary-button" disabled={exporting||loading||!records.length} onClick={exportCsv}>{exporting?'Exporting…':'Export CSV'}</button>
     </span>
    </div>
-   {exportMsg&&<div className={`notice ${exportMsg.ok?'success-notice':'error-notice'}`} role="status" style={{marginTop:10}}><span className="notice-icon">{exportMsg.ok?'✓':'!'}</span><div>{exportMsg.text}</div></div>}
-  </section>
+   {exportMsg&&<div style={{gridColumn:'1/-1'}} className={`notice ${exportMsg.ok?'success-notice':'error-notice'}`} role="status"><span className="notice-icon">{exportMsg.ok?'✓':'!'}</span><div>{exportMsg.text}</div></div>}
+  </div>
 
-  <div className="advisor-workflow-grid">
-   <section className="student-picker">
+  <div className="advisor-workflow-grid student-directory-grid">
+   <section className="student-picker student-directory-list-card">
     {error?<div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>
     :records.length?<div className="student-list">{records.map(r=>
      <button key={r.id} className={`student-row ${selectedId===r.id?'selected':''}`} onClick={()=>choose(r)}>
