@@ -2,6 +2,8 @@ import Joi from 'joi';
 import mongoose from 'mongoose';
 import { reverseCharge, ReversalError } from '../services/reversalService.js';
 import { toFinanceDto } from '../utils/financeFilters.js';
+import { User } from '../models/User.js';
+import { notifyCoordinators, COORDINATOR_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 
 const bodySchema = Joi.object({ reason: Joi.string().trim().min(5).max(500).required() });
 
@@ -14,6 +16,25 @@ export async function reverseRecord(req, res, next) {
 
     const record = await reverseCharge({ recordId: req.params.id, reason: value.reason, staff: req.staff });
     const dto = toFinanceDto(record, { detailed: true });
+
+    // Notify coordinators (except the one who just did it) that a financial reversal happened.
+    const kind = dto.reversal?.type === 'refund' ? 'refund' : 'deferred-charge cancellation';
+    const amount = Number.isFinite(record?.amountPiasters) ? ` of EGP ${(record.amountPiasters / 100).toFixed(2)}` : '';
+    const actorId = req.staff?._id || req.staff?.id || req.user?._id || req.user?.id;
+    let student = null;
+    try { student = await User.findById(record?.student).select('name fullName studentId').lean(); } catch { /* name only */ }
+    const studentLabel = student
+      ? `${student.fullName || student.name}${student.studentId ? ` (ID: ${student.studentId})` : ''}`
+      : `request ${record?.requestId}`;
+    await notifyCoordinators(
+      {
+        type: NT.FINANCIAL_REVERSAL,
+        title: 'Financial reversal processed',
+        message: `${req.staff?.name || 'Staff'} processed an extra-hours ${kind}${amount} for student ${studentLabel}.`
+      },
+      { excludeIds: actorId ? [String(actorId)] : [] }
+    );
+
     res.json({
       message: dto.reversal?.type === 'refund'
         ? 'The amount was refunded to the student\'s wallet and the extra hours were revoked.'
