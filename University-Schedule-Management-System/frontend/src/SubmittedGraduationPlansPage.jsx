@@ -1,3 +1,4 @@
+import ClearButton from './ClearButton.jsx';
 import { useEffect, useState } from 'react';
 
 const EMPTY = { search: '', status: '', advisorId: '', fromDate: '', toDate: '' };
@@ -99,8 +100,8 @@ export default function GraduationPlansPage({ base, token, user }) {
         </div>
         <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
           <button type="button" className="action-submit" onClick={() => load()} disabled={loading}>Search</button>
-          <button type="button" className="quiet-button" disabled={loading}
-            onClick={() => { setFilters(EMPTY); load(EMPTY); }}>Clear filters</button>
+          <ClearButton type="button" className="quiet-button" disabled={loading}
+            onClear={() => { setFilters(EMPTY); load(EMPTY); }}>Clear</ClearButton>
         </div>
       </article>
 

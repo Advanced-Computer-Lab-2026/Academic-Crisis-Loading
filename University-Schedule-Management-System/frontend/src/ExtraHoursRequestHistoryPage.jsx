@@ -1,3 +1,4 @@
+import ClearButton from './ClearButton.jsx';
 import { useEffect, useState } from 'react';
 import './ExtraHoursRequestHistoryPage.css';
 
@@ -87,7 +88,7 @@ export default function ExtraHoursRequestHistoryPage({ base, token }) {
         <label>Payment status<select value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }}><option value="">All statuses</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
       </div><p className="ehr-count" role="status">Showing {visible.length} of {requests.length} requests</p>
       {!visible.length && <div className="ehr-empty"><b>{requests.length ? 'No requests match these filters' : 'No extra-hours requests yet'}</b><p>Your accessible requests and their history will appear here.</p>
-        {requests.length > 0 && <button type="button" className="quiet-button" onClick={() => { setStatus(''); setDecision(''); }}>Clear filters</button>}</div>}
+        {requests.length > 0 && <ClearButton type="button" className="quiet-button" onClear={() => { setStatus(''); setDecision(''); }}>Clear</ClearButton>}</div>}
       <div className="ehr-list">{visible.map(request => <article className="ehr-card" key={request.id}>
         <header><div><h2>{[request.term?.season, request.term?.academicYear].filter(Boolean).join(' ') || 'Extra-hours request'}</h2><p>{request.student.name || 'Student'}{request.student.studentId ? ` · ${request.student.studentId}` : ''}</p></div><Badge status={DECISIONS[request.decision.status] || request.decision.status} /></header>
         <p>{request.courses.map(course => course.code).join(' · ')}</p><div className="ehr-current">{request.currentStatuses.length ? request.currentStatuses.map(value => <Badge key={value} status={value} />) : <span>Settlement not applicable</span>}</div>

@@ -1,3 +1,4 @@
+import ClearButton from './ClearButton.jsx';
 import { useEffect, useState } from 'react';
 import './ExtraHoursPaymentHistoryPage.css';
 
@@ -120,7 +121,7 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
             <div className="payment-history-empty">
               <b>{records.length ? 'No records match this status' : 'No extra-hours payment records yet'}</b>
               <p>{records.length ? 'Choose another status to view your records.' : 'Your payment and deferred-charge history will appear here when charges are recorded.'}</p>
-              {records.length > 0 && <button type="button" className="quiet-button" onClick={() => setStatus('')}>Clear filter</button>}
+              {records.length > 0 && <ClearButton type="button" className="quiet-button" onClear={() => setStatus('')}>Clear</ClearButton>}
             </div>
           )}
         </>

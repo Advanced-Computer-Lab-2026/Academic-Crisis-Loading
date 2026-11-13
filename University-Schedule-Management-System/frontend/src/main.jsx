@@ -2,6 +2,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.jsx';
 import './style.css';
+import './typography.css';
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
 
 // Searchable dropdowns: upgrades every single <select> in the app (type to filter).
@@ -11,7 +12,7 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
 .ss{position:relative;width:100%;min-width:0}
 .ss input{width:100%;cursor:pointer;text-overflow:ellipsis;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23758097' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
 .ss input:disabled{opacity:.6;cursor:not-allowed}
-.ss-list{position:fixed;z-index:9999;overflow:auto;box-sizing:border-box;padding:4px;background:#fff;border:1px solid #dbe1eb;border-radius:8px;box-shadow:0 8px 24px #1f315024;font-size:12px}
+.ss-list{position:fixed;z-index:9999;overflow:auto;box-sizing:border-box;padding:4px;background:#fff;border:1px solid #dbe1eb;border-radius:8px;box-shadow:0 8px 24px #1f315024;font-size:0.75rem}
 .ss-opt{padding:8px 10px;border-radius:6px;color:#26354e;cursor:pointer}
 .ss-opt.active{background:#edf2ff;color:#2549a5}
 .ss-opt.sel{font-weight:700}
@@ -83,7 +84,7 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
       query = '';
       list = document.createElement('div');
       list.className = 'ss-list';
-      document.body.appendChild(list);
+      (select.closest('dialog[open]') || document.body).appendChild(list);
       active = Math.max(0, [...select.options].findIndex((o) => o.selected));
       render();
     };

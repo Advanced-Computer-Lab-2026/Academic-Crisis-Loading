@@ -1,3 +1,4 @@
+import ClearButton from './ClearButton.jsx';
 import {useEffect, useRef, useState} from 'react';
 
 // Requirements 123-126 (Coordinator / Administrator).
@@ -68,7 +69,7 @@ export default function ScheduleActivityHistory({base,token,studentId='',compact
    <p>{loading?'Loading…':`${entries.length} entr${entries.length===1?'y':'ies'}${truncated?' (showing the newest 1,000 — narrow the filters to see others)':''}`}</p>
    <span style={{display:'flex',gap:8}}>
     <button type="button" className="quiet-button" onClick={()=>setReloadKey(k=>k+1)}>Refresh</button>
-    <button type="button" className="quiet-button" disabled={!hasFilters} onClick={()=>setFilters(EMPTY)}>Clear filters</button>
+    <ClearButton type="button" className="quiet-button" disabled={!hasFilters} onClear={()=>setFilters(EMPTY)}>Clear</ClearButton>
     <button type="button" className="secondary-button" disabled={exporting||loading||!entries.length} onClick={exportCsv}>{exporting?'Exporting…':'Export CSV'}</button>
    </span>
   </div>

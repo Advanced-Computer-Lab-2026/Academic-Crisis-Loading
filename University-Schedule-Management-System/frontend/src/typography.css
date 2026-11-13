@@ -1,0 +1,30 @@
+/* All screen text uses the same 20% increase, including rem-based page styles. */
+:root { font-size: 120%; }
+
+/* Allow larger text to fit beside the existing header controls. */
+.top-header { gap: 12px; }
+.top-header .logo, .top-header .logo > div { min-width: 0; }
+.top-header .logo > span, .top-header .account-area { flex: none; }
+.top-header .logo b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.top-header .account-details { min-width: 0; max-width: min(34vw, 360px); }
+.top-header .account-details b, .top-header .account-details small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.workspace-sidebar .side-link { padding-right: 6px; }
+
+/* Keep the profile summary compact as its text grows. */
+.overview-profile-banner { min-height: 142px; padding-block: 17px; }
+@container (max-width: 420px) {
+  .overview-profile-banner { min-height: 136px; padding-block: 15px; }
+  .overview-role {
+    position: absolute;
+    left: 22px;
+    bottom: 16px;
+    max-width: calc(100% - 154px);
+    overflow: hidden;
+    vertical-align: middle;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Keep the original print layout while making the application easier to read. */
+@media print { :root { font-size: 100%; } }

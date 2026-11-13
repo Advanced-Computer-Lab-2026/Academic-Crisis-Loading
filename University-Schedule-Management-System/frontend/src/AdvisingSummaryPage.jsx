@@ -1,3 +1,4 @@
+import ClearButton from './ClearButton.jsx';
 import { useEffect, useState } from 'react';
 
 const courseList = (list) => (list.length ? list.map((c) => `${c.code}${c.name ? ` – ${c.name}` : ''}`).join(', ') : 'None');
@@ -65,7 +66,7 @@ export default function AdvisingSummaryPage({ base, token }) {
         </div>
         <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
           <button type="button" className="action-submit" onClick={() => load()} disabled={loading}>Search</button>
-          <button type="button" className="quiet-button" disabled={loading} onClick={() => { setSearch(''); load(''); }}>Clear</button>
+          <ClearButton type="button" className="quiet-button" disabled={loading} onClear={() => { setSearch(''); load(''); }}>Clear</ClearButton>
         </div>
       </article>
 

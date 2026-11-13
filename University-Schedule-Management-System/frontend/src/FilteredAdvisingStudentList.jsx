@@ -1,3 +1,4 @@
+import ClearButton from './ClearButton.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const EMPTY_FILTERS = {
@@ -137,6 +138,15 @@ export default function FilteredAdvisingStudentList({ base, token }) {
 
   const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
 
+  function applyFilters(event) {
+    event.preventDefault();
+    load(filters);
+  }
+
+  function clearFilters() {
+    setFilters(EMPTY_FILTERS);
+  }
+
   const moreFilters = ['reason', 'scheduleStatus', 'requestType'];
   const moreActive = moreFilters.filter((key) => filters[key]).length;
   const dropdowns = {
@@ -250,7 +260,7 @@ export default function FilteredAdvisingStudentList({ base, token }) {
           </select></label>
         </div>
         <button className="action-submit" disabled={loading}>{loading ? 'Please wait...' : 'Apply filters'}</button>{' '}
-        <button type="button" className="secondary-button" onClick={clearFilters} disabled={loading}>Clear</button>
+        <ClearButton type="button" className="secondary-button" onClear={clearFilters} disabled={loading}>Clear</ClearButton>
       </form>
       <div className="picker-head" style={{ marginTop: 14 }}><p>{loading ? 'Loading...' : `${students.length} student${students.length === 1 ? '' : 's'}`}</p></div>
     </section>

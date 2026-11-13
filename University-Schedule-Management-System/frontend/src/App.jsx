@@ -1,5 +1,13 @@
 import { AdvisorWorkspace } from './AdvisingStudentList.jsx';
-import {useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import WorkspaceSidebar from './WorkspaceSidebar.jsx';
+import WorkspaceAccountControls from './WorkspaceAccountControls.jsx';
+import useUnreadNotificationCount from './useUnreadNotificationCount.js';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import SignOutConfirmation from './SignOutConfirmation.jsx';
+import { ClearActionProvider } from './ClearButton.jsx';
+import OverviewPage from './OverviewPage.jsx';
+import AccountManagementPage from './AccountManagementPage.jsx';
 import {commonFeatures,dashboards,normalizeRole,roleNames} from './features.js';
 import NotificationsPage from './NotificationsPage.jsx';
 import MandatoryCoursesPage from './MandatoryCoursesPage.jsx';
@@ -479,6 +487,14 @@ function ActionForm({
 }
 
 export default function App(){
+ const [showLoginSuccess,setShowLoginSuccess]=useState(false);
+ const [showSignOutConfirmation,setShowSignOutConfirmation]=useState(false);
+ const dismissLoginSuccess=useCallback(()=>setShowLoginSuccess(false),[]);
+ const [recoveryToast,setRecoveryToast]=useState('');
+ const dismissRecoveryToast=useCallback(()=>setRecoveryToast(''),[]);
+ const [resetFieldErrors,setResetFieldErrors]=useState({});
+ const [resetEmailLocked,setResetEmailLocked]=useState(false);
+ const signInEmailRef=useRef(null);
  const [base]=useState((import.meta.env.VITE_API_BASE_URL||'http://localhost:4000').replace(/\/$/,''));const [token,setToken]=useState(sessionStorage.getItem('ussmToken')||'');const [user,setUser]=useState(savedUser);
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [authError,setAuthError]=useState('');const [busy,setBusy]=useState(false);
  const [recovery,setRecovery]=useState(false);const [resetEmail,setResetEmail]=useState('');const [resetOtp,setResetOtp]=useState('');const [newPassword,setNewPassword]=useState('');const [resetSent,setResetSent]=useState(false);const [resetMessage,setResetMessage]=useState('');const [resetCode,setResetCode]=useState('');const [resetError,setResetError]=useState(false);
@@ -489,6 +505,7 @@ export default function App(){
  );
 
  const role = normalizeRole(user?.role);
+ const {unreadCount, updateUnreadCount} = useUnreadNotificationCount({base, token, user});
 
  const features = (dashboards[role] || [])
   .filter(item => !(role === 'coordinator' && [85, 86, 112].includes(item.id)))
@@ -499,14 +516,133 @@ export default function App(){
   );
 
  const selected = features.find(item => String(item.id) === String(active));
- async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');sessionStorage.setItem('ussmToken',data.token);sessionStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
- async function sendReset(event){event.preventDefault();setBusy(true);setResetMessage('');setResetError(false);try{const endpoint=resetSent?'/api/auth/reset-password':'/api/auth/forgot-password';const normalizedEmail=resetEmail.trim().toLowerCase();const body=resetSent?{email:normalizedEmail,otp:resetOtp.trim(),newPassword}:{email:normalizedEmail};const response=await fetch(`${base}${endpoint}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json().catch(()=>({}));if(!response.ok){setResetError(true);setResetMessage(data.message||'We couldn’t process that request. Please try again.');}else if(resetSent){setRecovery(false);setResetSent(false);setResetEmail('');setResetOtp('');setNewPassword('');setResetCode('');setResetMessage('');setAuthError('');}else{setResetEmail(normalizedEmail);setResetMessage(data.message||'Check your email for the reset code.');setResetCode(data.otp||'');setResetSent(true);}}catch(error){setResetError(true);setResetMessage(`Cannot reach the API at ${base}. Make sure the backend server is running, then try again.`);}finally{setBusy(false);}}
- async function signOut(){setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
+ function openRecovery() {
+   const enteredEmail = email.trim().toLowerCase();
+   setResetEmail(enteredEmail);
+   setResetEmailLocked(Boolean(enteredEmail && signInEmailRef.current?.validity.valid));
+   setRecovery(true);
+   setResetSent(false);
+   setResetOtp('');
+   setNewPassword('');
+   setResetCode('');
+   setResetMessage('');
+   setResetError(false);
+   setResetFieldErrors({});
+   setRecoveryToast('');
+ }
+ async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');sessionStorage.setItem('ussmToken',data.token);sessionStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');setRecoveryToast('');setShowLoginSuccess(true);}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
+ async function sendReset(event) {
+   event.preventDefault();
+   setResetMessage('');
+   setResetError(false);
+   const errors = {};
+   if (!resetEmail.trim()) errors.resetEmail = 'This field is required';
+   else if (event.currentTarget.elements.resetEmail.validity.typeMismatch) errors.resetEmail = 'Please enter a valid email address';
+   if (resetSent) {
+     if (!resetOtp.trim()) errors.resetOtp = 'This field is required';
+     if (!newPassword) errors.newPassword = 'This field is required';
+   }
+   setResetFieldErrors(errors);
+   if (Object.keys(errors).length) {
+     event.currentTarget.elements[Object.keys(errors)[0]].focus();
+     return;
+   }
+   setBusy(true);
+   try {
+     const endpoint = resetSent ? '/api/auth/reset-password' : '/api/auth/forgot-password';
+     const normalizedEmail = resetEmail.trim().toLowerCase();
+     const body = resetSent ? {email:normalizedEmail,otp:resetOtp.trim(),newPassword} : {email:normalizedEmail};
+     const response = await fetch(`${base}${endpoint}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+     const data = await response.json().catch(()=>({}));
+     if (!response.ok) {
+       if (!resetSent && response.status === 404) setResetEmailLocked(false);
+       if (resetSent && response.status === 400 && ['Invalid OTP.', 'Invalid or expired OTP.'].includes(data.message)) {
+         setResetFieldErrors({resetOtp:'Incorrect One-time code'});
+       } else {
+         setResetError(true);
+         setResetMessage(data.message||'We couldn’t process that request. Please try again.');
+       }
+     } else if (resetSent) {
+       setRecovery(false);setResetSent(false);setResetEmail('');setResetOtp('');setNewPassword('');setResetCode('');setResetMessage('');setAuthError('');
+       setRecoveryToast('Your password has successfully been changed');
+     } else {
+       setResetEmail(normalizedEmail);
+       setRecoveryToast(data.message||'Check your email for the reset code.');
+       setResetCode(data.otp||'');
+       setResetSent(true);
+     }
+   } catch (error) {
+     setResetError(true);
+     setResetMessage(`Cannot reach the API at ${base}. Make sure the backend server is running, then try again.`);
+   } finally {
+     setBusy(false);
+   }
+ }
+ async function signOut(){setShowLoginSuccess(false);setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
 
- if(!user)return <div className="login-shell"><div className="login-box"><div className="logo"><span>US</span><div><b>University Schedule</b><small>Management System</small></div></div>{!recovery?<><div className="login-kicker">UNIVERSITY SERVICES</div><h1>Welcome back</h1><p>Sign in to continue to your stakeholder workspace.</p><form onSubmit={signIn}><label>Email address<input type="email" autoComplete="username" required placeholder="name@guc.edu.eg" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button></form><button className="text-button" onClick={()=>{setRecovery(true);setResetSent(false);setResetMessage('');}}>Forgot password?</button>{authError&&<div className="error-banner" role="alert">{authError}</div>}<div className="login-hint">Use the account details provided by your university.</div></>:<><button className="text-button back-button" onClick={()=>{setRecovery(false);setResetMessage('');}}>← Back to sign in</button><div className="login-kicker">ACCOUNT RECOVERY</div><h1>{resetSent?'Create a new password':'Reset your password'}</h1><p>{resetSent?'Enter the code sent to your email and choose a new password.':'We’ll send a one-time code to your university email.'}</p><form onSubmit={sendReset}><label>Email address<input type="email" required value={resetEmail} onChange={e=>setResetEmail(e.target.value)}/></label>{resetSent&&<><label>One-time code<input required value={resetOtp} onChange={e=>setResetOtp(e.target.value)}/></label><label>New password<input type="password" required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label></>}<button className="primary-button" disabled={busy}>{busy?'Please wait…':resetSent?'Update password':'Send reset code'}</button></form>{resetCode&&<div className="verification-code"><span>Your verification code</span><b>{resetCode}</b></div>}{resetMessage&&<div className={`notice ${resetError?'error-notice':'success-notice'}`} role="status">{resetMessage}</div>}</>}</div></div>;
+ if (!user) return (
+   <div className="login-shell">
+     {recoveryToast && <LoginSuccessToast key={recoveryToast} message={recoveryToast} onDismiss={dismissRecoveryToast} dismissLabel={recovery?'Dismiss OTP notification':'Dismiss password change notification'} />}
+     <div className="login-box">
+       <div className="logo"><span>US</span><div><b>University Schedule</b><small>Management System</small></div></div>
+       {!recovery ? <>
+         <div className="login-kicker">UNIVERSITY SERVICES</div>
+         <h1>Welcome back</h1>
+         <p>Sign in to continue to your stakeholder workspace.</p>
+         <form onSubmit={signIn}>
+           <label>Email address<input ref={signInEmailRef} type="email" autoComplete="username" required placeholder="name@guc.edu.eg" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+           <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
+           <button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
+         </form>
+         <button className="text-button" onClick={openRecovery}>Forgot password?</button>
+         {authError&&<div className="error-banner" role="alert">{authError}</div>}
+         <div className="login-hint">Use the account details provided by your university.</div>
+       </> : <>
+         <div className="login-kicker">ACCOUNT RECOVERY</div>
+         <h1>{resetSent?'Create a new password':'Reset your password'}</h1>
+         <p>{resetSent?'Enter the code sent to your email and choose a new password.':'We’ll send a one-time code to your university email.'}</p>
+         <form onSubmit={sendReset} noValidate>
+           <label>
+             Email address
+             <input type="email" name="resetEmail" autoComplete="email" required value={resetEmail} readOnly={resetEmailLocked || resetSent}
+               aria-invalid={!!resetFieldErrors.resetEmail} aria-describedby={resetFieldErrors.resetEmail?'reset-email-error':undefined}
+               onChange={e=>{setResetEmail(e.target.value);setResetFieldErrors(errors=>({...errors,resetEmail:''}));}}/>
+             {resetFieldErrors.resetEmail&&<small className="recovery-field-error" id="reset-email-error" role="alert">{resetFieldErrors.resetEmail}</small>}
+           </label>
+           {resetSent&&<>
+             <label>
+               One-time code
+               <input name="resetOtp" autoComplete="one-time-code" inputMode="numeric" required value={resetOtp}
+                 aria-invalid={!!resetFieldErrors.resetOtp} aria-describedby={resetFieldErrors.resetOtp?'reset-otp-error':undefined}
+                 onChange={e=>{setResetOtp(e.target.value);setResetFieldErrors(errors=>({...errors,resetOtp:''}));}}/>
+               {resetFieldErrors.resetOtp&&<small className="recovery-field-error" id="reset-otp-error" role="alert">{resetFieldErrors.resetOtp}</small>}
+             </label>
+             <label>
+               New password
+               <input type="password" name="newPassword" autoComplete="new-password" required value={newPassword}
+                 aria-invalid={!!resetFieldErrors.newPassword} aria-describedby={resetFieldErrors.newPassword?'reset-password-error':undefined}
+                 onChange={e=>{setNewPassword(e.target.value);setResetFieldErrors(errors=>({...errors,newPassword:''}));}}/>
+               {resetFieldErrors.newPassword&&<small className="recovery-field-error" id="reset-password-error" role="alert">{resetFieldErrors.newPassword}</small>}
+             </label>
+           </>}
+           <button className="primary-button" disabled={busy}>{busy?'Please wait…':resetSent?'Update password':'Send reset code'}</button>
+         </form>
+         {resetCode&&<div className="verification-code"><span>Your verification code</span><b>{resetCode}</b></div>}
+         {resetMessage&&<div className={`notice ${resetError?'error-notice':'success-notice'}`} role="status">{resetMessage}</div>}
+         <button type="button" className="recovery-back-button" onClick={()=>{setRecovery(false);setResetMessage('');setResetFieldErrors({});setRecoveryToast('');}}>
+           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 6-6 6 6 6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/></svg>
+           Back to sign in
+         </button>
+       </>}
+     </div>
+   </div>
+ );
 
 return (
   <div className="app-shell">
+    <ClearActionProvider role={role}>
+    {showLoginSuccess && <LoginSuccessToast onDismiss={dismissLoginSuccess} />}
+    {showSignOutConfirmation && <SignOutConfirmation onCancel={()=>setShowSignOutConfirmation(false)} onConfirm={()=>{setShowSignOutConfirmation(false);signOut();}} />}
     <header className="top-header">
       <div className="logo">
         <span>US</span>
@@ -516,95 +652,16 @@ return (
         </div>
       </div>
 
-      <div className="account-area">
-        <div className="account-details">
-          <b>{user.name || user.fullName}</b>
-          <small>{roleNames[role]} · {user.email}</small>
-        </div>
-        <button
-          className="secondary-button"
-          onClick={() => setActive('profile')}
-        >
-          My profile
-        </button>
-        <button
-          className="logout-button"
-          disabled={busy}
-          onClick={signOut}
-        >
-          Sign out
-        </button>
-      </div>
+      <WorkspaceAccountControls user={user} active={active} unreadCount={unreadCount}
+        onNavigate={setActive} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
     </header>
 
     <div className="page-layout">
-      <aside className="sidebar">
-        <div className="sidebar-title">Workspace</div>
-
-        <button
-          className={`side-link ${active === 'home' ? 'chosen' : ''}`}
-          onClick={() => setActive('home')}
-        >
-          <span className="nav-icon">⌂</span>Overview
-        </button>
-
-        {features.map((item, index) => (
-          <button
-            key={`${item.id}-${index}`}
-            className={`side-link ${
-              active === String(item.id) || (active === 'profile' && item.id === 4) ? 'chosen' : ''
-            }`}
-            onClick={() => setActive(String(item.id))}
-          >
-            <span className="nav-icon">
-              {['◷', '▤', '◎', '◇', '□'][index % 5]}
-            </span>
-            <span>{item.title}</span>
-          </button>
-        ))}
-      </aside>
+      <WorkspaceSidebar features={features} active={active} onNavigate={setActive} />
 
       <main className="workspace">
         {active === 'home' ? (
-          <>
-            <section className="welcome-card">
-              <div>
-                <div className="eyebrow">{roleNames[role]}</div>
-                <h1>
-                  Welcome, {user.name || user.fullName || 'there'}
-                </h1>
-                <p>
-                  Access the services available in your university workspace.
-                </p>
-              </div>
-              <div className="welcome-mark">US</div>
-            </section>
-
-            <h2 className="section-heading">Your services</h2>
-
-            <div className="home-grid">
-              {features.map((item, index) => (
-                <button
-                  key={`${item.id}-${index}`}
-                  className="home-feature"
-                  onClick={() => setActive(String(item.id))}
-                >
-                  <span className="service-icon">
-                    {['◷', '▤', '◎', '◇', '□'][index % 5]}
-                  </span>
-                  <b>{item.title}</b>
-                  <small>
-                    {item.status === 'indirect'
-                      ? 'Handled automatically'
-                      : item.status === 'unavailable'
-                      ? 'Currently unavailable'
-                      : 'Open service'}
-                  </small>
-                  <span className="service-arrow">›</span>
-                </button>
-              ))}
-            </div>
-          </>
+          <OverviewPage user={user} role={role} features={features} onNavigate={setActive} base={base} token={token} />
         ) : active === 'profile' || (selected && selected.id === 4) ? (
           <ProfilePage
             user={user}
@@ -616,8 +673,10 @@ return (
             base={base}
             token={token}
             user={user}
-            onOpen={setActive}
+            onUnreadCountChange={updateUnreadCount}
           />
+        ) : selected && role === 'administrator' && selected.id === 10 ? (
+          <AccountManagementPage key={token} base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 14 ? (
           <AdvisorAssignments base={base} token={token} />
         ) : selected &&
@@ -778,6 +837,7 @@ return (
         </footer>
       </main>
     </div>
+    </ClearActionProvider>
   </div>
 );}
 

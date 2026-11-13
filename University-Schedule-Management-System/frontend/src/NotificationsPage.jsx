@@ -1,4 +1,5 @@
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import NotificationDetailsDialog from './NotificationDetailsDialog.jsx';
 
 function userRef(user) {
   return user?.id || user?._id || user?.studentId || user?.email || '';
@@ -9,30 +10,6 @@ function formatTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat('en-GB', {dateStyle: 'medium', timeStyle: 'short'}).format(date);
-}
-
-// Coordinator notifications are plain messages: clicking one only marks it as read.
-// (Listed here so words like "refund" in their text don't send the coordinator to the student wallet page.)
-const COORDINATOR_TYPES = new Set([
-  'graduation-plan-submitted',
-  'exit-exam-request',
-  'mandatory-removal-request',
-  'extra-hours-request',
-  'financial-reversal-request'
-]);
-
-function targetFor(notification) {
-  if (COORDINATOR_TYPES.has(notification.type)) return null;
-  if (notification.type === 'advising-membership') return 'profile';
-  const text = `${notification.type || ''} ${notification.title || ''} ${notification.message || ''}`.toLowerCase();
-  if (/wallet|payment|refund|balance/.test(text)) return '89';
-  if (/transcript/.test(text)) return '55';
-  if (/academic history|history/.test(text)) return '54';
-  if (/advisor/.test(text)) return '15';
-  if (/schedule draft|preference/.test(text)) return '62';
-  if (/schedule|registered course|registration/.test(text)) return '49';
-  if (/profile|account/.test(text)) return 'profile';
-  return null;
 }
 
 async function request(base, path, token, options = {}) {
@@ -49,13 +26,16 @@ async function request(base, path, token, options = {}) {
   return data;
 }
 
-export default function NotificationsPage({base, token, user, onOpen}) {
+export default function NotificationsPage({base, token, user, onUnreadCountChange}) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
+  const filtersRef = useRef(null);
+  const listRef = useRef(null);
   const id = useMemo(() => userRef(user), [user]);
 
   const load = useCallback(async () => {
@@ -64,16 +44,16 @@ export default function NotificationsPage({base, token, user, onOpen}) {
     setError('');
     try {
       const query = new URLSearchParams({userId: id});
-      if (unreadOnly) query.set('unread', 'true');
       const data = await request(base, `/api/notifications?${query}`, token);
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
+      onUnreadCountChange?.(data.unreadCount || 0);
     } catch (err) {
       setError(err.message || 'We could not load your notifications.');
     } finally {
       setLoading(false);
     }
-  }, [base, id, token, unreadOnly]);
+  }, [base, id, token, onUnreadCountChange]);
 
   useEffect(() => {
     load();
@@ -88,24 +68,31 @@ export default function NotificationsPage({base, token, user, onOpen}) {
     const updated = data.notification || {...notification, isRead: true, readAt: new Date().toISOString()};
     setNotifications((items) => items.map((item) => item.id === notification.id ? updated : item));
     setUnreadCount((count) => Math.max(0, count - 1));
+    onUnreadCountChange?.(Math.max(0, unreadCount - 1), true);
     return updated;
   }
 
-  async function openNotification(notification) {
+  async function markNotificationRead(notification) {
+    if (busyId || notification.isRead) return;
     setBusyId(notification.id);
     setError('');
     try {
       await markOneRead(notification);
-      const target = targetFor(notification);
-      if (target && onOpen) onOpen(target);
+      if (filter === 'unread' && !selectedId) {
+        requestAnimationFrame(() => {
+          const next = listRef.current?.querySelector('.notification-open') || filtersRef.current?.querySelector('[aria-pressed="true"]');
+          next?.focus();
+        });
+      }
     } catch (err) {
-      setError(err.message || 'We could not open that notification.');
+      setError(err.message || 'We could not mark that notification as read.');
     } finally {
       setBusyId('');
     }
   }
 
   async function markAllRead() {
+    if (busyId) return;
     setBusyId('all');
     setError('');
     try {
@@ -119,12 +106,16 @@ export default function NotificationsPage({base, token, user, onOpen}) {
         readAt: item.readAt || new Date().toISOString()
       })));
       setUnreadCount(0);
+      onUnreadCountChange?.(0, true);
     } catch (err) {
       setError(err.message || 'We could not mark notifications as read.');
     } finally {
       setBusyId('');
     }
   }
+
+  const visibleNotifications = notifications.filter(notification => filter === 'all' || (filter === 'read' ? notification.isRead : !notification.isRead));
+  const selectedNotification = notifications.find(notification => notification.id === selectedId);
 
   return (
     <section className="notifications-page">
@@ -134,28 +125,37 @@ export default function NotificationsPage({base, token, user, onOpen}) {
           <h1>Notifications</h1>
           <p>Review updates from your university workspace.</p>
         </div>
-        <span className="status-chip">{unreadCount} unread</span>
       </div>
 
-      <div className="notification-controls">
+      <div className="notification-controls" ref={filtersRef} role="group" aria-label="Filter notifications and manage read status">
         <button
           type="button"
-          className={`unread-filter-button ${!unreadOnly ? 'active' : ''}`}
-          onClick={() => setUnreadOnly(false)}
+          className={`unread-filter-button ${filter === 'all' ? 'active' : ''}`}
+          aria-pressed={filter === 'all'}
+          onClick={() => setFilter('all')}
         >
           All
         </button>
         <button
           type="button"
-          className={`unread-filter-button ${unreadOnly ? 'active' : ''}`}
-          onClick={() => setUnreadOnly(true)}
+          className={`unread-filter-button ${filter === 'unread' ? 'active' : ''}`}
+          aria-pressed={filter === 'unread'}
+          onClick={() => setFilter('unread')}
         >
           Unread
         </button>
         <button
           type="button"
+          className={`unread-filter-button ${filter === 'read' ? 'active' : ''}`}
+          aria-pressed={filter === 'read'}
+          onClick={() => setFilter('read')}
+        >
+          Read
+        </button>
+        <button
+          type="button"
           className="mark-read-button"
-          disabled={!unreadCount || busyId === 'all'}
+          disabled={!unreadCount || !!busyId || loading}
           aria-busy={busyId === 'all'}
           onClick={markAllRead}
         >
@@ -163,7 +163,7 @@ export default function NotificationsPage({base, token, user, onOpen}) {
         </button>
       </div>
 
-      {error && (
+      {error && !selectedNotification && (
         <div className="notice error-notice" role="alert">
           <span className="notice-icon">!</span>
           <div>{error}</div>
@@ -172,35 +172,37 @@ export default function NotificationsPage({base, token, user, onOpen}) {
 
       {loading ? (
         <div className="empty-feature">Loading notifications...</div>
-      ) : notifications.length ? (
-        <div className="notification-list">
-          {notifications.map((notification) => {
-            const target = targetFor(notification);
+      ) : visibleNotifications.length ? (
+        <div className="notification-list" ref={listRef}>
+          {visibleNotifications.map((notification) => {
             return (
-              <button
+              <article
                 key={notification.id}
-                type="button"
                 className={`notification-item ${notification.isRead ? '' : 'unread'}`}
-                style={{width: '100%', textAlign: 'left', cursor: busyId === notification.id ? 'wait' : 'pointer'}}
-                disabled={busyId === notification.id}
-                onClick={() => openNotification(notification)}
-                title={target ? 'Open related service' : 'Mark as read'}
+                onClick={event => {
+                  if (event.target.closest('button')) return;
+                  setError('');
+                  setSelectedId(notification.id);
+                }}
               >
-                <div className="notification-content">
+                <button type="button" className="notification-content notification-open" onClick={() => { setError(''); setSelectedId(notification.id); }}
+                  aria-label={`View notification: ${notification.title || 'Notification'}`} aria-haspopup="dialog">
                   <div className="notification-header">
-                    <span className="notification-type">{(notification.type || 'general').replace(/-/g, ' ')}</span>
-                    <span className="notification-time">{formatTime(notification.createdAt)}</span>
+                    <span className="notification-type">{(notification.type || 'general').replace(/[_-]+/g, ' ')}</span>
+                    <time className="notification-time" dateTime={notification.createdAt}>{formatTime(notification.createdAt)}</time>
                   </div>
                   <h3>{notification.title}</h3>
                   <p>{notification.message}</p>
-                  <small>{notification.isRead ? 'Read' : target ? 'Click to open' : 'Click to mark as read'}</small>
-                </div>
+                  <small>{notification.isRead ? 'Read' : 'Unread'} · View notification</small>
+                </button>
                 {!notification.isRead && (
-                  <span className="mark-read-button" aria-hidden="true">
-                    New
-                  </span>
+                  <button type="button" className="mark-read-button notification-mark-read" disabled={!!busyId}
+                    aria-label={`Mark as read: ${notification.title || 'Notification'}`} aria-busy={busyId === notification.id || busyId === 'all'}
+                    onClick={() => markNotificationRead(notification)}>
+                    {busyId === notification.id || busyId === 'all' ? 'Marking...' : 'Mark as read'}
+                  </button>
                 )}
-              </button>
+              </article>
             );
           })}
         </div>
@@ -208,10 +210,16 @@ export default function NotificationsPage({base, token, user, onOpen}) {
         <div className="empty-feature">
           <div className="empty-icon">!</div>
           <div>
-            <b>No notifications</b>
-            <p>You do not have any notifications to review right now.</p>
+            <b>{filter === 'all' ? 'No notifications' : filter === 'unread' ? 'No unread notifications' : 'No read notifications'}</b>
+            <p>{filter === 'all' ? 'You do not have any notifications to review right now.' : filter === 'unread' ? 'You’re all caught up.' : 'Notifications you mark as read will appear here.'}</p>
           </div>
         </div>
+      )}
+      {selectedNotification && (
+        <NotificationDetailsDialog notification={selectedNotification} formattedTime={formatTime(selectedNotification.createdAt)}
+          returnFocusRef={filtersRef}
+          busy={!!busyId} error={error} onClose={() => { setSelectedId(null); setError(''); }}
+          onMarkRead={() => markNotificationRead(selectedNotification)} />
       )}
     </section>
   );

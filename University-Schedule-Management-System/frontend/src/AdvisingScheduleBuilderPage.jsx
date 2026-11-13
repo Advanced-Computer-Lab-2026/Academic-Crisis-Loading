@@ -1,3 +1,4 @@
+import ClearButton from './ClearButton.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import './AdvisingScheduleBuilder.css';
 
@@ -965,13 +966,11 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
               </select>
             </label>
             {filtersActive && (
-              <button
+              <ClearButton
                 type="button"
                 className="quiet-button asb-filters-clear"
-                onClick={() => { setFPrefix(''); setFMajor(''); setFStatus(''); }}
-              >
-                Clear filters
-              </button>
+                onClear={() => { setFPrefix(''); setFMajor(''); setFStatus(''); }}
+              >Clear</ClearButton>
             )}
           </div>
           <div className="picker-head" style={{ marginTop: 14 }}>

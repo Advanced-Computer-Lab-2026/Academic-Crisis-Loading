@@ -50,7 +50,7 @@
 .extra-hours-receipt-header h2 {
   flex: 1;
   margin: 0;
-  font-size: 20px;
+  font-size: 1.25rem;
 }
 
 .extra-hours-receipt-status {
@@ -58,7 +58,7 @@
   border-radius: 20px;
   background: #edf7ef;
   color: #327148;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -75,7 +75,7 @@
 
 .extra-hours-receipt-details {
   margin: 20px 0;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .extra-hours-receipt-details > div {
@@ -99,13 +99,13 @@
 
 .approved-extra-hours-response b {
   color: #46536b;
-  font: 700 11px Manrope;
+  font: 700 0.6875rem Manrope;
 }
 
 .approved-extra-hours-response p {
   margin: 6px 0 0;
   color: #68758a;
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 1.55;
   white-space: pre-wrap;
 }
@@ -130,20 +130,20 @@
   border-radius: 12px;
   background: #edf2ff;
   color: #3155ad;
-  font: 700 11px Manrope;
+  font: 700 0.6875rem Manrope;
 }
 
 .approved-extra-hours-empty > b {
   margin-top: 4px;
   color: #35435b;
-  font: 700 13px Manrope;
+  font: 700 0.8125rem Manrope;
 }
 
 .approved-extra-hours-empty > p {
   max-width: 440px;
   margin: 0;
   color: #8791a1;
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 1.55;
 }
 
@@ -154,7 +154,7 @@
   border-radius: 12px;
   background: #edf7ef;
   color: #327148;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
 }
 

@@ -2,39 +2,39 @@
 .ehr-page .feature-view-head { gap: 16px; }
 .ehr-page .feature-view-head > button { flex: none; }
 .ehr-filters { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
-.ehr-filters label { display: grid; gap: 7px; color: #59667d; font-size: 12px; }
+.ehr-filters label { display: grid; gap: 7px; color: #59667d; font-size: 0.75rem; }
 .ehr-filters select { min-width: 180px; max-width: 100%; padding: 9px 12px; border: 1px solid #dfe4ed; border-radius: 8px; background: #fff; color: #35435b; font: inherit; }
-.ehr-count, .ehr-meta { color: #69758a; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.ehr-count, .ehr-meta { color: #69758a; font-size: 0.6875rem; line-height: 1.6; overflow-wrap: anywhere; }
 .ehr-list { display: grid; gap: 16px; }
 .ehr-card, .ehr-empty { padding: 22px; border: 1px solid #e3e8f1; border-radius: 14px; background: #fff; }
 .ehr-card > header, .ehr-detail > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.ehr-card h2 { margin: 0; font-size: 17px; color: #26354e; }
-.ehr-card > p, .ehr-card header p { color: #69758a; font-size: 12px; line-height: 1.6; }
+.ehr-card h2 { margin: 0; font-size: 1.0625rem; color: #26354e; }
+.ehr-card > p, .ehr-card header p { color: #69758a; font-size: 0.75rem; line-height: 1.6; }
 .ehr-current { display: flex; flex-wrap: wrap; gap: 8px; }
-.ehr-badge { display: inline-block; padding: 5px 9px; border-radius: 18px; background: #f0f2f5; color: #59667d; font-size: 11px; font-weight: 700; }
+.ehr-badge { display: inline-block; padding: 5px 9px; border-radius: 18px; background: #f0f2f5; color: #59667d; font-size: 0.6875rem; font-weight: 700; }
 .ehr-paid { background: #def4e7; color: #247342; }
 .ehr-failed { background: #fff0ef; color: #a23a35; }
 .ehr-refunded { background: #edf2ff; color: #3155ad; }
 .ehr-deferred { background: #fce5d9; color: #a54216; }
 .ehr-awaiting { background: #fff4d8; color: #805e14; }
 .ehr-detail { margin-top: 20px; padding-top: 18px; border-top: 1px solid #e3e8f1; color: #35435b; }
-.ehr-detail h3 { margin: 0; font-size: 16px; }
-.ehr-detail h4 { margin: 22px 0 12px; font-size: 13px; }
-.ehr-decision { margin: 18px 0; font-size: 12px; }
+.ehr-detail h3 { margin: 0; font-size: 1rem; }
+.ehr-detail h4 { margin: 22px 0 12px; font-size: 0.8125rem; }
+.ehr-decision { margin: 18px 0; font-size: 0.75rem; }
 .ehr-decision > div { display: grid; grid-template-columns: 145px minmax(0, 1fr); gap: 16px; padding: 8px 0; }
 .ehr-decision dt { color: #69758a; }
 .ehr-decision dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ehr-course-statuses, .ehr-financial-records { list-style: none; padding: 0; margin: 0; font-size: 12px; }
+.ehr-course-statuses, .ehr-financial-records { list-style: none; padding: 0; margin: 0; font-size: 0.75rem; }
 .ehr-course-statuses li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #edf0f4; }
 .ehr-financial-records li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid #edf0f4; }
 .ehr-financial-records li > span:not(.ehr-badge), .ehr-financial-records small { width: 100%; overflow-wrap: anywhere; }
 .ehr-timeline { padding: 0 0 0 19px; margin: 0; border-left: 2px solid #e3e8f1; list-style: none; }
-.ehr-timeline li { position: relative; display: grid; gap: 8px; padding: 0 0 24px; font-size: 12px; }
+.ehr-timeline li { position: relative; display: grid; gap: 8px; padding: 0 0 24px; font-size: 0.75rem; }
 .ehr-timeline li::before { content: ''; position: absolute; left: -25px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: #5470b2; border: 1px solid #fff; }
 .ehr-timeline li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.ehr-timeline time { color: #69758a; font-size: 11px; }
+.ehr-timeline time { color: #69758a; font-size: 0.6875rem; }
 .ehr-timeline p { margin: 0; color: #69758a; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ehr-empty { text-align: center; color: #59667d; font-size: 13px; }
+.ehr-empty { text-align: center; color: #59667d; font-size: 0.8125rem; }
 @media (max-width: 600px) {
   .ehr-card { padding: 17px; }
   .ehr-card > header, .ehr-detail > header { flex-wrap: wrap; }

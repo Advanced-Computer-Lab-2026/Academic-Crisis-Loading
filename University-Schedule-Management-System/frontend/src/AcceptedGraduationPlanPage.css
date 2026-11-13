@@ -4,27 +4,27 @@
 .accepted-plan-page>.notice{margin-top:20px}
 .accepted-plan-document{margin-top:24px;overflow:hidden;border:1px solid #e3e8f0;border-radius:14px;background:#fff}
 .accepted-plan-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px;background:#f8faff;border-bottom:1px solid #e3e8f0}
-.accepted-plan-heading h2{margin:8px 0;color:#2c3a52;font:700 19px Manrope,sans-serif}
-.accepted-plan-heading p{margin:0;color:#69758a;font-size:12px}
+.accepted-plan-heading h2{margin:8px 0;color:#2c3a52;font:700 1.1875rem Manrope,sans-serif}
+.accepted-plan-heading p{margin:0;color:#69758a;font-size:0.75rem}
 .accepted-plan-summary{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:18px;margin:0;padding:22px 24px;border-bottom:1px solid #edf0f5}
-.accepted-plan-summary dt{color:#69758a;font-size:12px}
+.accepted-plan-summary dt{color:#69758a;font-size:0.75rem}
 .accepted-plan-summary dd{margin:7px 0 0;color:#2c3a52;font-weight:700;overflow-wrap:anywhere}
 .accepted-plan-terms{display:grid;gap:18px;padding:24px}
 .accepted-plan-term{min-width:0;overflow:hidden;border:1px solid #e3e8f0;border-radius:10px}
 .accepted-plan-term>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:#fafbfe;border-bottom:1px solid #e3e8f0}
-.accepted-plan-term h3{margin:0;font:700 14px Manrope,sans-serif;color:#2c3a52}
-.accepted-plan-term>header>span{color:#69758a;font-size:12px}
+.accepted-plan-term h3{margin:0;font:700 0.875rem Manrope,sans-serif;color:#2c3a52}
+.accepted-plan-term>header>span{color:#69758a;font-size:0.75rem}
 .accepted-plan-table-wrap{overflow-x:auto}
-.accepted-plan-term table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+.accepted-plan-term table{width:100%;border-collapse:collapse;text-align:left;font-size:0.8125rem}
 .accepted-plan-term th,.accepted-plan-term td{padding:12px 16px;border-bottom:1px solid #edf0f5}
-.accepted-plan-term th{color:#69758a;font-size:11px;font-weight:600}
+.accepted-plan-term th{color:#69758a;font-size:0.6875rem;font-weight:600}
 .accepted-plan-term td:first-child{font-weight:700;color:#3458af}
 .accepted-plan-term th:last-child,.accepted-plan-term td:last-child{text-align:right;white-space:nowrap}
 .accepted-plan-term tr:last-child td{border-bottom:0}
 .accepted-plan-note{margin:20px 24px 0;padding:16px;border:1px solid #e3e8f0;border-radius:10px;background:#fafbfe}
-.accepted-plan-note h3{margin:0 0 8px;color:#2c3a52;font-size:13px}
-.accepted-plan-note p{margin:6px 0;color:#526077;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.accepted-plan-note h3{margin:0 0 8px;color:#2c3a52;font-size:0.8125rem}
+.accepted-plan-note p{margin:6px 0;color:#526077;font-size:0.8125rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .accepted-plan-exam{margin:0 24px 24px;background:#fffaf0;border-color:#f0e4c8}
-.accepted-plan-no-courses{margin:0;padding:16px;color:#69758a;font-size:13px}
+.accepted-plan-no-courses{margin:0;padding:16px;color:#69758a;font-size:0.8125rem}
 .accepted-plan-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:650px){.accepted-plan-page .feature-view-head,.accepted-plan-heading{flex-wrap:wrap}.accepted-plan-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.accepted-plan-terms,.accepted-plan-heading,.accepted-plan-summary{padding:16px}.accepted-plan-note{margin-left:16px;margin-right:16px}.accepted-plan-term>header{align-items:flex-start;flex-direction:column}.accepted-plan-term th,.accepted-plan-term td{padding:10px}.accepted-plan-term table{min-width:350px}}

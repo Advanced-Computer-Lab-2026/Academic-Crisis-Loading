@@ -1,3 +1,4 @@
+import ClearButton from './ClearButton.jsx';
 import { useEffect, useState } from 'react';
 
 const EMPTY_FILTERS = { search: '', status: '', course: '', advisorId: '', fromDate: '', toDate: '' };
@@ -189,10 +190,8 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
 
         <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
           <button type="button" className="action-submit" onClick={() => loadRequests()} disabled={loading}>Search requests</button>
-          <button type="button" className="quiet-button" disabled={loading}
-            onClick={() => { setFilters(EMPTY_FILTERS); loadRequests(EMPTY_FILTERS); }}>
-            Clear filters
-          </button>
+          <ClearButton type="button" className="quiet-button" disabled={loading}
+            onClear={() => { setFilters(EMPTY_FILTERS); loadRequests(EMPTY_FILTERS); }}>Clear</ClearButton>
         </div>
       </section>
 

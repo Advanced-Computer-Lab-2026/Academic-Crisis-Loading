@@ -1,3 +1,4 @@
+import ClearButton from './ClearButton.jsx';
 import {useEffect, useRef, useState} from 'react';
 
 // Requirements 98-101 and 127 (Coordinator / Administrator):
@@ -114,7 +115,7 @@ export default function ExtraHoursFinancialRecordsPage({base,token}){
    <div className="picker-head" style={{marginTop:14}}>
     <p>{loading?'Loading…':`${records.length} record${records.length===1?'':'s'} · total ${money(total)}`}</p>
     <span style={{display:'flex',gap:8}}>
-     <button type="button" className="quiet-button" onClick={()=>setFilters(EMPTY)}>Clear filters</button>
+     <ClearButton type="button" className="quiet-button" onClear={()=>setFilters(EMPTY)}>Clear</ClearButton>
      <button type="button" className="secondary-button" disabled={exporting||loading||!records.length} onClick={exportCsv}>{exporting?'Exporting…':'Export CSV'}</button>
     </span>
    </div>

@@ -13,12 +13,12 @@
   border-radius: 13px;
   background: #fff;
 }
-.payment-history-summary dt { color: #69758a; font-size: 12px; }
-.payment-history-summary dd { margin: 10px 0 0; color: #26354e; font-size: 25px; font-weight: 700; }
+.payment-history-summary dt { color: #69758a; font-size: 0.75rem; }
+.payment-history-summary dd { margin: 10px 0 0; color: #26354e; font-size: 1.5625rem; font-weight: 700; }
 .payment-history-list-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.payment-history-list-header h2 { margin: 0; color: #26354e; font-size: 18px; }
+.payment-history-list-header h2 { margin: 0; color: #26354e; font-size: 1.125rem; }
 .payment-history-list-header label { display: grid; gap: 6px; }
-.payment-history-filter-label { color: #69758a; font-size: 11px; }
+.payment-history-filter-label { color: #69758a; font-size: 0.6875rem; }
 .payment-history-list-header select {
   max-width: 100%;
   padding: 9px 32px 9px 12px;
@@ -32,32 +32,32 @@
   background-size: 12px;
   color: #35435b;
   font: inherit;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
-.payment-history-result-count { margin: 12px 0; color: #69758a; font-size: 11px; }
+.payment-history-result-count { margin: 12px 0; color: #69758a; font-size: 0.6875rem; }
 .payment-history-records { display: grid; gap: 16px; }
 .payment-history-record { padding: 22px; border: 1px solid #e3e8f1; border-radius: 14px; background: #fff; }
 .payment-history-record > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.payment-history-record h3 { margin: 0; color: #26354e; font-size: 17px; }
-.payment-history-record header p { margin: 7px 0 0; color: #69758a; font-size: 12px; overflow-wrap: anywhere; }
-.payment-history-status { flex: none; padding: 5px 10px; border-radius: 20px; background: #f0f2f5; color: #59667d; font-size: 11px; font-weight: 700; }
+.payment-history-record h3 { margin: 0; color: #26354e; font-size: 1.0625rem; }
+.payment-history-record header p { margin: 7px 0 0; color: #69758a; font-size: 0.75rem; overflow-wrap: anywhere; }
+.payment-history-status { flex: none; padding: 5px 10px; border-radius: 20px; background: #f0f2f5; color: #59667d; font-size: 0.6875rem; font-weight: 700; }
 .payment-history-status.status-paid { background: #def4e7; color: #247342; }
 .payment-history-status.status-deferred { background: #fce5d9; color: #a54216; }
 .payment-history-status.status-failed { background: #fff0ef; color: #a23a35; }
 .payment-history-status.status-awaiting { background: #fff4d8; color: #805e14; }
 .payment-history-status.status-refunded { background: #edf2ff; color: #3155ad; }
-.payment-history-record dl { display: grid; gap: 18px; margin: 22px 0 0; font-size: 13px; }
+.payment-history-record dl { display: grid; gap: 18px; margin: 22px 0 0; font-size: 0.8125rem; }
 .payment-history-record dl > div { display: flex; justify-content: space-between; gap: 20px; }
 .payment-history-record dt { color: #69758a; }
 .payment-history-record dd { margin: 0; color: #26354e; font-weight: 600; text-align: right; }
 .payment-history-record dl > div:last-child dd { font-weight: 400; }
 .payment-history-empty { padding: 36px 18px; border: 1px solid #e3e8f1; border-radius: 13px; background: #fff; text-align: center; color: #35435b; }
-.payment-history-empty p { color: #69758a; font-size: 12px; line-height: 1.6; }
+.payment-history-empty p { color: #69758a; font-size: 0.75rem; line-height: 1.6; }
 .payment-history-error { margin-top: 24px; }
 @media (max-width: 600px) {
   .payment-history-summary { gap: 8px; }
   .payment-history-summary > div { padding: 15px 10px; }
-  .payment-history-summary dt { font-size: 11px; }
+  .payment-history-summary dt { font-size: 0.6875rem; }
   .payment-history-record { padding: 18px; }
   .payment-history-record > header { flex-wrap: wrap; }
   .payment-history-list-header { align-items: flex-start; flex-direction: column; }
