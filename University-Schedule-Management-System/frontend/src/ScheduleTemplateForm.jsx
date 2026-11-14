@@ -1,4 +1,7 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useId, useMemo, useState} from 'react';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import './schedule-template-form.css';
 
 // Create / update form for normal-student schedule templates.
 //  - Academic year, term, major, semester (and study group when updating) are linked:
@@ -20,7 +23,7 @@ const LABELS = {
 const blankRow = {courseCode: '', activityType: '', groupNumber: ''};
 const typeName = (type) => type.charAt(0).toUpperCase() + type.slice(1);
 
-export default function ScheduleTemplateForm({mode, base, token, title, help, ResultPanel}) {
+export default function ScheduleTemplateForm({mode, base, token, title, help, ResultPanel, onCreated, onBusyChange}) {
   const update = mode === 'update';
   const fields = update ? [...COHORT, 'studyGroup'] : COHORT;
   const root = base.replace(/\/$/, '');
@@ -34,6 +37,11 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
   const [rows, setRows] = useState([]);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
+  const [success, setSuccess] = useState('');
+  const id = useId();
+  const dismissSuccess = useCallback(() => setSuccess(''), []);
 
   async function load() {
     setLoading(true);
@@ -199,23 +207,40 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
     templates.some((t) => t.academicYear === sel.academicYear && t.term === sel.term && t.major === sel.major &&
       String(t.semester) === sel.semester && t.studyGroup === studyGroup);
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault();
+    setAttempted(true);
     setResult(null);
+    setSuccess('');
     const fail = (message) => setResult({ok: false, status: 0, data: message});
+    if (!update && (!ready || !studyGroup)) return;
     if (!ready) return fail('Choose the academic year, term, major and semester first.');
     if (!studyGroup) return fail(update ? 'Choose the study group to update.' : 'Enter a study group.');
-    if (groupInvalid) return fail(GROUP_MSG);
+    if (groupInvalid) {
+      if (update) return fail(GROUP_MSG);
+      return;
+    }
     const complete = rows.filter((r) => r.courseCode && r.activityType && r.groupNumber !== '');
     if (complete.length !== rows.length) return fail('Finish or remove the incomplete session rows.');
     if (update && !complete.length) return fail('An update needs at least one session.');
 
     const sessions = complete.map((r) => ({courseCode: r.courseCode, activityType: r.activityType, groupNumber: String(r.groupNumber)}));
+    const cohort = {academicYear: sel.academicYear, term: sel.term, major: sel.major, semester: Number(sel.semester), studyGroup};
+    const target = {cohort, sessions};
+    if (!update) {
+      setConfirmation(target);
+      return;
+    }
+    save(target);
+  }
+
+  async function save(target) {
     setBusy(true);
+    onBusyChange?.(true);
     try {
       const headers = {'Content-Type': 'application/json'};
       if (token) headers.Authorization = `Bearer ${token}`;
-      const cohort = {academicYear: sel.academicYear, term: sel.term, major: sel.major, semester: Number(sel.semester), studyGroup};
+      const {cohort, sessions} = target;
       const url = update
         ? `${root}/api/schedule-templates/${[cohort.academicYear, cohort.term, cohort.major, cohort.semester, cohort.studyGroup].map(encodeURIComponent).join('/')}`
         : `${root}/api/schedule-templates`;
@@ -233,35 +258,48 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
             ? 'Template created.'
             : 'Template created without sessions. Use the update form to add sessions later.')
         : null;
-      setResult({ok: response.ok, status: response.status, data, successMessage: message});
+      if (response.ok && !update) {
+        setResult(null);
+        setSuccess(message);
+        onCreated?.();
+      } else setResult({ok: response.ok, status: response.status, data, successMessage: message});
       if (response.ok) {
         await load();
-        if (!update) { setStudyGroupText(''); setRows([]); }
+        if (!update) { setStudyGroupText(''); setRows([]); setAttempted(false); }
       }
     } catch (error) {
+      setSuccess('');
       setResult({ok: false, status: 0, data: error.message});
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
 
   const required = <i className="required-mark">Required</i>;
+  const missingRequired = (field) => !update && attempted && !(field === 'studyGroup' ? studyGroup : sel[field]);
+  const confirmationMessage = (target) => {
+    const {cohort, sessions} = target;
+    return `Are you sure you want to create a schedule template for ${cohort.term} ${cohort.academicYear}, ${cohort.major}, semester ${cohort.semester}, study group ${cohort.studyGroup}${sessions.length ? ` with ${sessions.length} session${sessions.length === 1 ? '' : 's'}` : ' without sessions'}?`;
+  };
   const select = (field) => (
     <label className="form-field" key={field}>
       <span>{LABELS[field]}{required}</span>
-      <select value={sel[field] || ''} onChange={(e) => changeField(field, e.target.value)} disabled={loading}>
+      <select required value={sel[field] || ''} onChange={(e) => changeField(field, e.target.value)} disabled={loading} aria-invalid={missingRequired(field) || undefined} aria-describedby={missingRequired(field) ? `${id}-${field}-required` : undefined}>
         <option value="">Choose an option</option>
         {optionsFor(field).map((option) => <option key={option} value={option}>{option}</option>)}
       </select>
+      {missingRequired(field) && <small id={`${id}-${field}-required`} className="schedule-template-field-error">This field is required</small>}
     </label>
   );
 
   return (
-    <article className="action-card">
-      <div className="action-card-head">
+    <article className="action-card schedule-template-form">
+      {success && <LoginSuccessToast key={success} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
+      {update && <div className="action-card-head schedule-template-update-head">
         <div className="action-symbol">＋</div>
         <div><h2>{title}</h2><p>{help}</p></div>
-      </div>
+      </div>}
 
       {loadError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div><b>{loadError}</b></div></div>}
       {!loading && !loadError && !combos.length && (
@@ -272,18 +310,19 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
         </p>
       )}
 
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <div className="field-grid">
           {COHORT.map(select)}
           {update
             ? select('studyGroup')
             : <label className="form-field"><span>Study group{required}</span>
-                <input value={studyGroupText} onChange={(e) => { setStudyGroupText(e.target.value); setResult(null); }} placeholder="e.g. 1" aria-invalid={!!groupInvalid} style={groupInvalid ? {borderColor: '#c43333'} : undefined}/>
-                {groupInvalid && <span style={{color: '#c43333', fontWeight: 500}}>{GROUP_MSG}</span>}</label>}
+                <input required value={studyGroupText} onChange={(e) => { setStudyGroupText(e.target.value); setResult(null); }} placeholder="e.g. 1" aria-invalid={missingRequired('studyGroup') || groupInvalid || undefined} aria-describedby={missingRequired('studyGroup') ? `${id}-studyGroup-required` : groupInvalid ? `${id}-studyGroup-format` : undefined}/>
+                {missingRequired('studyGroup') && <small id={`${id}-studyGroup-required`} className="schedule-template-field-error">This field is required</small>}
+                {!missingRequired('studyGroup') && groupInvalid && <small id={`${id}-studyGroup-format`} className="schedule-template-field-error">{GROUP_MSG}</small>}</label>}
         </div>
-        {duplicate && <p className="muted">A template already exists for this cohort and group. Use “Update normal-student schedule template” to change it.</p>}
+        {duplicate && <p className="muted">A template already exists for this cohort and group. Use its Update button in the template list to change the cohort details.</p>}
 
-        <div className="form-field span-2" style={{marginTop: 12}}>
+        <div className="form-field span-2 schedule-template-sessions">
           <span>Sessions{update ? required : <i className="required-mark">Optional</i>}</span>
           {!ready && <p className="muted">Choose the academic year, term, major and semester to see the sessions from the course offerings.</p>}
           {ready && !available.length && <p className="muted">No published course offering is open to this major and semester in this term.</p>}
@@ -291,8 +330,8 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
             const slots = slotsOf(row);
             const offering = offeringOf(row);
             return (
-              <div key={i} className="action-card" style={{padding: 16, margin: '8px 0'}}>
-                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10}}>
+              <div key={i} className="action-card schedule-template-session">
+                <div className="schedule-template-session-heading">
                   <b>Session {i + 1}</b>
                   <button type="button" className="secondary-button" onClick={() => setRows((old) => old.filter((_, j) => j !== i))}>Remove</button>
                 </div>
@@ -336,13 +375,14 @@ export default function ScheduleTemplateForm({mode, base, token, title, help, Re
               </div>
             );
           })}
-          <button type="button" className="secondary-button" style={{justifySelf: 'start'}} disabled={!ready || !available.length}
+          <button type="button" className="secondary-button schedule-template-add-session" disabled={!ready || !available.length}
             onClick={() => setRows((old) => [...old, {...blankRow}])}>+ Add session</button>
         </div>
 
         <button className="action-submit" disabled={busy || loading}>{busy ? 'Please wait…' : update ? 'Save changes' : 'Create'}</button>
       </form>
       <ResultPanel result={result} onPrint={null}/>
+      {confirmation && <AccountStatusConfirmation message={confirmationMessage(confirmation)} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>}
     </article>
   );
 }

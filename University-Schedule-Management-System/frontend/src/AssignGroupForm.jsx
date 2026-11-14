@@ -1,6 +1,9 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useId, useMemo, useState} from 'react';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import './assign-group-form.css';
 
-// "Assign normal student to schedule group".
+// "Assign/Reassign normal students to a schedule group".
 // Everything is a dropdown filled from the data:
 //   1. Student      - every normal student (GET /api/students?studentType=normal)
 //   2. Term         - only terms that have a schedule group for THIS student's major and current semester
@@ -14,8 +17,9 @@ const FIELDS = ['term', 'academicYear', 'studyGroup'];
 const LABELS = {term: 'Term', academicYear: 'Academic year', studyGroup: 'Study group'};
 const sameMajor = (a, b) => String(a ?? '').trim().toUpperCase() === String(b ?? '').trim().toUpperCase();
 
-export default function AssignGroupForm({base, token, title, help, ResultPanel}) {
+export default function AssignGroupForm({base, token, ResultPanel}) {
   const root = base.replace(/\/$/, '');
+  const id = useId();
   const [students, setStudents] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,7 +27,12 @@ export default function AssignGroupForm({base, token, title, help, ResultPanel})
   const [studentKey, setStudentKey] = useState('');
   const [sel, setSel] = useState({});
   const [result, setResult] = useState(null);
+  const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
+  const [success, setSuccess] = useState('');
+  const [successVersion, setSuccessVersion] = useState(0);
+  const dismissSuccess = useCallback(() => setSuccess(''), []);
 
   async function load() {
     setLoading(true);
@@ -84,12 +93,14 @@ export default function AssignGroupForm({base, token, title, help, ResultPanel})
     }
     setSel(next);
     setResult(null);
+    setAttempted(false);
   }
 
   function changeStudent(value) {
     setStudentKey(value);
     setSel({});
     setResult(null);
+    setAttempted(false);
   }
 
   // When a list has only one possible value, choose it for the person.
@@ -110,25 +121,36 @@ export default function AssignGroupForm({base, token, title, help, ResultPanel})
   async function submit(event) {
     event.preventDefault();
     setResult(null);
+    setAttempted(true);
     const fail = (message) => setResult({ok: false, status: 0, data: message});
     if (!student) return fail('Please choose a student.');
-    for (const key of FIELDS) if (!sel[key]) return fail(`Please choose the ${LABELS[key].toLowerCase()}.`);
+    for (const key of FIELDS.filter((field) => field !== 'studyGroup')) {
+      if (!sel[key]) return fail(`Please choose the ${LABELS[key].toLowerCase()}.`);
+    }
+    if (!sel.studyGroup) return;
+    setConfirmation({student, selection: {...sel}});
+  }
 
+  async function save(target) {
     setBusy(true);
     try {
       const headers = {'Content-Type': 'application/json'};
       if (token) headers.Authorization = `Bearer ${token}`;
-      const response = await fetch(`${root}/api/students/${encodeURIComponent(student.studentId)}/study-group`, {
+      const response = await fetch(`${root}/api/students/${encodeURIComponent(target.student.studentId)}/study-group`, {
         method: 'PATCH',
         headers,
-        body: JSON.stringify({studyGroup: sel.studyGroup, academicYear: sel.academicYear, term: sel.term})
+        body: JSON.stringify({studyGroup: target.selection.studyGroup, academicYear: target.selection.academicYear, term: target.selection.term})
       });
       const type = response.headers.get('content-type') || '';
       const data = type.includes('application/json') ? await response.json() : await response.text();
-      setResult({ok: response.ok, status: response.status, data, successMessage: response.ok ? `${student.fullName} was assigned to group ${sel.studyGroup}.` : null});
       if (response.ok) {
+        setSuccessVersion((value) => value + 1);
+        setSuccess(`${target.student.fullName} was assigned to group ${target.selection.studyGroup}.`);
         await load();
         setSel({});
+        setAttempted(false);
+      } else {
+        setResult({ok: false, status: response.status, data});
       }
     } catch (error) {
       setResult({ok: false, status: 0, data: error.message});
@@ -137,29 +159,41 @@ export default function AssignGroupForm({base, token, title, help, ResultPanel})
     }
   }
 
-  const select = (field) => (
-    <label className="form-field" key={field}>
-      <span>{LABELS[field]}<i className="required-mark">Required</i></span>
-      <select required value={sel[field] || ''} onChange={(e) => changeField(field, e.target.value)} disabled={loading || !student || !combos.length}>
-        <option value="">{!student ? 'Select a student first' : `Select ${LABELS[field].toLowerCase()}`}</option>
-        {optionsFor(field).map((option) => <option key={option} value={option}>{field === 'studyGroup' ? `Group ${option}` : option}</option>)}
-      </select>
-    </label>
-  );
+  const studyGroupMissing = attempted && Boolean(student) && !sel.studyGroup;
+
+  const select = (field) => {
+    const showRequiredError = field === 'studyGroup' && studyGroupMissing;
+    const errorId = `${id}-study-group-required`;
+    return (
+      <label className="form-field" key={field}>
+        <span>{LABELS[field]}<i className="required-mark">Required</i></span>
+        <select required value={sel[field] || ''} aria-invalid={showRequiredError || undefined}
+          aria-describedby={showRequiredError ? errorId : undefined}
+          onChange={(e) => changeField(field, e.target.value)} disabled={loading || !student || !combos.length}>
+          <option value="">{!student ? 'Select a student first' : `Select ${LABELS[field].toLowerCase()}`}</option>
+          {optionsFor(field).map((option) => <option key={option} value={option}>{field === 'studyGroup' ? `Group ${option}` : option}</option>)}
+        </select>
+        {showRequiredError && <small id={errorId} className="assign-group-field-error">This field is required</small>}
+      </label>
+    );
+  };
 
   return (
-    <article className="action-card">
-      <div className="action-card-head">
-        <div className="action-symbol">＋</div>
-        <div><h2>{title}</h2><p>{help}</p></div>
-      </div>
+    <article className="action-card assign-group-form">
+      {success && <LoginSuccessToast key={successVersion} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss student assignment notification"/>}
+      {confirmation && <AccountStatusConfirmation
+        message={`Are you sure you want to assign ${confirmation.student.fullName} to group ${confirmation.selection.studyGroup} for ${confirmation.selection.term} ${confirmation.selection.academicYear}?`}
+        dismissLabel="Close student assignment confirmation"
+        onCancel={() => setConfirmation(null)}
+        onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}
+      />}
 
       {!loading && !loadError && !students.length && (
         <p className="muted">No normal students were found in the database.</p>
       )}
       {loadError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div><b>{loadError}</b></div></div>}
 
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <div className="field-grid">
           <label className="form-field">
             <span>Student ID<i className="required-mark">Required</i></span>

@@ -22,3 +22,7 @@ The Advising Student extra-hours page can debit the student's existing wallet or
 ## Dashboard notes
 
 Role names come from the login response. Information is presented in tables and summary cards. Services that the current backend does not expose are shown as unavailable. Schedule and transcript print actions use the browser print dialog when the backend returns data rather than a PDF.
+
+## Administrator course offerings
+
+Creating, editing and deleting are handled for one course offering at a time. The Term-wide actions section publishes or unpublishes all offerings in a selected term, and duplicates all offerings from a selected Winter, Spring or Summer source term into an existing later term. Both operations require confirmation; publication blockers and duplication skips or conflicts are shown for review. Duplicated offerings remain unpublished drafts.

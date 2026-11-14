@@ -37,8 +37,11 @@ const createSchema = Joi.object({
 }).unknown(false);
 
 const updateSchema = Joi.object({
-  sessions: Joi.array().items(sessionSchema).min(1).required()
-}).unknown(false);
+  sessions: Joi.array().items(sessionSchema).min(1),
+  major: identityFields.major.optional(),
+  semester: identityFields.semester.optional(),
+  studyGroup: identityFields.studyGroup.optional()
+}).or('sessions', 'major', 'semester', 'studyGroup').unknown(false);
 
 // Offerings store the year as "2026/2027"; templates use "2026-2027".
 const toOfferingYear = (year) => year.replace('-', '/');
@@ -189,12 +192,40 @@ export async function updateStandardScheduleTemplate(req, res, next) {
     });
     if (bodyError) return res.status(400).json({ message: bodyError.message });
 
-    const resolved = await resolveSessionsFromOfferings(body.sessions, identity);
+    const existing = await StandardScheduleTemplate.findOne(identity).lean();
+    if (!existing) {
+      return res.status(404).json({
+        message: 'No standard schedule template found for this academic year, term, major, semester, and study group'
+      });
+    }
+
+    const targetIdentity = {
+      academicYear: identity.academicYear,
+      term: identity.term,
+      major: body.major ?? identity.major,
+      semester: body.semester ?? identity.semester,
+      studyGroup: body.studyGroup ?? identity.studyGroup
+    };
+    const collision = await StandardScheduleTemplate.findOne({
+      ...targetIdentity,
+      _id: { $ne: existing._id }
+    }).lean();
+    if (collision) {
+      return res.status(409).json({
+        message: 'A standard schedule template already exists for the selected academic year, term, major, semester, and study group'
+      });
+    }
+
+    const requestedSessions = body.sessions ?? existing.sessions ?? [];
+    const resolved = await resolveSessionsFromOfferings(requestedSessions, targetIdentity);
     if (resolved.error) return res.status(400).json({ message: resolved.error });
     const template = await StandardScheduleTemplate.findOneAndUpdate(
       identity,
       {
         $set: {
+          major: targetIdentity.major,
+          semester: targetIdentity.semester,
+          studyGroup: targetIdentity.studyGroup,
           sessions: resolved.sessions,
           updatedBy: req.user?.id ?? req.user?._id ?? null
         }
@@ -210,6 +241,11 @@ export async function updateStandardScheduleTemplate(req, res, next) {
 
     res.json({ template });
   } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        message: 'A standard schedule template already exists for the selected academic year, term, major, semester, and study group'
+      });
+    }
     next(err);
   }
 }

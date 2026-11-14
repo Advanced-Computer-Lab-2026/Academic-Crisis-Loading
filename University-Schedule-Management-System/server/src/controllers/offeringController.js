@@ -74,6 +74,7 @@ const slotSchema = Joi.object({
   maxCapacity: Joi.number().integer().min(1).required()
   // assignedCount is intentionally NOT accepted: it is system-managed.
 });
+const updateSlotSchema = slotSchema.keys({ id: objectId() });
 
 const groupSchema = Joi.object({
   major: Joi.string().valid(...MAJORS).required(),
@@ -114,7 +115,7 @@ const updateSchema = Joi.object({
   labHours: hoursField(),
   instructors: instructorNames(),
   eligibleGroups: Joi.array().items(groupSchema).min(1),
-  slots: Joi.array().items(slotSchema).min(1)
+  slots: Joi.array().items(updateSlotSchema).min(1)
 });
 
 // The course (credit hours only) merged with the contact hours of one offering.
@@ -690,14 +691,48 @@ export async function updateOffering(req, res, next) {
       ...value
     });
 
-    if (value.slots && hasStudents(offering)) {
-      return res
-        .status(409)
-        .json({
-        message:
-          'Slots cannot be replaced while students are assigned to them. ' +
-          'Edit them one at a time with PATCH /api/offerings/:id/slots/:slotId'
+    if (value.slots) {
+      const currentSlots = new Map(offering.slots.map((slot) => [String(slot._id).toLowerCase(), slot]));
+      const incomingIds = new Set();
+      const usesStableIds = value.slots.some((slot) => slot.id);
+      for (const slot of value.slots) {
+        if (!slot.id) continue;
+        const id = String(slot.id).toLowerCase();
+        if (incomingIds.has(id)) return res.status(400).json({ message: 'A meeting was included more than once.' });
+        incomingIds.add(id);
+        const existing = currentSlots.get(id);
+        if (!existing) return res.status(400).json({ message: 'A meeting does not belong to this offering.' });
+        if (existing.assignedCount > 0 && (existing.type !== slot.type || existing.groupNumber !== slot.groupNumber)) {
+          return res.status(409).json({ message: 'Meeting type and group number cannot change while students are assigned.' });
+        }
+      }
+
+      if (hasStudents(offering)) {
+        if (!usesStableIds) {
+          return res.status(409).json({
+            message: 'Meetings cannot be replaced without their existing IDs while students are assigned.'
+          });
+        }
+        const removedAssignedMeeting = offering.slots.some((slot) =>
+          slot.assignedCount > 0 && !incomingIds.has(String(slot._id).toLowerCase())
+        );
+        if (removedAssignedMeeting) {
+          return res.status(409).json({ message: 'Meetings with assigned students cannot be removed.' });
+        }
+      }
+
+      value.slots = value.slots.map(({ id, ...slot }) => {
+        const existing = id ? currentSlots.get(String(id).toLowerCase()) : null;
+        return existing
+          ? { ...slot, _id: existing._id, assignedCount: existing.assignedCount }
+          : slot;
       });
+      const overCapacity = value.slots.find((slot) => (slot.assignedCount || 0) > slot.maxCapacity);
+      if (overCapacity) {
+        return res.status(409).json({
+          message: `Capacity cannot be reduced below the assigned-student count (${overCapacity.assignedCount} students are assigned to ${overCapacity.type} group ${overCapacity.groupNumber}).`
+        });
+      }
     }
 
     const slots = value.slots ?? offering.slots.map((s) => s.toObject());

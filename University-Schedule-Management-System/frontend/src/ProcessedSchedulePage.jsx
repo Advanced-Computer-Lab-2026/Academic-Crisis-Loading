@@ -1,4 +1,114 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import './weekly-schedule.css';
+
+const QUARTER_HOUR = 15;
+
+function timeToMinutes(value) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ''));
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+function formatClock(minutes) {
+  const hours = Math.floor(minutes / 60);
+  return `${String(hours).padStart(2, '0')}:00`;
+}
+
+function WeeklyTimetable({ week, showChangeRequests, onRequestChange }) {
+  const days = Array.isArray(week) ? week : [];
+  const sessions = [];
+  const untimedSessions = [];
+
+  days.forEach((day, dayIndex) => {
+    (day.sessions || []).forEach((session, sessionIndex) => {
+      const start = timeToMinutes(session.startTime);
+      const end = timeToMinutes(session.endTime);
+      if (start === null || end === null || end <= start) {
+        untimedSessions.push({day: day.day, session, key: `${day.day}-${sessionIndex}`});
+      } else {
+        sessions.push({day: day.day, dayIndex, session, sessionIndex, start, end});
+      }
+    });
+  });
+
+  const earliest = sessions.length ? Math.min(...sessions.map((item) => item.start)) : 8 * 60;
+  const latest = sessions.length ? Math.max(...sessions.map((item) => item.end)) : earliest + 60;
+  const timelineStart = Math.floor(earliest / 60) * 60;
+  const timelineEnd = Math.max(timelineStart + 60, Math.ceil(latest / 60) * 60);
+  const slotCount = Math.ceil((timelineEnd - timelineStart) / QUARTER_HOUR);
+
+  if (!days.length) return <p className="muted schedule-empty">The weekly schedule is unavailable.</p>;
+
+  return <>
+    <div className="weekly-timetable-heading">
+      <div><h3>Weekly timetable</h3><span>Times are shown in 24-hour format.</span></div>
+      <div className="weekly-timetable-legend" aria-label="Session types">
+        <span data-type="lecture">Lecture</span><span data-type="tutorial">Tutorial</span><span data-type="lab">Lab</span>
+      </div>
+    </div>
+    <div className="weekly-timetable-scroll" role="region" tabIndex={0} aria-label="Weekly timetable; scroll horizontally to view all days">
+      <div
+        className="weekly-timetable-grid"
+        style={{'--weekly-day-count': days.length, '--weekly-slot-count': slotCount}}
+      >
+        <div className="weekly-timetable-corner">Time</div>
+        {days.map((day, dayIndex) => (
+          <div className="weekly-timetable-day-heading" key={`heading-${day.day}`}
+            style={{gridColumn: dayIndex + 2, gridRow: 1}}>
+            <b>{day.day}</b>
+            {!day.sessions?.length && <span>Day off</span>}
+          </div>
+        ))}
+        {Array.from({length: slotCount / 4}, (_, hourIndex) => {
+          const minutes = timelineStart + hourIndex * 60;
+          return <div className="weekly-timetable-time" key={`time-${minutes}`}
+            style={{gridColumn: 1, gridRow: hourIndex * 4 + 2}}>
+            {formatClock(minutes)}
+          </div>;
+        })}
+        {days.map((day, dayIndex) => (
+          <div className="weekly-timetable-day-track" aria-hidden="true" key={`track-${day.day}`}
+            style={{gridColumn: dayIndex + 2, gridRow: `2 / span ${slotCount}`}}/>
+        ))}
+        {days.map((day, dayIndex) => !day.sessions?.length && (
+          <div className="weekly-timetable-day-off" aria-label={`${day.day} is a day off`} key={`off-${day.day}`}
+            style={{gridColumn: dayIndex + 2, gridRow: `2 / span ${slotCount}`}}>
+            <span>Day off</span>
+          </div>
+        ))}
+        {sessions.map(({day, dayIndex, session, sessionIndex, start, end}) => {
+          const startSlot = Math.max(0, Math.floor((start - timelineStart) / QUARTER_HOUR));
+          const endSlot = Math.min(slotCount, Math.ceil((end - timelineStart) / QUARTER_HOUR));
+          const duration = Math.max(1, endSlot - startSlot);
+          const type = String(session.type || '').toLowerCase();
+          return <article
+            className="weekly-timetable-session"
+            data-type={type}
+            aria-label={`${session.courseCode || 'Course'} ${session.courseName || ''}, ${type}, ${day}, ${session.startTime} to ${session.endTime}, group ${session.groupNumber || 'not specified'}, room ${session.room || 'not specified'}`}
+            key={`${day}-${session.courseCode}-${type}-${session.groupNumber}-${sessionIndex}`}
+            style={{gridColumn: dayIndex + 2, gridRow: `${startSlot + 2} / span ${duration}`}}
+          >
+            <span className="weekly-session-time">{session.startTime}–{session.endTime}</span>
+            <b className="weekly-session-course">{session.courseCode || 'Course'}</b>
+            <span className="weekly-session-name">{session.courseName}</span>
+            <span className="weekly-session-meta">
+              {String(session.type || '').replace(/^./, (character) => character.toUpperCase())}
+              {session.groupNumber ? ` · Group ${session.groupNumber}` : ''}
+              {session.room ? ` · ${session.room}` : ''}
+            </span>
+            {showChangeRequests && <button type="button" className="weekly-session-request"
+              onClick={() => onRequestChange({...session, day})}>Request change</button>}
+          </article>;
+        })}
+      </div>
+    </div>
+    {untimedSessions.length > 0 && <section className="weekly-untimed-sessions" aria-label="Sessions without valid times">
+      <h4>Sessions with unavailable times</h4>
+      {untimedSessions.map(({day, session, key}) => <p key={key}>
+        <b>{day}</b> · {session.courseCode} {session.courseName} · {session.type} · Group {session.groupNumber}
+      </p>)}
+    </section>}
+  </>;
+}
 
 // Req 49 - Normal student / Advising student:
 // "download or print my processed schedule"
@@ -20,6 +130,12 @@ export default function ProcessedSchedulePage({
   const [downloading, setDownloading] = useState(false);
   const [studentRef, setStudentRef] = useState('');
   const [studentQuery, setStudentQuery] = useState('');
+  const [studentSelection, setStudentSelection] = useState('');
+  const [studentPickerOpen, setStudentPickerOpen] = useState(false);
+  const [showAllStudents, setShowAllStudents] = useState(false);
+  const [activeStudentIndex, setActiveStudentIndex] = useState(-1);
+  const [studentPickerError, setStudentPickerError] = useState('');
+  const studentPickerId = useId();
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState('');
@@ -47,6 +163,65 @@ export default function ProcessedSchedulePage({
     loadStudents();
     return () => { cancelled = true; };
   }, [allowStudentSelection, base, token]);
+
+  const filteredStudents = useMemo(() => {
+    const query = studentQuery.trim().toLowerCase();
+    const matches = showAllStudents || !query
+      ? students
+      : students.filter((student) =>
+        `${student.studentId || ''} ${student.fullName || student.name || ''} ${student.email || ''}`.toLowerCase().includes(query)
+      );
+    return [...matches].sort((a, b) =>
+      String(a.fullName || a.name || a.studentId || '').localeCompare(String(b.fullName || b.name || b.studentId || ''))
+    );
+  }, [showAllStudents, studentQuery, students]);
+
+  function chooseStudent(student) {
+    setStudentSelection(student.studentId);
+    setStudentQuery(`${student.studentId} — ${student.fullName || student.name || student.email}`);
+    setStudentPickerError('');
+    setStudentPickerOpen(false);
+    setShowAllStudents(false);
+    setActiveStudentIndex(-1);
+    if (student.studentId !== studentRef) setData(null);
+    setError('');
+  }
+
+  function handleStudentPickerKeyDown(event) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setStudentPickerOpen(true);
+      setActiveStudentIndex((index) => Math.min(index + 1, filteredStudents.length - 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setStudentPickerOpen(true);
+      setActiveStudentIndex((index) => Math.max(index - 1, 0));
+    } else if (event.key === 'Escape') {
+      setStudentPickerOpen(false);
+      setShowAllStudents(false);
+      setActiveStudentIndex(-1);
+    } else if (event.key === 'Enter' && studentPickerOpen && filteredStudents.length) {
+      event.preventDefault();
+      chooseStudent(filteredStudents[Math.max(activeStudentIndex, 0)]);
+    }
+  }
+
+  function submitStudentPicker(event) {
+    event.preventDefault();
+    if (!studentSelection) {
+      setStudentPickerError('Choose a student from the search results.');
+      setStudentPickerOpen(true);
+      return;
+    }
+    setStudentPickerError('');
+    setStudentPickerOpen(false);
+    setShowAllStudents(false);
+    setData(null);
+    setError('');
+    setStudentRef(studentSelection);
+    setReload((current) => current + 1);
+  }
+
   const [reload, setReload] = useState(0);
   const [changeRequestInfo, setChangeRequestInfo] = useState(null);
   const [selectedSession, setSelectedSession] = useState(null);
@@ -169,7 +344,7 @@ export default function ProcessedSchedulePage({
     return () => { cancelled = true; };
   }, [base, token, ref, isAdvisingStudent, reload]);
 
-  // Flat list of sessions, in week order (used for the table and the empty check).
+  // Flat list of sessions in week order, used for the summary and empty check.
   const rows = useMemo(
     () => (data?.week || []).flatMap((d) => d.sessions.map((s) => ({ ...s, day: d.day }))),
     [data]
@@ -422,37 +597,98 @@ export default function ProcessedSchedulePage({
       {allowStudentSelection && (
         <form
           className="schedule-student-picker"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const value = studentQuery.trim();
-            if (!value) return;
-            setData(null);
-            setError('');
-            setStudentRef(value);
-            setReload((current) => current + 1);
-          }}
+          onSubmit={submitStudentPicker}
         >
-          <label htmlFor="schedule-student-ref">Student ID</label>
-          <select
-            id="schedule-student-ref"
-            value={studentQuery}
-            onChange={(event) => setStudentQuery(event.target.value)}
-            disabled={studentsLoading}
-            required
-          >
-            <option value="">{studentsLoading ? 'Loading students…' : 'Select a student'}</option>
-            {students.map((student) => (
-              <option key={student.id || student.studentId} value={student.studentId}>
-                {student.studentId} — {student.email}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="action-submit">View schedule</button>
+          <div className="schedule-student-picker-field"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setStudentPickerOpen(false);
+            }}>
+            <label htmlFor={`${studentPickerId}-search`}>Find a student</label>
+            <div className={`schedule-student-search${studentPickerError ? ' has-error' : ''}`}>
+              <svg className="schedule-student-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/>
+              </svg>
+              <input
+                id={`${studentPickerId}-search`}
+                type="search"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+                aria-expanded={studentPickerOpen}
+                aria-controls={`${studentPickerId}-options`}
+                aria-activedescendant={studentPickerOpen && activeStudentIndex >= 0 && activeStudentIndex < filteredStudents.length ? `${studentPickerId}-option-${activeStudentIndex}` : undefined}
+                aria-invalid={Boolean(studentPickerError) || undefined}
+                aria-describedby={studentPickerError ? `${studentPickerId}-error` : undefined}
+                placeholder="Search by student ID, name or email"
+                autoComplete="off"
+                value={studentQuery}
+                onFocus={() => {
+                  setStudentPickerOpen(true);
+                  if (studentSelection) setShowAllStudents(true);
+                }}
+                onClick={() => setStudentPickerOpen(true)}
+                onKeyDown={handleStudentPickerKeyDown}
+                onChange={(event) => {
+                  setStudentQuery(event.target.value);
+                  setStudentSelection('');
+                  setStudentPickerError('');
+                  setShowAllStudents(false);
+                  setActiveStudentIndex(0);
+                  setStudentPickerOpen(true);
+                  setData(null);
+                  setError('');
+                }}
+                disabled={studentsLoading || !students.length}
+              />
+              <button type="button" className="schedule-student-picker-toggle"
+                aria-label={studentPickerOpen ? 'Close student results' : 'Open student results'}
+                aria-expanded={studentPickerOpen}
+                disabled={studentsLoading || !students.length}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  const opening = !studentPickerOpen;
+                  setStudentPickerOpen(opening);
+                  setShowAllStudents(opening);
+                  setActiveStudentIndex(-1);
+                }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+              </button>
+            </div>
+            {studentPickerError && <small id={`${studentPickerId}-error`} className="schedule-picker-field-error" role="alert">{studentPickerError}</small>}
+            {!studentsLoading && studentsError && <small className="schedule-picker-field-error" role="alert">{studentsError}</small>}
+            {!studentsLoading && !studentsError && !students.length && <small className="schedule-picker-hint">No students were found.</small>}
+            {studentPickerOpen && <div className="schedule-student-results" id={`${studentPickerId}-options`} role="listbox" aria-label="Students">
+              {studentsLoading ? <div className="schedule-student-results-state">Loading students…</div>
+                : studentsError ? <div className="schedule-student-results-state error">{studentsError}</div>
+                : !filteredStudents.length ? <div className="schedule-student-results-state">No students match that search.</div>
+                : filteredStudents.map((student, index) => (
+                  <div
+                    role="option"
+                    id={`${studentPickerId}-option-${index}`}
+                    aria-selected={studentSelection === student.studentId}
+                    className={`schedule-student-option${activeStudentIndex === index ? ' active' : ''}`}
+                    key={student.id || student.studentId}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setActiveStudentIndex(index)}
+                    onClick={() => chooseStudent(student)}
+                  >
+                    <span className="schedule-student-option-avatar" aria-hidden="true">
+                      {(student.fullName || student.name || student.studentId).split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
+                    </span>
+                    <span className="schedule-student-option-copy">
+                      <b>{student.fullName || student.name || 'Student'}</b>
+                      <small>{student.studentId} · {student.email}</small>
+                    </span>
+                    {studentSelection === student.studentId && <span className="schedule-student-option-selected">Selected</span>}
+                  </div>
+                ))}
+            </div>}
+          </div>
+          <button type="submit" className="action-submit schedule-view-button" disabled={studentsLoading || !students.length}>
+            View schedule
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
         </form>
-      )}
-
-      {allowStudentSelection && !ref && !loading && !error && (
-        <p className="muted">{studentsError || (!studentsLoading && !students.length ? 'No students were found in the database.' : 'Select a student to view their weekly schedule.')}</p>
       )}
 
       {loading && (
@@ -568,52 +804,15 @@ export default function ProcessedSchedulePage({
           </section>
 
           {hasSessions ? (
-            <div className="data-table-wrap schedule-table-wrap">
-              <table className="data-table schedule-table">
-                <thead>
-                  <tr>
-                    <th>Day</th>
-                    <th>Time</th>
-                    <th>Course</th>
-                    <th>Type</th>
-                    <th>Group</th>
-                    <th>Room</th>
-                    {isAdvisingStudent && changeRequestInfo?.eligible && <th className="schedule-request-heading">Action</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.week.map((d) =>
-                    d.sessions.length === 0 ? (
-                      <tr key={d.day} className="day-off-row">
-                        <td><b>{d.day}</b></td>
-                        <td colSpan={isAdvisingStudent && changeRequestInfo?.eligible ? 6 : 5}>Day off</td>
-                      </tr>
-                    ) : (
-                      d.sessions.map((s, i) => (
-                        <tr key={d.day + '-' + i}>
-                          <td>{i === 0 ? <b>{d.day}</b> : ''}</td>
-                          <td>{s.startTime} – {s.endTime}</td>
-                          <td>
-                            <span className="course-code">{s.courseCode}</span>{' '}
-                            {s.courseName}
-                          </td>
-                          <td style={{ textTransform: 'capitalize' }}>{s.type}</td>
-                          <td>{s.groupNumber}</td>
-                          <td>{s.room || '—'}</td>
-                          {isAdvisingStudent && changeRequestInfo?.eligible && <td className="schedule-request-cell">
-                            <button type="button" className="schedule-request-button" onClick={() => {
-                              setSelectedSession({...s, day: d.day});
-                              setPreferenceNote('');
-                              setChangeError('');
-                            }}>Request change</button>
-                          </td>}
-                        </tr>
-                      ))
-                    )
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <WeeklyTimetable
+              week={data.week}
+              showChangeRequests={isAdvisingStudent && changeRequestInfo?.eligible}
+              onRequestChange={(session) => {
+                setSelectedSession(session);
+                setPreferenceNote('');
+                setChangeError('');
+              }}
+            />
           ) : (
             <p className="muted schedule-empty">
               {data.message || 'No lectures, tutorials or labs are scheduled yet.'}

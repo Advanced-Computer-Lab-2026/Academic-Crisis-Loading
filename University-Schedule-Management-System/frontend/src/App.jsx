@@ -28,7 +28,7 @@ import SwapPage from './Swappage.jsx';
 import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
 import CourseOfferingsPage from './CourseOfferingsPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
-import ScheduleTemplateForm from './ScheduleTemplateForm.jsx';
+import ScheduleTemplatesPage from './ScheduleTemplatesPage.jsx';
 import AssignGroupForm from './AssignGroupForm.jsx';
 import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
 import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
@@ -505,7 +505,7 @@ export default function App(){
  const {unreadCount, updateUnreadCount} = useUnreadNotificationCount({base, token, user});
 
  const features = workspaceFeatures(role);
- const workspaceActive = role === 'coordinator' && String(active) === '14' ? '11' : role === 'administrator' && String(active) === '17' ? '16' : role === 'administrator' && ['18', '20', '21'].includes(String(active)) ? '19' : role === 'administrator' && ['22', '25', '26'].includes(String(active)) ? '23' : active;
+ const workspaceActive = role === 'coordinator' && String(active) === '14' ? '11' : role === 'coordinator' && String(active) === '29' ? '28' : role === 'administrator' && String(active) === '17' ? '16' : role === 'administrator' && ['18', '20', '21'].includes(String(active)) ? '19' : role === 'administrator' && ['22', '25', '26'].includes(String(active)) ? '23' : active;
  const selected = features.find(item => String(item.id) === String(workspaceActive));
  function openRecovery() {
    const enteredEmail = email.trim().toLowerCase();
@@ -798,6 +798,8 @@ return (
           selected.id === 66 &&
           ['advisor', 'coordinator', 'administrator'].includes(role) ? (
           <AdvisingSummaryPage base={base} token={token} />
+        ) : selected && role === 'coordinator' && selected.id === 28 ? (
+          <ScheduleTemplatesPage base={base} token={token} ResultPanel={ResultPanel} />
         ) : selected ? (
           <FeatureView
             item={selected}
@@ -841,7 +843,6 @@ function FeatureView({ item, user, token, base }) {
   }
 
   const actions = item.actions || [];
-  const templateAction = actions.find((action) => action.template);
   const assignGroupAction = actions.find((action) => action.assignGroup);
 
   if (assignGroupAction) {
@@ -859,33 +860,6 @@ function FeatureView({ item, user, token, base }) {
           <AssignGroupForm
             base={base}
             token={token}
-            title={actionTitle(assignGroupAction)}
-            help={assignGroupAction.help}
-            ResultPanel={ResultPanel}
-          />
-        </div>
-      </section>
-    );
-  }
-
-  if (templateAction) {
-    return (
-      <section className="feature-view">
-        <div className="feature-view-head">
-          <div>
-            <div className="breadcrumb">University services › {item.title}</div>
-            <h1>{item.title}</h1>
-            <p>{item.note || templateAction.help}</p>
-          </div>
-          <span className="status-chip">Available</span>
-        </div>
-        <div className="action-stack">
-          <ScheduleTemplateForm
-            mode={templateAction.template}
-            base={base}
-            token={token}
-            title={actionTitle(templateAction)}
-            help={templateAction.help}
             ResultPanel={ResultPanel}
           />
         </div>

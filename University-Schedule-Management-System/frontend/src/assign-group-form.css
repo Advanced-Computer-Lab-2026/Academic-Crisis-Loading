@@ -1,0 +1,2 @@
+.assign-group-form .form-field [aria-invalid="true"] { border-color: #cf6b76; }
+.assign-group-field-error { display: block; margin: 0; color: #b4424c; font-size: .6875rem; line-height: 1.4; }

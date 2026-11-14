@@ -6,7 +6,12 @@ import { OFFERING_HOURS, OFFERING_TERMS, emptyMeeting, instructorId, meetingBody
 export default function OfferingForm({ offering, duplicate, courses, terms, instructors, instructorError, busy, error, onChange, onCancel, onRequestSave }) {
   const source = offering || duplicate;
   const [form, setForm] = useState(() => ({ courseCode: source ? offeringCode(source) : '', academicYear: offering?.academicYear || '', term: offering?.term || '', ...toForm(source || {}), groups: source ? toForm(source).groups : [{ major: 'CSEN', semester: '1' }] }));
-  const [meetings, setMeetings] = useState(() => duplicate?.slots?.length ? duplicate.slots.map(slot => ({ ...slot, _key: crypto.randomUUID() })) : [emptyMeeting()]);
+  const [meetings, setMeetings] = useState(() => source?.slots?.length ? source.slots.map(slot => ({
+    ...slot,
+    parentGroup: slot.parentGroup ?? '',
+    _key: crypto.randomUUID(),
+    ...(duplicate ? { id: undefined } : {})
+  })) : [emptyMeeting()]);
   const [targetId, setTargetId] = useState('');
   const [validation, setValidation] = useState('');
   const [attempted, setAttempted] = useState(false);
@@ -15,18 +20,48 @@ export default function OfferingForm({ offering, duplicate, courses, terms, inst
   const allInstructors = [...instructors, ...(source?.instructors || []).filter(item => typeof item === 'object' && !instructors.some(candidate => instructorId(candidate) === instructorId(item)))];
   const laterTerms = duplicate ? terms.filter(term => termOrder(term.academicYear, term.season) > termOrder(duplicate.academicYear, duplicate.term)) : [];
   const set = patch => { setForm(current => ({ ...current, ...patch })); setValidation(''); onChange?.(); };
-  function changeMeeting(key, patch) { setMeetings(current => current.map(meeting => meeting._key === key ? { ...meeting, ...patch } : meeting)); setValidation(''); onChange?.(); }
+  const isEmpty = value => String(value ?? '').trim() === '';
+  const requiredMessage = missing => attempted && missing && <small className="offering-required-error">This field is required</small>;
+  function changeMeeting(key, patch) {
+    setMeetings(current => {
+      const sourceMeeting = current.find(meeting => meeting._key === key);
+      const sharedKeys = ['maxCapacity', 'parentGroup'].filter(name => patch[name] !== undefined);
+      const syncGroup = sourceMeeting && !('type' in patch) && !('groupNumber' in patch);
+      return current.map(meeting => {
+        const sameGroup = syncGroup && meeting.type === sourceMeeting.type && Number(meeting.groupNumber) === Number(sourceMeeting.groupNumber);
+        if (meeting._key === key) return { ...meeting, ...patch };
+        return sameGroup && sharedKeys.length
+          ? { ...meeting, ...Object.fromEntries(sharedKeys.map(name => [name, patch[name]])) }
+          : meeting;
+      });
+    });
+    setValidation('');
+    onChange?.();
+  }
+  function meetingPayload(list) {
+    return list.map(meeting => ({ ...meetingBody(meeting), ...(offering && meeting.id ? { id: meeting.id } : {}) }));
+  }
+  const hasMeetingChanges = Boolean(offering && JSON.stringify(meetingPayload(meetings)) !== JSON.stringify(meetingPayload(offering.slots || [])));
   function submit(event) {
     event.preventDefault(); if (busy) return;
     setAttempted(true);
     const invalid = ref.current.querySelector('input:invalid,select:invalid,textarea:invalid');
-    if (invalid) { setValidation('Complete the required fields and check the highlighted values.'); invalid.focus(); return; }
+    if (invalid) {
+      const missingRequired = [...ref.current.querySelectorAll('input:required,select:required,textarea:required')]
+        .some(field => isEmpty(field.value));
+      setValidation(missingRequired ? '' : 'Complete the required fields and check the highlighted values.');
+      invalid.focus();
+      return;
+    }
     const year = /^(\d{4})\s*[-/]\s*(\d{4})$/.exec(form.academicYear.trim());
     if (!year || Number(year[2]) !== Number(year[1]) + 1) { setValidation('Use consecutive academic years, such as 2026-2027.'); return; }
     if (!offering && !form.groups.length) { setValidation('Add at least one eligible major / semester group.'); return; }
-    if (!offering && meetings.some(meeting => meeting.startTime >= meeting.endTime)) { setValidation('Each meeting must end after its start time.'); return; }
+    if (meetings.some(meeting => meeting.startTime >= meeting.endTime)) { setValidation('Each meeting must end after its start time.'); return; }
     let payload;
-    if (offering) payload = detailsPatch(offering, form);
+    if (offering) {
+      payload = detailsPatch(offering, form);
+      if (hasMeetingChanges) payload.slots = meetingPayload(meetings);
+    }
     else {
       payload = { courseCode: form.courseCode.trim(), academicYear: form.academicYear.trim(), term: form.term, eligibleGroups: form.groups.map(group => ({ major: group.major, semester: Number(group.semester) })), instructors: form.instructors, slots: meetings.map(meetingBody) };
       for (const [key] of OFFERING_HOURS) if (form[key] !== '') payload[key] = Number(form[key]);
@@ -37,11 +72,11 @@ export default function OfferingForm({ offering, duplicate, courses, terms, inst
   return <form ref={ref} className={`catalogue-form offering-form${attempted ? ' offering-attempted' : ''}`} noValidate onSubmit={submit}>
     {duplicate && <div className="offering-context-note">Copying {offeringLabel(duplicate)}. The copy starts as a draft with no assigned students.</div>}
     <fieldset className="catalogue-form-fields" disabled={busy}><legend className="header-sr-only">Offering details</legend>
-      {duplicate && <label className="catalogue-field offering-target-term"><span>Target academic term</span><select name="targetTermId" data-native-select required value={targetId} onChange={event => { const target = terms.find(term => String(term.id) === event.target.value); setTargetId(event.target.value); set({ academicYear: target?.academicYear || '', term: target?.season || '' }); }}><option value="">Choose a later academic term</option>{laterTerms.map(term => <option key={term.id} value={term.id}>{term.season} {term.academicYear}</option>)}</select>{!laterTerms.length && <small>No later academic terms are available. Create a term in Academic Terms first.</small>}</label>}
+      {duplicate && <label className="catalogue-field offering-target-term"><span>Target academic term</span><select name="targetTermId" data-native-select required value={targetId} aria-invalid={attempted && isEmpty(targetId) ? 'true' : undefined} onChange={event => { const target = terms.find(term => String(term.id) === event.target.value); setTargetId(event.target.value); set({ academicYear: target?.academicYear || '', term: target?.season || '' }); }}><option value="">Choose a later academic term</option>{laterTerms.map(term => <option key={term.id} value={term.id}>{term.season} {term.academicYear}</option>)}</select>{requiredMessage(isEmpty(targetId))}{!laterTerms.length && <small>No later academic terms are available. Create a term in Academic Terms first.</small>}</label>}
       <div className="catalogue-field-grid">
-        <label className="catalogue-field"><span>Catalogue course{source && <small>Read-only</small>}</span><input name="courseCode" required list={`${id}-courses`} readOnly={Boolean(source)} value={form.courseCode} placeholder="Course code, e.g. CSEN 102" onChange={event => set({ courseCode: event.target.value })}/><datalist id={`${id}-courses`}>{courses.map(course => <option key={course.code} value={course.code}>{course.name}</option>)}</datalist></label>
-        <label className="catalogue-field"><span>Academic year{source && <small>Read-only</small>}</span><input name="academicYear" type="text" required readOnly={Boolean(source)} placeholder="e.g. 2026-2027" value={form.academicYear} onChange={event => set({ academicYear: event.target.value })}/></label>
-        <label className="catalogue-field"><span>Term{source && <small>Read-only</small>}</span>{source ? <input name="term" readOnly required value={form.term}/> : <select name="term" data-native-select required value={form.term} onChange={event => set({ term: event.target.value })}><option value="">Choose a term</option>{OFFERING_TERMS.map(term => <option key={term}>{term}</option>)}</select>}</label>
+        <label className="catalogue-field"><span>Catalogue course{source && <small>Read-only</small>}</span><input name="courseCode" required list={`${id}-courses`} readOnly={Boolean(source)} value={form.courseCode} placeholder="Course code, e.g. CSEN 102" aria-invalid={attempted && isEmpty(form.courseCode) ? 'true' : undefined} onChange={event => set({ courseCode: event.target.value })}/>{requiredMessage(isEmpty(form.courseCode))}<datalist id={`${id}-courses`}>{courses.map(course => <option key={course.code} value={course.code}>{course.name}</option>)}</datalist></label>
+        <label className="catalogue-field"><span>Academic year{source && <small>Read-only</small>}</span><input name="academicYear" type="text" required readOnly={Boolean(source)} placeholder="e.g. 2026-2027" value={form.academicYear} aria-invalid={attempted && isEmpty(form.academicYear) ? 'true' : undefined} onChange={event => set({ academicYear: event.target.value })}/>{requiredMessage(isEmpty(form.academicYear))}</label>
+        <label className="catalogue-field"><span>Term{source && <small>Read-only</small>}</span>{source ? <><input name="term" readOnly required value={form.term} aria-invalid={attempted && isEmpty(form.term) ? 'true' : undefined}/>{requiredMessage(isEmpty(form.term))}</> : <><select name="term" data-native-select required value={form.term} aria-invalid={attempted && isEmpty(form.term) ? 'true' : undefined} onChange={event => set({ term: event.target.value })}><option value="">Choose a term</option>{OFFERING_TERMS.map(term => <option key={term}>{term}</option>)}</select>{requiredMessage(isEmpty(form.term))}</>}</label>
         <div className="offering-system-field"><span>Publication status</span><strong>{offering?.status === 'published' ? 'Published' : 'Draft'}</strong><small>{offering ? 'Managed by Publish / Unpublish' : 'New offerings are created as drafts'}</small></div>
       </div>
       <section className="catalogue-form-section"><h3>Weekly teaching hours</h3><div className="catalogue-hours-grid">{OFFERING_HOURS.map(([key, label]) => <label className="catalogue-field" key={key}><span>{label}<small>{offering ? '' : 'Optional'}</small></span><input name={key} type="number" min="0" step="1" placeholder="From curriculum" value={form[key]} onChange={event => set({ [key]: event.target.value })}/></label>)}</div>{!offering && <p className="offering-field-help">Leave hours blank to use the stored curriculum hours.</p>}</section>
@@ -49,9 +84,9 @@ export default function OfferingForm({ offering, duplicate, courses, terms, inst
       <section className="catalogue-form-section"><h3>Assigned instructors</h3>{instructorError ? <label className="catalogue-field"><span>Instructor names or IDs <small>Optional</small></span><input name="instructorNames" value={form.instructorText ?? form.instructors.join(', ')} placeholder="Separate instructor names with commas" onChange={event => set({ instructorText: event.target.value, instructors: event.target.value.split(',').map(value => value.trim()).filter(Boolean) })}/><small className="offering-field-help">The instructor list is unavailable. Existing selections are retained.</small></label> : <label className="catalogue-field"><span>Add an instructor <small>Optional</small></span><select name="instructor" data-native-select value="" onChange={event => { if (event.target.value) set({ instructors: [...form.instructors, event.target.value] }); }}><option value="">Choose an instructor</option>{allInstructors.filter(instructor => !form.instructors.includes(instructorId(instructor))).map(instructor => <option key={instructorId(instructor)} value={instructorId(instructor)}>{instructor.name}</option>)}</select></label>}
         <div className="offering-instructor-chips">{form.instructors.map(instructor => <span key={instructor}>{allInstructors.find(item => instructorId(item) === instructor)?.name || instructor}<button type="button" aria-label={`Remove instructor ${allInstructors.find(item => instructorId(item) === instructor)?.name || instructor}`} onClick={() => set({ instructors: form.instructors.filter(item => item !== instructor), instructorText: form.instructors.filter(item => item !== instructor).join(', ') })}>×</button></span>)}</div>
       </section>
-      {!offering && <section className="catalogue-form-section"><h3>Lecture, tutorial and lab meetings</h3><div className="offering-draft-meetings">{meetings.map((meeting, index) => <div className="offering-draft-meeting" key={meeting._key}><header><h4>Meeting {index + 1}</h4><button type="button" className="offering-row-remove" disabled={meetings.length === 1} onClick={() => setMeetings(current => current.filter(item => item._key !== meeting._key))}>Remove</button></header><OfferingMeetingFields meeting={meeting} prefix={`meeting-${index}-`} onChange={patch => changeMeeting(meeting._key, patch)}/></div>)}</div><button type="button" className="offering-secondary-action" onClick={() => setMeetings(current => [...current, emptyMeeting()])}>+ Add meeting</button></section>}
+      <section className="catalogue-form-section"><h3>Lecture, tutorial and lab meetings</h3><div className="offering-draft-meetings">{meetings.map((meeting, index) => <div className="offering-draft-meeting" key={meeting._key}><header><h4>Meeting {index + 1}</h4><button type="button" className="offering-row-remove" disabled={meetings.length === 1 || Number(meeting.assignedCount) > 0} title={Number(meeting.assignedCount) > 0 ? 'Students are assigned to this meeting' : undefined} onClick={() => setMeetings(current => current.filter(item => item._key !== meeting._key))}>Remove</button></header><OfferingMeetingFields meeting={meeting} existing={Boolean(meeting.id)} allowIdentityEdit={!Number(meeting.assignedCount)} attempted={attempted} prefix={`meeting-${index}-`} onChange={patch => changeMeeting(meeting._key, patch)}/></div>)}</div><button type="button" className="offering-secondary-action" onClick={() => setMeetings(current => [...current, emptyMeeting()])}>+ Add meeting</button></section>
     </fieldset>
     {(validation || error) && <div className="notice error-notice offering-form-error" role="alert">{validation || error}</div>}
-    <div className="catalogue-form-actions"><button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button><button type="submit" className="primary-button" disabled={busy || Boolean(offering && !Object.keys(detailsPatch(offering, form)).length)}>{busy ? 'Saving…' : offering ? 'Save changes' : duplicate ? 'Duplicate' : 'Add'}</button></div>
+    <div className="catalogue-form-actions"><button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button><button type="submit" className="primary-button" disabled={busy || Boolean(offering && !Object.keys(detailsPatch(offering, form)).length && !hasMeetingChanges)}>{busy ? 'Saving…' : offering ? 'Save changes' : duplicate ? 'Duplicate' : 'Add'}</button></div>
   </form>;
 }
