@@ -1,0 +1,8 @@
+.advisor-management-tabs { display: flex; flex-wrap: wrap; gap: 5px; width: fit-content; max-width: 100%; margin: 20px 0; padding: 5px; border: 1px solid #e2e8f3; border-radius: 11px; background: #edf1f8; }
+.advisor-management-tabs button { min-height: 39px; padding: 9px 17px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #73819a; font: 600 .75rem/1.4 Manrope, sans-serif; }
+.advisor-management-tabs button[aria-selected="true"] { border-color: #e1e7f1; background: #fff; color: #2e51ac; box-shadow: 0 2px 5px #233b5809; }
+.advisor-management-tabs button:hover { color: #2e51ac; }
+.advisor-management-tabs button:focus-visible { outline: 2px solid #718bda; outline-offset: 2px; }
+.advisor-management-page .student-assign-grid { margin-top: 0; }
+.advisor-management-page > [role="tabpanel"][hidden] { display: none; }
+@media (max-width: 480px) { .advisor-management-tabs { width: 100%; } .advisor-management-tabs button { flex: 1; padding-inline: 10px; font-size: .6875rem; } }

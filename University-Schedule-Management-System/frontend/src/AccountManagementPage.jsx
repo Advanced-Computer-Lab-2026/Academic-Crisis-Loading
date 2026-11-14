@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeRole, roleNames } from './features.js';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './account-management.css';
 
 const userKey = user => user.id || user._id || user.email;
@@ -13,11 +15,13 @@ export default function AccountManagementPage({ base, token }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [feedback, setFeedback] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
   const [pending, setPending] = useState({});
   const [reload, setReload] = useState(0);
   const pendingIds = useRef(new Set());
   const mounted = useRef(false);
   const api = String(base || '').replace(/\/$/, '');
+  const dismissSuccess = useCallback(() => setFeedback(current => current?.ok ? null : current), []);
 
   useEffect(() => {
     mounted.current = true;
@@ -84,6 +88,10 @@ export default function AccountManagementPage({ base, token }) {
 
   return <section className="feature-view account-management-page">
     <div className="feature-view-head"><div><h1>Activate/deactivate account</h1></div></div>
+    {feedback?.ok && <LoginSuccessToast key={feedback.message} message={feedback.message} onDismiss={dismissSuccess} dismissLabel="Dismiss account notification" />}
+    {confirmation && <AccountStatusConfirmation isActive={confirmation.isActive}
+      onCancel={() => setConfirmation(null)}
+      onConfirm={() => { setConfirmation(null); updateStatus(confirmation.user, confirmation.isActive); }} />}
 
     <section className="account-management-card" aria-label="User accounts">
       <div className="account-management-toolbar">
@@ -94,7 +102,7 @@ export default function AccountManagementPage({ base, token }) {
         <label className="account-management-status-filter">
           <span className="header-sr-only">Filter by status</span>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4 2v-9Z"/></svg>
-          <select aria-label="Filter by status" value={status} onChange={event => setStatus(event.target.value)}>
+          <select data-native-select aria-label="Filter by status" value={status} onChange={event => setStatus(event.target.value)}>
             <option value="">All accounts</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
@@ -103,7 +111,7 @@ export default function AccountManagementPage({ base, token }) {
       </div>
 
       <div className="account-management-count" role="status" aria-live="polite">{loading ? 'Loading accounts…' : loadError ? 'Accounts unavailable' : `${filtered.length} user${filtered.length === 1 ? '' : 's'}`}</div>
-      {feedback && <div className={`notice ${feedback.ok ? 'success-notice' : 'error-notice'}`} role={feedback.ok ? 'status' : 'alert'}>{feedback.message}</div>}
+      {feedback && !feedback.ok && <div className="notice error-notice" role="alert">{feedback.message}</div>}
 
       {loadError ? <div className="account-management-empty" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>
         : <div className="account-management-table-wrap" tabIndex="0" role="region" aria-label="User accounts table" aria-busy={loading}>
@@ -116,13 +124,13 @@ export default function AccountManagementPage({ base, token }) {
                 const busy = Boolean(pending[id]);
                 const name = user.fullName || user.name || user.email || 'User';
                 return <tr key={id} aria-busy={busy}>
-                  <td><b className="account-management-name">{name}</b>{user.studentId && <span className="account-management-student-id">{user.studentId}</span>}</td>
+                  <td><div className="account-management-identity"><b className="account-management-name">{name}</b>{user.studentId && <span className="account-management-student-id">{user.studentId}</span>}</div></td>
                   <td>{user.email || '—'}</td>
                   <td><span className="account-management-role">{roleNames[normalizeRole(user.role)] || user.role || '—'}</span></td>
                   <td><span className={`account-management-badge ${active === null ? 'is-unknown' : active ? 'is-active' : 'is-inactive'}`}><span aria-hidden="true"/>{active === null ? 'Unavailable' : active ? 'Active' : 'Inactive'}</span></td>
                   <td><div className="account-management-actions">
-                    <button type="button" className="account-activate" disabled={busy || active !== false || !id} aria-label={`Activate ${name}`} onClick={() => updateStatus(user, true)}>Activate</button>
-                    <button type="button" className="account-deactivate" disabled={busy || active !== true || !id} aria-label={`Deactivate ${name}`} onClick={() => updateStatus(user, false)}>Deactivate</button>
+                    <button type="button" className="account-activate" disabled={busy || active !== false || !id} aria-label={`Activate ${name}`} onClick={() => setConfirmation({ user, isActive: true })}>Activate</button>
+                    <button type="button" className="account-deactivate" disabled={busy || active !== true || !id} aria-label={`Deactivate ${name}`} onClick={() => setConfirmation({ user, isActive: false })}>Deactivate</button>
                   </div></td>
                 </tr>;
               })}

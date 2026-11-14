@@ -1,0 +1,71 @@
+.offering-identity-badges { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.offering-status { display: inline-block; border-radius: 20px; padding: 5px 11px; color: #9a7536; background: #fcf4e6; font-size: .625rem; font-weight: 650; }
+.offering-status.published { color: #37795b; background: #edf7f1; }
+.offering-facts { padding-bottom: 23px; }
+.offering-filters { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+.offering-create-dialog { width: min(1020px, calc(100% - 32px)); }
+.offering-target-term { margin-bottom: 24px; }
+.offering-context-note { margin-bottom: 24px; padding: 14px 17px; border: 1px solid #dce7fc; border-radius: 10px; background: #f5f8ff; color: #607aa7; font-size: .75rem; line-height: 1.6; }
+.offering-system-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.offering-system-field > span { color: #7d8da5; font-size: .75rem; }
+.offering-system-field > strong { padding: 11px 0; color: #4f6484; font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.offering-system-field > small, .offering-field-help { margin: 7px 0 0; color: #8a99ae; font-size: .6875rem; line-height: 1.5; }
+.offering-eligible-editor { display: grid; gap: 13px; }
+.offering-eligible-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 13px; }
+.offering-row-remove { min-height: 39px; padding: 8px 12px; border: 1px solid #eadde2; border-radius: 8px; background: #fff; color: #ad6571; font: 600 .6875rem/1.4 Manrope, sans-serif; }
+.offering-secondary-action { min-height: 38px; padding: 9px 13px; border: 1px solid #dde6f7; border-radius: 8px; background: #f8faff; color: #526fa9; font: 600 .6875rem/1.4 Manrope, sans-serif; }
+.offering-secondary-action:hover:not(:disabled) { background: #edf2ff; }
+.offering-eligible-editor + .offering-secondary-action, .offering-draft-meetings + .offering-secondary-action { margin-top: 14px; }
+.offering-instructor-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.offering-instructor-chips > span { display: inline-flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid #dfe8fa; border-radius: 8px; background: #f2f6ff; color: #5d75a6; font-size: .6875rem; }
+.offering-instructor-chips button { padding: 0 3px; border: 0; background: transparent; color: #7288b2; font-size: 1rem; line-height: 1; }
+.offering-draft-meetings, .offering-meeting-list { display: grid; gap: 16px; }
+.offering-draft-meeting { padding: 18px; border: 1px solid #e0e7f2; border-radius: 11px; background: #fbfcff; }
+.offering-draft-meeting > header, .offering-meeting-card > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 19px; }
+.offering-draft-meeting h4, .offering-meeting-card h4 { margin: 0; color: #425a7d; font: 700 .8125rem/1.4 Manrope, sans-serif; }
+.offering-meeting-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.offering-attempted input:invalid, .offering-attempted select:invalid { border-color: #c66875; }
+.offering-form-error { margin-top: 20px; }
+.offering-publication-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 17px 0; border-top: 1px solid #eaf0f7; color: #8290a9; font-size: .6875rem; line-height: 1.6; }
+.offering-publication-row button { flex: none; }
+.offering-readiness { margin: 0 0 16px; padding: 15px 18px; border: 1px solid #efe4d0; border-radius: 9px; background: #fffaf2; color: #9b7d49; font-size: .6875rem; line-height: 1.7; overflow-wrap: anywhere; }
+.offering-readiness ul { margin: 8px 0 0; padding-left: 20px; }
+.offering-detail-loading { color: #8290a9; font-size: .6875rem; }
+.offering-meetings-section { padding-top: 24px; border-top: 1px solid #eaf0f7; }
+.offering-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 18px; }
+.offering-section-heading h3 { margin: 0; color: #405773; font: 700 .875rem/1.5 Manrope, sans-serif; }
+.offering-section-heading button { flex: none; }
+.offering-meeting-card { padding: 20px; border: 1px solid #e3eaf5; border-radius: 11px; background: #fcfdff; }
+.offering-meeting-card > header > div:first-child { min-width: 0; }
+.offering-meeting-card > header span { display: inline-block; margin-top: 6px; color: #8c9bb1; font-size: .625rem; }
+.offering-meeting-actions { display: flex; gap: 8px; flex: none; }
+.offering-meeting-facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px 13px; margin: 0; }
+.offering-meeting-facts > div { min-width: 0; text-align: center; }
+.offering-meeting-facts dt { margin-bottom: 7px; color: #8b99ae; font-size: .625rem; }
+.offering-meeting-facts dd { margin: 0; color: #526984; font-size: .75rem; font-weight: 600; overflow-wrap: anywhere; }
+.offering-card-error { margin: 0 24px 20px; }
+.course-offerings-page button:focus-visible, .offering-create-dialog button:focus-visible { outline: 2px solid #718bda; outline-offset: 3px; }
+@media (max-width: 1100px) {
+  .offering-card > .catalogue-card-header { flex-direction: column; }
+  .offering-card-actions { align-self: flex-end; }
+  .offering-meeting-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+  .offering-meeting-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .offering-meeting-card > header { align-items: flex-start; flex-direction: column; }
+  .offering-meeting-actions { align-self: flex-end; }
+  .offering-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .offering-card-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 36px; gap: 5px; }
+  .offering-card-actions > button:not(.catalogue-toggle) { padding: 8px 4px; }
+  .offering-eligible-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .offering-row-remove { grid-column: 2; justify-self: end; }
+  .offering-meeting-fields, .offering-filters { grid-template-columns: minmax(0, 1fr); }
+  .offering-draft-meeting, .offering-meeting-card { padding: 15px; }
+  .offering-meeting-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .offering-section-heading { align-items: flex-start; flex-direction: column; }
+  .offering-section-heading button { align-self: flex-end; }
+  .offering-publication-row { align-items: flex-start; }
+  .offering-meeting-actions { flex-wrap: wrap; }
+}

@@ -136,6 +136,7 @@ function publicUser(u) {
     email: u.email,
     studentId: u.studentId,
     role: u.role,
+    isActive: u.isActive,
     assignedAdvisor,
     createdAt: u.createdAt
   };

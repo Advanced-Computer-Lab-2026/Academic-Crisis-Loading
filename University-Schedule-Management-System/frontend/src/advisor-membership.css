@@ -1,0 +1,50 @@
+.advisor-membership-card { min-width: 0; padding: 24px; border: 1px solid #e6eaf2; border-radius: 14px; background: #fff; box-shadow: 0 3px 15px #233b5804; }
+.advisor-membership-search.student-search { min-width: 0; min-height: 50px; margin: 0; padding: 0 16px; gap: 11px; }
+.advisor-membership-search > svg { flex: none; color: #8292ad; }
+.advisor-membership-search input { width: 100%; min-width: 0; padding-block: 14px; font-size: .8125rem; }
+.advisor-membership-search.has-error { border-color: #d56b74; }
+.advisor-membership-search:focus-within { border-color: #718bda; box-shadow: 0 0 0 3px #4669b512; }
+.advisor-membership-search input:disabled { cursor: wait; }
+.advisor-membership-spinner { flex: none; width: 16px; height: 16px; border: 2px solid #e1e7f5; border-top-color: #4164b7; border-radius: 50%; animation: advisor-lookup-spin .8s linear infinite; }
+@keyframes advisor-lookup-spin { to { transform: rotate(360deg); } }
+.advisor-membership-field-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 9px; color: #b4424c; font-size: .75rem; line-height: 1.5; }
+.advisor-membership-field-error button { padding: 0; border: 0; background: transparent; color: #2e51ac; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.advisor-membership-action-error { margin-top: 18px; }
+.advisor-membership-result { margin-top: 22px; }
+.advisor-membership-record { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 26px; padding: 25px; border: 1px solid #e6ecf8; border-radius: 12px; background: linear-gradient(110deg, #f6f8fe, #fcfdff); }
+.advisor-membership-person { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.advisor-membership-person > div { min-width: 0; }
+.advisor-membership-avatar { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border: 1px solid #ffffff30; border-radius: 15px; background: linear-gradient(130deg, #294a9e, #233a77); color: #fff; font: 700 1rem Manrope, sans-serif; }
+.advisor-membership-label { display: block; margin-bottom: 8px; color: #8190a9; font-size: .625rem; font-weight: 700; letter-spacing: .065em; text-transform: uppercase; }
+.advisor-membership-person h2 { margin: 0; color: #293951; font: 700 1.0625rem/1.4 Manrope, sans-serif; overflow-wrap: anywhere; }
+.advisor-membership-person p { margin: 5px 0 0; color: #75839b; font-size: .75rem; line-height: 1.5; overflow-wrap: anywhere; }
+.advisor-membership-status, .advisor-membership-controls { text-align: center; }
+.advisor-membership-badge { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid #e4e9f1; border-radius: 7px; color: #6e7d96; background: #f0f3f8; font-size: .6875rem; font-weight: 600; white-space: nowrap; }
+.advisor-membership-badge > span { width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+.advisor-membership-badge.is-member { border-color: #d8ece1; background: #eaf6ef; color: #2c7d51; }
+.advisor-membership-buttons { display: flex; justify-content: center; gap: 8px; }
+.advisor-membership-buttons button { min-height: 39px; padding: 10px 13px; border: 1px solid transparent; border-radius: 8px; color: #fff; font: 600 .6875rem/1.35 Manrope, sans-serif; white-space: nowrap; }
+.advisor-membership-add { background: #2e51ac; }
+.advisor-membership-remove { background: #bf414b; }
+.advisor-membership-add:hover:not(:disabled) { background: #254493; }
+.advisor-membership-remove:hover:not(:disabled) { background: #a8343e; }
+.advisor-membership-buttons button:disabled { opacity: .4; cursor: not-allowed; }
+.advisor-membership-buttons button:focus-visible, .advisor-membership-field-error button:focus-visible { outline: 2px solid #718bda; outline-offset: 3px; }
+.advisor-membership-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 185px; padding: 26px 18px; border: 1px dashed #e0e7f3; border-radius: 12px; background: #fcfdff; text-align: center; }
+.advisor-membership-empty-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: #edf2ff; color: #6881bc; }
+.advisor-membership-empty p { max-width: 400px; margin: 0; color: #8794aa; font-size: .8125rem; line-height: 1.6; }
+@media (max-width: 1250px) { .advisor-membership-record { grid-template-columns: minmax(0, 1fr) auto; gap: 22px; } .advisor-membership-controls { grid-column: 1 / -1; border-top: 1px solid #e5ebf6; padding-top: 18px; } }
+@media (max-width: 600px) {
+  .advisor-membership-card { padding: 16px; }
+  .advisor-membership-search.student-search { padding-inline: 12px; gap: 8px; }
+  .advisor-membership-search input { font-size: .75rem; }
+  .advisor-membership-record { grid-template-columns: minmax(0, 1fr); padding: 20px 16px; gap: 22px; }
+  .advisor-membership-person { gap: 12px; }
+  .advisor-membership-person h2 { font-size: 1rem; }
+  .advisor-membership-avatar { width: 44px; height: 44px; border-radius: 13px; }
+  .advisor-membership-status { text-align: left; }
+  .advisor-membership-controls { grid-column: auto; }
+  .advisor-membership-buttons { flex-wrap: wrap; }
+  .advisor-membership-buttons button { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .advisor-membership-spinner { animation-duration: 2s; } }

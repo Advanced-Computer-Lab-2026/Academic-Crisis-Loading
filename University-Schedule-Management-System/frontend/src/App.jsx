@@ -8,10 +8,13 @@ import SignOutConfirmation from './SignOutConfirmation.jsx';
 import { ClearActionProvider } from './ClearButton.jsx';
 import OverviewPage from './OverviewPage.jsx';
 import AccountManagementPage from './AccountManagementPage.jsx';
+import AdvisorManagementPage from './AdvisorManagementPage.jsx';
+import AcademicTermsPage from './AcademicTermsPage.jsx';
+import {termDateFields,academicYearBounds,validateTermDates} from './termDates.js';
+import workspaceFeatures from './workspaceFeatures.js';
 import {commonFeatures,dashboards,normalizeRole,roleNames} from './features.js';
 import NotificationsPage from './NotificationsPage.jsx';
 import MandatoryCoursesPage from './MandatoryCoursesPage.jsx';
-import AdvisorAssignments from './AdvisorAssignments.jsx';
 import FilteredAdvisingStudentList from './FilteredAdvisingStudentList.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
 import AcademicHistoryPage from './AcademicHistoryPage.jsx';
@@ -23,13 +26,10 @@ import AcceptedGraduationPlanPage from './AcceptedGraduationPlanPage.jsx';
 import MyExitExamRequestsPage from './MyExitExamRequestsPage.jsx';
 import SwapPage from './Swappage.jsx';
 import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
-import CreateOfferingPage from './CreateOfferingPage.jsx';
-import OfferingsBrowserPage from './OfferingsBrowserPage.jsx';
-import UpdateOfferingPage from './UpdateOfferingPage.jsx';
+import CourseOfferingsPage from './CourseOfferingsPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
 import ScheduleTemplateForm from './ScheduleTemplateForm.jsx';
 import AssignGroupForm from './AssignGroupForm.jsx';
-import DeleteOfferingPage from './DeleteOfferingPage.jsx';
 import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
 import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
 import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
@@ -273,9 +273,6 @@ function FormField({field,value,onChange,base,token,values,reloadKey}){if(field.
 
 function actionTitle(action){const first=String(action.help||'').split(/[.!?]/)[0].trim();return first?first.charAt(0).toUpperCase()+first.slice(1):'Update information';}
 function buttonTitle(action){if(action.method==='GET')return action.fields.some(field=>field.key==='q'||field.key==='search')?'Search':'Load information';if(action.method==='POST')return action.upload?'Import file':/bachelor/i.test(action.help)?'Add bachelor project':/assign/i.test(action.help)?'Assign advisor':/add/i.test(action.help)?'Add advisor':/create/i.test(action.help)?'Create':'Submit';if(action.method==='DELETE')return 'Remove';return 'Save changes';}
-const termDateFields=['termStart','termEnd','teachingStart','teachingEnd','advisingDeadline','swapDeadline'];
-function academicYearBounds(year){const match=/^(\d{4})-(\d{4})$/.exec(String(year||'').trim());if(!match)return null;const start=Number(match[1]);const end=Number(match[2]);if(end!==start+1)return null;return {min:`${start}-01-01`,max:`${end}-12-31`};}
-function validateTermDates(values){if(!values||!termDateFields.some(key=>values[key]))return null;const academicYear=values.academicYear||values.currentYear;const bounds=academicYearBounds(academicYear);if(!bounds)return 'Academic year must use consecutive years, like 2029-2030.';for(const key of termDateFields){const value=values[key];if(value&&(value<bounds.min||value>bounds.max))return `${friendlyField(key)} must be between ${bounds.min} and ${bounds.max}.`;}if(values.termStart&&values.termEnd&&values.termStart>=values.termEnd)return 'Term starts must be before term ends.';if(values.teachingStart&&values.teachingEnd&&values.teachingStart>=values.teachingEnd)return 'Teaching starts must be before teaching ends.';if(values.termStart&&values.termEnd&&values.teachingStart&&(values.teachingStart<values.termStart||values.teachingStart>values.termEnd))return 'Teaching starts must fall within the term.';if(values.termStart&&values.termEnd&&values.teachingEnd&&(values.teachingEnd<values.termStart||values.teachingEnd>values.termEnd))return 'Teaching ends must fall within the term.';for(const key of ['advisingDeadline','swapDeadline']){if(values.termStart&&values.termEnd&&values[key]&&(values[key]<values.termStart||values[key]>values.termEnd))return `${friendlyField(key)} must fall within the term.`;}return null;}
 
 function ActionForm({
   action,
@@ -507,15 +504,9 @@ export default function App(){
  const role = normalizeRole(user?.role);
  const {unreadCount, updateUnreadCount} = useUnreadNotificationCount({base, token, user});
 
- const features = (dashboards[role] || [])
-  .filter(item => !(role === 'coordinator' && [85, 86, 112].includes(item.id)))
-  .map(item =>
-    role === 'coordinator' && item.id === 111
-      ? { ...item, title: 'Search / filter submitted graduation plans' }
-      : item
-  );
-
- const selected = features.find(item => String(item.id) === String(active));
+ const features = workspaceFeatures(role);
+ const workspaceActive = role === 'coordinator' && String(active) === '14' ? '11' : role === 'administrator' && String(active) === '17' ? '16' : role === 'administrator' && ['18', '20', '21'].includes(String(active)) ? '19' : role === 'administrator' && ['22', '25', '26'].includes(String(active)) ? '23' : active;
+ const selected = features.find(item => String(item.id) === String(workspaceActive));
  function openRecovery() {
    const enteredEmail = email.trim().toLowerCase();
    setResetEmail(enteredEmail);
@@ -652,12 +643,12 @@ return (
         </div>
       </div>
 
-      <WorkspaceAccountControls user={user} active={active} unreadCount={unreadCount}
+      <WorkspaceAccountControls user={user} active={workspaceActive} unreadCount={unreadCount}
         onNavigate={setActive} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
     </header>
 
     <div className="page-layout">
-      <WorkspaceSidebar features={features} active={active} onNavigate={setActive} />
+      <WorkspaceSidebar features={features} active={workspaceActive} onNavigate={setActive} />
 
       <main className="workspace">
         {active === 'home' ? (
@@ -677,8 +668,10 @@ return (
           />
         ) : selected && role === 'administrator' && selected.id === 10 ? (
           <AccountManagementPage key={token} base={base} token={token} />
-        ) : selected && role === 'coordinator' && selected.id === 14 ? (
-          <AdvisorAssignments base={base} token={token} />
+        ) : selected && role === 'administrator' && selected.id === 16 ? (
+          <AcademicTermsPage key={token} base={base} token={token}/>
+        ) : selected && role === 'coordinator' && selected.id === 11 ? (
+          <AdvisorManagementPage key={token} base={base} token={token} user={user} />
         ) : selected &&
           role === 'advising-student' &&
           selected.id === 15 ? (
@@ -717,16 +710,10 @@ return (
           <SubmittedPreferencesPage base={base} token={token} />
         ) : selected &&
           role === 'administrator' &&
-          selected.id === 22 ? (
-          <CreateOfferingPage base={base} token={token} />
-        ) : selected && selected.id === 23 ? (
-          <OfferingsBrowserPage base={base} token={token} />
-        ) : selected && selected.id === 25 ? (
-          <UpdateOfferingPage base={base} token={token} />
-        ) : selected && selected.title === 'Delete offering or slot' ? (
-          <DeleteOfferingPage base={base} token={token} />
+          selected.id === 23 ? (
+          <CourseOfferingsPage key={token} base={base} token={token} />
         ) : selected && role === 'administrator' && selected.id === 19 ? (
-          <CourseCataloguePage base={base} token={token} />
+          <CourseCataloguePage key={token} base={base} token={token} />
         ) : selected &&
           role === 'advisor' &&
           selected.id === 50 ? (

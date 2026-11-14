@@ -122,7 +122,7 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
   }
 
   const scan = () => {
-    document.querySelectorAll('select:not([multiple]):not(.ss-native)').forEach(enhance);
+    document.querySelectorAll('select:not([multiple]):not(.ss-native):not([data-native-select])').forEach(enhance);
     enhanced.forEach((sync) => sync());
   };
   let queued = false;

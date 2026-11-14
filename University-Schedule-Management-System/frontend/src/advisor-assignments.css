@@ -1,0 +1,21 @@
+.advisor-assignments-page .assignment-student-heading { align-items: center; }
+.advisor-assignments-page .assignment-student-heading h2 { margin: 0; min-width: 0; }
+.assignment-student-toggle { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 1px solid #e2e8f5; border-radius: 9px; background: #f3f6fd; color: #526fae; }
+.assignment-student-toggle:hover { background: #e9effc; color: #2e51ac; }
+.assignment-student-toggle:focus-visible { outline: 2px solid #718bda; outline-offset: 3px; }
+.assignment-student-toggle svg { transition: transform .18s ease; }
+.assignment-student-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.assignment-history-chevron { display: grid; place-items: center; flex: none; width: 36px; height: 36px; margin-left: 12px; border: 1px solid #e2e8f5; border-radius: 9px; background: #f3f6fd; color: #526fae; }
+.assignment-history-chevron svg { transition: transform .18s ease; }
+.assignment-history-toggle[aria-expanded="true"] .assignment-history-chevron svg { transform: rotate(180deg); }
+.assignment-history-toggle:hover .assignment-history-chevron { background: #e9effc; color: #2e51ac; }
+.assignment-history-toggle:focus-visible { outline: 2px solid #718bda; outline-offset: 3px; }
+.advisor-assignments-page .assignment-history ol[hidden] { display: none; }
+.assignment-student-contact { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+.assignment-student-contact p { margin: 0; color: #788398; font-size: .6875rem; overflow-wrap: anywhere; }
+.assignment-student-contact .student-expand-button { flex: none; }
+.advisor-assignments-page .assigned-advisor-card { margin-top: 16px; }
+.advisor-assignments-page .student-row:disabled { cursor: wait; }
+@media (max-width: 480px) { .assignment-student-contact { align-items: flex-start; flex-direction: column; } }
+@media (prefers-reduced-motion: reduce) { .assignment-student-toggle svg, .assignment-history-chevron svg { transition: none; } }
+.advisor-assignments-page .student-detail-panel { scrollbar-gutter: stable; overflow-anchor: none; }

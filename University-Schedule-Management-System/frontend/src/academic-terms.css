@@ -1,0 +1,60 @@
+.academic-terms-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.academic-term-create-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; min-height: 42px; }
+.academic-term-create-button > span { font-size: 1.1rem; line-height: 1; }
+.academic-terms-count { margin: 22px 0 14px; color: #7c8ba3; font-size: .75rem; font-weight: 600; }
+.academic-terms-list { display: grid; gap: 15px; }
+.academic-term-card { min-width: 0; border: 1px solid #e3e9f3; border-radius: 13px; background: #fff; box-shadow: 0 3px 12px #233b5804; }
+.academic-term-card-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 84px; padding: 20px 24px; }
+.academic-term-identity { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.academic-term-season { display: inline-block; padding: 7px 12px; border: 1px solid #dfe7fa; border-radius: 8px; background: #edf2ff; color: #3c5da7; font-size: .75rem; font-weight: 650; }
+.academic-term-identity h2 { margin: 0; color: #293951; font: 700 1.0625rem/1.4 Manrope, sans-serif; overflow-wrap: anywhere; }
+.academic-term-card-actions { display: flex; align-items: center; gap: 9px; flex: none; }
+.academic-term-edit { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 8px 11px; border: 1px solid #e1e7f2; border-radius: 8px; background: #fff; color: #506da8; font: 600 .6875rem/1.35 Manrope, sans-serif; }
+.academic-term-toggle { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid #e1e7f2; border-radius: 8px; background: #f4f7fd; color: #526fae; }
+.academic-term-toggle svg { transition: transform .18s ease; }
+.academic-term-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.academic-term-edit:hover:not(:disabled), .academic-term-toggle:hover:not(:disabled) { background: #edf2ff; color: #2e51ac; }
+.academic-term-card-details { margin: 0 24px; padding: 20px 0 24px; border-top: 1px solid #eaf0f7; }
+.academic-term-card-details[hidden] { display: none; }
+.academic-term-dates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 18px; margin: 0; }
+.academic-term-dates > div { min-width: 0; text-align: center; }
+.academic-term-dates dt { margin-bottom: 7px; color: #8794a9; font-size: .6875rem; }
+.academic-term-dates dd { margin: 0; color: #3d4e68; font-size: .8125rem; font-weight: 600; overflow-wrap: anywhere; }
+.academic-term-form fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.academic-term-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 19px 20px; }
+.academic-term-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.academic-term-field > span:first-child { color: #596b84; font-size: .75rem; font-weight: 600; }
+.academic-term-field input, .academic-term-field select { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid #dfe6f1; border-radius: 9px; background: #fff; color: #34465f; font: 500 .8125rem/1.4 Manrope, sans-serif; box-sizing: border-box; }
+.academic-term-field input:focus, .academic-term-field select:focus { outline: 2px solid #718bda; outline-offset: 2px; }
+.academic-term-field input[aria-invalid="true"], .academic-term-field select[aria-invalid="true"] { border-color: #cf6b76; }
+.academic-term-field-error { color: #b4424c; font-size: .6875rem; line-height: 1.4; }
+.academic-term-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.academic-term-form-actions > button { min-height: 44px; padding: 10px 18px; font: 600 .8125rem/1.4 Manrope, sans-serif; }
+.academic-term-save-error { margin-top: 18px; }
+.academic-term-create-dialog { width: min(820px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid #e1e7f2; border-radius: 16px; background: #fff; color: #35435b; box-shadow: 0 24px 80px #17223833; }
+.academic-term-create-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.academic-term-create-dialog::backdrop { background: #17223866; backdrop-filter: blur(3px); }
+.academic-term-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex: none; padding: 24px 27px; border-bottom: 1px solid #e7edf7; background: #f8faff; }
+.academic-term-kicker { color: #6d84b5; font-size: .625rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.academic-term-dialog-header h2 { margin: 8px 0 0; color: #293b59; font: 700 1.3125rem/1.4 Manrope, sans-serif; }
+.academic-term-dialog-close { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #7b8ba5; }
+.academic-term-dialog-close:hover:not(:disabled) { background: #eaf0fb; color: #3e5f9c; }
+.academic-term-dialog-body { min-height: 0; overflow-y: auto; padding: 26px 27px; scrollbar-gutter: stable; }
+.academic-terms-state { padding: 38px 24px; border: 1px solid #e3e9f3; border-radius: 13px; background: #fff; color: #8290a5; font-size: .8125rem; text-align: center; }
+.academic-terms-state p { margin-top: 0; }
+.academic-terms-page button:disabled { cursor: not-allowed; opacity: .5; }
+.academic-term-edit:focus-visible, .academic-term-toggle:focus-visible, .academic-term-dialog-close:focus-visible { outline: 2px solid #718bda; outline-offset: 3px; }
+@media (max-width: 900px) { .academic-terms-heading { flex-wrap: wrap; } .academic-term-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .academic-terms-heading { align-items: stretch; flex-direction: column; gap: 16px; }
+  .academic-term-create-button { align-self: flex-end; }
+  .academic-term-card-header { align-items: flex-start; padding: 18px 16px; }
+  .academic-term-identity { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .academic-term-card-details { margin-inline: 16px; }
+  .academic-term-field-grid { grid-template-columns: minmax(0, 1fr); gap: 17px; }
+  .academic-term-dialog-header { padding: 20px; gap: 12px; }
+  .academic-term-dialog-header h2 { font-size: 1.125rem; }
+  .academic-term-dialog-body { padding: 20px; }
+  .academic-term-form-actions > button { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .academic-term-toggle svg { transition: none; } }

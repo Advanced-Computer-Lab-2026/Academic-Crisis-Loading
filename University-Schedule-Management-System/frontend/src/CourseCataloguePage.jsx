@@ -1,471 +1,140 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import CourseCatalogueForm, { COURSE_SEASONS, COURSE_TYPES, courseList } from './CourseCatalogueForm.jsx';
+import CreateCourseCatalogueDialog from './CreateCourseCatalogueDialog.jsx';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import ClearButton from './ClearButton.jsx';
+import './course-catalogues.css';
 
-const COURSE_TYPES = ['core', 'elective', 'huma'];
-const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
+const emptyFilters = { q: '', courseType: '', faculty: '', major: '', semester: '', season: '' };
+const keyOf = course => String(course.code || course.id || course._id);
+const text = value => value == null || value === '' ? 'Not provided' : String(value);
+const listText = value => courseList(value).join(', ') || 'None';
+const typeText = value => value === 'huma' ? 'HUMA' : value ? value.charAt(0).toUpperCase() + value.slice(1) : 'Not provided';
+const dateText = value => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Not provided';
+const Chevron = () => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>;
+const EditIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6L16 3Z M14 5l5 5"/></svg>;
+const DeleteIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>;
 
-const codeOf = (p) => (p && typeof p === 'object' ? p.code || p._id : p);
-const listText = (arr) => (Array.isArray(arr) ? arr.map(codeOf).join(', ') : '');
-const display = (value) => (value === null || value === undefined || value === '' ? '-' : value);
-const objectText = (value) => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
-  return Object.entries(value)
-    .map(([key, val]) => `${key}: ${val}`)
-    .join(', ');
-};
-const toArray = (text) =>
-  String(text || '')
-    .split(',')
-    .map((x) => x.trim())
-    .filter(Boolean);
-
-function editFormFrom(course) {
-  return {
-    name: course.name ?? '',
-    creditHours: course.creditHours ?? '',
-    courseType: course.courseType ?? '',
-    faculty: course.faculty ?? '',
-    majors: listText(course.majors),
-    recommendedSemester: course.recommendedSemester ?? '',
-    offeringSeasons: listText(course.offeringSeasons),
-    prerequisites: listText(course.prerequisites)
-  };
+function CourseDetails({ course, editing = false }) {
+  const byMajor = course.recommendedSemesterByMajor;
+  const fields = editing ? [] : [
+    ['Faculty', text(course.faculty)], ['Majors', listText(course.majors)], ['Recommended semester', text(course.recommendedSemester)],
+    ['Credit hours', text(course.creditHours)], ['Course type', typeText(course.courseType)], ['Offering seasons', listText(course.offeringSeasons)],
+    ['Lecture hours', text(course.lectureHours)], ['Tutorial hours', text(course.tutorialHours)], ['Lab hours', text(course.labHours)],
+    ['Prerequisites', listText(course.prerequisites)]
+  ];
+  if (byMajor && typeof byMajor === 'object' && Object.keys(byMajor).length) fields.push(['Recommended semester by major', Object.entries(byMajor).map(([major, semester]) => `${major}: ${semester}`).join(' · ')]);
+  if (!editing && course.createdAt) fields.push(['Created', dateText(course.createdAt)]);
+  if (!editing && course.updatedAt) fields.push(['Last updated', dateText(course.updatedAt)]);
+  return fields.length ? <dl className={`catalogue-details-grid${editing ? ' catalogue-preserved-details' : ''}`}>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null;
 }
 
 export default function CourseCataloguePage({ base, token }) {
-  const api = base.replace(/\/$/, '');
-  const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-
-  const [filters, setFilters] = useState({
-    q: '',
-    courseType: '',
-    faculty: '',
-    major: '',
-    semester: '',
-    season: ''
-  });
+  const api = String(base || '').replace(/\/$/, '');
   const [courses, setCourses] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState(null); // { ok, text }
-  const [editingCode, setEditingCode] = useState(null);
-  const [form, setForm] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [selectedCourse, setSelectedCourse] = useState(null);
-  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reload, setReload] = useState(0);
+  const [filters, setFilters] = useState(emptyFilters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [expanded, setExpanded] = useState(() => new Set());
+  const [editing, setEditing] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const [success, setSuccess] = useState('');
+  const pending = useRef(false);
+  const mounted = useRef(false);
+  const id = useId();
+  const dismissSuccess = useCallback(() => setSuccess(''), []);
 
-  async function load(currentFilters = filters) {
-    setLoading(true);
-    try {
-      const query = new URLSearchParams();
-      Object.entries(currentFilters).forEach(([k, v]) => {
-        if (v !== '') query.set(k, v);
-      });
-      const res = await fetch(`${api}/api/courses${query.size ? `?${query}` : ''}`, {
-        headers: authHeaders
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setCourses([]);
-        setNotice({ ok: false, text: data.message || 'Could not load courses.' });
-      } else {
-        setCourses(Array.isArray(data.courses) ? data.courses : Array.isArray(data) ? data : []);
-      }
-    } catch (err) {
-      setNotice({ ok: false, text: err.message });
-    } finally {
-      setLoading(false);
-    }
-  }
-
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const controller = new AbortController();
+    setLoading(true); setLoadError('');
+    (async () => {
+      try {
+        const response = await fetch(`${api}/api/courses`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Could not load course catalogues.');
+        const list = Array.isArray(data.courses) ? data.courses : Array.isArray(data) ? data : null;
+        if (!list) throw new Error('Could not load course catalogues.');
+        if (!controller.signal.aborted) setCourses(list);
+      } catch (error) { if (!controller.signal.aborted) setLoadError(error.message); }
+      finally { if (!controller.signal.aborted) setLoading(false); }
+    })();
+    return () => controller.abort();
+  }, [api, token, reload]);
 
-  function onSearch(e) {
-    e.preventDefault();
-    setNotice(null);
-    load();
-  }
+  const visible = useMemo(() => courses.filter(course => {
+    const query = filters.q.trim().toLowerCase();
+    return (!query || `${course.code} ${course.name}`.toLowerCase().includes(query)) && (!filters.courseType || course.courseType === filters.courseType)
+      && (!filters.faculty || course.faculty === filters.faculty) && (!filters.major || courseList(course.majors).includes(filters.major))
+      && (!filters.semester || String(course.recommendedSemester) === filters.semester) && (!filters.season || courseList(course.offeringSeasons).includes(filters.season));
+  }), [courses, filters]);
+  const options = (field, defaults = []) => [...new Set([...defaults, ...courses.flatMap(course => field === 'majors' ? courseList(course.majors) : [course[field]]).filter(Boolean)])];
+  const filtered = Object.values(filters).some(Boolean);
 
-  function startEdit(course) {
-    setNotice(null);
-    setEditingCode(course.code);
-    setForm(editFormFrom(course));
-  }
+  function toggle(key) { setExpanded(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; }); }
+  function edit(course) { setSaveError(null); setEditing(course); setExpanded(current => new Set(current).add(keyOf(course))); }
 
-  function cancelEdit() {
-    setEditingCode(null);
-    setForm(null);
-  }
-
-  async function saveEdit(e) {
-    e.preventDefault();
-    setSaving(true);
-    setNotice(null);
+  async function mutate(target) {
+    if (!target || pending.current) return;
+    pending.current = true; setBusy(true); setSaveError(null); setSuccess('');
+    const method = target.kind === 'create' ? 'POST' : target.kind === 'update' ? 'PATCH' : 'DELETE';
     try {
-      const body = {};
-      if (form.name !== '') body.name = form.name;
-      if (form.creditHours !== '') body.creditHours = Number(form.creditHours);
-      if (form.courseType !== '') body.courseType = form.courseType;
-      if (form.faculty !== '') body.faculty = form.faculty;
-      if (form.recommendedSemester !== '') body.recommendedSemester = Number(form.recommendedSemester);
-      body.majors = toArray(form.majors);
-      body.offeringSeasons = toArray(form.offeringSeasons);
-      body.prerequisites = toArray(form.prerequisites);
-
-      const res = await fetch(`${api}/api/courses/${encodeURIComponent(editingCode)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify(body)
+      const response = await fetch(`${api}/api/courses${target.course ? `/${encodeURIComponent(keyOf(target.course))}` : ''}`, {
+        method, headers: { ...(target.payload ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        ...(target.payload ? { body: JSON.stringify(target.payload) } : {})
       });
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setNotice({ ok: false, text: data.message || 'Could not update the course.' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || `Could not ${target.kind === 'delete' ? 'delete' : 'save'} this course catalogue.`);
+      if (!mounted.current) return;
+      if (target.kind === 'delete') {
+        setCourses(current => current.filter(course => keyOf(course) !== keyOf(target.course)));
+        setExpanded(current => { const next = new Set(current); next.delete(keyOf(target.course)); return next; });
       } else {
-        setNotice({ ok: true, text: `Course ${editingCode} updated.` });
-        if (selectedCourse?.code === editingCode) setSelectedCourse(data.course);
-        cancelEdit();
-        load();
+        if (data.course) setCourses(current => [...current.filter(course => keyOf(course) !== keyOf(data.course)), data.course].sort((a, b) => a.recommendedSemester - b.recommendedSemester || a.code.localeCompare(b.code)));
+        if (!data.course || loadError) setReload(value => value + 1);
+        if (target.kind === 'update') setEditing(null);
+        else { setCreating(false); setFilters(emptyFilters); }
       }
-    } catch (err) {
-      setNotice({ ok: false, text: err.message });
-    } finally {
-      setSaving(false);
-    }
+      setSuccess(`Course catalogue ${target.kind === 'delete' ? target.course.code : data.course?.code || target.course?.code || target.payload.code} ${target.kind === 'delete' ? 'deleted' : target.kind === 'update' ? 'updated' : 'added'} successfully.`);
+    } catch (error) { if (mounted.current) setSaveError({ kind: target.kind, key: target.course ? keyOf(target.course) : null, message: error.message }); }
+    finally { pending.current = false; if (mounted.current) setBusy(false); }
   }
 
-  async function removeCourse(course) {
-    if (!window.confirm(`Delete ${course.code} – ${course.name}? This cannot be undone.`)) return;
-    setNotice(null);
-    try {
-      const res = await fetch(`${api}/api/courses/${encodeURIComponent(course.code)}`, {
-        method: 'DELETE',
-        headers: authHeaders
-      });
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setNotice({ ok: false, text: data.message || 'Could not delete the course.' });
-      } else {
-        setNotice({ ok: true, text: `Course ${course.code} deleted.` });
-        if (editingCode === course.code) cancelEdit();
-        if (selectedCourse?.code === course.code) setSelectedCourse(null);
-        load();
-      }
-    } catch (err) {
-      setNotice({ ok: false, text: err.message });
-    }
+  function filterSelect(key, label, values) {
+    const allLabel = { courseType: 'All course types', faculty: 'All faculties', major: 'All majors', semester: 'All semesters', season: 'All seasons' };
+    return <label className="catalogue-field"><span>{label}</span><select name={key} data-native-select value={filters[key]} disabled={busy || Boolean(editing)} onChange={event => setFilters(current => ({ ...current, [key]: event.target.value }))}><option value="">{allLabel[key]}</option>{values.map(value => <option key={value} value={value}>{key === 'courseType' ? typeText(value) : value}</option>)}</select></label>;
   }
 
-  async function openCourseDetails(course) {
-    const identifier = course.code || course.id;
-    if (!identifier) return;
-
-    setNotice(null);
-    setSelectedCourse(course);
-    setDetailsLoading(true);
-    try {
-      const res = await fetch(`${api}/api/courses/${encodeURIComponent(identifier)}`, {
-        headers: authHeaders
-      });
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setNotice({ ok: false, text: data.message || 'Could not load the course details.' });
-      } else {
-        setSelectedCourse(data.course || course);
-      }
-    } catch (err) {
-      setNotice({ ok: false, text: err.message });
-    } finally {
-      setDetailsLoading(false);
-    }
-  }
-
-  function openCourseFromKeyboard(e, course) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      openCourseDetails(course);
-    }
-  }
-
-  const setFilter = (key) => (e) => setFilters((f) => ({ ...f, [key]: e.target.value }));
-  const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-
-  return (
-    <article className="action-card">
-      <div className="action-card-head">
-        <div className="action-symbol">⌕</div>
-        <div>
-          <h2>Course catalogue</h2>
-          <p>Search the catalogue, then edit or delete a course directly from the list.</p>
-        </div>
+  return <section className="course-catalogues-page" aria-labelledby={`${id}-title`}>
+    <div className="feature-view-head catalogue-page-heading"><h1 id={`${id}-title`}>Course Catalogues</h1><button type="button" className="primary-button catalogue-add-button" disabled={loading || busy || Boolean(editing)} onClick={() => { setSaveError(null); setCreating(true); }}><span aria-hidden="true">+</span> Add a new course catalogue</button></div>
+    {success && <LoginSuccessToast key={success} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss course catalogue notification"/>}
+    <div className="catalogue-toolbar">
+      <div className="catalogue-search-row"><label className="catalogue-search"><span className="header-sr-only">Search by course code or name</span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" name="q" placeholder="Search by course code or name" value={filters.q} disabled={busy || Boolean(editing)} onChange={event => setFilters(current => ({ ...current, q: event.target.value }))}/></label>
+        <button type="button" className="catalogue-filter-toggle" aria-expanded={filtersOpen} aria-controls={`${id}-filters`} onClick={() => setFiltersOpen(current => !current)}>Filters <Chevron/></button>
       </div>
-
-      <form onSubmit={onSearch}>
-        <div className="field-grid">
-          <label className="form-field">
-            <span>Search</span>
-            <input value={filters.q} onChange={setFilter('q')} />
-          </label>
-          <label className="form-field">
-            <span>Course type</span>
-            <select value={filters.courseType} onChange={setFilter('courseType')}>
-              <option value="">Any</option>
-              {COURSE_TYPES.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Faculty</span>
-            <input value={filters.faculty} onChange={setFilter('faculty')} />
-          </label>
-          <label className="form-field">
-            <span>Major</span>
-            <input value={filters.major} onChange={setFilter('major')} />
-          </label>
-          <label className="form-field">
-            <span>Semester</span>
-            <input value={filters.semester} onChange={setFilter('semester')} />
-          </label>
-          <label className="form-field">
-            <span>Season</span>
-            <select value={filters.season} onChange={setFilter('season')}>
-              <option value="">Any</option>
-              {SEASONS.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <button className="action-submit" disabled={loading}>
-          {loading ? 'Please wait…' : 'Search'}
-        </button>
-      </form>
-
-      {notice && (
-        <div
-          className={`notice ${notice.ok ? 'success-notice' : 'error-notice'}`}
-          role={notice.ok ? 'status' : 'alert'}
-        >
-          <span className="notice-icon">{notice.ok ? '✓' : '!'}</span>
-          <div>{notice.text}</div>
-        </div>
-      )}
-
-      <div className="result-heading">
-        <h3>Results</h3>
-        <span>
-          {courses.length} {courses.length === 1 ? 'course' : 'courses'}
-        </span>
-      </div>
-
-      {selectedCourse && (
-        <section className="action-card" style={{ marginTop: 16 }}>
-          <div className="action-card-head">
-            <div className="action-symbol">i</div>
-            <div>
-              <h2>{display(selectedCourse.code)} - {display(selectedCourse.name)}</h2>
-              <p>{detailsLoading ? 'Loading course details...' : 'Course details from the catalogue.'}</p>
-            </div>
-            <button
-              type="button"
-              className="secondary-button"
-              style={{ marginLeft: 'auto' }}
-              onClick={() => setSelectedCourse(null)}
-            >
-              Close
-            </button>
-          </div>
-          <div className="data-cards">
-            <div className="data-card data-pair">
-              <span>Code</span>
-              <b>{display(selectedCourse.code)}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Name</span>
-              <b>{display(selectedCourse.name)}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Credit hours</span>
-              <b>{display(selectedCourse.creditHours)}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Course type</span>
-              <b>{display(selectedCourse.courseType)}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Faculty</span>
-              <b>{display(selectedCourse.faculty)}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Majors</span>
-              <b>{listText(selectedCourse.majors) || '-'}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Recommended semester</span>
-              <b>{display(selectedCourse.recommendedSemester)}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Offering seasons</span>
-              <b>{listText(selectedCourse.offeringSeasons) || '-'}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Prerequisites</span>
-              <b>{listText(selectedCourse.prerequisites) || '-'}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Lecture hours</span>
-              <b>{display(selectedCourse.lectureHours)}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Tutorial hours</span>
-              <b>{display(selectedCourse.tutorialHours)}</b>
-            </div>
-            <div className="data-card data-pair">
-              <span>Lab hours</span>
-              <b>{display(selectedCourse.labHours)}</b>
-            </div>
-            {objectText(selectedCourse.recommendedSemesterByMajor) && (
-              <div className="data-card data-pair">
-                <span>Recommended semester by major</span>
-                <b>{objectText(selectedCourse.recommendedSemesterByMajor)}</b>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {courses.length === 0 && !loading ? (
-        <p className="muted">No courses match your search.</p>
-      ) : (
-        <div className="data-table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Credit hours</th>
-                <th>Type</th>
-                <th>Faculty</th>
-                <th>Majors</th>
-                <th>Semester</th>
-                <th>Offering seasons</th>
-                <th>Prerequisites</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {courses.map((c) => (
-                <tr
-                  key={c._id || c.code}
-                  tabIndex={0}
-                  onClick={() => openCourseDetails(c)}
-                  onKeyDown={(e) => openCourseFromKeyboard(e, c)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <td>{c.code}</td>
-                  <td>{c.name}</td>
-                  <td>{c.creditHours ?? '—'}</td>
-                  <td>{c.courseType ?? '—'}</td>
-                  <td>{c.faculty ?? '—'}</td>
-                  <td>{listText(c.majors) || '—'}</td>
-                  <td>{c.recommendedSemester ?? '—'}</td>
-                  <td>{listText(c.offeringSeasons) || '-'}</td>
-                  <td>{listText(c.prerequisites) || '-'}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        startEdit(c);
-                      }}
-                    >
-                      Edit
-                    </button>{' '}
-                    <button
-                      type="button"
-                      className="secondary-button danger-button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeCourse(c);
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {editingCode && form && (
-        <form onSubmit={saveEdit} className="action-card" style={{ marginTop: 16 }}>
-          <div className="action-card-head">
-            <div className="action-symbol">＋</div>
-            <div>
-              <h2>Edit {editingCode}</h2>
-              <p>The course code cannot be changed. Separate lists with commas.</p>
-            </div>
-          </div>
-
-          <div className="field-grid">
-            <label className="form-field">
-              <span>Course name</span>
-              <input value={form.name} onChange={setField('name')} />
-            </label>
-            <label className="form-field">
-              <span>Credit hours</span>
-              <input type="number" value={form.creditHours} onChange={setField('creditHours')} />
-            </label>
-            <label className="form-field">
-              <span>Course type</span>
-              <select value={form.courseType} onChange={setField('courseType')}>
-                <option value="">Choose an option</option>
-                {COURSE_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field">
-              <span>Faculty</span>
-              <input value={form.faculty} onChange={setField('faculty')} />
-            </label>
-            <label className="form-field">
-              <span>Majors</span>
-              <input value={form.majors} onChange={setField('majors')} />
-            </label>
-            <label className="form-field">
-              <span>Recommended semester</span>
-              <input
-                type="number"
-                value={form.recommendedSemester}
-                onChange={setField('recommendedSemester')}
-              />
-            </label>
-            <label className="form-field">
-              <span>Offering seasons</span>
-              <input value={form.offeringSeasons} onChange={setField('offeringSeasons')} />
-            </label>
-            <label className="form-field">
-              <span>Prerequisites</span>
-              <input value={form.prerequisites} onChange={setField('prerequisites')} />
-            </label>
-          </div>
-
-          <button className="action-submit" disabled={saving}>
-            {saving ? 'Please wait…' : 'Save changes'}
-          </button>{' '}
-          <button type="button" className="secondary-button" onClick={cancelEdit}>
-            Cancel
-          </button>
-        </form>
-      )}
-    </article>
-  );
+      <div className="catalogue-filters" id={`${id}-filters`} hidden={!filtersOpen}>{filterSelect('courseType', 'Course type', options('courseType', COURSE_TYPES))}{filterSelect('faculty', 'Faculty', options('faculty'))}{filterSelect('major', 'Major', options('majors'))}{filterSelect('semester', 'Semester', Array.from({ length: 10 }, (_, index) => index + 1))}{filterSelect('season', 'Season', COURSE_SEASONS)}<ClearButton className="secondary-button catalogue-clear" disabled={busy || Boolean(editing) || !filtered} onClear={() => setFilters(emptyFilters)}/></div>
+    </div>
+    <p className="catalogue-count" role="status" aria-live="polite">{loading ? 'Loading course catalogues…' : loadError ? 'Course catalogues unavailable' : `${visible.length}${filtered ? ` of ${courses.length}` : ''} course catalogue${visible.length === 1 ? '' : 's'}`}</p>
+    {loadError ? <div className="catalogue-state" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>
+      : loading ? <div className="catalogue-state">Loading course catalogues…</div>
+      : !visible.length ? <div className="catalogue-state">{courses.length ? 'No course catalogues match your search.' : 'No course catalogues yet.'}</div>
+      : <div className="catalogue-list">{visible.map((course, index) => {
+        const key = keyOf(course); const open = expanded.has(key); const isEditing = editing && keyOf(editing) === key; const detailsId = `${id}-course-${index}`;
+        return <article className="catalogue-card" key={key} aria-label={`${course.code} ${course.name}`}>
+          <header className="catalogue-card-header"><div className="catalogue-card-identity"><span className="catalogue-code">{course.code}</span><h2>{course.name}</h2><div className="catalogue-snippet"><span>{typeText(course.courseType)}</span><span>{text(course.creditHours)} credit hours</span><span>Semester {text(course.recommendedSemester)}</span></div></div>
+            <div className="catalogue-card-actions"><button type="button" className="catalogue-edit" aria-label={`Edit ${course.code}`} disabled={busy || Boolean(editing)} onClick={() => edit(course)}><EditIcon/>Edit</button><button type="button" className="catalogue-delete" aria-label={`Delete ${course.code}`} disabled={busy || Boolean(editing)} onClick={() => { setSaveError(null); setConfirmation({ kind: 'delete', course }); }}><DeleteIcon/>Delete</button><button type="button" className="catalogue-toggle" aria-label={`${open ? 'Hide' : 'Show'} details for ${course.code}`} aria-expanded={open} aria-controls={detailsId} disabled={busy} onClick={() => toggle(key)}><Chevron/></button></div>
+          </header>
+          {saveError?.kind === 'delete' && saveError.key === key && <div className="notice error-notice catalogue-delete-error" role="alert">{saveError.message}</div>}
+          <div className="catalogue-card-details" id={detailsId} hidden={!open}>{isEditing ? <><CourseCatalogueForm course={editing} courses={courses} busy={busy} error={saveError?.kind === 'update' ? saveError.message : ''} onChange={() => setSaveError(null)} onCancel={() => { setEditing(null); setSaveError(null); }} onRequestSave={draft => { setSaveError(null); setConfirmation({ ...draft, kind: 'update' }); }}/><CourseDetails course={course} editing/></> : <CourseDetails course={course}/>}</div>
+        </article>;
+      })}</div>}
+    {creating && <CreateCourseCatalogueDialog courses={courses} busy={busy} error={saveError?.kind === 'create' ? saveError.message : ''} onChange={() => setSaveError(null)} onClose={() => { setCreating(false); setSaveError(null); }} onRequestSave={draft => { setSaveError(null); setConfirmation({ ...draft, kind: 'create' }); }}/>}
+    {confirmation && <AccountStatusConfirmation message={confirmation.kind === 'create' ? 'Are you sure you want to add this course catalogue?' : `Are you sure you want to ${confirmation.kind === 'delete' ? 'delete' : 'update'} course catalogue ${confirmation.course.code}?`} dismissLabel="Close course catalogue confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); mutate(target); }}/>}
+  </section>;
 }

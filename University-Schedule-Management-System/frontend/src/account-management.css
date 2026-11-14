@@ -7,25 +7,25 @@
 .account-management-status-filter > svg { flex: none; }
 .account-management-status-filter select { width: 100%; min-height: 48px; margin: 0; padding: 10px 12px 10px 0; border: 0; border-radius: 10px; background: transparent; color: #3c4b65; font-size: .8125rem; }
 .account-management-status-filter:focus-within { outline: 2px solid #718bda; outline-offset: 2px; }
-.account-management-status-filter .ss input { border: 0 !important; border-radius: 0 !important; background-color: transparent; box-shadow: none; }
 .account-management-count { margin: 20px 0 12px; color: #697a94; font-size: .8125rem; font-weight: 600; }
 .account-management-card > .notice { margin-bottom: 16px; }
 .account-management-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid #e9edf4; border-radius: 10px; }
-.account-management-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .8125rem; }
+.account-management-table { width: 100%; border-collapse: collapse; text-align: center; font-size: .8125rem; }
+.account-management-table th, .account-management-table td { text-align: center; }
 .account-management-table th { padding: 15px 17px; background: #f6f8fc; color: #7c8aa1; font-size: .6875rem; font-weight: 700; letter-spacing: .065em; text-transform: uppercase; white-space: nowrap; }
 .account-management-table td { padding: 20px 17px; border-top: 1px solid #e9edf4; color: #53627a; vertical-align: middle; overflow-wrap: anywhere; }
 .account-management-table th:first-child { width: 23%; }
 .account-management-table th:nth-child(2) { width: 29%; }
-.account-management-table th:last-child { text-align: right; }
+.account-management-identity { position: relative; }
 .account-management-name { display: block; color: #293951; font-weight: 650; }
-.account-management-student-id { display: block; margin-top: 5px; color: #8391a8; font-size: .6875rem; }
+.account-management-student-id { position: absolute; top: calc(100% + 3px); left: 0; width: 100%; color: #8391a8; font-size: .625rem; line-height: 1.2; }
 .account-management-role { display: inline-block; min-width: 95px; padding: 5px 9px; border: 1px solid #e3e9f5; border-radius: 7px; background: #f4f7fd; color: #506a9a; font-size: .6875rem; text-align: center; }
 .account-management-badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 7px; font-size: .6875rem; font-weight: 600; white-space: nowrap; }
 .account-management-badge > span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .account-management-badge.is-active { background: #eaf6ef; color: #2c7d51; }
 .account-management-badge.is-inactive { background: #fceeee; color: #b14c4c; }
 .account-management-badge.is-unknown { background: #f1f3f7; color: #718098; }
-.account-management-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.account-management-actions { display: flex; justify-content: center; gap: 8px; }
 .account-management-actions button { min-height: 38px; padding: 9px 12px; border: 1px solid transparent; border-radius: 8px; color: #fff; font: 600 .6875rem/1.35 Manrope, sans-serif; white-space: nowrap; }
 .account-activate { background: #2e51ac; }
 .account-deactivate { background: #bf414b; }
