@@ -1,13 +1,17 @@
 import mongoose from 'mongoose';
 import { Registration } from '../models/Registration.js';
-import { Term } from '../models/Term.js';
 import { findUserByRef } from '../utils/resolveRef.js';
 import { SwapRequest } from '../models/SwapRequest.js';
+import { findScheduleProblems } from './standardScheduleTemplateController.js';
 import {
   SwapError,
   getNormalStudent,
   getSwapTerm,
   loadProcessedSchedule,
+  loadStudyGroupTemplate,
+  registrationGroupsForTemplate,
+  codeKey,
+  listEligibleGroupTemplates,
   listEligibleGroups,
   expireStaleRequests,
   runAtomically,
@@ -17,177 +21,55 @@ import {
 
 const ObjectId = mongoose.Types.ObjectId;
 
-const norm = (v) => (v === null || v === undefined ? null : Number(v));
-
 // GET /api/schedule-swap/groups?userId=...
-// Standard schedule groups (same term) whose course set exactly matches the student's registered courses.
+// Use the same templates as desired-group choices and request submission.
 export async function getEligibleSwapGroups(req, res, next) {
   try {
-    if (!req.query.userId) {
-      return res.status(400).json({ message: 'userId is required' });
-    }
+    if (!req.query.userId) return res.status(400).json({ message: 'userId is required' });
 
-    const db = mongoose.connection.db;
-
-    const user = await findUserByRef(req.query.userId, {}, { _id: 1, studentType: 1 });
-
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-
-    const userId = user._id.toString();
-
-    if (user.studentType === 'advising') {
-      return res.status(403).json({
-        message: 'Whole-schedule swap is only for normal students'
-      });
-    }
-
-    const registrations = await Registration.find({
-      student: new ObjectId(userId)
+    const user = await findUserByRef(req.query.userId, {}, {
+      _id: 1, studentType: 1, major: 1, currentSemester: 1, studyGroup: 1
     });
-
-    if (registrations.length === 0) {
-      return res.json({
-        groups: [],
-        message: 'You have no registered courses'
-      });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (user.studentType === 'advising') {
+      return res.status(403).json({ message: 'Whole-schedule swap is only for normal students' });
     }
 
-    const courseIds = registrations.map((r) => r.course);
-
-    // The term is the one in progress right now (server clock), never taken from the
-    // offerings or the client. Its swapDeadline decides whether swapping is still open.
-    const now = new Date();
-    const termDoc = await Term.findOne({ termStart: { $lte: now }, termEnd: { $gte: now } })
-      .sort({ termStart: -1 })
-      .lean();
-
-    if (!termDoc) {
-      return res.status(403).json({ message: 'No term is currently in progress' });
-    }
-    if (!termDoc.swapDeadline) {
-      return res.status(503).json({ message: 'swapDeadline is not set for this term' });
-    }
-    if (new Date() >= new Date(termDoc.swapDeadline)) {
-      return res.status(403).json({
-        message: 'The swap deadline for this term has passed',
-        deadline: termDoc.swapDeadline
-      });
-    }
-
-    const academicYear = termDoc.academicYear;
-    const term = termDoc.season;
-    const yearText = String(academicYear);
-
-    // Only published offerings in THIS term count.
-    const publishedOfferings = await db
-      .collection('courseofferings')
-      .find({
-        course: { $in: courseIds },
-        academicYear: { $in: [yearText.replace('/', '-'), yearText.replace('-', '/')] },
-        term,
-        status: 'published'
-      })
-      .toArray();
-
-    if (publishedOfferings.length === 0) {
-      return res.json({
-        groups: [],
-        message: 'No published offering found for your registered courses in the current term'
-      });
-    }
-
-    const key = (s) => String(s).replace(/\s+/g, '').toUpperCase();
-
-    const courses = await db
-      .collection('courses')
-      .find({ _id: { $in: courseIds } }, { projection: { code: 1, name: 1 } })
-      .toArray();
-
-    const mineByCode = new Map(
-      registrations.map((r) => {
-        const c = courses.find((x) => String(x._id) === String(r.course));
-        return [
-          key(c?.code),
-          { lecture: norm(r.lectureGroup), tutorial: norm(r.tutorialGroup), lab: norm(r.labGroup) }
-        ];
-      })
-    );
-
-    const candidates = await db
-      .collection('standardscheduletemplates')
-      .find({
-        academicYear: { $in: [yearText.replace('/', '-'), yearText.replace('-', '/')] },
-        term
-      })
-      .sort({ studyGroup: 1 })
-      .toArray();
-
-    const eligible = candidates
-      .map((g) => {
-        const byCode = new Map();
-        for (const s of g.sessions || []) {
-          const k = key(s.courseCode);
-          if (!byCode.has(k)) byCode.set(k, []);
-          byCode.get(k).push(s);
-        }
-        return { g, byCode };
-      })
-      .filter(({ byCode }) => {
-        // Exact same set of subjects: nothing extra and nothing missing.
-        if (byCode.size !== mineByCode.size || ![...byCode.keys()].every((k) => mineByCode.has(k))) {
-          return false;
-        }
-
-        // Skip the group the student is already in.
-        const sameAsMine = [...byCode].every(([k, ss]) => {
-          const m = mineByCode.get(k);
-          return ['lecture', 'tutorial', 'lab'].every((t) => {
-            const s = ss.find((x) => x.activityType === t);
-            return m[t] === (s ? norm(s.groupNumber) : null);
-          });
-        });
-
-        return !sameAsMine;
-      });
-
-    if (eligible.length === 0) {
-      return res.json({
-        academicYear,
-        term,
-        groups: [],
-        message: 'No eligible groups to swap to'
-      });
-    }
-
-    const slotOf = (ss, t) => {
-      const s = ss.find((x) => x.activityType === t);
-      return s
-        ? { groupNumber: s.groupNumber, day: s.day, startTime: s.startTime, endTime: s.endTime, room: s.room }
-        : null;
-    };
+    const termDoc = await getSwapTerm();
+    const schedule = needSchedule(await loadProcessedSchedule(user, termDoc));
+    const templates = await listEligibleGroupTemplates(user, termDoc, schedule);
+    const groups = templates.map(template => {
+      const byCode = new Map();
+      for (const session of template.sessions || []) {
+        const code = codeKey(session.courseCode);
+        if (!byCode.has(code)) byCode.set(code, []);
+        byCode.get(code).push(session);
+      }
+      const slotsOf = (sessions, type) => sessions
+        .filter(session => session.activityType === type)
+        .map(({groupNumber, day, startTime, endTime, room}) => ({groupNumber, day, startTime, endTime, room}));
+      return {
+        groupNumber: String(template.studyGroup).trim(),
+        major: template.major,
+        semester: template.semester,
+        courses: [...byCode.values()].map(sessions => ({
+          code: sessions[0].courseCode,
+          name: sessions[0].courseName,
+          lecture: slotsOf(sessions, 'lecture'),
+          tutorial: slotsOf(sessions, 'tutorial'),
+          lab: slotsOf(sessions, 'lab')
+        })).sort((a, b) => String(a.code).localeCompare(String(b.code)))
+      };
+    });
 
     res.json({
-      academicYear,
-      term,
-      groups: eligible.map(({ g, byCode }) => ({
-        groupNumber: g.studyGroup,
-        major: g.major,
-        semester: g.semester,
-        courses: [...byCode.values()]
-          .map((ss) => ({
-            code: ss[0].courseCode,
-            name: ss[0].courseName,
-            lecture: slotOf(ss, 'lecture'),
-            tutorial: slotOf(ss, 'tutorial'),
-            lab: slotOf(ss, 'lab')
-          }))
-          .sort((a, b) => String(a.code).localeCompare(String(b.code)))
-      }))
+      academicYear: termDoc.academicYear,
+      term: termDoc.season,
+      groups,
+      ...(!groups.length ? {message: 'No eligible groups to swap to'} : {})
     });
   } catch (err) {
-    next(err);
+    handle(res, next, err);
   }
 }
 
@@ -366,7 +248,7 @@ export async function completeSwapRequest(req, res, next) {
 
       const viewerNow = await findUserByRef(String(viewer._id));
       const requester = await db.collection('users').findOne({ _id: request.requester }, sOpt(session));
-      if (!requester) throw new SwapError(409, 'This swap request is no longer valid');
+      if (!viewerNow || !requester) throw new SwapError(409, 'This swap request is no longer valid');
 
       const viewerGroup = String(viewerNow.studyGroup ?? '').trim();
       const requesterGroup = String(requester.studyGroup ?? '').trim();
@@ -392,6 +274,27 @@ export async function completeSwapRequest(req, res, next) {
         throw new SwapError(409, 'The registered subjects (or term) of the two schedules do not match exactly');
       }
 
+      const viewerTargetTemplate = await loadStudyGroupTemplate(viewerNow, termDoc, requesterGroup, session);
+      const requesterTargetTemplate = await loadStudyGroupTemplate(requester, termDoc, viewerGroup, session);
+      if (!viewerTargetTemplate?.sessions?.length || !requesterTargetTemplate?.sessions?.length) {
+        throw new SwapError(409, 'A destination study-group schedule is no longer available');
+      }
+      const registeredCodes = new Set(mine.codes);
+      const matchesRegisteredCourses = (template) => {
+        const codes = new Set((template.sessions || []).map((item) => codeKey(item.courseCode)));
+        return codes.size === registeredCodes.size && [...codes].every((code) => registeredCodes.has(code));
+      };
+      if (!matchesRegisteredCourses(viewerTargetTemplate) || !matchesRegisteredCourses(requesterTargetTemplate)) {
+        throw new SwapError(409, 'A destination study-group schedule no longer matches the registered courses');
+      }
+      const scheduleProblems = [
+        ...findScheduleProblems(viewerTargetTemplate.sessions),
+        ...findScheduleProblems(requesterTargetTemplate.sessions)
+      ];
+      if (scheduleProblems.length) {
+        throw new SwapError(409, `A destination study-group schedule is invalid: ${scheduleProblems[0]}`);
+      }
+
       // ---- 2. claim the request: only the first valid completion can succeed ----
       const now = new Date();
       const claimed = await SwapRequest.findOneAndUpdate(
@@ -407,7 +310,7 @@ export async function completeSwapRequest(req, res, next) {
         )
       );
 
-      // ---- 3. exchange group assignments and every lecture / tutorial / lab group ----
+      // ---- 3. rebuild both students' registrations from their destination group schedules ----
       const regs = await Registration.find(
         { student: { $in: [viewer._id, requester._id] } },
         null,
@@ -422,18 +325,126 @@ export async function completeSwapRequest(req, res, next) {
       }
 
       const FIELDS = ['lectureGroup', 'tutorialGroup', 'labGroup'];
-      const pick = (r) => Object.fromEntries(FIELDS.map((f) => [f, r[f] ?? null]));
-      const ops = [];
-      for (const [course, v] of vRegs) {
-        const r = rRegs.get(course);
-        ops.push({ updateOne: { filter: { _id: v._id }, update: { $set: pick(r) } } });
-        ops.push({ updateOne: { filter: { _id: r._id }, update: { $set: pick(v) } } });
-        undo.push(() => Registration.collection.bulkWrite([
-          { updateOne: { filter: { _id: v._id }, update: { $set: pick(v) } } },
-          { updateOne: { filter: { _id: r._id }, update: { $set: pick(r) } } }
-        ]));
+      const viewerGroups = registrationGroupsForTemplate(viewerTargetTemplate);
+      const requesterGroups = registrationGroupsForTemplate(requesterTargetTemplate);
+      const courseIds = [...vRegs.values()].map((registration) => registration.course);
+      const courses = await db.collection('courses')
+        .find({ _id: { $in: courseIds } }, { projection: { code: 1 }, ...sOpt(session) })
+        .toArray();
+      const codeByCourse = new Map(courses.map((course) => [String(course._id), codeKey(course.code)]));
+      const years = [...new Set([
+        String(termDoc.academicYear).replace('/', '-'),
+        String(termDoc.academicYear).replace('-', '/')
+      ])];
+      const offerings = await db.collection('courseofferings')
+        .find({
+          course: { $in: courseIds },
+          academicYear: { $in: years },
+          term: termDoc.season,
+          status: 'published'
+        }, sOpt(session))
+        .sort({ createdAt: -1 })
+        .toArray();
+      const offeringByCourse = new Map();
+      for (const offering of offerings) {
+        if (!offeringByCourse.has(String(offering.course))) offeringByCourse.set(String(offering.course), offering);
       }
-      await Registration.bulkWrite(ops, sOpt(session)); // ordered: any failure aborts the whole swap
+      const seatChanges = new Map();
+      const registrationOps = [];
+      const registrationUndo = [];
+
+      const assign = (registration, templateGroups) => {
+        const code = codeByCourse.get(String(registration.course));
+        const desired = templateGroups.get(code);
+        const offering = offeringByCourse.get(String(registration.course));
+        if (!code || !desired || !offering) {
+          throw new SwapError(409, 'A registered course is missing from its destination schedule or published offering');
+        }
+
+        for (const type of ['lecture', 'tutorial', 'lab']) {
+          const field = `${type}Group`;
+          const currentGroup = registration[field] ?? null;
+          const targetGroup = desired[field];
+          const slots = (offering.slots || []).filter((slot) => slot.type === type);
+          const currentSlots = currentGroup === null
+            ? []
+            : slots.filter((slot) => Number(slot.groupNumber) === Number(currentGroup));
+          const targetSlots = targetGroup === null
+            ? []
+            : slots.filter((slot) => Number(slot.groupNumber) === Number(targetGroup));
+
+          if (targetGroup !== null && !targetSlots.length) {
+            throw new SwapError(409, `${code} ${type} group ${targetGroup} is no longer available`);
+          }
+
+          const change = (slot, delta) => {
+            if (!slot._id) throw new SwapError(409, `${code} ${type} slot is missing its identifier`);
+            const key = `${String(offering._id)}:${String(slot._id)}`;
+            const existing = seatChanges.get(key);
+            seatChanges.set(key, existing
+              ? { ...existing, delta: existing.delta + delta }
+              : { offering, slot, delta });
+          };
+          for (const slot of currentSlots) {
+            if (!targetSlots.some((target) => String(target._id) === String(slot._id))) change(slot, -1);
+          }
+          for (const slot of targetSlots) {
+            if (!currentSlots.some((current) => String(current._id) === String(slot._id))) change(slot, 1);
+          }
+        }
+
+        registrationOps.push({
+          updateOne: {
+            filter: { _id: registration._id },
+            update: { $set: Object.fromEntries(FIELDS.map((field) => [field, desired[field]])) }
+          }
+        });
+        registrationUndo.push({
+          updateOne: {
+            filter: { _id: registration._id },
+            update: { $set: Object.fromEntries(FIELDS.map((field) => [field, registration[field] ?? null])) }
+          }
+        });
+      };
+
+      for (const registration of vRegs.values()) {
+        assign(registration, viewerGroups);
+        assign(rRegs.get(String(registration.course)), requesterGroups);
+      }
+
+      const offeringCollection = db.collection('courseofferings');
+      for (const { offering, slot, delta } of seatChanges.values()) {
+        for (let i = 0; i < Math.abs(delta); i += 1) {
+          const increment = Math.sign(delta);
+          const result = await offeringCollection.updateOne(
+            {
+              _id: offering._id,
+              slots: {
+                $elemMatch: {
+                  _id: slot._id,
+                  assignedCount: increment > 0
+                    ? { $not: { $gte: slot.maxCapacity } }
+                    : { $gt: 0 }
+                }
+              }
+            },
+            { $inc: { 'slots.$.assignedCount': increment } },
+            sOpt(session)
+          );
+          if (result.modifiedCount !== 1 && increment > 0) {
+            throw new SwapError(409, `No capacity left in ${slot.type} group ${slot.groupNumber}`);
+          }
+          if (result.modifiedCount === 1) {
+            undo.push(() => offeringCollection.updateOne(
+              { _id: offering._id, 'slots._id': slot._id },
+              { $inc: { 'slots.$.assignedCount': -increment } }
+            ));
+          }
+        }
+      }
+
+      undo.push(() => Registration.collection.bulkWrite(registrationUndo));
+      await Registration.bulkWrite(registrationOps, sOpt(session));
 
       const users = db.collection('users');
       await users.updateOne({ _id: viewer._id }, { $set: { studyGroup: requesterGroup, updatedAt: now } }, sOpt(session));

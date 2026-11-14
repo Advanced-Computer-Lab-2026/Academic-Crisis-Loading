@@ -54,7 +54,7 @@ function PreferenceSection({ section, entries, disabled, onChange }) {
       <header className="preference-section-heading">
         <div>
           <h2>{section.title}</h2>
-          <p>{section.description}</p>
+
         </div>
         {!disabled && (
           <button
@@ -159,7 +159,7 @@ export default function SchedulingPreferencesPage({ base, token }) {
         const saved = data.schedulingPreferences || {};
         setPreferences({ ...EMPTY_PREFERENCES, ...saved });
         setDeadline(data.deadline || null);
-        setCanEdit(data.canEdit ?? true);        
+        setCanEdit(data.canEdit ?? true);
         setSubmittedAt(saved.submittedAt || null);
         if (data.deadlineMessage) setError(data.deadlineMessage);
       })
@@ -210,7 +210,7 @@ export default function SchedulingPreferencesPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services <span>›</span> Scheduling preferences</div>
           <h1>Scheduling preferences</h1>
-          <p>Tell us which days, times and groups work best for your schedule.</p>
+
         </div>
         <span className={`status-chip ${canEdit ? '' : 'unavailable'}`}>
           {loading ? 'Loading' : canEdit ? 'Open for updates' : 'Closed'}
@@ -227,10 +227,7 @@ export default function SchedulingPreferencesPage({ base, token }) {
 
       <div className="preference-policy" role="note">
         <b>Important</b>
-        <p>
-          Preferences are not guaranteed and cannot override mandatory courses, prerequisites,
-          published offerings, capacity, timetable-clash rules, credit-hour limits or approved extra-hour rules.
-        </p>
+
       </div>
 
       {loading ? (
@@ -239,7 +236,7 @@ export default function SchedulingPreferencesPage({ base, token }) {
         <form className="preferences-form" onSubmit={save}>
           <div className="preferences-intro">
             <h2>{submittedAt ? 'Update your preferences' : 'Set your preferences'}</h2>
-            <p>Add preferences and rank them by priority. A lower number means a higher priority.</p>
+
           </div>
           {sections.map(section => (
             <PreferenceSection
@@ -264,7 +261,7 @@ export default function SchedulingPreferencesPage({ base, token }) {
           {error && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
           {success && <div className="notice success-notice" role="status"><span className="notice-icon">✓</span><div>{success}</div></div>}
           <div className="preferences-submit-row">
-            <p>{canEdit ? 'You can submit or update these preferences until the advising deadline.' : 'Submissions and updates are unavailable because the advising deadline has passed or is not configured.'}</p>
+
             <button className="action-submit" disabled={!canEdit || saving}>
               {saving ? 'Saving…' : submittedAt ? 'Update preferences' : 'Submit preferences'}
             </button>

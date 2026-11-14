@@ -2,15 +2,17 @@
 .offering-status { display: inline-block; border-radius: 20px; padding: 5px 11px; color: #9a7536; background: #fcf4e6; font-size: .625rem; font-weight: 650; }
 .offering-status.published { color: #37795b; background: #edf7f1; }
 .offering-facts { padding-bottom: 23px; }
-.offering-filters { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
-.offering-term-actions { margin-top: 24px; padding: 22px; border: 1px solid #e0e8f5; border-radius: 14px; background: linear-gradient(135deg, #f8faff, #fff 58%); }
-.offering-term-actions-heading { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-.offering-term-actions-heading h2 { margin: 0; color: #2e4266; font: 700 1rem/1.45 Manrope, sans-serif; }
-.offering-term-actions-heading p { max-width: 700px; margin: 5px 0 0; color: #7e8da5; font-size: .75rem; line-height: 1.6; }
-.offering-term-action-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.catalogue-filters.offering-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.offering-filters .catalogue-clear { grid-column: 1 / -1; justify-self: end; }
+.offering-term-actions { margin-top: 24px; }
+.offering-term-tabs { display: flex; gap: 5px; width: 100%; margin-bottom: 20px; padding: 5px; border: 1px solid #e2e8f3; border-radius: 11px; background: #edf1f8; }
+.offering-term-tabs button { flex: 1; min-width: 0; min-height: 44px; padding: 9px 17px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #73819a; font: 600 .75rem/1.4 Manrope, sans-serif; }
+.offering-term-tabs button[aria-selected="true"] { border-color: #e1e7f1; background: #fff; color: #2e51ac; box-shadow: 0 2px 5px #233b5809; }
+.offering-term-tabs button:hover { color: #2e51ac; }
+.offering-term-tabs button:focus-visible { outline: 2px solid #718bda; outline-offset: 2px; }
+.offering-term-action-card[hidden] { display: none; }
 .offering-term-action-card { min-width: 0; padding: 19px; border: 1px solid #e4eaf4; border-radius: 11px; background: #fff; }
 .offering-term-card-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 19px; }
-.offering-term-step { display: grid; place-items: center; flex: none; width: 31px; height: 31px; border-radius: 9px; background: #edf2ff; color: #4567b2; font-size: .6875rem; font-weight: 700; }
 .offering-term-card-heading h3 { margin: 0; color: #3a4f70; font: 700 .8125rem/1.45 Manrope, sans-serif; }
 .offering-term-card-heading p { margin: 4px 0 0; color: #8794a9; font-size: .6875rem; line-height: 1.55; }
 .offering-term-action-card .catalogue-field > span:first-child { font-size: .6875rem; }
@@ -36,8 +38,11 @@
 .offering-duplicate-result-row ul { grid-column: 1 / -1; margin: 0; padding-left: 18px; color: #a17d41; line-height: 1.55; }
 .offering-duplicate-skipped-list { margin-top: 10px; }
 .offering-duplicate-skipped-list p { margin: 0; padding: 10px 13px; color: #8792a4; font-size: .6875rem; line-height: 1.55; }
-.offering-create-dialog { width: min(1020px, calc(100% - 32px)); }
-.offering-details-dialog { max-height: min(820px, calc(100dvh - 32px)); }
+.catalogue-create-dialog.offering-create-dialog { width: min(1280px, calc(100% - 32px)); }
+.catalogue-create-dialog.offering-details-dialog { max-height: calc(100dvh - 32px); }
+.sign-out-dialog.offering-confirmation-dialog { width: min(640px, calc(100% - 32px)); padding: 36px; }
+.offering-confirmation-dialog .sign-out-actions { margin-top: 30px; }
+.offering-confirmation-dialog .sign-out-actions button { min-width: 96px; min-height: 44px; }
 .offering-details-dialog .catalogue-dialog-header, .offering-blue-heading .catalogue-dialog-header { align-items: center; padding: 24px 27px; border-bottom: 0; border-radius: 15px 15px 0 0; background: linear-gradient(130deg, #294a9e, #233a77); color: #fff; }
 .offering-details-dialog .catalogue-kicker, .offering-blue-heading .catalogue-kicker { color: #c8d5f4; }
 .offering-details-dialog .catalogue-dialog-header h2, .offering-blue-heading .catalogue-dialog-header h2 { margin-top: 8px; overflow-wrap: anywhere; color: #fff; font-size: 1.375rem; line-height: 1.721875rem; }
@@ -98,11 +103,11 @@
   .offering-meeting-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .offering-meeting-card > header { align-items: flex-start; flex-direction: column; }
   .offering-meeting-actions { align-self: flex-end; }
-  .offering-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .offering-term-action-grid { grid-template-columns: minmax(0, 1fr); }
+  .catalogue-filters.offering-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .offering-term-actions { padding: 15px; }
+  .sign-out-dialog.offering-confirmation-dialog { padding: 28px 24px; }
+  .offering-term-tabs button { padding-inline: 10px; font-size: .6875rem; }
   .offering-term-action-card { padding: 15px; }
   .offering-term-buttons { flex-direction: column; }
   .offering-term-buttons > button { width: 100%; }
@@ -113,7 +118,7 @@
   .offering-card-actions > button:not(.catalogue-toggle) { padding: 8px 4px; }
   .offering-eligible-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .offering-row-remove { grid-column: 2; justify-self: end; }
-  .offering-meeting-fields, .offering-filters { grid-template-columns: minmax(0, 1fr); }
+  .offering-meeting-fields, .catalogue-filters.offering-filters { grid-template-columns: minmax(0, 1fr); }
   .offering-draft-meeting, .offering-meeting-card { padding: 15px; }
   .offering-meeting-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .offering-section-heading { align-items: flex-start; flex-direction: column; }

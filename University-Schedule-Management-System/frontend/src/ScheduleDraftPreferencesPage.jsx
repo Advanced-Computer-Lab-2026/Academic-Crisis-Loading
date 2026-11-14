@@ -32,7 +32,7 @@ function PreferenceSection({ section, entries = [], showTimeRanges = false }) {
       <header>
         <div>
           <h2>{section.title}</h2>
-          <p>{section.description}</p>
+
         </div>
         <span>{entries.length} {entries.length === 1 ? 'preference' : 'preferences'}</span>
       </header>
@@ -137,7 +137,7 @@ export default function ScheduleDraftPreferencesPage({ base, token }) {
           <span>1</span>
           <div>
             <h2>Find the student</h2>
-            <p>Choose an advising student to view their submitted scheduling preferences alongside your draft schedule work.</p>
+
           </div>
         </div>
         <form className="transcript-search-form" onSubmit={loadPreferences}>
@@ -224,13 +224,13 @@ export default function ScheduleDraftPreferencesPage({ base, token }) {
                 </section>
               )}
 
-             
+
             </>
           )}
         </div>
       )}
 
-     
+
     </section>
   );
 }

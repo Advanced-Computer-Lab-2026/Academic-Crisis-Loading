@@ -42,7 +42,7 @@ export default function AcceptedGraduationPlanPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services &rsaquo; Graduation plan</div>
           <h1>My accepted graduation plan</h1>
-          <p>Your most recently accepted plan becomes available here after Coordinator acceptance.</p>
+
         </div>
         <button type="button" className="secondary-button" disabled={loading} onClick={() => setRefresh(value => value + 1)}>Refresh</button>
       </div>

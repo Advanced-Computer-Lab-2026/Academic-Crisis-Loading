@@ -312,7 +312,7 @@ export default function OfferingsBrowserPage({base, token}) {
     <div className="feature-view-head"><div>
       <div className="breadcrumb">University services <span>›</span> Course offerings</div>
       <h1>Course offerings</h1>
-      <p>Enter an academic year and choose a term to see its offerings, then select one to view all of its details and slots.</p>
+
     </div></div>
 
     <div className="action-stack"><article className="action-card">
@@ -381,8 +381,8 @@ export default function OfferingsBrowserPage({base, token}) {
           && <p className="duplicate-inline-note">There are no existing later terms available as a target.</p>}
         <div className="duplicate-safeguards">
           <b>Included in the copy</b>
-          <p>Course offerings, instructors, eligible major/semester groups, and lecture, tutorial and lab meetings with days, times, rooms and maximum capacities.</p>
-          <p>Students, assigned counts, schedule assignments, requests, publication status and activity history are not copied. Remaining capacity is recalculated, and conflicts are flagged for review.</p>
+
+
         </div>
         <button className="action-submit" disabled={!targetTermId || duplicating}>Continue</button>
       </form>}

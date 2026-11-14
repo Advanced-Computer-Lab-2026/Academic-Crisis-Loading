@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import './workspace-feedback.css';
 
-export default function AccountStatusConfirmation({ isActive, onConfirm, onCancel, message, dismissLabel = 'Close account confirmation' }) {
+export default function AccountStatusConfirmation({ isActive, onConfirm, onCancel, message, dismissLabel = 'Close account confirmation', className = '' }) {
   const dialogRef = useRef(null);
   const cancelRef = useRef(null);
   const titleId = useId();
@@ -18,6 +18,7 @@ export default function AccountStatusConfirmation({ isActive, onConfirm, onCance
   }, []);
 
   function keepFocusInDialog(event) {
+    event.stopPropagation();
     if (event.key !== 'Tab') return;
     const buttons = event.currentTarget.querySelectorAll('button');
     const first = buttons[0];
@@ -31,8 +32,8 @@ export default function AccountStatusConfirmation({ isActive, onConfirm, onCance
     }
   }
 
-  return <dialog ref={dialogRef} className="sign-out-dialog account-status-confirmation" aria-labelledby={titleId}
-    onKeyDown={keepFocusInDialog} onCancel={event => { event.preventDefault(); onCancel(); }}>
+  return <dialog ref={dialogRef} className={`sign-out-dialog account-status-confirmation ${className}`} aria-labelledby={titleId}
+    onKeyDown={keepFocusInDialog} onCancel={event => { event.preventDefault(); event.stopPropagation(); onCancel(); }}>
     <button type="button" className="sign-out-close" aria-label={dismissLabel} onClick={onCancel}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />

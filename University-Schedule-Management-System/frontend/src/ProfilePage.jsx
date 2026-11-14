@@ -195,7 +195,7 @@ export default function ProfilePage({base, token, user}) {
       <header className="overview-heading">
         <div className="eyebrow">YOUR ACCOUNT</div>
         <h1 id="full-profile-title">My profile</h1>
-        <p>Your university account and profile information.</p>
+
       </header>
 
       {loading ? (
@@ -238,7 +238,7 @@ export default function ProfilePage({base, token, user}) {
                   <span className="profile-section-icon"><ProfileSectionIcon section={group.id}/></span>
                   <div>
                     <h3 id={`profile-section-${group.id}`}>{group.title}</h3>
-                    <p>{group.description}</p>
+
                   </div>
                 </header>
                 <dl className="profile-field-grid">

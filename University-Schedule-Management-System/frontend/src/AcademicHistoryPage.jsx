@@ -77,7 +77,7 @@ function HistorySection({ title, description, courses, type }) {
       <header className="history-section-heading">
         <div>
           <h2>{title}</h2>
-          <p>{description}</p>
+
         </div>
         <span>
           {courses.length} {courses.length === 1 ? 'course' : 'courses'}
@@ -182,11 +182,7 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
             University services <span>›</span> Academic history
           </div>
           <h1>{selfView ? 'My academic history' : 'Academic history'}</h1>
-          <p>
-            {selfView
-              ? 'Review your completed courses, current studies and remaining degree requirements.'
-              : 'Find an advising student to review their academic progress and degree requirements.'}
-          </p>
+
         </div>
         <span className="status-chip">Academic records</span>
       </div>

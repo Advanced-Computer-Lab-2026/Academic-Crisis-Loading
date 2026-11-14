@@ -54,6 +54,40 @@ export async function getSwapTerm() {
   return termDoc;
 }
 
+export async function loadStudyGroupTemplate(user, termDoc, studyGroup = user.studyGroup, session) {
+  return StandardScheduleTemplate.findOne(
+    {
+      academicYear: { $in: yearVariants(termDoc.academicYear) },
+      term: termDoc.season,
+      major: String(user.major ?? '').trim().toUpperCase(),
+      semester: Number(user.currentSemester),
+      studyGroup: String(studyGroup ?? '').trim()
+    },
+    null,
+    sOpt(session)
+  )
+    .sort({ createdAt: -1 })
+    .lean();
+}
+
+export function registrationGroupsForTemplate(template) {
+  const fields = { lecture: 'lectureGroup', tutorial: 'tutorialGroup', lab: 'labGroup' };
+  const groups = new Map();
+  for (const session of template.sessions || []) {
+    const code = codeKey(session.courseCode);
+    if (!groups.has(code)) {
+      groups.set(code, { lectureGroup: null, tutorialGroup: null, labGroup: null });
+    }
+    const field = fields[session.activityType];
+    if (!field) continue;
+    const group = Number(session.groupNumber);
+    if (!Number.isFinite(group)) continue;
+    const current = groups.get(code)[field];
+    groups.get(code)[field] = current === null ? group : Math.min(current, group);
+  }
+  return groups;
+}
+
 /* ---------------------------------------------------------------- processed schedule */
 
 // A normal student's processed schedule: their study group's standard template (lectures),
@@ -75,19 +109,7 @@ export async function loadProcessedSchedule(user, termDoc, session) {
   const courseById = new Map(courses.map((c) => [String(c._id), c]));
 
   const years = yearVariants(termDoc.academicYear);
-  const template = await StandardScheduleTemplate.findOne(
-    {
-      academicYear: { $in: years },
-      term: termDoc.season,
-      major: String(user.major ?? '').trim().toUpperCase(),
-      semester: Number(user.currentSemester),
-      studyGroup: String(user.studyGroup).trim()
-    },
-    null,
-    sOpt(session)
-  )
-    .sort({ createdAt: -1 })
-    .lean();
+  const template = await loadStudyGroupTemplate(user, termDoc, user.studyGroup, session);
   if (!template) {
     return { ok: false, reason: `No standard schedule template found for group ${user.studyGroup}` };
   }
@@ -169,7 +191,7 @@ export async function loadProcessedSchedule(user, termDoc, session) {
 
 // Groups the student may ask to move to: same term/major/semester templates that contain
 // exactly the student's registered subjects (nothing extra, nothing missing), except their own group.
-export async function listEligibleGroups(user, termDoc, schedule, session) {
+export async function listEligibleGroupTemplates(user, termDoc, schedule, session) {
   const templates = await StandardScheduleTemplate.find(
     {
       academicYear: { $in: yearVariants(termDoc.academicYear) },
@@ -192,8 +214,12 @@ export async function listEligibleGroups(user, termDoc, schedule, session) {
         [...codes].every((c) => mine.has(c)) &&
         String(t.studyGroup).trim() !== schedule.studyGroup
       );
-    })
-    .map((t) => String(t.studyGroup).trim());
+    });
+}
+
+export async function listEligibleGroups(user, termDoc, schedule, session) {
+  const templates = await listEligibleGroupTemplates(user, termDoc, schedule, session);
+  return templates.map((template) => String(template.studyGroup).trim());
 }
 
 /* ---------------------------------------------------------------- workflow / notifications */

@@ -73,10 +73,7 @@ function DecisionForm({ onDecide }) {
           placeholder="If you reject, tell the advisor why"
         />
       </label>
-      <p className="dx-hint">
-        Approving removes the course from the mandatory list and from any unprocessed draft schedule. Rejecting leaves it
-        mandatory and needs a note.
-      </p>
+
       {error && <p className="dx-error">{error}</p>}
       <div className="gp-actions">
         <button type="button" className="action-submit" disabled={busy} onClick={() => submit('approved')}>
@@ -290,11 +287,7 @@ export default function RemovalRequestsPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Mandatory-course removal requests</div>
           <h1>Mandatory-course removal requests</h1>
-          <p>
-            Search by student ID, course code, advisor name or GUC email, narrow the list with the filters, then select a
-            request to open its details. Approve it to remove the course from the mandatory list and any unprocessed draft
-            schedule, or reject it (with a note) to leave the course mandatory.
-          </p>
+
         </div>
         <span className="status-chip">Available</span>
       </div>

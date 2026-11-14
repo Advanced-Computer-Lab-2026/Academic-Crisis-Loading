@@ -123,7 +123,7 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
         <div>
           <div className="breadcrumb">University services <span>&rsaquo;</span> Notifications</div>
           <h1>Notifications</h1>
-          <p>Review updates from your university workspace.</p>
+
         </div>
       </div>
 

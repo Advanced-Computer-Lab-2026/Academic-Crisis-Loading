@@ -44,7 +44,7 @@ export default function CalendarSyncPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Calendar sync</div>
           <h1>Sync schedule to my calendar</h1>
-          <p>Add your processed schedule to Google Calendar as weekly events.</p>
+
         </div>
         <span className="status-chip">Google</span>
       </div>
@@ -58,10 +58,7 @@ export default function CalendarSyncPage({ base, token }) {
 
       <section className="data-card">
         <h3>Google Calendar</h3>
-        <p className="muted">
-          You will see Google’s permission screen. Your Google password is never shared with this app.
-          Syncing again replaces the events added before, so nothing is duplicated.
-        </p>
+
         <button type="button" className="action-submit" onClick={connect} disabled={busy}>
           {busy ? 'Opening Google…' : 'Connect Google Calendar'}
         </button>

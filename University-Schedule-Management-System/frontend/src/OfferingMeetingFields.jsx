@@ -20,6 +20,6 @@ export default function OfferingMeetingFields({ meeting, onChange, existing = fa
     {meeting.type === 'lecture' ? <label className="catalogue-field"><span>Room</span><select name={`${prefix}room`} data-native-select required value={meeting.room} aria-invalid={roomMissing ? 'true' : undefined} aria-describedby={roomMissing ? roomErrorId : undefined} onChange={event => onChange({ room: event.target.value })}><option value="">Choose a hall</option>{halls.map(hall => <option key={hall}>{hall}</option>)}</select>{roomMissing && <small id={roomErrorId} className="offering-required-error">This field is required</small>}</label> : field('room', 'Room', { type: 'text', placeholder: 'e.g. C5.201' })}
     {field('maxCapacity', 'Maximum capacity', { type: 'number', min: 1, step: 1 })}
     <div className="offering-system-field"><span>Assigned students</span><strong>{existing ? displayOfferingValue(meeting.assignedCount) : 'Set by system'}</strong></div>
-    <div className="offering-system-field"><span>Remaining capacity</span><strong>{existing ? displayOfferingValue(meeting.remainingCapacity) : 'Calculated after saving'}</strong>{existing && <small>Updated by the system after saving</small>}</div>
+    <div className="offering-system-field"><span>Remaining capacity</span><strong>{existing ? displayOfferingValue(meeting.remainingCapacity) : 'Calculated after saving'}</strong></div>
   </div>;
 }

@@ -227,7 +227,7 @@ export default function UpdateOfferingPage({base, token, initialOfferingId = '',
     {!embedded && <div className="feature-view-head"><div>
       <div className="breadcrumb">University services <span>›</span> Update offering or slots</div>
       <h1>Update offering or slots</h1>
-      <p>Choose an offering, then change its details or edit, add and save its slots.</p>
+
     </div></div>}
 
     <div className="action-stack">
@@ -289,7 +289,7 @@ export default function UpdateOfferingPage({base, token, initialOfferingId = '',
 
         <article className="action-card">
           <div className="action-card-head"><div className="action-symbol">＋</div>
-            <div><h2>Slots</h2><p>Change a slot and save it on its own. Capacity and lecture group apply to every meeting of the same group.</p></div></div>
+            <div><h2>Slots</h2></div></div>
           {sortedSlots(offering.slots).map(s =>
             <SlotRow key={`${s.id}|${s.day}|${s.startTime}|${s.endTime}|${s.room}|${s.maxCapacity}|${s.parentGroup ?? ''}`}
               slot={s} msg={slotMsgs[s.id]} busy={savingSlot === s.id} onSave={saveSlot}/>)}
@@ -298,7 +298,7 @@ export default function UpdateOfferingPage({base, token, initialOfferingId = '',
 
         <article className="action-card">
           <div className="action-card-head"><div className="action-symbol">＋</div>
-            <div><h2>Add a slot</h2><p>Add a lecture, tutorial or lab meeting to this offering.</p></div></div>
+            <div><h2>Add a slot</h2></div></div>
           <form onSubmit={addSlot}>
             <div className="offering-row slots-row">
               <label className="form-field"><span>Type</span>

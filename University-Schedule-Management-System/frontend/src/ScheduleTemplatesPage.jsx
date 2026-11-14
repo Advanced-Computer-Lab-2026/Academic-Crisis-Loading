@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import ClearButton from './ClearButton.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
+import ErrorToast from './ErrorToast.jsx';
 import ScheduleTemplateForm from './ScheduleTemplateForm.jsx';
 import './course-catalogues.css';
 import './schedule-template-list.css';
@@ -12,7 +13,7 @@ const templateKey = template => [template.academicYear, template.term, template.
 const displayValue = value => value == null || value === '' ? 'Not provided' : String(value);
 const Chevron = () => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>;
 
-function ScheduleTemplateCreateDialog({ base, token, ResultPanel, onCreated, onClose }) {
+function ScheduleTemplateCreateDialog({ base, token, onCreated, onClose }) {
   const dialogRef = useRef(null);
   const titleId = useId();
   const [busy, setBusy] = useState(false);
@@ -29,7 +30,7 @@ function ScheduleTemplateCreateDialog({ base, token, ResultPanel, onCreated, onC
   }, []);
 
   function keepFocus(event) {
-    if (event.defaultPrevented || event.key !== 'Tab') return;
+    if (event.defaultPrevented || event.key !== 'Tab' || event.target.closest('dialog') !== dialogRef.current) return;
     const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')].filter(control => control.getClientRects().length);
     const first = controls[0];
     const last = controls[controls.length - 1];
@@ -38,7 +39,7 @@ function ScheduleTemplateCreateDialog({ base, token, ResultPanel, onCreated, onC
   }
 
   return <dialog ref={dialogRef} className="schedule-template-dialog" aria-labelledby={titleId}
-    onKeyDown={keepFocus} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+    onKeyDown={keepFocus} onCancel={event => { if (event.target !== dialogRef.current) return; event.preventDefault(); if (!busy) onClose(); }}>
     <header className="schedule-template-dialog-header">
       <div><span className="schedule-template-dialog-kicker">Schedule templates</span><h2 id={titleId}>Create normal student schedule template</h2></div>
       <button type="button" className="schedule-template-dialog-close" aria-label="Close create schedule template" disabled={busy} onClick={onClose}>
@@ -46,7 +47,7 @@ function ScheduleTemplateCreateDialog({ base, token, ResultPanel, onCreated, onC
       </button>
     </header>
     <div className="schedule-template-dialog-body">
-      <ScheduleTemplateForm mode="create" base={base} token={token} title="Create normal student schedule template" help="" ResultPanel={ResultPanel} onCreated={onCreated} onBusyChange={setBusy}/>
+      <ScheduleTemplateForm mode="create" base={base} token={token} title="Create normal student schedule template" onCreated={onCreated} onBusyChange={setBusy}/>
     </div>
   </dialog>;
 }
@@ -85,7 +86,7 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   }, []);
 
   function keepFocus(event) {
-    if (confirmation || event.defaultPrevented || event.key !== 'Tab') return;
+    if (confirmation || event.defaultPrevented || event.key !== 'Tab' || event.target.closest('dialog') !== dialogRef.current) return;
     const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled)')].filter(control => control.getClientRects().length);
     const first = controls[0];
     const last = controls[controls.length - 1];
@@ -97,7 +98,8 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
     event.preventDefault();
     setAttempted(true);
     setError('');
-    if (!valid || !changed) return;
+    if (!valid) { setError('Complete the required fields and check the highlighted values.'); return; }
+    if (!changed) return;
     const payload = {};
     if (major.trim().toUpperCase() !== originalMajor.toUpperCase()) payload.major = major.trim().toUpperCase();
     if (semesterNumber !== Number(template.semester)) payload.semester = semesterNumber;
@@ -126,11 +128,11 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   }
 
   const confirmationMessage = confirmation
-    ? `Update this template to ${confirmation.target.major}, semester ${confirmation.target.semester}, study group ${confirmation.target.studyGroup}? Existing sessions must remain valid for the new cohort. This will not move students or change existing schedules.`
+    ? `Are you sure you want to update this schedule template to ${confirmation.target.major}, semester ${confirmation.target.semester}, study group ${confirmation.target.studyGroup}?`
     : '';
 
   return <dialog ref={dialogRef} className="schedule-template-dialog schedule-template-update-dialog" aria-labelledby={titleId}
-    onKeyDown={keepFocus} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+    onKeyDown={keepFocus} onCancel={event => { if (event.target !== dialogRef.current) return; event.preventDefault(); if (!busy) onClose(); }}>
     <header className="schedule-template-dialog-header">
       <div><span className="schedule-template-dialog-kicker">Schedule templates</span><h2 id={titleId}>Update schedule template</h2></div>
       <button type="button" className="schedule-template-dialog-close" aria-label="Close update schedule template" disabled={busy} onClick={onClose}>
@@ -138,7 +140,7 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
       </button>
     </header>
     <div className="schedule-template-update-body">
-      <p className="schedule-template-update-note">Academic year and term stay the same. Existing sessions will be checked against the new major, semester and study group. Student assignments and existing schedules are not changed.</p>
+
       <div className="schedule-template-fixed-term"><span>Academic year</span><strong>{template.academicYear}</strong><span>Term</span><strong>{template.term}</strong></div>
       <form className="schedule-template-edit-form" noValidate onSubmit={submit}>
         <label className="catalogue-field"><span>Major <i className="required-mark">Required</i></span>
@@ -153,18 +155,18 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
           <input required maxLength={30} value={studyGroup} aria-invalid={studyGroupMissing || undefined} aria-describedby={studyGroupMissing ? `${titleId}-group-error` : undefined} onChange={event => { setStudyGroup(event.target.value); setError(''); }}/>
           {studyGroupMissing && <small id={`${titleId}-group-error`} className="schedule-template-field-error">This field is required</small>}
         </label>
-        {error && <div className="notice error-notice schedule-template-update-error" role="alert"><span className="notice-icon">!</span><div><b>We couldn’t update this template</b><p>{error}</p></div></div>}
+        {error && <ErrorToast message={error} dismissLabel="Dismiss schedule template error" onDismiss={() => setError('')}/>}
         <div className="schedule-template-edit-actions">
           <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancel</button>
           <button type="submit" className="primary-button" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save changes'}</button>
         </div>
       </form>
     </div>
-    {confirmation && <AccountStatusConfirmation message={confirmationMessage} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>}
+    {confirmation && <AccountStatusConfirmation className="schedule-template-confirmation" message={confirmationMessage} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>}
   </dialog>;
 }
 
-export default function ScheduleTemplatesPage({ base, token, ResultPanel }) {
+export default function ScheduleTemplatesPage({ base, token }) {
   const root = String(base || '').replace(/\/$/, '');
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -223,10 +225,10 @@ export default function ScheduleTemplatesPage({ base, token, ResultPanel }) {
 
   return <section className="course-catalogues-page schedule-templates-page" aria-labelledby={`${id}-title`}>
     <div className="feature-view-head catalogue-page-heading">
-      <div><h1 id={`${id}-title`}>Normal student schedule template</h1><p>Browse and filter the prepared templates used for normal-student schedules.</p></div>
+      <div><h1 id={`${id}-title`}>Normal student schedule template</h1></div>
       <button type="button" className="primary-button catalogue-add-button" disabled={loading} onClick={() => setCreateOpen(true)}><span aria-hidden="true">+</span> Create normal student schedule template</button>
     </div>
-    {success && <LoginSuccessToast key={successVersion} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
+    {success && <LoginSuccessToast key={successVersion} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
     <div className="catalogue-toolbar">
       <div className="catalogue-search-row">
         <label className="catalogue-search"><span className="header-sr-only">Search schedule templates</span><input type="search" value={search} placeholder="Search by year, term, major, semester, group or course" onChange={event => setSearch(event.target.value)}/></label>
@@ -266,7 +268,12 @@ export default function ScheduleTemplatesPage({ base, token, ResultPanel }) {
           </details>}
         </article>;
       })}</div>}
-    {createOpen && <ScheduleTemplateCreateDialog base={base} token={token} ResultPanel={ResultPanel} onCreated={refresh} onClose={() => setCreateOpen(false)}/>}
+    {createOpen && <ScheduleTemplateCreateDialog base={base} token={token} onCreated={({message}) => {
+      setCreateOpen(false);
+      setSuccessVersion(value => value + 1);
+      setSuccess(message);
+      refresh();
+    }} onClose={() => setCreateOpen(false)}/>}
     {updatingTemplate && <ScheduleTemplateUpdateDialog template={updatingTemplate} base={base} token={token} onClose={() => setUpdatingTemplate(null)} onUpdated={updated => {
       setUpdatingTemplate(null);
       setSuccessVersion(value => value + 1);

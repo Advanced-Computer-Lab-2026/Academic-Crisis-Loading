@@ -196,7 +196,7 @@ export default function ApprovedExtraHoursPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Extra hours</div>
           <h1>Extra hours</h1>
-          <p>Review approved courses, credit hours, price per hour, subtotals and total cost.</p>
+
         </div>
         <span className="status-chip">Approved charges</span>
       </div>

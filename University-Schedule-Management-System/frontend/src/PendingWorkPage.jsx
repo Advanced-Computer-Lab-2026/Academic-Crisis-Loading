@@ -241,10 +241,7 @@ export default function PendingWorkPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Pending-work dashboard</div>
           <h1>Pending-work dashboard</h1>
-          <p>
-            Every student’s workflow status, blocking step and the requests awaiting action. Statuses are derived from the logged
-            workflow actions and cannot be changed here.
-          </p>
+
         </div>
         <span className="status-chip">Available</span>
       </div>

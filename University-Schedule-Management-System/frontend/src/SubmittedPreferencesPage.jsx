@@ -36,7 +36,7 @@ function PreferenceSection({ section, entries = [] }) {
       <header>
         <div>
           <h2>{section.title}</h2>
-          <p>{section.description}</p>
+
         </div>
         <span>{entries.length} {entries.length === 1 ? 'preference' : 'preferences'}</span>
       </header>
@@ -124,7 +124,7 @@ export default function SubmittedPreferencesPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services <span>›</span> Submitted scheduling preferences</div>
           <h1>Submitted scheduling preferences</h1>
-          <p>View all schedule preferences submitted by an advising student, ordered by priority.</p>
+
         </div>
         <span className="status-chip">Advisor view</span>
       </div>

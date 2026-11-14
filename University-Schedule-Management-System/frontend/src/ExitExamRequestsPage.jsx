@@ -64,10 +64,7 @@ function DecisionForm({ onDecide }) {
           placeholder="Tell the advisor what you decided and why"
         />
       </label>
-      <p className="dx-hint">
-        Approving lets the course be represented by an exit exam in the graduation plan. Rejecting means the advisor must place the
-        course in a valid term before submitting the plan.
-      </p>
+
       {error && <p className="dx-error">{error}</p>}
       <div className="gp-actions">
         <button type="button" className="action-submit" disabled={busy} onClick={() => submit('approved')}>
@@ -292,10 +289,7 @@ export default function ExitExamRequestsPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Exit-exam requests</div>
           <h1>Exit-exam requests</h1>
-          <p>
-            An exit-exam request asks for a failed course to be represented by an exit exam in the student’s graduation plan.
-            Approve it to allow that, or reject it so the advisor places the course in a valid term.
-          </p>
+
         </div>
         <span className="status-chip">Available</span>
       </div>

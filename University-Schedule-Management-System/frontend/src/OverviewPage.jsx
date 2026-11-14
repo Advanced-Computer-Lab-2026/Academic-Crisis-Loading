@@ -62,7 +62,7 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
       <header className="overview-heading">
         <div className="eyebrow">YOUR WORKSPACE</div>
         <h1 id="overview-title">Welcome, {name}</h1>
-        <p>Your profile and university services, in one place.</p>
+
       </header>
 
       <div className="overview-columns">
@@ -91,7 +91,7 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
           <header className="overview-services-heading">
             <div>
               <h2 id="overview-services-title">Service shortcuts</h2>
-              <p>Quick access to the services available to you.</p>
+
             </div>
             <span className="overview-shortcut-count">{shortcuts.length}</span>
           </header>

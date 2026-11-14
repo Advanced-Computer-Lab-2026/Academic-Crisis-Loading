@@ -127,10 +127,7 @@ function DecisionForm({ onDecide }) {
           placeholder="Tell the advisor what you decided and why"
         />
       </label>
-      <p className="dx-hint">
-        Accepting confirms the student can complete the remaining graduation requirements within one year. Rejecting returns the
-        plan to the advisor as a private draft that can be corrected and resubmitted.
-      </p>
+
       {error && <p className="dx-error">{error}</p>}
       <div className="gp-actions">
         <button type="button" className="action-submit" disabled={busy} onClick={() => submit('accepted')}>
@@ -330,11 +327,7 @@ export default function GraduationPlansPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Submitted graduation plans</div>
           <h1>Submitted graduation plans</h1>
-          <p>
-            Search by student ID, advisor name or GUC email and narrow the list by status, advisor and submission date. Open a
-            plan to review it, then accept it or reject it with a note. Private drafts are not shown because only the advisor who
-            created them can see them.
-          </p>
+
         </div>
         <span className="status-chip">Available</span>
       </div>

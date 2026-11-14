@@ -477,7 +477,7 @@ function AddCoursesTab({ ctx, tick, draft }) {
           <h3>Mandatory courses</h3>
           <span className="assignment-indicator">{mandatory.length}</span>
         </div>
-        <p className="muted">Failed and unattended courses. Select these before any other course.</p>
+
         {mandatory.length === 0 ? (
           <p className="muted">This student has no mandatory courses.</p>
         ) : (
@@ -541,9 +541,7 @@ function AddCoursesTab({ ctx, tick, draft }) {
           <h3>Other eligible courses</h3>
           <span className="assignment-indicator">{eligible.count}</span>
         </div>
-        <p className="muted">
-          Not completed, prerequisites met, offered this term and published.
-        </p>
+
         {eligible.unselectedMandatory.length > 0 && (
           <p className="asb-warn">
             Select the mandatory courses first: {eligible.unselectedMandatory.join(', ')}.
@@ -692,10 +690,7 @@ function ReviewTab({ ctx, draft, tick }) {
         )}
         {phaseOf(status) === 'draft' && (
           <>
-            <p className="muted">
-              Mark the schedule ready when every course and slot is assigned. The student can then see it and
-              request slot changes. You can also process it directly.
-            </p>
+
             <div className="asb-row">
               <button type="button" className="action-submit" disabled={ctx.busy}
                 onClick={() => post('ready', undefined, 'Schedule marked Ready for Student Review.')}>
@@ -710,10 +705,7 @@ function ReviewTab({ ctx, draft, tick }) {
         )}
         {phaseOf(status) === 'ready' && (
           <>
-            <p className="muted">
-              The student can see this schedule. It cannot be edited until it is processed and reopened.
-              Processing is blocked while any slot-change request or approval is unresolved.
-            </p>
+
             <div className="asb-row">
               <button type="button" className="action-submit" disabled={ctx.busy}
                 onClick={() => post('process', undefined, 'Schedule processed.')}>
@@ -926,7 +918,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
         <div>
           <div className="breadcrumb">University services <span>›</span> Build advising schedule</div>
           <h1>Build advising schedule</h1>
-          <p>Create a draft, choose courses and slots, then mark it ready or process it.</p>
+
         </div>
         {draft && <span className="status-chip">{draft.status}</span>}
       </div>

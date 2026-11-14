@@ -117,7 +117,7 @@ export default function DeleteOfferingPage({base, token}) {
     <div className="feature-view-head"><div>
       <div className="breadcrumb">University services <span>›</span> Delete offering or slot</div>
       <h1>Delete offering or slot</h1>
-      <p>Manage and review your university information.</p>
+
     </div></div>
 
     {listError && <Notice msg={{ok: false, message: listError}}/>}
@@ -126,7 +126,7 @@ export default function DeleteOfferingPage({base, token}) {
       <article className="action-card">
         <div className="action-card-head"><div className="action-symbol">−</div>
           <div><h2>Delete the offering of a course in one academic year and term</h2>
-            <p>Delete a whole offering with all of its slots.</p></div></div>
+            </div></div>
         <form onSubmit={deleteOffering}>
           <div className="field-grid">
             <label className="form-field span-2"><span>Offering<i className="required-mark">Required</i></span>
@@ -142,7 +142,7 @@ export default function DeleteOfferingPage({base, token}) {
       <article className="action-card">
         <div className="action-card-head"><div className="action-symbol">−</div>
           <div><h2>Delete a slot of a course offering</h2>
-            <p>Choose the offering, then the slot to remove.</p></div></div>
+            </div></div>
         <form onSubmit={deleteSlot}>
           <div className="field-grid">
             <label className="form-field"><span>Offering<i className="required-mark">Required</i></span>

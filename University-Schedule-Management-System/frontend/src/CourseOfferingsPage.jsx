@@ -4,11 +4,16 @@ import LoginSuccessToast from './LoginSuccessToast.jsx';
 import ClearButton from './ClearButton.jsx';
 import OfferingDialog from './OfferingDialog.jsx';
 import OfferingForm from './OfferingForm.jsx';
+import OfferingErrorToast from './OfferingErrorToast.jsx';
 import { OFFERING_HOURS, OFFERING_TERMS, capitalise, displayOfferingValue as show, normalYear, offeringCode, offeringLabel, offeringName, sortedMeetings, termOrder } from './offeringUi.js';
 import './course-catalogues.css';
 import './course-offerings.css';
 
 const emptyFilters = { search: '', year: '', term: '', status: '' };
+const termActionTabs = [
+  { id: 'publication', label: 'Publish or unpublish a term' },
+  { id: 'duplication', label: 'Duplicate a season' }
+];
 const Chevron = () => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>;
 const requestError = (data, fallback) => data.message || data.error || fallback;
 
@@ -39,6 +44,7 @@ export default function CourseOfferingsPage({ base, token }) {
   const [reload, setReload] = useState(0);
   const [filters, setFilters] = useState(emptyFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [termActionTab, setTermActionTab] = useState('publication');
   const [offeringDialog, setOfferingDialog] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState({});
   const [dialog, setDialog] = useState(null);
@@ -58,11 +64,17 @@ export default function CourseOfferingsPage({ base, token }) {
   const mounted = useRef(false);
   const version = useRef(0);
   const requests = useRef(new Map());
+  const termActionTabRefs = useRef([]);
   const id = useId();
   const dismissSuccess = useCallback(() => setSuccess(''), []);
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; requests.current.forEach(controller => controller.abort()); }; }, []);
+  useEffect(() => {
+    if (!bulkResult) return;
+    const timer = window.setTimeout(() => setBulkResult(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [bulkResult]);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setLoadError('');
@@ -127,6 +139,21 @@ export default function CourseOfferingsPage({ base, token }) {
     preparingAction.current = false; if (mounted.current) setPreparing(false);
   }
   function request(target) { setError(null); setBulkError(null); setBulkResult(null); setConfirmation(target); }
+  function selectTermActionTab(tab) {
+    setTermActionTab(tab); setBulkError(null); setBulkResult(null);
+  }
+  function navigateTermActionTabs(event, index) {
+    let next;
+    if (event.key === 'ArrowRight') next = (index + 1) % termActionTabs.length;
+    else if (event.key === 'ArrowLeft') next = (index + termActionTabs.length - 1) % termActionTabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = termActionTabs.length - 1;
+    else return;
+    event.preventDefault();
+    if (busy || preparing) return;
+    selectTermActionTab(termActionTabs[next].id);
+    termActionTabRefs.current[next]?.focus();
+  }
 
   async function mutate(target) {
     if (pending.current) return;
@@ -184,36 +211,41 @@ export default function CourseOfferingsPage({ base, token }) {
 
   function confirmationText(target) {
     if (target.kind === 'create') return 'Are you sure you want to add this course offering?';
-    if (target.kind === 'publishTerm') return `Publish all draft course offerings for ${target.term.season} ${target.term.academicYear}? This is an all-or-nothing action: if any draft is not ready, nothing will be published.`;
-    if (target.kind === 'unpublishTerm') return `Unpublish all published course offerings for ${target.term.season} ${target.term.academicYear}? This is an all-or-nothing action and will be blocked if any offering has assigned students or is used by an active or processed schedule.`;
-    if (target.kind === 'duplicateTerm') return `Duplicate all course offerings from ${target.source.season} ${target.source.academicYear} into ${target.targetTerm.season} ${target.targetTerm.academicYear}? Copies will be unpublished drafts; existing offerings in the target term will be skipped, not replaced.`;
+    if (target.kind === 'update') return `Are you sure you want to update ${offeringLabel(target.offering)}?`;
+    if (target.kind === 'publishTerm') return `Are you sure you want to publish all draft course offerings for ${target.term.season} ${target.term.academicYear}?`;
+    if (target.kind === 'unpublishTerm') return `Are you sure you want to unpublish all course offerings for ${target.term.season} ${target.term.academicYear}?`;
+    if (target.kind === 'duplicateTerm') return `Are you sure you want to duplicate all course offerings from ${target.source.season} ${target.source.academicYear} to ${target.targetTerm.season} ${target.targetTerm.academicYear}?`;
     return `Are you sure you want to delete ${offeringLabel(target.offering)}?`;
   }
   const closeOfferingDialog = () => { setOfferingDialog(null); setError(null); };
   const formReferences = { courses: references.courses, terms: references.terms, instructors: references.instructors, instructorError: references.instructorError };
+  const confirmationDialog = confirmation && <AccountStatusConfirmation className="offering-confirmation-dialog" message={confirmationText(confirmation)} dismissLabel="Close offering confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); mutate(target); }}/>;
+  const successToast = success && <LoginSuccessToast key={success} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss offering notification"/>;
 
   return <section className="course-catalogues-page course-offerings-page" aria-labelledby={`${id}-title`}>
     <div className="feature-view-head catalogue-page-heading"><h1 id={`${id}-title`}>Course Offerings</h1><button type="button" className="primary-button catalogue-add-button" disabled={loading || locked} onClick={() => { setError(null); setDialog({ kind: 'create' }); }}><span aria-hidden="true">+</span> Add a new course offering</button></div>
-    {success && <LoginSuccessToast key={success} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss offering notification"/>}
-    <section className="offering-term-actions" aria-labelledby={`${id}-term-actions-title`}>
-      <header className="offering-term-actions-heading">
-        <div><h2 id={`${id}-term-actions-title`}>Term-wide actions</h2><p>Create, edit and delete offerings individually below. Publishing, unpublishing and duplication apply to a whole term.</p></div>
-      </header>
+    {!dialog && !offeringDialog && successToast}
+    <section className="offering-term-actions" aria-label="Term-wide actions">
+      <div className="offering-term-tabs" role="tablist" aria-label="Term-wide actions">
+        {termActionTabs.map((tab, index) => <button key={tab.id} ref={element => { termActionTabRefs.current[index] = element; }} type="button" role="tab"
+          id={`${id}-${tab.id}-tab`} aria-selected={termActionTab === tab.id} aria-controls={`${id}-${tab.id}-panel`} tabIndex={termActionTab === tab.id ? 0 : -1}
+          disabled={busy || preparing} onClick={() => selectTermActionTab(tab.id)} onKeyDown={event => navigateTermActionTabs(event, index)}>{tab.label}</button>)}
+      </div>
       {references.termError && <div className="notice error-notice offering-term-notice" role="alert">{references.termError} Reload the page to try again.</div>}
-      {!references.termError && !references.terms.length && !loading && <p className="offering-term-empty">No academic terms are available. Create a term before using these actions.</p>}
-      <div className="offering-term-action-grid">
-        <article className="offering-term-action-card">
-          <div className="offering-term-card-heading"><span className="offering-term-step">01</span><div><h3>Publish or unpublish a term</h3><p>Choose one academic term to update all of its offerings.</p></div></div>
+      {!references.termError && !references.terms.length && !loading && <p className="offering-term-empty">No academic terms available.</p>}
+      <div className="offering-term-panels">
+        <article className="offering-term-action-card" role="tabpanel" id={`${id}-publication-panel`} aria-labelledby={`${id}-publication-tab`} hidden={termActionTab !== 'publication'} tabIndex={0}>
+          <div className="offering-term-card-heading"><h3>Publish or unpublish a term</h3></div>
           <label className="catalogue-field"><span>Academic term</span><select data-native-select required disabled={loading || Boolean(references.termError) || locked} value={publicationTermId} onChange={event => { setPublicationTermId(event.target.value); setBulkError(null); setBulkResult(null); }}><option value="">Choose a term</option>{references.terms.map(term => <option key={term.id} value={term.id}>{term.season} {term.academicYear}</option>)}</select></label>
           {publicationTerm && <p className="offering-term-count" role="status">{loadError ? 'Offering counts unavailable; the server will validate this action.' : `${termOfferings.length} offering${termOfferings.length === 1 ? '' : 's'} · ${termOfferings.filter(offering => offering.status === 'published').length} published · ${termOfferings.filter(offering => offering.status !== 'published').length} draft`}</p>}
           <div className="offering-term-buttons">
             <button type="button" className="primary-button" disabled={!publicationTerm || (!loadError && !termOfferings.some(offering => offering.status !== 'published')) || loading || locked} onClick={() => request({ kind: 'publishTerm', term: publicationTerm })}>Publish all drafts</button>
             <button type="button" className="offering-secondary-action" disabled={!publicationTerm || (!loadError && !termOfferings.some(offering => offering.status === 'published')) || loading || locked} onClick={() => request({ kind: 'unpublishTerm', term: publicationTerm })}>Unpublish all</button>
           </div>
-          <p className="offering-term-help">Publishing is all-or-nothing if any draft is not ready. Unpublishing is blocked if any offering has assigned students or is used by an active or processed schedule.</p>
+
         </article>
-        <article className="offering-term-action-card">
-          <div className="offering-term-card-heading"><span className="offering-term-step">02</span><div><h3>Duplicate a season</h3><p>Copy every offering from a previous Winter, Spring or Summer term.</p></div></div>
+        <article className="offering-term-action-card" role="tabpanel" id={`${id}-duplication-panel`} aria-labelledby={`${id}-duplication-tab`} hidden={termActionTab !== 'duplication'} tabIndex={0}>
+          <div className="offering-term-card-heading"><h3>Duplicate a season</h3></div>
           <form className="offering-term-duplicate-form" onSubmit={event => {
             event.preventDefault();
             const source = sourceTerms.find(term => term.id === duplicateSourceTermId);
@@ -224,18 +256,18 @@ export default function CourseOfferingsPage({ base, token }) {
             <label className="catalogue-field"><span>Source term</span><select data-native-select required disabled={loading || Boolean(references.termError) || locked} value={duplicateSourceTermId} onChange={event => { setDuplicateSourceTermId(event.target.value); setDuplicateTargetTermId(''); setBulkError(null); setBulkResult(null); }}><option value="">Choose a source season</option>{sourceTerms.map(term => <option key={term.id} value={term.id}>{term.season} {term.academicYear}</option>)}</select></label>
             <label className="catalogue-field"><span>Existing target term</span><select data-native-select required disabled={!duplicateSourceTerm || !duplicateTargetTerms.length || locked} value={duplicateTargetTermId} onChange={event => { setDuplicateTargetTermId(event.target.value); setBulkError(null); setBulkResult(null); }}><option value="">Choose a later term</option>{duplicateTargetTerms.map(term => <option key={term.id} value={term.id}>{term.season} {term.academicYear}</option>)}</select></label>
             {duplicateSourceTerm && !loadError && <p className="offering-term-help">{duplicateSourceOfferings.length} offering{duplicateSourceOfferings.length === 1 ? '' : 's'} will be considered for copying.</p>}
-            {duplicateSourceTerm && !duplicateTargetTerms.length && <p className="offering-term-help">No later academic term exists yet. Create the target term in Academic Terms first.</p>}
+            {duplicateSourceTerm && !duplicateTargetTerms.length && <p className="offering-term-help">No later academic terms available.</p>}
             <button type="submit" className="primary-button" disabled={!duplicateSourceTerm || !duplicateTargetTermId || loading || locked}>Duplicate all offerings</button>
           </form>
-          <p className="offering-term-help">Copies are unpublished drafts. Existing target offerings are skipped; conflicts are flagged for review. Students, schedules and requests are not copied.</p>
+
         </article>
       </div>
-      {bulkError && <div className="notice error-notice offering-bulk-result" role="alert"><div><strong>Action not completed</strong><p>{bulkError.message}</p>{bulkError.errors.length > 0 && <ul className="offering-bulk-error-list">{bulkError.errors.map((item, index) => <li key={`${item.offeringId || item.courseCode || index}`}><strong>{item.courseCode || 'Offering'}:</strong> {(item.problems || []).join(' · ')}</li>)}</ul>}</div></div>}
+      {bulkError && <OfferingErrorToast message={bulkError.message} onDismiss={() => setBulkError(null)}>{bulkError.errors.length > 0 && <ul>{bulkError.errors.map((item, index) => <li key={`${item.offeringId || item.courseCode || index}`}><strong>{item.courseCode || 'Offering'}:</strong> {(item.problems || []).join(' · ')}</li>)}</ul>}</OfferingErrorToast>}
       {bulkResult?.kind === 'publishTerm' && <div className="notice success-notice offering-bulk-result" role="status">{bulkResult.data.publishedCount} offering{bulkResult.data.publishedCount === 1 ? '' : 's'} published; {bulkResult.data.alreadyPublishedCount || 0} already published.</div>}
       {bulkResult?.kind === 'unpublishTerm' && <div className="notice success-notice offering-bulk-result" role="status">{bulkResult.data.unpublishedCount} offering{bulkResult.data.unpublishedCount === 1 ? '' : 's'} unpublished.</div>}
       {bulkResult?.kind === 'duplicateTerm' && <div className="offering-bulk-result offering-duplicate-result">
         <div className={`notice ${bulkResult.data.summary.copied ? 'success-notice' : 'error-notice'}`} role="status">
-          <div><strong>{bulkResult.data.summary.copied} draft offering{bulkResult.data.summary.copied === 1 ? '' : 's'} created for {bulkResult.data.target.season} {bulkResult.data.target.academicYear}.</strong><p>{bulkResult.data.summary.skipped} skipped · {bulkResult.data.summary.withConflicts} with conflicts. Review the drafts and conflicts before publishing.</p></div>
+          <div><strong>{bulkResult.data.summary.copied} draft offering{bulkResult.data.summary.copied === 1 ? '' : 's'} created for {bulkResult.data.target.season} {bulkResult.data.target.academicYear}.</strong><p>{bulkResult.data.summary.skipped} skipped · {bulkResult.data.summary.withConflicts} with conflicts.</p></div>
         </div>
         {bulkResult.data.copied.length > 0 && <div className="offering-duplicate-result-list" aria-label="Copied offerings">{bulkResult.data.copied.map(item => <div className="offering-duplicate-result-row" key={item.id}><strong>{item.courseCode}</strong><span>Draft</span>{item.conflicts.length > 0 && <ul>{item.conflicts.map((conflict, index) => <li key={index}>{conflict}</li>)}</ul>}</div>)}</div>}
         {bulkResult.data.skipped.length > 0 && <div className="offering-duplicate-skipped-list" aria-label="Skipped offerings">{bulkResult.data.skipped.map((item, index) => <p key={`${item.courseCode}-${index}`}><strong>{item.courseCode}</strong> was skipped: {item.reason}</p>)}</div>}
@@ -255,7 +287,6 @@ export default function CourseOfferingsPage({ base, token }) {
             <button type="button" className="catalogue-toggle" aria-label={`${viewingOpen ? 'Hide' : 'Show'} details for ${offeringLabel(offering)}`} aria-haspopup="dialog" aria-expanded={viewingOpen} disabled={locked || detailsLoading[offering.id]} onClick={() => toggle(offering)}><Chevron/></button>
           </div>
         </header>
-        {error?.id === offering.id && !offeringDialog && <div className="notice error-notice offering-card-error" role="alert">{error.message}</div>}
       </article>;
     })}</div>}
     {offeringDialog && <OfferingDialog title={offeringName(offeringDialog.offering) || offeringCode(offeringDialog.offering)} variant="offering-details-dialog" busy={busy} onClose={closeOfferingDialog}>
@@ -274,8 +305,12 @@ export default function CourseOfferingsPage({ base, token }) {
           </section>
         </>}
       </div>
+      {offeringDialog.mode === 'view' && error && <OfferingErrorToast message={error.message} onDismiss={() => setError(null)}/>}
+      {successToast}
+      {confirmationDialog}
     </OfferingDialog>}
-    {dialog && <OfferingDialog title="Add a new course offering" variant="offering-blue-heading" busy={busy} onClose={() => { setDialog(null); setError(null); }}><OfferingForm {...formReferences} busy={busy} error={!error?.id ? error?.message : ''} onChange={() => setError(null)} onCancel={() => { setDialog(null); setError(null); }} onRequestSave={payload => request({ kind: 'create', payload })}/></OfferingDialog>}
-    {confirmation && <AccountStatusConfirmation message={confirmationText(confirmation)} dismissLabel="Close offering confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); mutate(target); }}/>}
+    {dialog && <OfferingDialog title="Add a new course offering" variant="offering-blue-heading" busy={busy} onClose={() => { setDialog(null); setError(null); }}><OfferingForm {...formReferences} busy={busy} error={!error?.id ? error?.message : ''} onChange={() => setError(null)} onCancel={() => { setDialog(null); setError(null); }} onRequestSave={payload => request({ kind: 'create', payload })}/>{successToast}{confirmationDialog}</OfferingDialog>}
+    {!dialog && !offeringDialog && error && <OfferingErrorToast message={error.message} onDismiss={() => setError(null)}/>}
+    {!dialog && !offeringDialog && confirmationDialog}
   </section>;
 }

@@ -135,7 +135,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
         <div>
           <div className="eyebrow">{isCoordinator ? 'COORDINATOR WORKSPACE' : 'ADVISOR WORKSPACE'}</div>
           <h1>Slot change requests</h1>
-          <p>Review advising students’ requests to change an activity group. Compare the current slot, the student’s preference and available alternatives before deciding.</p>
+
         </div>
       </div>
 
@@ -247,7 +247,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
         <section className="action-card" style={{ marginTop: 18 }}>
           <div className="action-card-head">
             <div className="action-symbol">i</div>
-            <div><h2>Request details</h2><p>Compare the student’s current slot with the requested replacement.</p></div>
+            <div><h2>Request details</h2></div>
           </div>
 
           <div className="data-cards">
@@ -308,7 +308,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
               </label>
             )}
             {details.request.toGroupNumber == null && !replacementGroupNumber ? (
-              <p className="muted">Choose an available group above to compare it with the student’s current schedule.</p>
+              null
             ) : requestedAlternative ? (
               <>
                 <div className="data-cards">

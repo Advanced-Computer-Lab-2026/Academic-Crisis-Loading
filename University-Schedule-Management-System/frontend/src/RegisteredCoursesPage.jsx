@@ -1,159 +1,166 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import './registered-courses.css';
 
-async function getData(url, token) {
+async function getData(url, token, signal) {
   const response = await fetch(url, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {}
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    signal
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.message || 'We couldn’t load your registered courses.');
   return data;
 }
 
-const SLOT_LABELS = [
-  ['lecture', 'Lecture'],
-  ['tutorial', 'Tutorial'],
-  ['lab', 'Lab']
-];
+const SLOT_LABELS = [['lecture', 'Lecture'], ['tutorial', 'Tutorial'], ['lab', 'Lab']];
+
+function CourseScheduleDialog({ course, base, token, onClose }) {
+  const dialogRef = useRef(null);
+  const [details, setDetails] = useState(null);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const previousFocus = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setDetails(null);
+    setError('');
+    getData(
+      `${base.replace(/\/$/, '')}/api/registered-courses/${encodeURIComponent(course.code)}`,
+      token,
+      controller.signal
+    ).then(data => {
+      if (!controller.signal.aborted) setDetails(data);
+    }).catch(requestError => {
+      if (!controller.signal.aborted) setError(requestError.message);
+    });
+    return () => controller.abort();
+  }, [base, token, course.code, retry]);
+
+  function handleKeyDown(event) {
+    if (event.key !== 'Tab') return;
+    const buttons = [...dialogRef.current.querySelectorAll('button:not(:disabled)')];
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  return (
+    <dialog ref={dialogRef} className="registered-schedule-dialog" aria-labelledby="registered-schedule-title"
+      onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={handleKeyDown}>
+      <header className="registered-schedule-head">
+        <div>
+          <span className="registered-schedule-eyebrow">Course schedule · {course.code}</span>
+          <h2 id="registered-schedule-title">{course.name}</h2>
+        </div>
+        <button type="button" className="registered-schedule-close" aria-label="Close course schedule" onClick={onClose}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        </button>
+      </header>
+      <div className="registered-schedule-body">
+        {!details && !error && <div className="registered-schedule-loading" role="status"><span className="transcript-spinner" />Loading course schedule…</div>}
+        {error && <div className="registered-schedule-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
+        {details && <>
+          <div className="registered-schedule-meta">
+            <span>{[details.term, details.academicYear].filter(Boolean).join(' · ') || 'Course schedule'}</span>
+            <span>{course.creditHours} credit {course.creditHours === 1 ? 'hour' : 'hours'}</span>
+          </div>
+          <div className="registered-schedule-sessions">
+            {SLOT_LABELS.map(([key, label]) => {
+              const slot = details[key];
+              return <section className={`registered-session registered-session-${key}${slot ? '' : ' is-unassigned'}`} key={key}>
+                <header><span className="registered-session-marker" aria-hidden="true" /><h3>{label}</h3>{slot?.groupNumber != null && <span className="registered-session-group">Group {slot.groupNumber}</span>}</header>
+                {slot ? <>
+                  <p className="registered-session-day">{slot.day || 'Day not assigned'}</p>
+                  <p className="registered-session-time">{slot.startTime && slot.endTime ? <><time>{slot.startTime}</time><span aria-hidden="true"> – </span><time>{slot.endTime}</time></> : 'Time not assigned'}</p>
+                  <dl><div><dt>Room</dt><dd>{slot.room || 'Not assigned'}</dd></div></dl>
+                </> : <p className="registered-session-empty">Not assigned</p>}
+              </section>;
+            })}
+          </div>
+        </>}
+      </div>
+    </dialog>
+  );
+}
 
 export default function RegisteredCoursesPage({ base, token, itemId }) {
   const [courses, setCourses] = useState([]);
   const [totalCreditHours, setTotalCreditHours] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [loadingCourse, setLoadingCourse] = useState('');
-  const [details, setDetails] = useState({});
+  const [selectedCourse, setSelectedCourse] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setError('');
-    getData(`${base.replace(/\/$/, '')}/api/registered-courses`, token)
+    setSelectedCourse(null);
+    getData(`${base.replace(/\/$/, '')}/api/registered-courses`, token, controller.signal)
       .then(data => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setCourses(data.courses || []);
         setTotalCreditHours(data.totalCreditHours || 0);
       })
       .catch(requestError => {
-        if (active) setError(requestError.message);
+        if (!controller.signal.aborted) setError(requestError.message);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
-    return () => { active = false; };
+    return () => controller.abort();
   }, [base, token]);
-
-  async function loadDetails(course) {
-    if (details[course.code]) {
-      setDetails(current => {
-        const updated = { ...current };
-        delete updated[course.code];
-        return updated;
-      });
-      return;
-    }
-
-    setLoadingCourse(course.code);
-    setError('');
-    try {
-      const data = await getData(
-        `${base.replace(/\/$/, '')}/api/registered-courses/${encodeURIComponent(course.code)}`,
-        token
-      );
-      setDetails(current => ({ ...current, [course.code]: data }));
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setLoadingCourse('');
-    }
-  }
 
   const detailsView = itemId === 33;
 
   return (
     <section className="registered-courses-page">
-      <div className="feature-view-head">
+      <div className="feature-view-head registered-courses-heading">
         <div>
           <div className="breadcrumb">University services <span>›</span> {detailsView ? 'Registered course schedule details' : 'Registered courses'}</div>
           <h1>{detailsView ? 'My registered course details' : 'My registered courses and credit hours'}</h1>
-          <p>
-            {detailsView
-              ? 'View the assigned lecture, tutorial and lab times for your registered courses.'
-              : 'Review your registered courses and total credit hours.'}
-          </p>
         </div>
-        <span className="status-chip">My courses</span>
+        {!loading && !error && <dl className="registered-course-totals" aria-label="Registration totals">
+          <div><dt>Registered courses</dt><dd>{courses.length}</dd></div>
+          <div><dt>Total credit hours</dt><dd>{totalCreditHours}</dd></div>
+        </dl>}
       </div>
-
       {error && <div className="notice error-notice registered-courses-error" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
       {loading ? (
         <div className="registered-courses-loading" role="status"><span className="transcript-spinner" />Loading your courses…</div>
-      ) : (
+      ) : !error && <>
         <section className="registered-courses-card">
-          <header className="registered-courses-summary">
-            <div><span>Registered courses</span><b>{courses.length}</b></div>
-            <div><span>Total credit hours</span><b>{totalCreditHours}</b></div>
-          </header>
           {courses.length ? (
             <div className="registered-course-list">
-              {courses.map(course => {
-                const courseDetails = details[course.code];
-                return (
-                  <article className="registered-course" key={course.id || course.code}>
-                    <div className="registered-course-main">
-                      <span className="course-code">{course.code}</span>
-                      <h2>{course.name}</h2>
-                    </div>
-                    <span className="registered-course-credits">{course.creditHours} credits</span>
-                    {detailsView && (
-                      <button
-                        type="button"
-                        className="secondary-button registered-course-toggle"
-                        onClick={() => loadDetails(course)}
-                        disabled={loadingCourse === course.code}
-                        aria-expanded={Boolean(courseDetails)}
-                      >
-                        {loadingCourse === course.code
-                          ? 'Loading…'
-                          : courseDetails
-                            ? 'Hide schedule'
-                            : 'View schedule'}
-                      </button>
-                    )}
-                    {courseDetails && (
-                      <div className="registered-course-details">
-                        <p>
-                          {courseDetails.term && courseDetails.academicYear
-                            ? `${courseDetails.term} · ${courseDetails.academicYear}`
-                            : 'Schedule'}
-                        </p>
-                        <div className="registered-slots">
-                          {SLOT_LABELS.map(([key, label]) => {
-                            const slot = courseDetails[key];
-                            return (
-                              <div className="registered-slot" key={key}>
-                                <span>{label}</span>
-                                {slot ? (
-                                  <b>
-                                    {slot.day}, {slot.startTime}–{slot.endTime}
-                                    {slot.room ? ` · ${slot.room}` : ''}
-                                  </b>
-                                ) : <b>Not assigned</b>}
-                              </div>
-                            );
-                          })}
-                        </div>
-                        {courseDetails.message && <small>{courseDetails.message}</small>}
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
+              {courses.map(course => (
+                <article className="registered-course" key={course.id || course.code}>
+                  <div className="registered-course-main">
+                    <span className="course-code">{course.code}</span>
+                    <h2><button type="button" className="registered-course-name" aria-haspopup="dialog" onClick={() => setSelectedCourse(course)}>{course.name}</button></h2>
+                  </div>
+                  <span className="registered-course-credits">{course.creditHours} {course.creditHours === 1 ? 'credit' : 'credits'}</span>
+                  {detailsView && <button type="button" className="secondary-button registered-course-toggle" aria-haspopup="dialog" aria-label={`View schedule for ${course.name}`} onClick={() => setSelectedCourse(course)}>View schedule <span aria-hidden="true">↗</span></button>}
+                </article>
+              ))}
             </div>
-          ) : (
-            <p className="registered-courses-empty">You have no registered courses.</p>
-          )}
+          ) : <p className="registered-courses-empty">You have no registered courses.</p>}
         </section>
-      )}
+      </>}
+      {selectedCourse && <CourseScheduleDialog key={selectedCourse.code} course={selectedCourse} base={base} token={token} onClose={() => setSelectedCourse(null)} />}
     </section>
   );
 }

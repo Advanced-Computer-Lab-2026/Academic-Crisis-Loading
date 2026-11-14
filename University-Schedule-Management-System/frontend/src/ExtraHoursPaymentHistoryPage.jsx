@@ -61,7 +61,7 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Extra hours</div>
           <h1 id="payment-history-title">Extra-Hours Payment History</h1>
-          <p>Your extra-hours charges and settlement records</p>
+
         </div>
         <button type="button" className="quiet-button" disabled={loading} onClick={() => setReload(value => value + 1)}>
           Refresh

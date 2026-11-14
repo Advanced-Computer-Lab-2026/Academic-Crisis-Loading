@@ -1,114 +1,6 @@
-import { useEffect, useId, useMemo, useState } from 'react';
-import './weekly-schedule.css';
-
-const QUARTER_HOUR = 15;
-
-function timeToMinutes(value) {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ''));
-  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
-}
-
-function formatClock(minutes) {
-  const hours = Math.floor(minutes / 60);
-  return `${String(hours).padStart(2, '0')}:00`;
-}
-
-function WeeklyTimetable({ week, showChangeRequests, onRequestChange }) {
-  const days = Array.isArray(week) ? week : [];
-  const sessions = [];
-  const untimedSessions = [];
-
-  days.forEach((day, dayIndex) => {
-    (day.sessions || []).forEach((session, sessionIndex) => {
-      const start = timeToMinutes(session.startTime);
-      const end = timeToMinutes(session.endTime);
-      if (start === null || end === null || end <= start) {
-        untimedSessions.push({day: day.day, session, key: `${day.day}-${sessionIndex}`});
-      } else {
-        sessions.push({day: day.day, dayIndex, session, sessionIndex, start, end});
-      }
-    });
-  });
-
-  const earliest = sessions.length ? Math.min(...sessions.map((item) => item.start)) : 8 * 60;
-  const latest = sessions.length ? Math.max(...sessions.map((item) => item.end)) : earliest + 60;
-  const timelineStart = Math.floor(earliest / 60) * 60;
-  const timelineEnd = Math.max(timelineStart + 60, Math.ceil(latest / 60) * 60);
-  const slotCount = Math.ceil((timelineEnd - timelineStart) / QUARTER_HOUR);
-
-  if (!days.length) return <p className="muted schedule-empty">The weekly schedule is unavailable.</p>;
-
-  return <>
-    <div className="weekly-timetable-heading">
-      <div><h3>Weekly timetable</h3><span>Times are shown in 24-hour format.</span></div>
-      <div className="weekly-timetable-legend" aria-label="Session types">
-        <span data-type="lecture">Lecture</span><span data-type="tutorial">Tutorial</span><span data-type="lab">Lab</span>
-      </div>
-    </div>
-    <div className="weekly-timetable-scroll" role="region" tabIndex={0} aria-label="Weekly timetable; scroll horizontally to view all days">
-      <div
-        className="weekly-timetable-grid"
-        style={{'--weekly-day-count': days.length, '--weekly-slot-count': slotCount}}
-      >
-        <div className="weekly-timetable-corner">Time</div>
-        {days.map((day, dayIndex) => (
-          <div className="weekly-timetable-day-heading" key={`heading-${day.day}`}
-            style={{gridColumn: dayIndex + 2, gridRow: 1}}>
-            <b>{day.day}</b>
-            {!day.sessions?.length && <span>Day off</span>}
-          </div>
-        ))}
-        {Array.from({length: slotCount / 4}, (_, hourIndex) => {
-          const minutes = timelineStart + hourIndex * 60;
-          return <div className="weekly-timetable-time" key={`time-${minutes}`}
-            style={{gridColumn: 1, gridRow: hourIndex * 4 + 2}}>
-            {formatClock(minutes)}
-          </div>;
-        })}
-        {days.map((day, dayIndex) => (
-          <div className="weekly-timetable-day-track" aria-hidden="true" key={`track-${day.day}`}
-            style={{gridColumn: dayIndex + 2, gridRow: `2 / span ${slotCount}`}}/>
-        ))}
-        {days.map((day, dayIndex) => !day.sessions?.length && (
-          <div className="weekly-timetable-day-off" aria-label={`${day.day} is a day off`} key={`off-${day.day}`}
-            style={{gridColumn: dayIndex + 2, gridRow: `2 / span ${slotCount}`}}>
-            <span>Day off</span>
-          </div>
-        ))}
-        {sessions.map(({day, dayIndex, session, sessionIndex, start, end}) => {
-          const startSlot = Math.max(0, Math.floor((start - timelineStart) / QUARTER_HOUR));
-          const endSlot = Math.min(slotCount, Math.ceil((end - timelineStart) / QUARTER_HOUR));
-          const duration = Math.max(1, endSlot - startSlot);
-          const type = String(session.type || '').toLowerCase();
-          return <article
-            className="weekly-timetable-session"
-            data-type={type}
-            aria-label={`${session.courseCode || 'Course'} ${session.courseName || ''}, ${type}, ${day}, ${session.startTime} to ${session.endTime}, group ${session.groupNumber || 'not specified'}, room ${session.room || 'not specified'}`}
-            key={`${day}-${session.courseCode}-${type}-${session.groupNumber}-${sessionIndex}`}
-            style={{gridColumn: dayIndex + 2, gridRow: `${startSlot + 2} / span ${duration}`}}
-          >
-            <span className="weekly-session-time">{session.startTime}–{session.endTime}</span>
-            <b className="weekly-session-course">{session.courseCode || 'Course'}</b>
-            <span className="weekly-session-name">{session.courseName}</span>
-            <span className="weekly-session-meta">
-              {String(session.type || '').replace(/^./, (character) => character.toUpperCase())}
-              {session.groupNumber ? ` · Group ${session.groupNumber}` : ''}
-              {session.room ? ` · ${session.room}` : ''}
-            </span>
-            {showChangeRequests && <button type="button" className="weekly-session-request"
-              onClick={() => onRequestChange({...session, day})}>Request change</button>}
-          </article>;
-        })}
-      </div>
-    </div>
-    {untimedSessions.length > 0 && <section className="weekly-untimed-sessions" aria-label="Sessions without valid times">
-      <h4>Sessions with unavailable times</h4>
-      {untimedSessions.map(({day, session, key}) => <p key={key}>
-        <b>{day}</b> · {session.courseCode} {session.courseName} · {session.type} · Group {session.groupNumber}
-      </p>)}
-    </section>}
-  </>;
-}
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import WeeklyTimetable from './WeeklyTimetable.jsx';
+import {downloadTimetablePdf, enableTimetablePrinting} from './scheduleExport.js';
 
 // Req 49 - Normal student / Advising student:
 // "download or print my processed schedule"
@@ -128,6 +20,7 @@ export default function ProcessedSchedulePage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
+  const timetableRef = useRef(null);
   const [studentRef, setStudentRef] = useState('');
   const [studentQuery, setStudentQuery] = useState('');
   const [studentSelection, setStudentSelection] = useState('');
@@ -183,8 +76,11 @@ export default function ProcessedSchedulePage({
     setStudentPickerOpen(false);
     setShowAllStudents(false);
     setActiveStudentIndex(-1);
-    if (student.studentId !== studentRef) setData(null);
+    setData(null);
     setError('');
+    setLoading(true);
+    setStudentRef(student.studentId);
+    setReload((current) => current + 1);
   }
 
   function handleStudentPickerKeyDown(event) {
@@ -352,6 +248,11 @@ export default function ProcessedSchedulePage({
   const hasSessions = rows.length > 0;
   const available = data && data.available !== false;
   const canExport = hasSessions && available;
+  const studentTimetableExport = !allowStudentSelection && ['normal-student', 'advising-student'].includes(String(user?.role || '').toLowerCase().replace(/_/g, '-'));
+  useEffect(() => {
+    if (!studentTimetableExport || !canExport) return;
+    return enableTimetablePrinting(() => timetableRef.current);
+  }, [studentTimetableExport, canExport]);
   const pendingChangeRequests = changeRequestInfo?.requests?.filter(request => request.status === 'Pending').length || 0;
   const changeRequestCount = changeRequestInfo?.requests?.length || 0;
   const requestNotice = pendingChangeRequests > 0
@@ -373,6 +274,10 @@ export default function ProcessedSchedulePage({
     : 'Your schedule is ready';
 
   function handlePrint() {
+    if (studentTimetableExport) {
+      window.print();
+      return;
+    }
     // Print the timetable in landscape, then remove the rule again so the
     // transcript page etc. keep printing in portrait.
     const style = document.createElement('style');
@@ -390,6 +295,11 @@ export default function ProcessedSchedulePage({
   async function handleDownload() {
     setDownloading(true);
     try {
+      if (studentTimetableExport) {
+        const fileId = String(data?.studentCode || ref).replace(/[^\w-]+/g, '_');
+        await downloadTimetablePdf(timetableRef.current, `schedule-${fileId}.pdf`);
+        return;
+      }
       // Loaded only when needed so the PDF library does not slow down the rest of the app
       const [{ jsPDF }, { default: autoTable }] = await Promise.all([
         import('jspdf'),
@@ -558,7 +468,7 @@ export default function ProcessedSchedulePage({
         <div>
           <div className="breadcrumb">University services › {pageTitle}</div>
           <h1>{pageTitle}</h1>
-          <p>{pageCopy}</p>
+
         </div>
         <span className="status-chip">Schedule</span>
       </div>
@@ -573,9 +483,7 @@ export default function ProcessedSchedulePage({
           )}
           <section className="data-card">
             <h3>Calendar sync</h3>
-            <p className="muted">
-              Add this schedule to Google or Outlook Calendar as weekly events. If your schedule changes, click again and the old events are replaced.
-            </p>
+
             <button type="button" className="action-submit" onClick={() => connectCalendar()} disabled={calBusy}>
               {calBusy ? 'Opening Google…' : 'Connect Google Calendar'}
             </button>{' '}
@@ -631,12 +539,14 @@ export default function ProcessedSchedulePage({
                 onChange={(event) => {
                   setStudentQuery(event.target.value);
                   setStudentSelection('');
+                  setStudentRef('');
                   setStudentPickerError('');
                   setShowAllStudents(false);
                   setActiveStudentIndex(0);
                   setStudentPickerOpen(true);
                   setData(null);
                   setError('');
+                  setLoading(false);
                 }}
                 disabled={studentsLoading || !students.length}
               />
@@ -776,7 +686,7 @@ export default function ProcessedSchedulePage({
             <div>
               <div className="transcript-kicker">UNIVERSITY SCHEDULE</div>
               <h2>Weekly Schedule</h2>
-              <p>Lectures, tutorials and labs</p>
+
             </div>
             <div className="transcript-year-badge">
               <span>STATUS</span>
@@ -804,15 +714,17 @@ export default function ProcessedSchedulePage({
           </section>
 
           {hasSessions ? (
-            <WeeklyTimetable
-              week={data.week}
-              showChangeRequests={isAdvisingStudent && changeRequestInfo?.eligible}
-              onRequestChange={(session) => {
-                setSelectedSession(session);
-                setPreferenceNote('');
-                setChangeError('');
-              }}
-            />
+            <div ref={timetableRef} className="schedule-timetable">
+              <WeeklyTimetable
+                week={data.week}
+                showChangeRequests={isAdvisingStudent && changeRequestInfo?.eligible}
+                onRequestChange={(session) => {
+                  setSelectedSession(session);
+                  setPreferenceNote('');
+                  setChangeError('');
+                }}
+              />
+            </div>
           ) : (
             <p className="muted schedule-empty">
               {data.message || 'No lectures, tutorials or labs are scheduled yet.'}
@@ -830,7 +742,7 @@ export default function ProcessedSchedulePage({
           <button type="button" className="modal-close" aria-label="Close request form" disabled={submittingChange} onClick={() => setSelectedSession(null)}>×</button>
           <div className="schedule-change-kicker">SCHEDULE REVIEW</div>
           <h2 id="schedule-change-title">Request a slot change</h2>
-          <p className="schedule-change-description">Your assigned slot will stay as it is. Your advisor will review your request and preference.</p>
+
           <div className="schedule-change-current">
             <b>{selectedSession.courseCode} · {String(selectedSession.type).replace(/^./, char => char.toUpperCase())} group {selectedSession.groupNumber}</b>
             <span>{selectedSession.day}, {selectedSession.startTime}–{selectedSession.endTime}{selectedSession.room ? ' · ' + selectedSession.room : ''}</span>
@@ -854,7 +766,7 @@ export default function ProcessedSchedulePage({
           <button type="button" className="modal-close" aria-label="Close slot-change requests" onClick={() => setShowRequests(false)}>×</button>
           <div className="schedule-change-kicker">REQUEST HISTORY</div>
           <h2 id="schedule-request-history-title">Your slot-change requests</h2>
-          <p className="schedule-change-description">Review each request, its current status and any response from your Advisor or Coordinator.</p>
+
           {withdrawSuccess && <div className="notice success-notice schedule-withdraw-success" role="status">{withdrawSuccess}</div>}
           <div className="schedule-request-list">
             {(changeRequestInfo.requests || []).length === 0 ? (

@@ -142,7 +142,7 @@ export default function CreateOfferingPage({base, token}) {
     <div className="feature-view-head"><div>
       <div className="breadcrumb">University services <span>›</span> Create course offering</div>
       <h1>Create course offering</h1>
-      <p>Create an offering and its time slots.</p>
+
     </div></div>
 
     <div className="action-stack"><article className="action-card">
@@ -152,7 +152,7 @@ export default function CreateOfferingPage({base, token}) {
             <input required value={courseCode} placeholder="CSEN 102" onChange={e => setCourseCode(e.target.value)}/></label>
           <label className="form-field"><span>Academic year<i className="required-mark">Required</i></span>
             <input required value={academicYear} placeholder="2027-2028" pattern="\d{4}\s*[/\-]\s*\d{4}" title="Use the form 2027-2028 or 2027/2028" onChange={e => setAcademicYear(e.target.value)}/>
-            <small className="muted">Write it as 2027-2028 or 2027/2028.</small></label>
+            </label>
           <label className="form-field"><span>Term<i className="required-mark">Required</i></span>
             <select value={term} onChange={e => setTerm(e.target.value)}>{TERMS.map(t => <option key={t}>{t}</option>)}</select></label>
           <div className="form-field"><span>Publication status</span><b className="slot-label">Not published</b></div>

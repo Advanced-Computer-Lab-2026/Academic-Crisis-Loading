@@ -24,7 +24,7 @@ import ExtraHoursPaymentHistoryPage from './ExtraHoursPaymentHistoryPage.jsx';
 import ExtraHoursRequestHistoryPage from './ExtraHoursRequestHistoryPage.jsx';
 import AcceptedGraduationPlanPage from './AcceptedGraduationPlanPage.jsx';
 import MyExitExamRequestsPage from './MyExitExamRequestsPage.jsx';
-import SwapPage from './Swappage.jsx';
+import SwapPage from './SwapPage.jsx';
 import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
 import CourseOfferingsPage from './CourseOfferingsPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
@@ -434,7 +434,7 @@ function ActionForm({
         </div>
         <div>
           <h2>{actionTitle(action)}</h2>
-          <p>{action.help}</p>
+
         </div>
       </div>
       <form onSubmit={submit}>
@@ -695,7 +695,7 @@ return (
           selected.id === 57 ? (
           <SchedulingPreferencesPage base={base} token={token} />
         ) : selected && selected.id === 34 ? (
-          <SwapPage base={base} token={token} user={user} />
+          <SwapPage key={token} base={base} token={token} user={user} />
         ) : selected && selected.id === 31 ? (
           <ProcessedSchedulePage
             base={base}
@@ -852,7 +852,7 @@ function FeatureView({ item, user, token, base }) {
           <div>
             <div className="breadcrumb">University services › {item.title}</div>
             <h1>{item.title}</h1>
-            <p>{item.note || 'Manage and review your university information.'}</p>
+
           </div>
           <span className="status-chip">Available</span>
         </div>
@@ -873,7 +873,7 @@ function FeatureView({ item, user, token, base }) {
         <div>
           <div className="breadcrumb">University services › {item.title}</div>
           <h1>{item.title}</h1>
-          <p>{item.note || 'Manage and review your university information.'}</p>
+
         </div>
         <span className={`status-chip ${item.status || ''}`}>
           {item.status === 'partial'

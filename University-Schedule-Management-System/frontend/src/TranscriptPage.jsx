@@ -28,7 +28,7 @@ function TranscriptDocument({ transcript, student, studentId, onPrint }) {
         <div>
           <div className="transcript-kicker">UNIVERSITY RECORD</div>
           <h2>Academic Transcript</h2>
-          <p>Official academic results by term</p>
+
         </div>
         <div className="transcript-year-badge">
           <span>ACADEMIC YEAR</span>
@@ -282,11 +282,7 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
         <div>
           <div className="breadcrumb">University services <span>›</span> Academic records</div>
           <h1>{selfView ? 'My academic transcript' : 'Academic transcript'}</h1>
-          <p>
-            {selfView
-              ? 'View your official course results by academic year.'
-              : 'View an individual student transcript or all available transcripts for an academic year.'}
-          </p>
+
         </div>
         <span className="status-chip">Academic records</span>
       </div>
@@ -318,7 +314,7 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
             <>
               <div className="transcript-step">
                 <span>1</span>
-                <div><h2>Find a student</h2><p>Choose the student from the list.</p></div>
+                <div><h2>Find a student</h2></div>
               </div>
               <form onSubmit={event => { event.preventDefault(); loadYears(studentId.trim()); }} className="transcript-search-form">
                 <label className="form-field">
@@ -391,7 +387,7 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
         <section className="transcript-search-card">
           <div className="transcript-step">
             <span>1</span>
-            <div><h2>Choose an academic year</h2><p>View every available student transcript from the selected year.</p></div>
+            <div><h2>Choose an academic year</h2></div>
           </div>
           <form onSubmit={loadAllTranscripts} className="transcript-year-form transcript-bulk-form">
             <label className="form-field">

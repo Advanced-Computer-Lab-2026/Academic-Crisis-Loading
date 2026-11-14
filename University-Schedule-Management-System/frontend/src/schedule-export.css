@@ -1,0 +1,24 @@
+.schedule-export-staging { position: fixed; top: 0; left: -100000px; pointer-events: none; }
+.schedule-export-surface { display: flow-root; box-sizing: border-box; margin: 0; padding: 0; background: #fff; color: #35445c; }
+.schedule-export-surface .weekly-timetable-heading { flex-direction: row; align-items: center; margin: 0 0 14px; }
+.schedule-export-surface .weekly-timetable-scroll { max-height: none; overflow: visible; border: 1px solid #e1e7f0; border-radius: 12px; }
+.schedule-export-surface .weekly-timetable-grid { --weekly-slot-height: 18px; grid-template-columns: 66px repeat(var(--weekly-day-count), minmax(126px, 1fr)); min-width: 0; }
+.schedule-export-surface .weekly-timetable-corner,
+.schedule-export-surface .weekly-timetable-day-heading,
+.schedule-export-surface .weekly-timetable-time { position: static; }
+.schedule-export-surface .weekly-timetable-day-off { background-image: linear-gradient(135deg, #fafbfd 25%, #f7f9fc 25%, #f7f9fc 50%, #fafbfd 50%, #fafbfd 75%, #f7f9fc 75%); background-size: 34px 34px; }
+.schedule-export-surface .weekly-timetable-session { margin: 2px 4px; padding: 5px 7px; box-shadow: none; break-inside: avoid; }
+.schedule-export-surface .weekly-session-time { font-size: .5625rem; }
+.schedule-export-surface .weekly-session-course { font-size: .625rem; }
+.schedule-export-surface .weekly-session-name { font-size: .5625rem; }
+.schedule-export-surface .weekly-session-meta { font-size: .5rem; }
+.schedule-export-surface .weekly-session-request { display: none; }
+.student-schedule-print-sheet { display: none; }
+
+@media print {
+  html:has(body.student-schedule-printing) { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  body.student-schedule-printing { display: block !important; margin: 0 !important; padding: 0 !important; height: auto !important; min-height: 0 !important; background: #fff !important; }
+  body.student-schedule-printing > :not(.student-schedule-print-sheet) { display: none !important; }
+  body.student-schedule-printing > .student-schedule-print-sheet { display: block !important; position: relative; width: 281mm; height: 193mm; margin: 0; padding: 0; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+  .student-schedule-print-sheet, .student-schedule-print-sheet * { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
+}

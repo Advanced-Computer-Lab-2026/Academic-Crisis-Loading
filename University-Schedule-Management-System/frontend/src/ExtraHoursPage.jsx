@@ -369,10 +369,7 @@ export default function ExtraHoursPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Extra credit-hours requests</div>
           <h1>Extra credit-hours requests</h1>
-          <p>
-            Search by student ID and filter by advisor, decision, settlement option and settlement status, then select a
-            request to see its eligibility checks, itemized cost and settlement.
-          </p>
+
         </div>
         <span className="status-chip">Available</span>
       </div>

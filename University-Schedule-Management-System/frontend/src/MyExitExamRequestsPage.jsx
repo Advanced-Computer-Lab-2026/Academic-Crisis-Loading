@@ -39,7 +39,7 @@ export default function MyExitExamRequestsPage({ base, token }) {
     <div className="feature-view-head">
       <div><div className="breadcrumb">University services &rsaquo; Exit-exam requests</div>
         <h1>My exit-exam requests</h1>
-        <p>View the status and Coordinator response for requests submitted for you, newest first.</p>
+
       </div>
       <button type="button" className="secondary-button" disabled={loading} onClick={() => setRefresh(value => value + 1)}>Refresh</button>
     </div>

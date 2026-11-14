@@ -89,7 +89,7 @@ export default function MandatoryCoursesPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Mandatory course candidates</div>
           <h1>Mandatory course candidates</h1>
-          <p>View failed and unattended courses flagged as mandatory candidates for an advising student.</p>
+
         </div>
         <span className="status-chip">Academic records</span>
       </div>
@@ -99,7 +99,7 @@ export default function MandatoryCoursesPage({ base, token }) {
           <span>1</span>
           <div>
             <h2>Find a student</h2>
-            <p>Choose a student to view their failed and unattended mandatory course candidates.</p>
+
           </div>
         </div>
         <form onSubmit={loadCourses} className="transcript-search-form">
@@ -205,9 +205,7 @@ export default function MandatoryCoursesPage({ base, token }) {
             </table>
           </div>
 
-          <p className="mandatory-note">
-            These courses are flagged as mandatory candidates because the student has failed or not attended them and has not received an approved removal. Review these courses when advising the student on their academic plan.
-          </p>
+
         </section>
       )}
 

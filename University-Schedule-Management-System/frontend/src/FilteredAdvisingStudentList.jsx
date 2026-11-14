@@ -205,7 +205,7 @@ export default function FilteredAdvisingStudentList({ base, token }) {
     <div className="feature-view-head"><div>
       <div className="breadcrumb">University services <span>&gt;</span> Advising students</div>
       <h1>Advising students</h1>
-      <p>Search and filter advising students, then select one to view advising details.</p>
+
     </div></div>
 
     <section className="student-picker" style={{ marginTop: 20 }}>

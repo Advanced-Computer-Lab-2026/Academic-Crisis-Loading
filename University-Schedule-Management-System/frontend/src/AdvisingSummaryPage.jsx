@@ -44,7 +44,7 @@ export default function AdvisingSummaryPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Advising summary</div>
           <h1>Advising summary</h1>
-          <p>Advising reason, credit-hour allowance, schedule status and bachelor-project eligibility for each advising student.</p>
+
         </div>
         <span className="status-chip">Available</span>
       </div>

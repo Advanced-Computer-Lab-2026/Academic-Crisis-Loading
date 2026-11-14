@@ -53,11 +53,7 @@ export default function GraduationPlansPage({ base, token, user }) {
         <div>
           <div className="breadcrumb">University services › Submitted graduation plans</div>
           <h1>Submitted graduation plans</h1>
-          <p>
-            {isCoordinator
-              ? 'Every submitted graduation plan from all advisors, with its status.'
-              : 'The graduation plans you created, with their status. Your private drafts are visible only to you.'}
-          </p>
+
         </div>
         <span className="status-chip">Available</span>
       </div>
@@ -170,7 +166,7 @@ export default function GraduationPlansPage({ base, token, user }) {
               <div className="data-pair"><span>Status</span><b>{selected.statusLabel}</b></div>
               <div className="data-pair"><span>Submitted</span><b>{fmtDateTime(selected.submittedAt)}</b></div>
               <div className="data-pair"><span>Last update</span><b>{fmtDateTime(selected.updatedAt)}</b></div>
-              {selected.isPrivate && <p className="muted">Only you can see this plan until it is submitted.</p>}
+
             </div>
             <div className="data-card">
               <h3>Plan summary</h3>

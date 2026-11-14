@@ -99,7 +99,7 @@ export default function ExtraHoursFinancialRecordsPage({base,token}){
   <div className="feature-view-head"><div>
    <div className="breadcrumb">University services <span>›</span> Extra-hours financial records</div>
    <h1>Extra-hours financial records</h1>
-   <p>Search and filter payment and deferred-charge records, open one for details, or export the filtered list.</p>
+
   </div></div>
 
   <section className="student-picker" style={{marginTop:20}}>

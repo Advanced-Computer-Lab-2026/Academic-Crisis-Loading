@@ -1,0 +1,106 @@
+.registered-courses-page .registered-courses-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 40px;
+  margin-bottom: 28px;
+  padding-bottom: 26px;
+}
+.registered-courses-heading > div { flex: 1 1 100%; min-width: 0; }
+.registered-courses-heading h1 { margin: 0; line-height: 1.35; }
+.registered-course-totals {
+  display: flex;
+  flex-shrink: 0;
+  gap: 28px;
+  margin: 0;
+  margin-left: auto;
+}
+.registered-course-totals > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.registered-course-totals > div + div { padding-left: 28px; border-left: 1px solid #dce2ec; }
+.registered-course-totals dt { order: 1; color: #69788f; font-size: .7rem; white-space: nowrap; }
+.registered-course-totals dd { margin: 0; color: #202b3b; font: 700 1.75rem/1.1 Manrope, sans-serif; font-variant-numeric: tabular-nums; }
+.registered-courses-page .registered-courses-card { margin-top: 0; }
+.registered-courses-page .registered-course { padding: 22px 24px; gap: 18px; }
+.registered-course-main .registered-course-name {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #111;
+  font: 600 .85rem/1.5 Manrope, sans-serif;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: #11111140;
+  text-underline-offset: 4px;
+}
+.registered-course-main .registered-course-name:hover { color: #111; text-decoration-color: currentColor; }
+.registered-courses-page .registered-course-credits { font-size: .7rem; white-space: nowrap; }
+.registered-courses-page .registered-course-toggle { display: flex; align-items: center; gap: 12px; padding: 10px 14px; font-size: .7rem; }
+.registered-course-name:focus-visible, .registered-schedule-dialog button:focus-visible { outline: 3px solid #89a6ee; outline-offset: 4px; border-radius: 4px; }
+.registered-schedule-dialog {
+  width: min(1200px, calc(100vw - 48px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  box-sizing: border-box;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #dce4f1;
+  border-radius: 20px;
+  background: #fff;
+  color: #293b57;
+  box-shadow: 0 28px 90px #15234240;
+}
+.registered-schedule-dialog::backdrop { background: #17223866; backdrop-filter: blur(3px); }
+.registered-schedule-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 30px 34px; background: linear-gradient(120deg, #2c4da0, #233970); color: #fff; }
+.registered-schedule-eyebrow { color: #d5dff9; font-size: .7rem; font-weight: 600; letter-spacing: .05em; }
+.registered-schedule-head h2 { margin: 10px 0 0; font: 700 1.4rem/1.4 Manrope, sans-serif; overflow-wrap: anywhere; }
+.registered-schedule-close { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; padding: 0; border: 1px solid #ffffff40; border-radius: 50%; background: #ffffff0d; color: #fff; cursor: pointer; }
+.registered-schedule-close:hover { background: #ffffff26; }
+.registered-schedule-body { min-height: 260px; padding: 28px 34px 34px; }
+.registered-schedule-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 24px; color: #64748b; font-size: .8rem; }
+.registered-schedule-meta > span:first-child { color: #334765; font-weight: 600; }
+.registered-schedule-sessions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.registered-session { --session-color: #4568bd; min-width: 0; padding: 24px; border: 1px solid #e1e7f1; border-top: 4px solid var(--session-color); border-radius: 12px; background: #f8faff; }
+.registered-session-tutorial { --session-color: #27887e; background: #f6fbfa; }
+.registered-session-lab { --session-color: #8863b3; background: #fbf8ff; }
+.registered-session header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.registered-session-marker { width: 8px; height: 8px; border-radius: 50%; background: var(--session-color); }
+.registered-session h3 { margin: 0; font-size: .85rem; font-weight: 700; }
+.registered-session-group { margin-left: auto; color: #64748b; font-size: .65rem; }
+.registered-session-day { margin: 28px 0 8px; font-size: .85rem; font-weight: 600; }
+.registered-session-time { margin: 0; color: #263b5b; font: 700 1.1rem/1.5 Manrope, sans-serif; font-variant-numeric: tabular-nums; }
+.registered-session dl { margin: 24px 0 0; padding-top: 18px; border-top: 1px solid #dfe6f0; }
+.registered-session dt { margin-bottom: 6px; color: #728097; font-size: .65rem; }
+.registered-session dd { margin: 0; font-size: .8rem; font-weight: 600; overflow-wrap: anywhere; }
+.registered-session.is-unassigned { border-top-color: #cbd4e3; background: #fafbfc; }
+.registered-session.is-unassigned .registered-session-marker { background: #a1acbd; }
+.registered-session-empty { margin: 28px 0; color: #728097; font-size: .8rem; }
+.registered-schedule-loading { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 220px; color: #64748b; font-size: .8rem; }
+.registered-schedule-loading .transcript-spinner { margin: 0; }
+.registered-schedule-error { padding: 18px; border: 1px solid #f1d6d6; border-radius: 10px; background: #fff8f8; color: #a03939; font-size: .8rem; }
+.registered-schedule-error p { margin: 0 0 16px; }
+@media (max-width: 900px) {
+  .registered-schedule-sessions { grid-template-columns: 1fr; gap: 16px; }
+  .registered-session { padding: 20px; }
+  .registered-session-day { margin-top: 18px; }
+  .registered-session dl { margin-top: 18px; }
+}
+@media (max-width: 650px) {
+  .registered-courses-page .registered-courses-heading { gap: 22px; margin-bottom: 22px; padding-bottom: 22px; }
+  .registered-courses-heading > div { flex-basis: 100%; }
+  .registered-course-totals { gap: 24px; }
+  .registered-course-totals > div { gap: 6px; }
+  .registered-course-totals > div + div { padding-left: 24px; }
+  .registered-course-totals dt { font-size: .65rem; }
+  .registered-course-totals dd { font-size: 1.5rem; }
+  .registered-courses-page .registered-course { padding: 18px 16px; gap: 12px; }
+  .registered-courses-page .registered-course-toggle { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
+  .registered-courses-page .registered-course-credits { grid-column: 2; grid-row: 1; }
+  .registered-schedule-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); border-radius: 14px; }
+  .registered-schedule-head { padding: 22px 18px; gap: 12px; }
+  .registered-schedule-head h2 { font-size: 1.1rem; }
+  .registered-schedule-eyebrow { font-size: .6rem; }
+  .registered-schedule-body { padding: 20px 18px; }
+}

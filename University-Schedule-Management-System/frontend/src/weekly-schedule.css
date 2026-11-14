@@ -108,6 +108,7 @@
 .weekly-session-course { overflow: hidden; color: inherit; font: 700 .625rem/1.25 Manrope, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 .weekly-session-name { display: -webkit-box; overflow: hidden; font-size: .5625rem; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .weekly-session-meta { overflow: hidden; color: #73819a; font-size: .5rem; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.weekly-timetable-session-concurrent .weekly-session-meta { white-space: normal; overflow-wrap: anywhere; }
 .weekly-session-request { align-self: flex-start; min-height: 22px; margin-top: auto; padding: 3px 6px; border: 1px solid #c5d2ed; border-radius: 5px; background: #fff; color: #365ca9; font-size: .5rem; font-weight: 700; }
 .weekly-session-request:hover { background: #f8faff; }
 .weekly-untimed-sessions { margin-top: 14px; padding: 12px 14px; border: 1px solid #efe4d0; border-radius: 9px; background: #fffaf2; color: #816a43; }

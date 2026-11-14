@@ -80,7 +80,7 @@ export default function ExtraHoursRequestHistoryPage({ base, token }) {
   const visible = requests.filter(request => (!status || request.currentStatuses.includes(status)) && (!decision || request.decision.status === decision));
   return <section className="ehr-page">
     <div className="feature-view-head"><div><div className="breadcrumb">University services › Extra hours</div><h1>Extra-hours request history</h1>
-      <p>View Coordinator decisions and the status of each course payment.</p></div>
+      </div>
       <button type="button" className="quiet-button" disabled={loading} onClick={() => { setSelectedId(null); setReload(value => value + 1); }}>Refresh</button></div>
     {loading ? <p className="wallet-loading" role="status">Loading extra-hours requests…</p> : error ? <div className="notice error-notice" role="alert"><div><p>{error}</p><button type="button" className="quiet-button" onClick={() => setReload(value => value + 1)}>Try again</button></div></div> : <>
       <div className="ehr-filters">
