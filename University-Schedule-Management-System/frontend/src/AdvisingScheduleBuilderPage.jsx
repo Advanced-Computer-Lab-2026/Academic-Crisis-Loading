@@ -307,26 +307,43 @@ function PreferencesPanel({ preferences, hasSubmitted }) {
 }
 
 // ---------- Slot picker (req 75, 76, 77, 78) ----------
-function SlotPicker({ ctx, code, tick }) {
+function SlotPicker({ ctx, code, tick, readOnly = false }) {
   const [slots, setSlots] = useState(null);
   const [error, setError] = useState('');
   const { api, id } = ctx;
+  const base = `${API}/students/${id}/courses/${enc(code)}/slots`;
 
   useEffect(() => {
     let off = false;
+    setSlots(null);
     setError('');
-    api('GET', `${API}/students/${id}/courses/${enc(code)}/slots`)
+    api('GET', `${base}${readOnly ? '?preview=true' : ''}`)
       .then((d) => !off && setSlots(d))
       .catch((e) => !off && setError(e.message));
     return () => { off = true; };
-  }, [api, id, code, tick]);
+  }, [api, base, readOnly, tick]);
 
   if (error) return <p className="asb-warn">{error}</p>;
   if (!slots) return <p className="muted">Loading slots...</p>;
 
   const types = TYPES.filter((t) => slots.requiredTypes.includes(t) || slots.groups[t].length);
   const body = (t, n) => ({ [`${t}Group`]: n });
-  const base = `${API}/students/${id}/courses/${enc(code)}/slots`;
+  const details = (group) => (
+    <>
+      <b>Group {group.groupNumber}</b>
+      <span className="asb-meetings">
+        {group.meetings.map((meeting) => (
+          <span key={meeting.slotId}>{meeting.day} {meeting.startTime}-{meeting.endTime}, room {meeting.room}</span>
+        ))}
+      </span>
+      <span className="asb-capacity">
+        {group.full ? 'Full' : `${group.remainingCapacity} seat${group.remainingCapacity === 1 ? '' : 's'} left`}
+      </span>
+      {group.clashes.length > 0 && !group.assigned && (
+        <span className="asb-clash">Overlaps {group.clashes.length} assigned slot{group.clashes.length === 1 ? '' : 's'}</span>
+      )}
+    </>
+  );
 
   return (
     <div className="asb-slots">
@@ -343,7 +360,17 @@ function SlotPicker({ ctx, code, tick }) {
             </legend>
             {groups.length === 0 && <p className="muted">No {t} groups are published for this course.</p>}
             <div className="asb-groups">
-              {groups.map((g) => (
+              {groups.map((g) => readOnly ? (
+                <div
+                  key={g.groupNumber}
+                  className={`asb-group-preview ${g.clashes.length ? 'has-clash' : ''}`}
+                  role="group"
+                  aria-label={`Group ${g.groupNumber}${g.full ? ', full' : `, ${g.remainingCapacity} seats left`}`}
+                  title={g.clashes.join('\n')}
+                >
+                  {details(g)}
+                </div>
+              ) : (
                 <button
                   key={g.groupNumber}
                   type="button"
@@ -357,22 +384,11 @@ function SlotPicker({ ctx, code, tick }) {
                       `${cap(t)} group ${g.groupNumber} ${assigned == null ? 'assigned' : 'changed'}.`
                     ))}
                 >
-                  <b>Group {g.groupNumber}</b>
-                  <span className="asb-meetings">
-                    {g.meetings.map((m) => (
-                      <span key={m.slotId}>{m.day} {m.startTime}-{m.endTime}, room {m.room}</span>
-                    ))}
-                  </span>
-                  <span className="asb-capacity">
-                    {g.full ? 'Full' : `${g.remainingCapacity} seat${g.remainingCapacity === 1 ? '' : 's'} left`}
-                  </span>
-                  {g.clashes.length > 0 && !g.assigned && (
-                    <span className="asb-clash">Overlaps {g.clashes.length} assigned slot{g.clashes.length === 1 ? '' : 's'}</span>
-                  )}
+                  {details(g)}
                 </button>
               ))}
             </div>
-            {assigned != null && ctx.editable && (
+            {assigned != null && ctx.editable && !readOnly && (
               <button
                 type="button"
                 className="secondary-button asb-small"
@@ -386,6 +402,40 @@ function SlotPicker({ ctx, code, tick }) {
           </fieldset>
         );
       })}
+    </div>
+  );
+}
+
+function EligibleCoursePreview({ ctx, course, tick, onAdd, onClose }) {
+  return (
+    <div className="asb-preview-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <section
+        className="asb-preview-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="asb-preview-title"
+      >
+        <button type="button" className="asb-preview-close" aria-label="Close slot preview" onClick={onClose}>×</button>
+        <div className="asb-preview-heading">
+          <div className="asb-preview-kicker">ELIGIBLE COURSE</div>
+          <h2 id="asb-preview-title">{course.code} · {course.name}</h2>
+          <p>These slots are view-only. Add the course before assigning a group.</p>
+        </div>
+        <div className="asb-chips">
+          <span className="asb-tag">{course.creditHours} h</span>
+          <span className="asb-tag">{cap(course.courseType)}</span>
+        </div>
+        <SlotPicker ctx={ctx} code={course.code} tick={tick} readOnly />
+        <div className="asb-preview-actions">
+          {ctx.editable && (
+            <button type="button" className="action-submit" disabled={ctx.busy} onClick={onAdd}>
+              Add
+            </button>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
@@ -459,6 +509,7 @@ function AddCoursesTab({ ctx, tick, draft }) {
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
+  const [previewCourse, setPreviewCourse] = useState(null);
 
   useEffect(() => {
     let off = false;
@@ -484,6 +535,13 @@ function AddCoursesTab({ ctx, tick, draft }) {
   const selectable = mandatory.filter((m) => !m.selected && m.offeredInTerm);
   const toggle = (code) =>
     setChecked((cur) => (cur.includes(code) ? cur.filter((c) => c !== code) : [...cur, code]));
+  const addCourse = (course) => ctx.confirm(`Are you sure you want to add ${course.code} to this schedule?`, async () => {
+    const result = await ctx.run(
+      () => api('POST', `${API}/students/${id}/courses`, { courseCode: course.code }),
+      `${course.code} added.`
+    );
+    if (result) setPreviewCourse(null);
+  });
 
   return (
     <div className="asb-add">
@@ -588,16 +646,19 @@ function AddCoursesTab({ ctx, tick, draft }) {
                 <span><b>{c.code}</b> {c.name}</span>
                 <span className="asb-tag">{c.creditHours} h</span>
                 <span className="asb-tag">{cap(c.courseType)}</span>
+                <button
+                  type="button"
+                  className="quiet-button"
+                  onClick={() => setPreviewCourse(c)}
+                >
+                  Show slots
+                </button>
                 {ctx.editable && (
                   <button
                     type="button"
                     className="quiet-button"
                     disabled={ctx.busy}
-                    onClick={() => ctx.confirm(`Are you sure you want to add ${c.code} to this schedule?`, () =>
-                      ctx.run(
-                        () => api('POST', `${API}/students/${id}/courses`, { courseCode: c.code }),
-                        `${c.code} added.`
-                      ))}
+                    onClick={() => addCourse(c)}
                   >
                     Add
                   </button>
@@ -626,6 +687,15 @@ function AddCoursesTab({ ctx, tick, draft }) {
           </details>
         )}
       </section>
+      {previewCourse && (
+        <EligibleCoursePreview
+          ctx={ctx}
+          course={previewCourse}
+          tick={tick}
+          onClose={() => setPreviewCourse(null)}
+          onAdd={() => addCourse(previewCourse)}
+        />
+      )}
     </div>
   );
 }

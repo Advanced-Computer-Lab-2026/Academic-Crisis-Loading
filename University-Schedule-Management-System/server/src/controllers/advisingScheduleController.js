@@ -680,8 +680,32 @@ export const saveDraft = route(
 // Req 75: available lecture / tutorial / lab slots of a chosen course, with remaining capacity
 // GET .../courses/:courseCode/slots
 // ---------------------------------------------------------------------------------
-export const getCourseSlots = route(async ({ req, res, draft }) => {
-  const entry = findEntry(draft, req.params.courseCode);
+export const getCourseSlots = route(async ({ req, res, student, draft }) => {
+  let entry = findEntry(draft, req.params.courseCode);
+  if (!entry && req.query.preview === 'true') {
+    const catalog = await loadCatalog();
+    const course = catalog.byCode.get(norm(req.params.courseCode));
+    if (!course) return res.status(404).json({ message: 'Course not found in the catalogue' });
+
+    const eligibility = await buildEligibilityContext({ student: plain(student), draft, catalog });
+    const eligible = eligibleCourseList(eligibility, catalog)
+      .some((candidate) => candidate.id === String(course._id));
+    if (!eligible) {
+      return res.status(409).json({ message: `${course.code} is no longer eligible for this schedule` });
+    }
+
+    const offering = eligibility.offeringByCourse.get(String(course._id));
+    if (!offering) return res.status(404).json({ message: 'The course offering no longer exists' });
+    entry = {
+      course: course._id,
+      courseCode: course.code,
+      courseName: course.name,
+      offering: offering._id,
+      lectureGroup: null,
+      tutorialGroup: null,
+      labGroup: null
+    };
+  }
   if (!entry) return res.status(404).json({ message: 'Add the course to the draft schedule first' });
   const slots = await describeCourseSlots(draft, entry);
   if (!slots) return res.status(404).json({ message: 'The course offering no longer exists' });
