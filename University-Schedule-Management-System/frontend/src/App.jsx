@@ -7,6 +7,7 @@ import LoginSuccessToast from './LoginSuccessToast.jsx';
 import SignOutConfirmation from './SignOutConfirmation.jsx';
 import { ClearActionProvider } from './ClearButton.jsx';
 import OverviewPage from './OverviewPage.jsx';
+import { LoginShell, IconInput, PasswordInput } from './LoginPage.jsx';
 import AccountManagementPage from './AccountManagementPage.jsx';
 import AdvisorManagementPage from './AdvisorManagementPage.jsx';
 import AcademicTermsPage from './AcademicTermsPage.jsx';
@@ -574,17 +575,14 @@ export default function App(){
  async function signOut(){setShowLoginSuccess(false);setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
 
  if (!user) return (
-   <div className="login-shell">
-     {recoveryToast && <LoginSuccessToast key={recoveryToast} message={recoveryToast} onDismiss={dismissRecoveryToast} dismissLabel={recovery?'Dismiss OTP notification':'Dismiss password change notification'} />}
-     <div className="login-box">
-       <div className="logo"><span>US</span><div><b>University Schedule</b><small>Management System</small></div></div>
+   <LoginShell toast={recoveryToast ? <LoginSuccessToast key={recoveryToast} message={recoveryToast} onDismiss={dismissRecoveryToast} dismissLabel={recovery?'Dismiss OTP notification':'Dismiss password change notification'} /> : null}>
        {!recovery ? <>
          <div className="login-kicker">UNIVERSITY SERVICES</div>
          <h1>Welcome back</h1>
          <p>Sign in to continue to your stakeholder workspace.</p>
          <form onSubmit={signIn}>
-           <label>Email address<input ref={signInEmailRef} type="email" autoComplete="username" required placeholder="name@guc.edu.eg" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-           <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
+           <label>Email address<IconInput icon="mail" inputRef={signInEmailRef} type="email" autoComplete="username" required placeholder="name@guc.edu.eg" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+           <label>Password<PasswordInput autoComplete="current-password" required placeholder="Enter your password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
            <button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
          </form>
          <button className="text-button" onClick={openRecovery}>Forgot password?</button>
@@ -597,7 +595,7 @@ export default function App(){
          <form onSubmit={sendReset} noValidate>
            <label>
              Email address
-             <input type="email" name="resetEmail" autoComplete="email" required value={resetEmail} readOnly={resetEmailLocked || resetSent}
+             <IconInput icon="mail" type="email" name="resetEmail" autoComplete="email" required value={resetEmail} readOnly={resetEmailLocked || resetSent}
                aria-invalid={!!resetFieldErrors.resetEmail} aria-describedby={resetFieldErrors.resetEmail?'reset-email-error':undefined}
                onChange={e=>{setResetEmail(e.target.value);setResetFieldErrors(errors=>({...errors,resetEmail:''}));}}/>
              {resetFieldErrors.resetEmail&&<small className="recovery-field-error" id="reset-email-error" role="alert">{resetFieldErrors.resetEmail}</small>}
@@ -605,14 +603,14 @@ export default function App(){
            {resetSent&&<>
              <label>
                One-time code
-               <input name="resetOtp" autoComplete="one-time-code" inputMode="numeric" required value={resetOtp}
+               <IconInput icon="key" name="resetOtp" autoComplete="one-time-code" inputMode="numeric" required value={resetOtp}
                  aria-invalid={!!resetFieldErrors.resetOtp} aria-describedby={resetFieldErrors.resetOtp?'reset-otp-error':undefined}
                  onChange={e=>{setResetOtp(e.target.value);setResetFieldErrors(errors=>({...errors,resetOtp:''}));}}/>
                {resetFieldErrors.resetOtp&&<small className="recovery-field-error" id="reset-otp-error" role="alert">{resetFieldErrors.resetOtp}</small>}
              </label>
              <label>
                New password
-               <input type="password" name="newPassword" autoComplete="new-password" required value={newPassword}
+               <PasswordInput name="newPassword" autoComplete="new-password" required value={newPassword}
                  aria-invalid={!!resetFieldErrors.newPassword} aria-describedby={resetFieldErrors.newPassword?'reset-password-error':undefined}
                  onChange={e=>{setNewPassword(e.target.value);setResetFieldErrors(errors=>({...errors,newPassword:''}));}}/>
                {resetFieldErrors.newPassword&&<small className="recovery-field-error" id="reset-password-error" role="alert">{resetFieldErrors.newPassword}</small>}
@@ -627,8 +625,7 @@ export default function App(){
            Back to sign in
          </button>
        </>}
-     </div>
-   </div>
+   </LoginShell>
  );
 
 return (
@@ -776,7 +773,7 @@ return (
           <MandatoryCoursesPage base={base} token={token} />
         ) : selected && selected.id === 103 && role === 'advisor' ? (
           <AdvisorWorkspace base={base} token={token} />
-                ) : selected && selected.id === 62 ? (
+        ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />
         ) : selected &&
           selected.id === 123 &&

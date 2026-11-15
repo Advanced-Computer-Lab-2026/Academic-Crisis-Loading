@@ -59,11 +59,11 @@ export default function StudentDirectory({base,token}){
     {primaryDropdowns.map(renderDropdown)}
     <button type="button" className="quiet-button" aria-expanded={showMore} aria-controls="more-filters-panel" onClick={()=>setShowMore(v=>!v)} style={{margin:0,height:42,padding:'0 16px',whiteSpace:'nowrap',display:'inline-flex',alignItems:'center',gap:8}}>
      <span>{showMore?'Fewer filters':'More filters'}</span>
-     {moreActive>0&&<span style={{display:'inline-grid',placeItems:'center',minWidth:18,height:18,padding:'0 5px',borderRadius:9,background:'#294fae',color:'#fff',fontSize:'0.625rem',fontWeight:700}}>{moreActive}</span>}
+     {moreActive>0&&<span style={{display:'inline-grid',placeItems:'center',minWidth:18,height:18,padding:'0 5px',borderRadius:9,background:'var(--primary)',color:'var(--on-primary)',fontSize:'0.625rem',fontWeight:700}}>{moreActive}</span>}
      <span aria-hidden="true" style={{fontSize:11,transform:showMore?'rotate(180deg)':'none',transition:'transform .15s'}}>▾</span>
     </button>
    </div>
-   {showMore&&<div id="more-filters-panel" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:12,marginTop:12,padding:14,border:'1px solid #e5e8ef',borderRadius:10,background:'#fbfcfe'}}>
+   {showMore&&<div id="more-filters-panel" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:12,marginTop:12,padding:14,border:'1px solid var(--outline-v)',borderRadius:10,background:'var(--surface)'}}>
     {moreDropdowns.map(renderDropdown)}
    </div>}
    <div className="picker-head" style={{marginTop:14}}><ClearButton className="quiet-button" onClear={()=>setFilters(EMPTY)}>Clear</ClearButton></div>

@@ -12,6 +12,26 @@ function ShortcutIcon({ title }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
 }
 
+
+const CATEGORIES = [
+  ['schedule', 'Schedule & requests', /schedule|calendar|slot|timetable|swap|preference|term|sync/i],
+  ['courses', 'Courses & academics', /course|offering|catalogue|mandatory|exit exam|graduation|transcript|history|registered/i],
+  ['people', 'People & accounts', /student|advisor|advising|account|profile|membership|assign/i],
+  ['finance', 'Hours & payments', /wallet|payment|financial|credit|extra.hours|receipt/i],
+  ['updates', 'Updates', /notification|pending|removal|request/i],
+];
+const categoryOf = (title) => (CATEGORIES.find(([, , re]) => re.test(title)) || ['other', 'More services'])[0];
+const categoryLabel = (key) => (CATEGORIES.find(([k]) => k === key) || [key, 'More services'])[1];
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+function StatIcon({ d }) {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
+}
+
 export default function OverviewPage({ user, role, features, onNavigate, base, token }) {
   const [profileSummary, setProfileSummary] = useState(null);
   const [profileState, setProfileState] = useState('loading');
@@ -57,57 +77,71 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
     return true;
   });
 
-  return (
-    <section className="overview-page" aria-labelledby="overview-title">
-      <header className="overview-heading">
-        <div className="eyebrow">YOUR WORKSPACE</div>
-        <h1 id="overview-title">Welcome, {name}</h1>
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const visible = q ? shortcuts.filter(item => item.title.toLowerCase().includes(q)) : shortcuts;
+  const groups = [];
+  visible.forEach(item => {
+    const key = categoryOf(item.title);
+    let g = groups.find(x => x.key === key);
+    if (!g) { g = { key, label: categoryLabel(key), items: [] }; groups.push(g); }
+    g.items.push(item);
+  });
+  const order = [...CATEGORIES.map(([k]) => k), 'other'];
+  groups.sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key));
+  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const firstName = name.trim().split(/\s+/)[0];
 
+  return (
+    <section className="overview-page ws-home" aria-labelledby="overview-title">
+      <header className="ws-hero">
+        <div className="ws-hero-text">
+          <span className="ws-hero-date">{today}</span>
+          <h1 id="overview-title">{greeting()}, {firstName}</h1>
+          <p>Here is your workspace. Pick a service below or search for what you need.</p>
+          <div className="ws-hero-chips">
+            <span className="ws-role-chip">{accountType}</span>
+          </div>
+        </div>
+        <button type="button" className="ws-hero-profile" onClick={() => onNavigate('profile')} aria-label="Go to profile">
+          <span className="ws-hero-avatar" aria-hidden="true">{initials}</span>
+          <span><b>{name}</b><small>View profile ›</small></span>
+        </button>
+        <span className="ws-hero-orb ws-hero-orb-a" aria-hidden="true" /><span className="ws-hero-orb ws-hero-orb-b" aria-hidden="true" />
       </header>
 
-      <div className="overview-columns">
-        <article className="overview-profile-card" aria-labelledby="overview-profile-title">
-          <div className="overview-profile-banner">
-            <span className="overview-avatar" aria-hidden="true">{initials}</span>
-            <div className="overview-profile-identity">
-              <span className="overview-profile-kicker">MY ACCOUNT</span>
-              <h2 id="overview-profile-title" title={name}>{name}</h2>
-              <span className="overview-role" title={accountType}>{accountType}</span>
-            </div>
-            <button type="button" className="overview-profile-link" onClick={() => onNavigate('profile')}>
-              Go to profile
-            </button>
+      <div className="ws-stats" aria-busy={profileState === 'loading'}>
+        <div className="ws-stat" data-tone="primary"><span className="ws-stat-icon"><StatIcon d={<><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></>} /></span><div><small>Services available</small><b>{shortcuts.length}</b></div></div>
+        <div className="ws-stat" data-tone="secondary"><span className="ws-stat-icon"><StatIcon d={<><path d="m3 9 9-5 9 5-9 5-9-5Z" /><path d="M7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5" /></>} /></span><div><small>Faculty</small><b>{faculty || missingDetail}</b></div></div>
+        <div className="ws-stat" data-tone="tertiary"><span className="ws-stat-icon"><StatIcon d={<><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" /></>} /></span><div><small>{user.studentId ? 'Student ID' : 'Account type'}</small><b>{user.studentId || accountType}</b></div></div>
+        <div className="ws-stat" data-tone={isActive === false ? 'error' : 'success'}><span className="ws-stat-icon"><StatIcon d={<><path d="M12 3 4 6v6c0 4.5 3.2 7.8 8 9 4.8-1.2 8-4.5 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></>} /></span><div><small>Account status</small><b>{accountStatus}</b></div></div>
+      </div>
+
+      <section className="ws-services" aria-labelledby="overview-services-title">
+        <header className="ws-services-head">
+          <div><h2 id="overview-services-title">Service shortcuts</h2><p aria-live="polite">{q ? `Showing ${visible.length} of ${shortcuts.length} services` : `${shortcuts.length} services for your account`}</p></div>
+          <div className="sbar ws-search">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <input type="text" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search services" aria-label="Search services" autoComplete="off" />
+            {query && <button type="button" className="ws-clear" onClick={() => setQuery('')}>Clear</button>}
           </div>
-          <dl className="overview-profile-details" aria-busy={profileState === 'loading'}>
-            <div><dt>Email address</dt><dd>{user.email || 'Not provided'}</dd></div>
-            <div><dt>Account type</dt><dd>{accountType}</dd></div>
-            {user.studentId && <div><dt>Student ID</dt><dd>{user.studentId}</dd></div>}
-            <div><dt>Account status</dt><dd><span className={`overview-account-status${isActive === true ? ' active' : isActive === false ? ' inactive' : ''}`}>{accountStatus}</span></dd></div>
-            <div><dt>Faculty</dt><dd>{faculty || missingDetail}</dd></div>
-          </dl>
-        </article>
+        </header>
 
-        <section className="overview-services" aria-labelledby="overview-services-title">
-          <header className="overview-services-heading">
-            <div>
-              <h2 id="overview-services-title">Service shortcuts</h2>
-
-            </div>
-            <span className="overview-shortcut-count">{shortcuts.length}</span>
-          </header>
-          {shortcuts.length ? (
-            <div className="overview-shortcuts-grid">
-              {shortcuts.map(item => (
-                <button type="button" className="overview-shortcut" key={String(item.id)} onClick={() => onNavigate(String(item.id))}>
-                  <span className="overview-shortcut-icon"><ShortcutIcon title={item.title}/></span>
-                  <span className="overview-shortcut-arrow" aria-hidden="true">↗</span>
+        {groups.length ? groups.map(group => (
+          <div className="ws-group" key={group.key} data-cat={group.key}>
+            <h3><i aria-hidden="true" />{group.label}<em>{group.items.length}</em></h3>
+            <div className="ws-grid">
+              {group.items.map(item => (
+                <button type="button" className="ws-card" key={String(item.id)} data-cat={group.key} onClick={() => onNavigate(String(item.id))}>
+                  <span className="ws-card-icon"><ShortcutIcon title={item.title}/></span>
                   <b>{item.title}</b>
+                  <span className="ws-card-arrow" aria-hidden="true">→</span>
                 </button>
               ))}
             </div>
-          ) : <p className="overview-services-empty">No services are available for this account.</p>}
-        </section>
-      </div>
+          </div>
+        )) : <p className="overview-services-empty ws-empty">{q ? 'No services match your search. Try a different word.' : 'No services are available for this account.'}</p>}
+      </section>
     </section>
   );
 }

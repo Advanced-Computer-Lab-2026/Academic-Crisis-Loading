@@ -1,5 +1,6 @@
 import {useEffect, useId, useRef} from 'react';
 import ScheduleActivityHistory from './ScheduleActivityHistory.jsx';
+import { DetailHeader, DetailSection, InfoGrid, StepTracker, initialsOf } from './DetailCard.jsx';
 import './workspace-feedback.css';
 
 const present = value => value === null || value === undefined || value === '' ? '—' : String(value);
@@ -13,19 +14,26 @@ export default function StudentDetailsDialog({student, loading, error, base, tok
   const name = student.fullName || student.name || 'Student details';
   const advising = student.studentType === 'advising';
   const advisor = student.assignedAdvisor;
+  const STEPS = ['Draft', 'Ready for Student Review', 'Pending Approval', 'Processed'];
+  const wf = titleCase(student.workflowStatus);
+  const stepIndex = STEPS.findIndex(x => x.toLowerCase() === wf.toLowerCase());
   const groups = [
-    {title: 'Student information', fields: [
-      ['Full name', name], ['GUC email', student.email], ['Student ID', student.studentId],
-      ['Student type', titleCase(student.studentType)], ['Account status', titleCase(student.accountStatus)]
+    {title: 'Student information', icon: 'user', fields: [
+      {label: 'Full name', value: name}, {label: 'GUC email', value: student.email, href: student.email ? `mailto:${student.email}` : undefined},
+      {label: 'Student ID', value: student.studentId}, {label: 'Student type', value: titleCase(student.studentType)},
+      {label: 'Account status', value: titleCase(student.accountStatus), chip: !!student.accountStatus}
     ]},
-    {title: 'University information', fields: [
-      ['Faculty', student.faculty], ['Major', student.major], ['GPA', student.gpa],
-      ['Current semester', student.currentSemester], ['Study group', student.studyGroup],
-      ['Academic standing', student.academicStanding], ['Enrollment status', student.enrollmentStatus]
+    {title: 'University information', icon: 'school', fields: [
+      {label: 'Faculty', value: student.faculty}, {label: 'Major', value: student.major}, {label: 'GPA', value: student.gpa},
+      {label: 'Current semester', value: student.currentSemester}, {label: 'Study group', value: student.studyGroup},
+      {label: 'Academic standing', value: student.academicStanding, chip: !!student.academicStanding},
+      {label: 'Enrollment status', value: student.enrollmentStatus}
     ]},
-    {title: advising ? 'Advising & scheduling' : 'Scheduling', fields: [
-      ...(advising ? [['Assigned advisor', advisor ? advisor.fullName || advisor.name || 'Name unavailable' : 'No advisor assigned'], ['Advisor email', advisor?.email]] : []),
-      ['Workflow status', student.workflowStatus], ['Blocking step', student.blockingStep || 'None'], ['Last update', dateText(student.lastUpdate)]
+    {title: advising ? 'Advising & scheduling' : 'Scheduling', icon: 'calendar', fields: [
+      ...(advising ? [{label: 'Assigned advisor', value: advisor ? advisor.fullName || advisor.name || 'Name unavailable' : 'No advisor assigned'},
+        {label: 'Advisor email', value: advisor?.email, href: advisor?.email ? `mailto:${advisor.email}` : undefined}] : []),
+      {label: 'Workflow status', value: student.workflowStatus ? wf : '', chip: !!student.workflowStatus},
+      {label: 'Blocking step', value: student.blockingStep || 'None'}, {label: 'Last update', value: dateText(student.lastUpdate) === '—' ? '' : dateText(student.lastUpdate)}
     ]}
   ];
 
@@ -56,33 +64,28 @@ export default function StudentDetailsDialog({student, loading, error, base, tok
   }
 
   return (
-    <dialog ref={dialogRef} className="student-details-dialog" aria-labelledby={titleId} onKeyDown={keepFocusInDialog}
+    <dialog ref={dialogRef} className="student-details-dialog dc-dialog" aria-labelledby={titleId} onKeyDown={keepFocusInDialog}
       onCancel={event => { event.preventDefault(); onClose(); }}>
-      <header className="student-details-heading">
-        <span className="student-details-avatar" aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span>
-        <div><span className="student-details-kicker">STUDENT PROFILE</span><h2 id={titleId}>{name}</h2><p>{student.studentId || 'Student details'}</p></div>
-        <button type="button" ref={closeRef} className="student-details-close" aria-label="Close student details" onClick={onClose}>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-        </button>
-      </header>
-      <div className="student-details-body" aria-busy={loading}>
+      <DetailHeader kicker="STUDENT PROFILE" title={name} subtitle={[student.studentId, student.email].filter(Boolean).join(' · ') || 'Student details'}
+        avatar={initialsOf(name)} titleId={titleId} onClose={onClose} closeRef={closeRef} closeLabel="Close student details"
+        chips={[student.workflowStatus && {status: wf, label: wf}, student.studentType && {status: titleCase(student.studentType), category: advising ? 'a' : 'p', label: titleCase(student.studentType)}]} />
+      <div className="dc-body student-details-body" aria-busy={loading}>
         {loading && <p className="student-details-loading" role="status">Loading student details…</p>}
         {error && <div className="notice error-notice" role="alert"><div><p>{error}</p>{onRetry && <button type="button" className="quiet-button" onClick={onRetry}>Try again</button>}</div></div>}
+        {advising && stepIndex >= 0 && <StepTracker steps={STEPS} current={stepIndex} />}
         {groups.map(group => (
-          <section className="student-details-section" key={group.title}>
-            <h3>{group.title}</h3>
-            <dl className="student-details-fields">{group.fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{present(value)}</dd></div>)}</dl>
-          </section>
+          <DetailSection key={group.title} title={group.title} icon={group.icon}>
+            <InfoGrid items={group.fields} />
+          </DetailSection>
         ))}
-        {!!advisorHistory.length && <section className="student-details-section">
-          <h3>Advisor assignment history</h3>
-          <ol className="student-details-advisor-history">{[...advisorHistory].reverse().map((entry, index) => <li key={`${entry.assignedAt || ''}-${index}`}>
+        {!!advisorHistory.length && <DetailSection title="Advisor assignment history" icon="history" count={advisorHistory.length}>
+          <ol className="dc-timeline">{[...advisorHistory].reverse().map((entry, index) => <li key={`${entry.assignedAt || ''}-${index}`} className={index === 0 ? 'now' : ''}>
             <b>{entry.previousAdvisorName ? `Reassigned from ${entry.previousAdvisorName} to ${entry.advisorName || 'Advisor'}` : `Assigned to ${entry.advisorName || 'Advisor'}`}</b>
             {entry.advisorEmail && <a href={`mailto:${entry.advisorEmail}`}>{entry.advisorEmail}</a>}
             {entry.previousAdvisorEmail && <span>Previous advisor: {entry.previousAdvisorEmail}</span>}
             <time>{dateText(entry.assignedAt)}</time>
           </li>)}</ol>
-        </section>}
+        </DetailSection>}
         {advising && student.studentId && !loading && !error && <ScheduleActivityHistory key={student.studentId} base={base} token={token} studentId={student.studentId} compact/>}
       </div>
     </dialog>

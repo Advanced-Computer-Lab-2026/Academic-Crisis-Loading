@@ -303,7 +303,7 @@ export default function OfferingsBrowserPage({base, token}) {
   const actionBar = <>
     <div className="offering-actions">
       <button type="button" className="quiet-button" onClick={() => { setEditing(true); setModalError(''); setModalNotice(''); }}>Update offering</button>
-      <button type="button" className="quiet-button" style={{color: '#a8403d', borderColor: '#e6c4c2'}} onClick={() => { setDeleteOpen(true); setModalError(''); setModalNotice(''); }}>Delete</button>
+      <button type="button" className="quiet-button" style={{color: 'var(--error)', borderColor: 'var(--error)'}} onClick={() => { setDeleteOpen(true); setModalError(''); setModalNotice(''); }}>Delete</button>
     </div>
     {modalNotice && <div className="notice success-notice" style={{marginBottom: '16px'}}><span className="notice-icon">✓</span><div><b>{modalNotice}</b></div></div>}
   </>;

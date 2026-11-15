@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import './workspace-feedback.css';
 
 export default function WorkspaceSidebar({ features, active, onNavigate, role }) {
@@ -28,9 +28,6 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
         aria-current={chosen ? 'page' : undefined}
         title={title}
       >
-        <span className="nav-icon" aria-hidden="true">
-          {['◷', '▤', '◎', '◇', '□'][index % 5]}
-        </span>
         <span className="sidebar-label">{title}</span>
       </button>
     );
@@ -41,6 +38,8 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
     setHovered(false);
     setKeyboardFocus(false);
   }
+
+  let lastGroup = null;
 
   return (
     <aside
@@ -77,7 +76,6 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
           aria-current={active === 'home' ? 'page' : undefined}
           title="Overview"
         >
-          <span className="nav-icon" aria-hidden="true">⌂</span>
           <span className="sidebar-label">Overview</span>
         </button>
 
@@ -87,41 +85,53 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
           if (isAdvisor && ['51', '52', '53'].includes(itemId)) return null;
           if (isNormalStudent && itemId === '34') return null;
           if (isAdvisingStudent && itemId === '119') return null;
+
+          const showGroup = item.group && item.group !== lastGroup;
+          if (item.group) lastGroup = item.group;
+          const groupHeader = showGroup && <div className="side-group" role="presentation">{item.group}</div>;
+
           if ((isNormalStudent || isAdvisingStudent) && itemId === '31') {
             const schedulingActive = schedulingChildIds.includes(String(active));
             return (
-              <div className="scheduling-nav-group" key="scheduling-group">
-                <button
-                  type="button"
-                  className={`side-link scheduling-toggle ${schedulingActive ? 'chosen' : ''}`}
-                  onClick={() => setSchedulingOpen(value => !value)}
-                  aria-label="Scheduling"
-                  aria-expanded={schedulingOpen}
-                  aria-controls={schedulingMenuId}
-                  title="Scheduling"
-                >
-                  <span className="nav-icon" aria-hidden="true">≡</span>
-                  <span className="sidebar-label">Scheduling</span>
-                  <svg className="scheduling-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
-                <div id={schedulingMenuId} className="scheduling-submenu" hidden={!schedulingOpen}>
-                  {schedulingItems.map((child, childIndex) =>
-                    featureLink(
-                      child,
-                      childIndex,
-                      String(child.id) === '31'
-                        ? (isAdvisingStudent ? 'My schedule' : 'My Schedule')
-                        : (isNormalStudent ? 'Schedule swap' : 'Slot-Change request'),
-                      'scheduling-sub-link'
-                    )
-                  )}
+              <Fragment key="scheduling-group">
+                {groupHeader}
+                <div className="scheduling-nav-group">
+                  <button
+                    type="button"
+                    className={`side-link scheduling-toggle ${schedulingActive ? 'chosen' : ''}`}
+                    onClick={() => setSchedulingOpen(value => !value)}
+                    aria-label="Scheduling"
+                    aria-expanded={schedulingOpen}
+                    aria-controls={schedulingMenuId}
+                    title="Scheduling"
+                  >
+                    <span className="sidebar-label">Scheduling</span>
+                    <svg className="scheduling-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                  <div id={schedulingMenuId} className="scheduling-submenu" hidden={!schedulingOpen}>
+                    {schedulingItems.map((child, childIndex) =>
+                      featureLink(
+                        child,
+                        childIndex,
+                        String(child.id) === '31'
+                          ? (isAdvisingStudent ? 'My schedule' : 'My Schedule')
+                          : (isNormalStudent ? 'Schedule swap' : 'Slot-Change request'),
+                        'scheduling-sub-link'
+                      )
+                    )}
+                  </div>
                 </div>
-              </div>
+              </Fragment>
             );
           }
-          return featureLink(item, index);
+          return (
+            <Fragment key={`${item.id}-${index}`}>
+              {groupHeader}
+              {featureLink(item, index)}
+            </Fragment>
+          );
         })}
       </nav>
 
