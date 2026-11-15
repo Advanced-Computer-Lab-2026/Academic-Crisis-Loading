@@ -21,19 +21,15 @@ import {
 
 const ObjectId = mongoose.Types.ObjectId;
 
-// GET /api/schedule-swap/groups?userId=...
-// Use the same templates as desired-group choices and request submission.
+// GET /api/schedule-swap/groups
+// Use the signed-in student and enforce the same normal-student constraints as the request flow.
 export async function getEligibleSwapGroups(req, res, next) {
   try {
-    if (!req.query.userId) return res.status(400).json({ message: 'userId is required' });
-
-    const user = await findUserByRef(req.query.userId, {}, {
+    const user = await getNormalStudent(req);
+    const userRecord = await findUserByRef(user._id, {}, {
       _id: 1, studentType: 1, major: 1, currentSemester: 1, studyGroup: 1
     });
-    if (!user) return res.status(404).json({ message: 'User not found' });
-    if (user.studentType === 'advising') {
-      return res.status(403).json({ message: 'Whole-schedule swap is only for normal students' });
-    }
+    if (!userRecord) return res.status(404).json({ message: 'User not found' });
 
     const termDoc = await getSwapTerm();
     const schedule = needSchedule(await loadProcessedSchedule(user, termDoc));

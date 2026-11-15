@@ -19,6 +19,16 @@ const REDIRECT = () =>
 const STUDENTS = ['normal-student', 'normal_student', 'advising_student', 'advising-student'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_MS = 86400000;
+const PROVIDERS = ['google', 'outlook'];
+
+async function setCalendarConnection(userId, provider, connected) {
+  if (!PROVIDERS.includes(provider)) throw new Error('Unsupported calendar provider');
+  const result = await User.updateOne(
+    { _id: userId },
+    { $set: { [`calendarConnections.${provider}`]: connected } }
+  );
+  if (result.matchedCount !== 1) throw new Error('Student account no longer exists');
+}
 
 // How long the student has to finish the Google / Microsoft login after clicking Connect.
 const STATE_TTL = '30m';
@@ -48,7 +58,7 @@ async function pickTerm() {
 }
 
 // One weekly recurring Google event per session (course code+name, slot type, time, room, instructor).
-function buildEvents(week, term, uid) {
+export function buildEvents(week, term, uid) {
   const start = ms(localDate(term.teachingStart));
   const end = ms(localDate(term.teachingEnd));
   const out = [];
@@ -63,6 +73,7 @@ function buildEvents(week, term, uid) {
       const type = cap(s.type);
       out.push({
         summary: `${name} - ${type}`,
+        instructor: s.instructor || '',
         location: s.room || undefined,
         description: [
           `Course: ${[s.courseCode, s.courseName].filter(Boolean).join(' - ')}`,
@@ -90,6 +101,21 @@ async function google(path, token, options = {}) {
   if (!r.ok && ![404, 410].includes(r.status)) throw new Error(data?.error?.message || 'Google Calendar request failed');
   return data;
 }
+
+router.get('/status', protect, async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id).select('role calendarConnections');
+    if (!user || !STUDENTS.includes(user.role)) {
+      return res.status(403).json({ message: 'Only students can view calendar sync status.' });
+    }
+    res.json({
+      connections: {
+        google: Boolean(user.calendarConnections?.google),
+        outlook: Boolean(user.calendarConnections?.outlook)
+      }
+    });
+  } catch (err) { next(err); }
+});
 
 // Step 1: the page asks for the Google link (needs the login header, so it is a fetch, not a plain link).
 router.get('/connect', protect, async (req, res, next) => {
@@ -152,6 +178,7 @@ router.get('/callback', async (req, res) => {
     if (action === 'remove') {
       const mine = await google(`/calendars/primary/events?privateExtendedProperty=ussmStudent%3D${uid}&maxResults=250`, token);
       for (const e of mine.items || []) await google(`/calendars/primary/events/${e.id}`, token, { method: 'DELETE' });
+      await setCalendarConnection(uid, 'google', false);
       return back({ calendar: 'removed', count: (mine.items || []).length, provider: 'google' });
     }
 
@@ -172,6 +199,7 @@ router.get('/callback', async (req, res) => {
       const r = await google('/calendars/primary/events', token, { method: 'POST', body: JSON.stringify(e) });
       if (!r.id) throw new Error('Event was not created');
     }
+    await setCalendarConnection(uid, 'google', true);
     back({ calendar: 'synced', count: events.length, provider: 'google' });
   } catch (err) {
     console.error('Calendar sync failed:', err.message);
@@ -201,10 +229,10 @@ async function graph(path, token, options = {}) {
 }
 
 // Google-style event -> Outlook weekly recurring event.
-function toOutlook(e, uid) {
+export function toOutlook(e, uid) {
   const date = e.start.dateTime.slice(0, 10);
   return {
-    subject: e.summary,
+    subject: e.instructor ? `${e.summary} — Instructor: ${e.instructor}` : e.summary,
     location: e.location ? { displayName: e.location } : undefined,
     body: { contentType: 'text', content: e.description },
     start: { dateTime: e.start.dateTime, timeZone: msZone() },
@@ -291,7 +319,11 @@ router.get('/outlook/callback', async (req, res) => {
       return back({ calendar: 'error' });
     }
 
-    if (action === 'remove') return back({ calendar: 'removed', count: await deleteOldOutlook(token, uid) });
+    if (action === 'remove') {
+      const count = await deleteOldOutlook(token, uid);
+      await setCalendarConnection(uid, 'outlook', false);
+      return back({ calendar: 'removed', count });
+    }
 
     const msg = await notReadyMessage(uid);
     if (msg) return back({ calendar: msg.startsWith('No teaching') ? 'no-term' : 'not-ready' });
@@ -304,6 +336,7 @@ router.get('/outlook/callback', async (req, res) => {
       const r = await graph('/me/events', token, { method: 'POST', body: JSON.stringify(toOutlook(e, uid)) });
       if (!r.id) throw new Error('Event was not created');
     }
+    await setCalendarConnection(uid, 'outlook', true);
     back({ calendar: 'synced', count: events.length });
   } catch (err) {
     console.error('Outlook sync failed:', err.message);

@@ -208,7 +208,7 @@ function invalidTimeRange(preferences) {
 // The advising deadline of the term that is in progress right now.
 // Picked by date range, NOT "nearest future deadline", otherwise a later term's
 // deadline would reopen the window after the current one passes.
-async function advisingPreferencesDeadline() {
+async function advisingPreferencesDeadline({ allowClosed = false } = {}) {
   const now = new Date();
   const term = await Term.findOne({ termStart: { $lte: now }, termEnd: { $gte: now } })
     .sort({ termStart: -1 })
@@ -218,12 +218,13 @@ async function advisingPreferencesDeadline() {
   if (!term.advisingDeadline) {
     return { error: { status: 503, message: 'No advising deadline is configured for this term. Contact your coordinator.' } };
   }
-  if (new Date() >= new Date(term.advisingDeadline)) {
+  const canEdit = now < new Date(term.advisingDeadline);
+  if (!canEdit && !allowClosed) {
     return {
       error: { status: 403, message: 'The advising deadline has passed', deadline: term.advisingDeadline }
     };
   }
-  return { deadline: term.advisingDeadline };
+  return { deadline: term.advisingDeadline, canEdit };
 }
 
 function schedulingPreferencePolicyNotice() {
@@ -238,6 +239,36 @@ function publicSchedulingPreferences(student) {
   const rankedPreferences = Array.isArray(preferences.rankedPreferences)
     ? [...preferences.rankedPreferences].sort((a, b) => a.priority - b.priority)
     : [];
+
+  const hasLegacySubmission = Boolean(preferences.submittedAt || preferences.updatedAt || preferences.note ||
+    ['preferredDays', 'avoidedDays', 'preferredTimeRanges', 'avoidedTimeRanges', 'preferredGroups', 'desiredDaysOff'].some(key => preferences[key]?.length));
+  const submissions = preferences.submissions?.length
+    ? preferences.submissions.map((submission, index) => ({
+      id: submission._id?.toString() || `submission-${index + 1}`,
+      preferredDays: submission.preferredDays || [],
+      avoidedDays: submission.avoidedDays || [],
+      preferredTimeRanges: submission.preferredTimeRanges || [],
+      avoidedTimeRanges: submission.avoidedTimeRanges || [],
+      preferredGroups: submission.preferredGroups || [],
+      desiredDaysOff: submission.desiredDaysOff || [],
+      rankedPreferences: submission.rankedPreferences || [],
+      note: submission.note || '',
+      submittedAt: submission.submittedAt || null,
+      updatedAt: submission.updatedAt || null
+    }))
+    : hasLegacySubmission ? [{
+      id: 'legacy',
+      preferredDays: preferences.preferredDays || [],
+      avoidedDays: preferences.avoidedDays || [],
+      preferredTimeRanges: preferences.preferredTimeRanges || [],
+      avoidedTimeRanges: preferences.avoidedTimeRanges || [],
+      preferredGroups: preferences.preferredGroups || [],
+      desiredDaysOff: preferences.desiredDaysOff || [],
+      rankedPreferences,
+      note: preferences.note || '',
+      submittedAt: preferences.submittedAt || null,
+      updatedAt: preferences.updatedAt || null
+    }] : [];
 
   return {
     student: {
@@ -257,6 +288,7 @@ function publicSchedulingPreferences(student) {
     note: preferences.note || '',
     submittedAt: preferences.submittedAt || null,
     updatedAt: preferences.updatedAt || null,
+    submissions,
     policyNotice: schedulingPreferencePolicyNotice()
   };
 }
@@ -702,12 +734,13 @@ export async function getMySchedulingPreferences(req, res, next) {
     const result = await advisingStudentFromRequest(req);
     if (result.status) return res.status(result.status).json({ message: result.message });
 
-    const { deadline, error } = await advisingPreferencesDeadline();
+    const { deadline, canEdit, error } = await advisingPreferencesDeadline({ allowClosed: true });
     if (error) return res.status(error.status).json({ message: error.message, deadline: error.deadline });
 
     res.json({
       schedulingPreferences: publicSchedulingPreferences(result.student),
-      deadline
+      deadline,
+      canEdit
     });
   } catch (err) { next(err); }
 }
@@ -733,6 +766,14 @@ export async function upsertMySchedulingPreferences(req, res, next) {
     });
     if (error) return res.status(400).json({ message: error.message });
 
+    const hasPreference = [
+      'preferredDays', 'avoidedDays', 'preferredTimeRanges', 'avoidedTimeRanges',
+      'preferredGroups', 'desiredDaysOff'
+    ].some(key => value[key]?.length > 0);
+    if (!hasPreference) {
+      return res.status(400).json({ message: 'Add at least one scheduling preference before saving.' });
+    }
+
     const badRange = invalidTimeRange(value);
     if (badRange) {
       return res.status(400).json({
@@ -742,20 +783,52 @@ export async function upsertMySchedulingPreferences(req, res, next) {
 
     const now = new Date();
     const student = studentResult.student;
-    const submittedAt = student.schedulingPreferences?.submittedAt || now;
+    const existing = student.schedulingPreferences || {};
+    const submissions = existing.submissions || [];
+    const hasLegacy = Boolean(existing.submittedAt || existing.updatedAt || existing.note ||
+      ['preferredDays', 'avoidedDays', 'preferredTimeRanges', 'avoidedTimeRanges', 'preferredGroups', 'desiredDaysOff'].some(key => existing[key]?.length));
+    if (!submissions.length && hasLegacy) {
+      submissions.push({
+        preferredDays: existing.preferredDays || [],
+        avoidedDays: existing.avoidedDays || [],
+        preferredTimeRanges: existing.preferredTimeRanges || [],
+        avoidedTimeRanges: existing.avoidedTimeRanges || [],
+        preferredGroups: existing.preferredGroups || [],
+        desiredDaysOff: existing.desiredDaysOff || [],
+        rankedPreferences: existing.rankedPreferences || [],
+        note: existing.note || '',
+        submittedAt: existing.submittedAt || now,
+        updatedAt: existing.updatedAt || existing.submittedAt || now
+      });
+    }
+
+    const action = req.body?.submissionAction === 'update' ? 'update' : 'add';
+    const submissionId = String(req.body?.submissionId || '');
+    let record;
+    if (action === 'update') {
+      record = submissionId === 'legacy' ? submissions[0] : submissions.id(submissionId);
+      if (!record) return res.status(404).json({ message: 'Scheduling preference submission not found' });
+      Object.assign(record, value, { note: value.note || '', updatedAt: now });
+    } else {
+      record = { ...value, note: value.note || '', submittedAt: now, updatedAt: now };
+      submissions.push(record);
+      record = submissions[submissions.length - 1];
+    }
 
     student.schedulingPreferences = {
       ...value,
       note: value.note || '',
-      submittedAt,
-      updatedAt: now
+      submittedAt: record.submittedAt || now,
+      updatedAt: now,
+      submissions
     };
     await student.save();
 
     res.json({
       schedulingPreferences: publicSchedulingPreferences(student),
       deadline,
-      message: 'Scheduling preferences saved'
+      canEdit: true,
+      message: action === 'update' ? 'Scheduling preferences updated' : 'Scheduling preferences added'
     });
   } catch (err) { next(err); }
 }

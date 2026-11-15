@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './workspace-feedback.css';
 
-const ConfirmClearContext = createContext(false);
+const ConfirmClearContext = createContext(true);
 
-export function ClearActionProvider({ role, children }) {
-  return <ConfirmClearContext.Provider value={role === 'administrator' || role === 'coordinator'}>
+export function ClearActionProvider({ children }) {
+  return <ConfirmClearContext.Provider value>
     {children}
   </ConfirmClearContext.Provider>;
 }
@@ -66,12 +67,19 @@ function ClearConfirmation({ onConfirm, onCancel }) {
 export default function ClearButton({ onClear, children, ...props }) {
   const requiresConfirmation = useContext(ConfirmClearContext);
   const [confirming, setConfirming] = useState(false);
+  const [cleared, setCleared] = useState(false);
+
+  function clearNow() {
+    onClear();
+    setCleared(true);
+  }
 
   return <>
-    <button {...props} type="button" onClick={() => requiresConfirmation ? setConfirming(true) : onClear()}>Clear</button>
+    <button {...props} type="button" onClick={() => requiresConfirmation ? setConfirming(true) : clearNow()}>{children || 'Clear'}</button>
     {confirming && <ClearConfirmation
       onCancel={() => setConfirming(false)}
-      onConfirm={() => { setConfirming(false); onClear(); }}
+      onConfirm={() => { setConfirming(false); clearNow(); }}
     />}
+    {cleared && <LoginSuccessToast message="Filters cleared" dismissLabel="Dismiss clear confirmation" onDismiss={() => setCleared(false)} />}
   </>;
 }

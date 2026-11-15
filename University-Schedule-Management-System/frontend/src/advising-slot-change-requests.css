@@ -1,0 +1,52 @@
+.advising-request-search{padding:20px 22px}
+.advising-request-search-row{display:flex;gap:10px;align-items:center}
+.advising-request-search-row>input{flex:1;min-width:0;height:48px;padding:0 15px;border:1px solid #dbe3f2;border-radius:10px;background:#fff;color:#26354e;font-size:.875rem;outline:none}
+.advising-request-search-row>input::placeholder{color:#8995ad}
+.advising-request-search-row>input:focus{border-color:#6785d2;box-shadow:0 0 0 3px #4669b51a}
+.advising-filter-toggle{display:flex;align-items:center;justify-content:center;gap:11px;min-width:116px;height:48px;border-color:#7189db;color:#3458af;font-size:.8125rem}
+.advising-filter-chevron,.advising-request-chevron{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
+.advising-filter-chevron.is-open,.advising-request-item[open] .advising-request-chevron{transform:rotate(225deg) translate(-2px,-1px)}
+.advising-request-filters{margin-top:16px;padding-top:16px;border-top:1px solid #edf0f5}
+.advising-request-filters input[readonly]{cursor:not-allowed}
+.advising-filter-actions{display:flex;grid-column:1/-1;align-items:end;justify-content:flex-end}
+.advising-request-list{display:grid;gap:10px;margin-top:12px}
+.advising-request-item{overflow:hidden;border:1px solid #e2e7f0;border-radius:10px;background:white}
+.advising-request-row{display:grid;width:100%;grid-template-columns:minmax(140px,1.15fr) minmax(150px,1.5fr) minmax(80px,.55fr) minmax(112px,.7fr) 10px;align-items:center;gap:16px;min-height:78px;padding:13px 18px;border:0;background:transparent;text-align:left;cursor:pointer}
+.advising-request-row:hover{background:#fbfcff}
+.advising-request-row:focus-visible{outline:3px solid #8faaf0;outline-offset:-3px}
+.advising-request-row:disabled{cursor:wait}
+.advising-request-person,.advising-request-course{display:grid;gap:4px;min-width:0}
+.advising-request-person>b,.advising-request-course>b{overflow:hidden;color:#26354e;font-size:.75rem;text-overflow:ellipsis;white-space:nowrap}
+.advising-request-person>small,.advising-request-course>small,.advising-request-date{overflow:hidden;color:#778398;font-size:.6875rem;text-overflow:ellipsis;white-space:nowrap}
+.advising-request-item .advising-status{display:inline-flex;margin:0;padding:5px 9px;border-radius:18px;background:#fff4d8;color:#805e14;font-size:.625rem;font-weight:700;white-space:nowrap}
+.advising-status.status-approved{background:#eaf6ed;color:#28633a}
+.advising-status.status-rejected{background:#fff0ef;color:#a23a35}
+.advising-status.status-withdrawn{background:#f0f1f3;color:#697284}
+.advising-request-status-cell,.advising-request-date-cell{display:grid;justify-items:start;gap:5px;min-width:0}
+.advising-request-status-cell>small,.advising-request-date-cell>small{color:#8490a1;font-size:.5625rem;font-weight:700;letter-spacing:.035em;text-transform:uppercase}
+.advising-request-date-cell{padding-left:14px;border-left:1px solid #e8ebf1}
+.advising-request-date{color:#53617a;font-size:.6875rem;font-weight:600}
+.advising-request-chevron{color:#718098;justify-self:end}
+.advising-details-backdrop{z-index:72}
+.schedule-change-modal.advising-request-modal{width:min(100%,1040px);max-height:92vh;padding:30px;overflow:auto}
+.advising-request-modal>.action-card-head{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:flex-start;gap:0;overflow:hidden;margin:-30px -30px 22px;padding:24px 30px;background:linear-gradient(130deg,#294a9e,#233a77);color:#fff;text-align:left}
+.advising-request-modal>.modal-close{z-index:2;right:18px;left:auto;top:50px}
+.advising-request-modal>.action-card-head::after{position:absolute;z-index:-1;top:-58px;right:-58px;width:190px;height:190px;border:28px solid #ffffff0a;border-radius:50%;content:""}
+.advising-request-modal>.action-card-head .schedule-change-kicker{display:none}
+.advising-request-modal>.action-card-head h2{margin:3px 0 5px;color:#fff;font:800 1.25rem Manrope,sans-serif}
+.advising-request-modal>.action-card-head p{margin:0;color:#d5def4;font-size:.75rem}
+.advising-modal-error{margin:0 0 14px}
+.advising-request-modal .result-panel{margin-top:16px}
+.advising-request-modal>.data-cards{margin-top:8px}
+.advising-request-modal .data-card{padding:17px;border-color:#e1e7f0;border-radius:11px;background:#fcfdff}
+.advising-request-modal .data-card h3{font-size:.75rem}
+.advising-request-modal .data-pair{margin-bottom:9px}
+.advising-decision-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid #edf0f4}
+.advising-decision-actions>button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-width:180px;min-height:46px;padding:11px 17px;border:1px solid transparent;border-radius:9px;font-size:.75rem;font-weight:700;transition:background .15s,border-color .15s,transform .15s,box-shadow .15s}
+.advising-decision-actions>button:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 5px 13px #1c29401c}
+.advising-approve-button{background:#285b3b;color:#fff}
+.advising-approve-button:not(:disabled):hover{background:#1f4c30}
+.advising-reject-button{border-color:#e3aaa6!important;background:#fff5f4;color:#a52f2a}
+.advising-reject-button:not(:disabled):hover{border-color:#cb7770!important;background:#fee9e7;color:#8e221e}
+.advising-decision-actions>button:disabled{cursor:not-allowed;opacity:.48}
+@media(max-width:760px){.advising-request-search{padding:15px}.advising-request-row{grid-template-columns:minmax(0,1fr) auto auto 10px;gap:7px;padding:12px}.advising-request-person{grid-column:1;grid-row:1}.advising-request-course{grid-column:1;grid-row:2}.advising-request-status-cell{grid-column:2;grid-row:1}.advising-request-date-cell{grid-column:3;grid-row:1;padding-left:8px}.advising-request-date-cell>small{display:none}.advising-request-date{max-width:78px;font-size:.625rem}.advising-request-chevron{grid-column:4;grid-row:1}.schedule-change-modal.advising-request-modal{padding:24px 16px}.advising-request-modal>.modal-close{right:12px;top:43px}.advising-request-modal>.action-card-head{gap:0;margin:-24px -16px 18px;padding:22px 58px 22px 16px}.advising-request-modal>.action-card-head h2{font-size:1.05rem}.advising-request-modal .data-cards{grid-template-columns:1fr}.advising-decision-actions{flex-direction:column}.advising-decision-actions>button{width:100%}}

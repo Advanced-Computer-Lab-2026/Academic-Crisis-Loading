@@ -59,6 +59,8 @@ function PreferenceSection({ section, entries = [] }) {
 
 export default function SubmittedPreferencesPage({ base, token }) {
   const [studentId, setStudentId] = useState('');
+  const [searchText, setSearchText] = useState('');
+  const [studentsOpen, setStudentsOpen] = useState(false);
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState('');
@@ -93,10 +95,14 @@ export default function SubmittedPreferencesPage({ base, token }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  async function search(event) {
-    event.preventDefault();
-    const id = studentId.trim();
+  async function search(reference = studentId) {
+    if (reference && typeof reference.preventDefault === 'function') {
+      reference.preventDefault();
+      reference = studentId;
+    }
+    const id = String(reference || '').trim();
     if (!id) return;
+    setStudentId(id);
     setLoading(true);
     setError('');
     setRecord(null);
@@ -115,6 +121,33 @@ export default function SubmittedPreferencesPage({ base, token }) {
     }
   }
 
+  const matchingStudents = studentsOpen
+    ? (searchText.trim()
+      ? students.filter(item => [item.fullName, item.name, item.email, item.studentId]
+        .some(value => String(value || '').toLocaleLowerCase().includes(searchText.trim().toLocaleLowerCase())))
+      : students)
+    : [];
+
+  function submitStudentSearch(event) {
+    event.preventDefault();
+    if (studentId) {
+      search(studentId);
+      return;
+    }
+    const query = searchText.trim().toLocaleLowerCase();
+    const matches = students.filter(item => [item.fullName, item.name, item.email, item.studentId]
+      .some(value => String(value || '').toLocaleLowerCase().includes(query)));
+    if (query && matches.length === 1) {
+      const selected = matches[0];
+      setStudentId(selected.studentId);
+      setSearchText(selected.fullName || selected.name || selected.studentId);
+      setStudentsOpen(false);
+      search(selected.studentId);
+    } else {
+      setError(!query ? 'Search for a student by name, email or ID.' : matches.length ? 'Select a student from the matching results.' : 'No matching student was found.');
+    }
+  }
+
   const student = record?.student;
   const preferences = record?.preferences;
 
@@ -126,30 +159,19 @@ export default function SubmittedPreferencesPage({ base, token }) {
           <h1>Submitted scheduling preferences</h1>
 
         </div>
-        <span className="status-chip">Advisor view</span>
       </div>
 
-      <form className="submitted-preferences-search" onSubmit={search}>
-        <label className="form-field">
-          <span>Advising student ID</span>
-          <select
-              required
-              value={studentId}
-              onChange={(event) => setStudentId(event.target.value)}
-              disabled={studentsLoading}
-            >
-              <option value="">{studentsLoading ? 'Loading students…' : 'Select an advising student'}</option>
-              {students.map((student) => (
-                <option key={student.id || student.studentId} value={student.studentId}>
-                  {student.studentId} — {student.fullName}
-                </option>
-              ))}
-            </select>
-        </label>
+      <form className="submitted-preferences-search submitted-preferences-searchable" onSubmit={submitStudentSearch}>
+        <div className="submitted-student-search-field">
+          <label htmlFor="submitted-preferences-student-search">Search students</label>
+          <div className="submitted-student-search-input"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="submitted-preferences-student-search" type="search" value={searchText} placeholder={studentsLoading ? 'Loading students…' : 'Search by student name, GUC email or ID'} disabled={studentsLoading} autoComplete="off" aria-autocomplete="list" aria-expanded={studentsOpen} aria-controls="submitted-preferences-student-options" onFocus={() => setStudentsOpen(true)} onChange={event => { setStudentsOpen(true); setSearchText(event.target.value); setStudentId(''); setRecord(null); setError(''); }} /><button type="button" className="submitted-student-search-toggle" aria-label={studentsOpen ? 'Hide student list' : 'Show student list'} aria-expanded={studentsOpen} onClick={() => setStudentsOpen(open => !open)}><svg className={studentsOpen ? 'is-open' : ''} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button></div>
+          {studentsOpen && <div className="submitted-student-search-results" id="submitted-preferences-student-options" role="listbox" aria-label="Advising students">{studentsLoading ? <div className="submitted-student-search-empty">Loading students…</div> : matchingStudents.length ? matchingStudents.map(item => <button type="button" role="option" aria-selected={studentId === item.studentId} key={item.id || item.studentId} onClick={() => { setStudentId(item.studentId); setSearchText(item.fullName || item.name || item.studentId); setStudentsOpen(false); setError(''); search(item.studentId); }}><b>{item.fullName || item.name || 'Student'}</b><span>{item.studentId}{item.email ? ` · ${item.email}` : ''}</span></button>) : <div className="submitted-student-search-empty">No matching students found.</div>}</div>}
+        </div>
         <button className="action-submit" disabled={loading}>
           {loading ? 'Loading preferences…' : 'View submitted preferences'}
         </button>
       </form>
+      {studentsError && <div className="notice error-notice submitted-preferences-error" role="alert"><span className="notice-icon">!</span><div>{studentsError}</div></div>}
 
       {error && <div className="notice error-notice submitted-preferences-error" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
 

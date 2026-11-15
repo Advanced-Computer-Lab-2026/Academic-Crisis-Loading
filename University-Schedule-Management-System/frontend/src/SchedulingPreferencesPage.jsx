@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import ErrorToast from './ErrorToast.jsx';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const EMPTY_PREFERENCES = {
@@ -24,6 +26,19 @@ function createEntry(kind, priority) {
   if (kind === 'day') return { day: 'Sunday', priority };
   if (kind === 'time') return { day: '', start: '09:00', end: '10:00', priority };
   return { group: '', courseCode: '', priority };
+}
+
+function copyPreferences(value = {}) {
+  return {
+    ...EMPTY_PREFERENCES,
+    ...value,
+    preferredDays: (value.preferredDays || []).map(entry => ({ ...entry })),
+    avoidedDays: (value.avoidedDays || []).map(entry => ({ ...entry })),
+    preferredTimeRanges: (value.preferredTimeRanges || []).map(entry => ({ ...entry })),
+    avoidedTimeRanges: (value.avoidedTimeRanges || []).map(entry => ({ ...entry })),
+    preferredGroups: (value.preferredGroups || []).map(entry => ({ ...entry })),
+    desiredDaysOff: (value.desiredDaysOff || []).map(entry => ({ ...entry }))
+  };
 }
 
 async function request(url, token, options = {}) {
@@ -140,15 +155,40 @@ function PreferenceSection({ section, entries, disabled, onChange }) {
   );
 }
 
+function PreferenceDetails({ preference }) {
+  function entryText(section, entry, index) {
+    const priority = `Priority ${entry.priority || index + 1}`;
+    if (section.kind === 'day') return `${entry.day || 'Day not specified'} · ${priority}`;
+    if (section.kind === 'time') return `${entry.day || 'Any day'}, ${entry.start || '—'}–${entry.end || '—'} · ${priority}`;
+    return `${entry.courseCode ? `${entry.courseCode}: ` : ''}Group ${entry.group || 'not specified'} · ${priority}`;
+  }
+
+  return <div className="preference-details-grid">
+    {sections.map(section => {
+      const entries = preference[section.key] || [];
+      return <section className="preference-detail-section" key={section.key}>
+        <h3>{section.title}<span>{entries.length}</span></h3>
+        {entries.length ? <ul>{entries.map((entry, index) => <li key={`${section.key}-${index}`}>{entryText(section, entry, index)}</li>)}</ul> : <p>No preferences added.</p>}
+      </section>;
+    })}
+    {preference.note && <section className="preference-detail-note"><h3>Optional note</h3><p>{preference.note}</p></section>}
+  </div>;
+}
+
 export default function SchedulingPreferencesPage({ base, token }) {
-  const [preferences, setPreferences] = useState(EMPTY_PREFERENCES);
+  const [submissions, setSubmissions] = useState([]);
   const [deadline, setDeadline] = useState(null);
   const [canEdit, setCanEdit] = useState(false);
   const [submittedAt, setSubmittedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [modal, setModal] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const [validationToast, setValidationToast] = useState('');
+  const [expanded, setExpanded] = useState({});
 
   useEffect(() => {
     let active = true;
@@ -157,7 +197,7 @@ export default function SchedulingPreferencesPage({ base, token }) {
       .then(data => {
         if (!active) return;
         const saved = data.schedulingPreferences || {};
-        setPreferences({ ...EMPTY_PREFERENCES, ...saved });
+        setSubmissions(saved.submissions || (saved.submittedAt ? [{ ...saved, id: 'legacy' }] : []));
         setDeadline(data.deadline || null);
         setCanEdit(data.canEdit ?? true);
         setSubmittedAt(saved.submittedAt || null);
@@ -173,14 +213,40 @@ export default function SchedulingPreferencesPage({ base, token }) {
   }, [base, token]);
 
   function updateSection(key, value) {
-    setPreferences(current => ({ ...current, [key]: value }));
+    setValidationToast('');
+    setDraft(current => ({ ...current, [key]: value }));
   }
 
-  async function save(event) {
+  function openAdd() {
+    setError('');
+    setValidationToast('');
+    setDraft(copyPreferences());
+    setModal({ mode: 'add' });
+  }
+
+  function openUpdate(submission) {
+    setError('');
+    setValidationToast('');
+    setDraft(copyPreferences(submission));
+    setModal({ mode: 'update', id: submission.id });
+  }
+
+  function requestSave(event) {
     event.preventDefault();
+    const hasPreference = sections.some(section => (draft?.[section.key] || []).length > 0);
+    if (!hasPreference) {
+      setValidationToast('Add at least one scheduling preference before saving.');
+      return;
+    }
+    setError('');
+    setConfirming(true);
+  }
+
+  async function save() {
+    if (!modal || !draft) return;
+    setConfirming(false);
     setSaving(true);
     setError('');
-    setSuccess('');
     try {
       const data = await request(
         `${base.replace(/\/$/, '')}/api/users/me/scheduling-preferences`,
@@ -188,15 +254,21 @@ export default function SchedulingPreferencesPage({ base, token }) {
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(preferences)
+          body: JSON.stringify({
+            ...draft,
+            submissionAction: modal.mode === 'update' ? 'update' : 'add',
+            ...(modal.mode === 'update' ? { submissionId: modal.id } : {})
+          })
         }
       );
-      const saved = data.schedulingPreferences || preferences;
-      setPreferences({ ...EMPTY_PREFERENCES, ...saved });
+      const saved = data.schedulingPreferences || {};
+      setSubmissions(saved.submissions || []);
       setSubmittedAt(saved.submittedAt || submittedAt);
       setDeadline(data.deadline || deadline);
-      setCanEdit(true);
-      setSuccess(data.message || 'Scheduling preferences saved.');
+      setCanEdit(data.canEdit ?? true);
+      setModal(null);
+      setDraft(null);
+      setToastMessage(modal.mode === 'update' ? 'Scheduling preference updated successfully.' : 'Scheduling preference added successfully.');
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -212,9 +284,9 @@ export default function SchedulingPreferencesPage({ base, token }) {
           <h1>Scheduling preferences</h1>
 
         </div>
-        <span className={`status-chip ${canEdit ? '' : 'unavailable'}`}>
-          {loading ? 'Loading' : canEdit ? 'Open for updates' : 'Closed'}
-        </span>
+        <div className="preferences-page-actions">
+          <button type="button" className="action-submit" disabled={loading || !canEdit} onClick={openAdd}>+ Add a scheduling preference</button>
+        </div>
       </div>
 
       {deadline && (
@@ -225,49 +297,41 @@ export default function SchedulingPreferencesPage({ base, token }) {
         </div>
       )}
 
-      <div className="preference-policy" role="note">
-        <b>Important</b>
-
-      </div>
-
       {loading ? (
         <div className="preferences-loading" role="status"><span className="transcript-spinner" />Loading your saved preferences…</div>
       ) : (
-        <form className="preferences-form" onSubmit={save}>
-          <div className="preferences-intro">
-            <h2>{submittedAt ? 'Update your preferences' : 'Set your preferences'}</h2>
-
-          </div>
-          {sections.map(section => (
-            <PreferenceSection
-              key={section.key}
-              section={section}
-              entries={preferences[section.key] || []}
-              disabled={!canEdit || saving}
-              onChange={value => updateSection(section.key, value)}
-            />
-          ))}
-          <label className="form-field preference-note">
-            <span>Optional note</span>
-            <textarea
-              rows="4"
-              maxLength="1000"
-              disabled={!canEdit || saving}
-              value={preferences.note || ''}
-              onChange={event => updateSection('note', event.target.value)}
-              placeholder="Add any other scheduling information you would like us to consider."
-            />
-          </label>
+        <>
+          <div className="preference-submissions-title"><div><h2>Submitted scheduling preferences</h2><p>Expand a submission to review its details or update it before the advising deadline.</p></div></div>
+          {submissions.length ? <div className="preference-submissions-list">
+            {submissions.map((submission, index) => <article className={`preference-submission-card${expanded[submission.id] ? ' is-expanded' : ''}`} key={submission.id || index}>
+              <header className="preference-submission-header">
+                <div className="preference-submission-title"><b>Scheduling preference {submissions.length > 1 ? `#${index + 1}` : ''}</b><small>{submission.submittedAt ? `Submitted ${new Date(submission.submittedAt).toLocaleString()}` : 'Submission date unavailable'}</small></div>
+                <button type="button" className="secondary-button preference-update-button" disabled={!canEdit} onClick={() => openUpdate(submission)}>Update</button>
+                <button type="button" className="preference-submission-expand" aria-expanded={Boolean(expanded[submission.id])} aria-label={`${expanded[submission.id] ? 'Collapse' : 'Expand'} scheduling preference ${index + 1}`} onClick={() => setExpanded(current => ({ ...current, [submission.id]: !current[submission.id] }))}><svg className={expanded[submission.id] ? 'is-open' : ''} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+              </header>
+              {expanded[submission.id] && <PreferenceDetails preference={submission} />}
+            </article>)}
+          </div> : <div className="preference-submissions-empty">No scheduling preferences have been submitted yet. Use <b>+ Add a scheduling preference</b> to create one.</div>}
           {error && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
-          {success && <div className="notice success-notice" role="status"><span className="notice-icon">✓</span><div>{success}</div></div>}
-          <div className="preferences-submit-row">
-
-            <button className="action-submit" disabled={!canEdit || saving}>
-              {saving ? 'Saving…' : submittedAt ? 'Update preferences' : 'Submit preferences'}
-            </button>
-          </div>
-        </form>
+        </>
       )}
+
+      {modal && draft && <div className="preference-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !confirming) { setModal(null); setDraft(null); setError(''); } }}>
+        <section className="preference-modal" role="dialog" aria-modal="true" aria-labelledby="preference-modal-title">
+          <header className="preference-modal-header"><h2 id="preference-modal-title">{modal.mode === 'add' ? 'Add a scheduling preference' : 'Update scheduling preference'}</h2><button type="button" className="preference-modal-x" aria-label="Close preference window" onClick={() => { if (!confirming && !saving) { setModal(null); setDraft(null); setError(''); } }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></header>
+          <form onSubmit={requestSave}>
+            <div className="preference-modal-content">
+              {sections.map(section => <PreferenceSection key={section.key} section={section} entries={draft[section.key] || []} disabled={!canEdit || saving} onChange={value => updateSection(section.key, value)} />)}
+              <label className="form-field preference-note"><span>Optional note</span><textarea rows="4" maxLength="1000" disabled={!canEdit || saving} value={draft.note || ''} onChange={event => updateSection('note', event.target.value)} placeholder="Add any other scheduling information you would like us to consider." /></label>
+              {error && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
+            </div>
+            <footer className="preference-modal-footer"><button type="button" className="quiet-button" disabled={saving} onClick={() => { setModal(null); setDraft(null); setError(''); }}>Cancel</button><button type="submit" className="action-submit" disabled={!canEdit || saving}>{saving ? 'Saving…' : modal.mode === 'add' ? 'Add preference' : 'Save changes'}</button></footer>
+          </form>
+        </section>
+        {confirming && <div className="preference-confirm-backdrop"><section className="preference-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="preference-confirm-title"><button type="button" className="preference-modal-x" aria-label="Close confirmation" onClick={() => setConfirming(false)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button><h2 id="preference-confirm-title">{modal.mode === 'add' ? 'Add this scheduling preference?' : 'Save these preference changes?'}</h2><p>{modal.mode === 'add' ? 'This preference will be submitted for your advisor to consider.' : 'Your updated preference details will be submitted for your advisor to consider.'}</p><div><button type="button" className="quiet-button" onClick={() => setConfirming(false)}>No</button><button type="button" className="action-submit" disabled={saving} onClick={save}>Yes</button></div></section></div>}
+      </div>}
+      {toastMessage && <LoginSuccessToast message={toastMessage} dismissLabel="Dismiss scheduling preference confirmation" onDismiss={() => setToastMessage('')} />}
+      {validationToast && <ErrorToast message={validationToast} dismissLabel="Dismiss scheduling preference validation" onDismiss={() => setValidationToast('')} />}
     </section>
   );
 }

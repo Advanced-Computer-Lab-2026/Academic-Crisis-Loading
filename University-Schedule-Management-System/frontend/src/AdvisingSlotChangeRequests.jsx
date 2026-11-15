@@ -1,20 +1,29 @@
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useState } from 'react';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import './advising-slot-change-requests.css';
 
-const EMPTY_FILTERS = { search: '', status: '', course: '', advisorId: '', fromDate: '', toDate: '' };
+const EMPTY_FILTERS = { search: '', status: '', course: '', advisorId: '', submittedAt: '' };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 
 export default function AdvisingSlotChangeRequests({ base, token, user }) {
   const API = `${String(base || '').replace(/\/$/, '')}/api/advising-slot-changes`;
   const isCoordinator = String(user?.role || '').replace(/_/g, '-') === 'coordinator';
+  const isAdvisor = String(user?.role || '').replace(/_/g, '-') === 'advisor';
+  const advisorName = user?.fullName || user?.name || user?.email || 'Advisor';
 
   const [requests, setRequests] = useState([]);
   const [advisors, setAdvisors] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  const [selectedRow, setSelectedRow] = useState(null);
   const [details, setDetails] = useState(null);
   const [replacementGroupNumber, setReplacementGroupNumber] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [responseNote, setResponseNote] = useState('');
+  const [decisionToConfirm, setDecisionToConfirm] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState(null); // { type: 'error' | 'success', text }
 
@@ -41,7 +50,14 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
       setNotice(null);
       const params = new URLSearchParams();
       Object.entries(f).forEach(([k, v]) => {
-        if (v && (k !== 'advisorId' || isCoordinator)) params.append(k, v);
+        if (!v || (k === 'advisorId' && !isCoordinator)) return;
+        if (k === 'submittedAt') {
+          const localNoon = new Date(`${v}T12:00:00`);
+          params.append('submittedAt', v);
+          params.append('timezoneOffset', String(localNoon.getTimezoneOffset()));
+        } else {
+          params.append(k, v);
+        }
       });
       const data = await apiRequest(`${API}?${params}`);
       setRequests(data.requests || []);
@@ -57,12 +73,16 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
     try {
       setLoading(true);
       setNotice(null);
-      const data = await apiRequest(`${API}/${request._id}`);
       setSelectedId(request._id);
+      setSelectedRow(request);
+      setDetails(null);
+      const data = await apiRequest(`${API}/${request._id}`);
       setDetails(data);
       setResponseNote('');
       setReplacementGroupNumber(data.request?.toGroupNumber == null ? '' : String(data.request.toGroupNumber));
     } catch (error) {
+      setSelectedId(null);
+      setSelectedRow(null);
       setNotice({ type: 'error', text: error.message });
     } finally {
       setLoading(false);
@@ -71,6 +91,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
 
   function closeDetails() {
     setSelectedId(null);
+    setSelectedRow(null);
     setDetails(null);
     setResponseNote('');
     setReplacementGroupNumber('');
@@ -88,7 +109,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
       const data = await apiRequest(`${API}/${selectedId}/decision`, { method: 'PATCH', body: JSON.stringify(body) });
       closeDetails();
       await loadRequests();
-      setNotice({ type: 'success', text: data.message || 'Request processed successfully.' });
+      setSuccessMessage(data.message || `Request ${decision === 'approve' ? 'approved' : 'rejected'} successfully.`);
     } catch (error) {
       setNotice({ type: 'error', text: error.message });
       // capacity / clashes may have changed: refresh the comparison
@@ -100,15 +121,26 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
     }
   }
 
+  function confirmDecision() {
+    const decision = decisionToConfirm;
+    setDecisionToConfirm('');
+    if (decision) submitDecision(decision);
+  }
+
   const setFilter = (key) => (e) => setFilters((old) => ({ ...old, [key]: e.target.value }));
 
   useEffect(() => {
-    loadRequests(EMPTY_FILTERS);
+    const timer = setTimeout(() => loadRequests(filters), 300);
+    return () => clearTimeout(timer);
+    // Requests update as the search text is entered or edited, and when filters change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [filters]);
 
   const isPending = details?.request?.status === 'pending';
-  const selectedReplacementGroup = details?.request?.toGroupNumber ?? replacementGroupNumber;
+  const recordedReplacementGroup = details?.request?.status === 'approved'
+    ? details.request.replacementSlot?.groupNumber
+    : details?.request?.toGroupNumber;
+  const selectedReplacementGroup = recordedReplacementGroup ?? replacementGroupNumber;
   const requestedAlternative = details?.alternatives?.find(
     (a) => Number(a.groupNumber) === Number(selectedReplacementGroup)
   );
@@ -139,7 +171,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
         </div>
       </div>
 
-      {notice && (
+      {notice && !selectedId && (
         <div className={`notice ${notice.type === 'error' ? 'error-notice' : 'success-notice'}`} role={notice.type === 'error' ? 'alert' : 'status'}>
           <span className="notice-icon">{notice.type === 'error' ? '!' : '✓'}</span>
           <div><b>{notice.type === 'error' ? 'We couldn’t complete that' : 'Done'}</b><p>{notice.text}</p></div>
@@ -147,19 +179,21 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
       )}
 
       {/* Search and filters (reqs 44, 45) */}
-      <section className="action-card" style={{ marginTop: 20 }}>
-        <div className="action-card-head">
-          <div className="action-symbol">⌕</div>
-          <div>
-            <h2>Search and filter requests</h2>
-            <p>Find requests by student, course, status{isCoordinator ? ', advisor' : ''} or submission date.</p>
-          </div>
+      <section className="action-card advising-request-search" style={{ marginTop: 20 }}>
+        <div className="advising-request-search-row">
+          <input
+            type="search"
+            aria-label="Search requests"
+            placeholder="Search by student, course, status or advisor"
+            value={filters.search}
+            onChange={setFilter('search')}
+          />
+          <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+            Filters <span aria-hidden="true" className={filtersOpen ? 'advising-filter-chevron is-open' : 'advising-filter-chevron'} />
+          </button>
         </div>
 
-        <div className="field-grid">
-          <label className="form-field span-2"><span>Search</span>
-            <input type="text" placeholder="Student ID, student name or course code" value={filters.search} onChange={setFilter('search')} />
-          </label>
+        {filtersOpen && <div className="field-grid advising-request-filters">
           <label className="form-field"><span>Request status</span>
             <select value={filters.status} onChange={setFilter('status')}>
               <option value="">All statuses</option>
@@ -180,19 +214,19 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
               </select>
             </label>
           )}
-          <label className="form-field"><span>Submitted from</span>
-            <input type="date" value={filters.fromDate} onChange={setFilter('fromDate')} />
+          {isAdvisor && (
+            <label className="form-field"><span>Advisor</span>
+              <input type="text" value={advisorName} readOnly aria-readonly="true" />
+            </label>
+          )}
+          <label className="form-field"><span>Submitted at</span>
+            <input type="date" value={filters.submittedAt} onChange={setFilter('submittedAt')} />
           </label>
-          <label className="form-field"><span>Submitted to</span>
-            <input type="date" value={filters.toDate} onChange={setFilter('toDate')} />
-          </label>
-        </div>
-
-        <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
-          <button type="button" className="action-submit" onClick={() => loadRequests()} disabled={loading}>Search requests</button>
-          <ClearButton type="button" className="quiet-button" disabled={loading}
-            onClear={() => { setFilters(EMPTY_FILTERS); loadRequests(EMPTY_FILTERS); }}>Clear</ClearButton>
-        </div>
+          <div className="advising-filter-actions">
+            <ClearButton type="button" className="quiet-button" disabled={loading}
+              onClear={() => setFilters(EMPTY_FILTERS)}>Clear</ClearButton>
+          </div>
+        </div>}
       </section>
 
       {/* Requests list (req 43, 46) */}
@@ -213,48 +247,40 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
         )}
 
         {requests.length > 0 && (
-          <div className="data-table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Student</th><th>Student ID</th><th>Advisor</th><th>Course</th><th>Activity</th>
-                  <th>Current group</th><th>Requested group</th><th>Submitted</th><th>Status</th><th>Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((r) => (
-                  <tr key={r._id} style={r._id === selectedId ? { background: 'rgba(0,0,0,.04)' } : undefined}>
-                    <td><b>{r.student?.name || 'N/A'}</b></td>
-                    <td>{r.student?.studentId || 'N/A'}</td>
-                    <td>{r.advisor?.name || '—'}</td>
-                    <td>{r.course?.code || 'N/A'}<small> {r.course?.name}</small></td>
-                    <td>{cap(r.activityType)}</td>
-                    <td>{r.fromGroupNumber ?? 'Not assigned'}</td>
-                    <td>{r.toGroupNumber ?? 'Advisor selects'}</td>
-                    <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</td>
-                    <td><span className="status-chip">{cap(r.status)}</span></td>
-                    <td><button type="button" className="quiet-button" onClick={() => openRequest(r)} disabled={loading}>View details</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="advising-request-list">
+            {requests.map((r) => (
+              <div className="advising-request-item" key={r._id}>
+                <button type="button" className="advising-request-row" onClick={() => openRequest(r)} disabled={loading} aria-label={`View ${r.course?.code || 'course'} request from ${r.student?.name || 'student'}`}>
+                  <span className="advising-request-person"><b>{r.student?.name || 'N/A'}</b><small>{r.student?.studentId || 'N/A'}</small></span>
+                  <span className="advising-request-course"><b>{r.course?.code || 'N/A'}</b><small>{r.course?.name || cap(r.activityType)}</small></span>
+                  <span className="advising-request-status-cell"><small>Status</small><span className={`status-chip advising-status status-${String(r.status || '').toLowerCase()}`}>{cap(r.status)}</span></span>
+                  <span className="advising-request-date-cell"><small>Submitted</small><b className="advising-request-date">{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</b></span>
+                  <span className="advising-request-chevron" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
           </div>
         )}
       </section>
 
       {/* Details + comparison (reqs 46, 47, 48) */}
-      {details && (
-        <section className="action-card" style={{ marginTop: 18 }}>
+      {selectedId && (
+        <div className="schedule-change-backdrop advising-details-backdrop" onClick={() => !loading && closeDetails()}>
+        <section className="schedule-change-modal advising-request-modal" role="dialog" aria-modal="true" aria-labelledby="advising-request-modal-title" onClick={event => event.stopPropagation()}>
+          <button type="button" className="modal-close" aria-label="Close request details" onClick={closeDetails} disabled={loading}>×</button>
           <div className="action-card-head">
-            <div className="action-symbol">i</div>
-            <div><h2>Request details</h2></div>
+            <div><h2 id="advising-request-modal-title">Request details</h2>{details && <p>{details.course?.code} · {details.course?.name}</p>}</div>
           </div>
+          {notice?.type === 'error' && <div className="notice error-notice advising-modal-error" role="alert"><span className="notice-icon">!</span><p>{notice.text}</p></div>}
+          {!details ? <div className="workflow-state">Loading request details…</div> : <>
 
           <div className="data-cards">
             <div className="data-card">
               <h3>Student</h3>
               <div className="data-pair"><span>Name</span><b>{details.student?.name || 'N/A'}</b></div>
               <div className="data-pair"><span>Student ID</span><b>{details.student?.studentId || 'N/A'}</b></div>
+              <div className="data-pair"><span>Advisor</span><b>{selectedRow?.advisor?.name || '—'}</b></div>
+              <div className="data-pair"><span>Submitted</span><b>{details.request.submittedAt ? new Date(details.request.submittedAt).toLocaleString() : '—'}</b></div>
             </div>
             <div className="data-card">
               <h3>Course</h3>
@@ -286,8 +312,8 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
 
           <div className="result-panel">
             <div className="result-heading">
-              <h3>{details.request.toGroupNumber == null ? 'Replacement options' : 'Requested replacement'}</h3>
-              {details.request.toGroupNumber != null && <span>Group {details.request.toGroupNumber}</span>}
+              <h3>{selectedReplacementGroup === '' || selectedReplacementGroup == null ? 'Replacement options' : 'Requested replacement'}</h3>
+              {selectedReplacementGroup !== '' && selectedReplacementGroup != null && <span>Group {selectedReplacementGroup}</span>}
             </div>
             {isPending && details.request.toGroupNumber == null && (
               <label className="form-field">
@@ -307,7 +333,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
                 </select>
               </label>
             )}
-            {details.request.toGroupNumber == null && !replacementGroupNumber ? (
+            {selectedReplacementGroup === '' || selectedReplacementGroup == null ? (
               null
             ) : requestedAlternative ? (
               <>
@@ -349,7 +375,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
                     <tbody>
                       {details.alternatives.map((a) => (
                         <tr key={a.groupNumber}>
-                          <td>{a.groupNumber}{Number(a.groupNumber) === Number(details.request.toGroupNumber) ? ' (requested)' : ''}</td>
+                          <td>{a.groupNumber}{Number(a.groupNumber) === Number(selectedReplacementGroup) ? ' (requested)' : ''}</td>
                           <td>{a.slots.map((s) => `${s.day} ${s.startTime}-${s.endTime}`).join(', ')}</td>
                           <td>{a.remainingSeats}</td>
                           <td>{a.hasClashes ? 'Yes' : 'None'}</td>
@@ -369,9 +395,9 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
                 <label className="form-field"><span>Response note (optional)</span>
                   <textarea rows="3" maxLength={500} placeholder="Enter an optional response note…" value={responseNote} onChange={(e) => setResponseNote(e.target.value)} />
                 </label>
-                <div className="slot-change-actions" style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
-                  <button type="button" className="action-submit" onClick={() => submitDecision('approve')} disabled={!canApprove}>Approve request</button>
-                  <button type="button" className="quiet-button danger-button" onClick={() => submitDecision('reject')} disabled={loading}>Reject request</button>
+                <div className="advising-decision-actions">
+                  <button type="button" className="advising-approve-button" onClick={() => setDecisionToConfirm('approve')} disabled={!canApprove}>Approve request</button>
+                  <button type="button" className="advising-reject-button" onClick={() => setDecisionToConfirm('reject')} disabled={loading}>Reject request</button>
                 </div>
               </>
             ) : (
@@ -382,8 +408,26 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
             )}
           </div>
 
-          <button type="button" className="quiet-button" onClick={closeDetails}>Close details</button>
+          </>}
         </section>
+        </div>
+      )}
+      {decisionToConfirm && details && (
+        <AccountStatusConfirmation
+          message={`Are you sure you want to ${decisionToConfirm} the request for ${details.student?.name || 'this student'} (${details.course?.code || 'this course'})?`}
+          dismissLabel="Close request decision confirmation"
+          onCancel={() => setDecisionToConfirm('')}
+          onConfirm={confirmDecision}
+        />
+      )}
+      {successMessage && (
+        <LoginSuccessToast
+          key={successMessage}
+          topLayer
+          message={successMessage}
+          onDismiss={() => setSuccessMessage('')}
+          dismissLabel="Dismiss request decision message"
+        />
       )}
     </div>
   );

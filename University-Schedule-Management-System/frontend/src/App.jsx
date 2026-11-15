@@ -48,9 +48,11 @@ import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 import PendingWorkPage from './PendingWorkPage.jsx';
 import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
 import AdvisingSummaryPage from './AdvisingSummaryPage.jsx';
+import BachelorProjectPage from './BachelorProjectPage.jsx';
 import CalendarSyncPage from './Calendarsyncpage.jsx';
 import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
 import SubmittedGraduationPlansPage from './SubmittedGraduationPlansPage.jsx';
+import StudentSlotChangePage from './StudentSlotChangePage.jsx';
 
 // Clear credentials saved before sign-in became scoped to each browser tab.
 localStorage.removeItem('ussmToken');
@@ -648,7 +650,7 @@ return (
     </header>
 
     <div className="page-layout">
-      <WorkspaceSidebar features={features} active={workspaceActive} onNavigate={setActive} />
+      <WorkspaceSidebar features={features} active={workspaceActive} onNavigate={setActive} role={role} />
 
       <main className="workspace">
         {active === 'home' ? (
@@ -696,6 +698,8 @@ return (
           <SchedulingPreferencesPage base={base} token={token} />
         ) : selected && selected.id === 34 ? (
           <SwapPage key={token} base={base} token={token} user={user} />
+        ) : selected && role === 'advising-student' && selected.id === 119 ? (
+          <StudentSlotChangePage key={token} base={base} token={token} user={user} />
         ) : selected && selected.id === 31 ? (
           <ProcessedSchedulePage
             base={base}
@@ -798,6 +802,10 @@ return (
           selected.id === 66 &&
           ['advisor', 'coordinator', 'administrator'].includes(role) ? (
           <AdvisingSummaryPage base={base} token={token} />
+        ) : selected &&
+          selected.id === 60 &&
+          ['advisor', 'coordinator'].includes(role) ? (
+          <BachelorProjectPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 28 ? (
           <ScheduleTemplatesPage base={base} token={token} ResultPanel={ResultPanel} />
         ) : selected ? (

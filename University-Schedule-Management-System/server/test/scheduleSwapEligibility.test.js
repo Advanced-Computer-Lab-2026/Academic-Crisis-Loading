@@ -142,6 +142,19 @@ describe('Schedule swap group eligibility stays consistent', () => {
     assert.deepEqual(groups.body.groups.map(group => group.groupNumber), schedule.body.eligibleGroups);
   });
 
+  it('ignores a forged userId in the query and uses the authenticated student instead', async () => {
+    const result = { status: 200 };
+    const response = {
+      status(status) { result.status = status; return this; },
+      json(value) { result.body = value; return this; }
+    };
+
+    await getEligibleSwapGroups({ user: { id: yaraId }, query: { userId: dinaId } }, response, error => { throw error; });
+
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body.groups.map(group => group.groupNumber), ['2', '3']);
+  });
+
   it('applies the deadline, missing-schedule, and advising-student restrictions to both lists', async () => {
     term.swapDeadline = new Date(Date.now() - 1000);
     assert.equal((await invoke(getEligibleSwapGroups)).status, 403);

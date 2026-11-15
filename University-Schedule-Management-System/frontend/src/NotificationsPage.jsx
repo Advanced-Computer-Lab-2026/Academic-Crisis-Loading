@@ -1,5 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import NotificationDetailsDialog from './NotificationDetailsDialog.jsx';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
 
 function userRef(user) {
   return user?.id || user?._id || user?.studentId || user?.email || '';
@@ -33,10 +35,13 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [confirmation, setConfirmation] = useState(null);
   const filtersRef = useRef(null);
   const listRef = useRef(null);
   const id = useMemo(() => userRef(user), [user]);
+  const dismissSuccess = useCallback(() => setSuccess(''), []);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -76,8 +81,10 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
     if (busyId || notification.isRead) return;
     setBusyId(notification.id);
     setError('');
+    setSuccess('');
     try {
       await markOneRead(notification);
+      setSuccess('Notification marked as read.');
       if (filter === 'unread' && !selectedId) {
         requestAnimationFrame(() => {
           const next = listRef.current?.querySelector('.notification-open') || filtersRef.current?.querySelector('[aria-pressed="true"]');
@@ -95,6 +102,7 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
     if (busyId) return;
     setBusyId('all');
     setError('');
+    setSuccess('');
     try {
       await request(base, '/api/notifications/read-all', token, {
         method: 'PATCH',
@@ -107,6 +115,7 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
       })));
       setUnreadCount(0);
       onUnreadCountChange?.(0, true);
+      setSuccess('All notifications marked as read.');
     } catch (err) {
       setError(err.message || 'We could not mark notifications as read.');
     } finally {
@@ -114,11 +123,42 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
     }
   }
 
+  function requestMarkNotificationRead(notification) {
+    if (busyId || notification.isRead) return;
+    setError('');
+    setSuccess('');
+    setConfirmation({kind: 'one', notification});
+  }
+
+  function requestMarkAllRead() {
+    if (busyId || !unreadCount) return;
+    setError('');
+    setSuccess('');
+    setConfirmation({kind: 'all'});
+  }
+
+  function confirmMarkRead() {
+    const target = confirmation;
+    setConfirmation(null);
+    if (target?.kind === 'all') markAllRead();
+    else if (target?.kind === 'one') markNotificationRead(target.notification);
+  }
+
   const visibleNotifications = notifications.filter(notification => filter === 'all' || (filter === 'read' ? notification.isRead : !notification.isRead));
   const selectedNotification = notifications.find(notification => notification.id === selectedId);
+  const successToast = success && (
+    <LoginSuccessToast
+      key={success}
+      topLayer
+      message={success}
+      onDismiss={dismissSuccess}
+      dismissLabel="Dismiss notification confirmation"
+    />
+  );
 
   return (
     <section className="notifications-page">
+      {!selectedNotification && successToast}
       <div className="feature-view-head">
         <div>
           <div className="breadcrumb">University services <span>&rsaquo;</span> Notifications</div>
@@ -157,7 +197,7 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
           className="mark-read-button"
           disabled={!unreadCount || !!busyId || loading}
           aria-busy={busyId === 'all'}
-          onClick={markAllRead}
+          onClick={requestMarkAllRead}
         >
           {busyId === 'all' ? 'Marking...' : 'Mark all as read'}
         </button>
@@ -182,10 +222,11 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
                 onClick={event => {
                   if (event.target.closest('button')) return;
                   setError('');
+                  setSuccess('');
                   setSelectedId(notification.id);
                 }}
               >
-                <button type="button" className="notification-content notification-open" onClick={() => { setError(''); setSelectedId(notification.id); }}
+                <button type="button" className="notification-content notification-open" onClick={() => { setError(''); setSuccess(''); setSelectedId(notification.id); }}
                   aria-label={`View notification: ${notification.title || 'Notification'}`} aria-haspopup="dialog">
                   <div className="notification-header">
                     <span className="notification-type">{(notification.type || 'general').replace(/[_-]+/g, ' ')}</span>
@@ -198,7 +239,7 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
                 {!notification.isRead && (
                   <button type="button" className="mark-read-button notification-mark-read" disabled={!!busyId}
                     aria-label={`Mark as read: ${notification.title || 'Notification'}`} aria-busy={busyId === notification.id || busyId === 'all'}
-                    onClick={() => markNotificationRead(notification)}>
+                    onClick={() => requestMarkNotificationRead(notification)}>
                     {busyId === notification.id || busyId === 'all' ? 'Marking...' : 'Mark as read'}
                   </button>
                 )}
@@ -219,7 +260,16 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
         <NotificationDetailsDialog notification={selectedNotification} formattedTime={formatTime(selectedNotification.createdAt)}
           returnFocusRef={filtersRef}
           busy={!!busyId} error={error} onClose={() => { setSelectedId(null); setError(''); }}
-          onMarkRead={() => markNotificationRead(selectedNotification)} />
+          onMarkRead={() => requestMarkNotificationRead(selectedNotification)}
+          toast={successToast} />
+      )}
+      {confirmation && (
+        <AccountStatusConfirmation
+          message="Are you sure you want to mark as read?"
+          dismissLabel="Close mark-as-read confirmation"
+          onCancel={() => setConfirmation(null)}
+          onConfirm={confirmMarkRead}
+        />
       )}
     </section>
   );

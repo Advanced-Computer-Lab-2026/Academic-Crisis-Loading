@@ -1,0 +1,21 @@
+.calendar-provider-icon img {
+  display: block;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.calendar-sync-card .calendar-provider-icon {
+  border: 1px solid #e6ebf3;
+  background: #fff;
+}
+
+.sync-button:focus-visible {
+  outline: 3px solid #6785d2;
+  outline-offset: 2px;
+}
+
+.sync-button-danger:disabled {
+  background: #f3f5fa;
+  color: #788397;
+}

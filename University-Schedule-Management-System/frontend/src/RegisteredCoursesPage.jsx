@@ -131,8 +131,8 @@ export default function RegisteredCoursesPage({ base, token, itemId }) {
     <section className="registered-courses-page">
       <div className="feature-view-head registered-courses-heading">
         <div>
-          <div className="breadcrumb">University services <span>›</span> {detailsView ? 'Registered course schedule details' : 'Registered courses'}</div>
-          <h1>{detailsView ? 'My registered course details' : 'My registered courses and credit hours'}</h1>
+          <div className="breadcrumb">University services <span>›</span> {detailsView ? 'My registered Courses' : 'Registered courses'}</div>
+          <h1>{detailsView ? 'My registered Courses' : 'My registered courses and credit hours'}</h1>
         </div>
         {!loading && !error && <dl className="registered-course-totals" aria-label="Registration totals">
           <div><dt>Registered courses</dt><dd>{courses.length}</dd></div>

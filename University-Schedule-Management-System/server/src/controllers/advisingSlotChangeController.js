@@ -14,6 +14,7 @@ const STATUSES = ['pending', 'approved', 'rejected', 'withdrawn'];
 const MAX_NOTE = 500;
 
 const normalizedRole = (role) => String(role || '').replace(/-/g, '_');
+const normalizeActivityType = (type) => String(type || '').trim().toLowerCase();
 const getViewerId = (req) => req.user?.id || req.user?._id;
 const httpError = (status, message, extra = {}) => Object.assign(new Error(message), { status, ...extra });
 const sendError = (res, err) =>
@@ -95,7 +96,7 @@ async function getStudentSessions(studentId, replacement) {
       if (groupNumber === null || groupNumber === undefined) continue;
 
       for (const slot of offering.slots.filter(
-        (s) => s.type === type && Number(s.groupNumber) === Number(groupNumber)
+        (s) => normalizeActivityType(s.type) === type && Number(s.groupNumber) === Number(groupNumber)
       )) {
         sessions.push({
           courseId: String(registration.course),
@@ -118,7 +119,7 @@ async function findTimetableClashes(studentId, registrationId, activityType, new
     groupNumber: newGroupNumber,
     courseOfferingId
   });
-  const replaced = (s) => s.registrationId === String(registrationId) && s.type === activityType;
+  const replaced = (s) => s.registrationId === String(registrationId) && normalizeActivityType(s.type) === normalizeActivityType(activityType);
 
   const clashes = [];
   for (let i = 0; i < sessions.length; i++) {
@@ -143,7 +144,7 @@ export async function getSlotChangeRequests(req, res, next) {
     const role = normalizedRole(viewer.role);
     if (!STAFF_ROLES.includes(role)) return res.status(403).json({ message: 'Not allowed to view requests' });
 
-    const { status, courseId, advisorId, fromDate, toDate } = req.query;
+    const { status, courseId, advisorId, fromDate, toDate, submittedAt, timezoneOffset } = req.query;
 
     // Advisor: only assigned students. Coordinator: all (optionally one advisor's students).
     const studentFilter = { role: { $in: ADVISING_ROLES } };
@@ -162,7 +163,28 @@ export async function getSlotChangeRequests(req, res, next) {
     if (status) filter.status = status;
     if (courseId) filter.course = courseId;
 
-    if (fromDate || toDate) {
+    if (submittedAt) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(submittedAt));
+      if (!match) return res.status(400).json({ message: 'Invalid submittedAt date' });
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      const dateCheck = new Date(Date.UTC(year, month - 1, day));
+      if (dateCheck.getUTCFullYear() !== year || dateCheck.getUTCMonth() !== month - 1 || dateCheck.getUTCDate() !== day) {
+        return res.status(400).json({ message: 'Invalid submittedAt date' });
+      }
+
+      const offsetMinutes = timezoneOffset === undefined ? 0 : Number(timezoneOffset);
+      if (!Number.isInteger(offsetMinutes) || offsetMinutes < -840 || offsetMinutes > 840) {
+        return res.status(400).json({ message: 'Invalid timezoneOffset' });
+      }
+
+      // The date picker represents the viewer's local calendar day. Convert both
+      // local midnights to UTC, then use an exclusive end to include the full day.
+      const start = Date.UTC(year, month - 1, day) + offsetMinutes * 60_000;
+      const end = Date.UTC(year, month - 1, day + 1) + offsetMinutes * 60_000;
+      filter.submittedAt = { $gte: new Date(start), $lt: new Date(end) };
+    } else if (fromDate || toDate) {
       filter.submittedAt = {};
       if (fromDate) {
         const from = new Date(fromDate);
@@ -212,6 +234,7 @@ export async function getSlotChangeRequests(req, res, next) {
         activityType: request.activityType,
         fromGroupNumber: request.fromGroupNumber,
         toGroupNumber: request.toGroupNumber,
+        replacementSlot: request.replacementSlot || null,
         preferenceNote: request.preferenceNote || request.reason || '',
         status: request.status,
         submittedAt: request.submittedAt,
@@ -249,18 +272,30 @@ export async function getSlotChangeRequestDetails(req, res, next) {
     if (!offering) return res.status(404).json({ message: 'Course offering not found' });
 
     const isPending = request.status === 'pending';
-    // After a decision the registration may already hold the new group, so show the group at submission time.
-    const currentGroup = isPending ? registration[GROUP_FIELD[request.activityType]] : request.fromGroupNumber;
+    const activityType = normalizeActivityType(request.activityType);
+    const assignedGroup = GROUP_FIELD[activityType] ? registration[GROUP_FIELD[activityType]] : null;
+    // Compare alternatives against the group captured by the request. The live
+    // registration is checked separately so stale requests can be flagged.
+    const currentGroup = request.fromGroupNumber ?? request.currentSlot?.groupNumber ?? assignedGroup;
 
-    const ofType = offering.slots.filter((s) => s.type === request.activityType);
+    const ofType = offering.slots.filter((s) => normalizeActivityType(s.type) === activityType);
     const currentSlots = ofType.filter((s) => Number(s.groupNumber) === Number(currentGroup));
     const others = ofType.filter((s) => Number(s.groupNumber) !== Number(currentGroup));
+    const serializedCurrentSlots = currentSlots.length
+      ? currentSlots.map(serializeSlot)
+      : request.currentSlot?.day && request.currentSlot?.startTime && request.currentSlot?.endTime
+        ? [{
+            ...(request.currentSlot.toObject?.() || request.currentSlot),
+            type: activityType,
+            groupNumber: currentGroup
+          }]
+        : [];
 
     const alternatives = [];
     for (const group of [...new Set(others.map((s) => Number(s.groupNumber)))]) {
       const groupSlots = others.filter((s) => Number(s.groupNumber) === group);
       const clashes = await findTimetableClashes(
-        request.student, request.registration, request.activityType, group, request.courseOffering
+        request.student, request.registration, activityType, group, request.courseOffering
       );
       alternatives.push({
         groupNumber: group,
@@ -275,18 +310,20 @@ export async function getSlotChangeRequestDetails(req, res, next) {
       request: {
         id: request._id,
         status: request.status,
-        activityType: request.activityType,
+        activityType,
         submittedAt: request.submittedAt,
         fromGroupNumber: request.fromGroupNumber,
         toGroupNumber: request.toGroupNumber,
+        replacementSlot: request.replacementSlot || null,
         responseNote: request.responseNote,
         preferenceNote: request.preferenceNote || request.reason || '',
-        currentGroupChanged: isPending && Number(currentGroup) !== Number(request.fromGroupNumber),
+        currentGroupChanged: isPending && assignedGroup != null && request.fromGroupNumber != null &&
+          Number(assignedGroup) !== Number(request.fromGroupNumber),
         offeringPublished: offering.status === 'published'
       },
       student: { id: access.student._id, studentId: access.student.studentId, name: access.student.fullName || access.student.name },
       course: { id: request.course, code: offering.courseCode, name: offering.courseName },
-      currentSlot: { groupNumber: currentGroup, slots: currentSlots.map(serializeSlot) },
+      currentSlot: { groupNumber: currentGroup, slots: serializedCurrentSlots },
       alternatives
     });
   } catch (err) {
@@ -379,7 +416,8 @@ export async function decideSlotChangeRequest(req, res) {
         : 'Select the exact replacement group requested');
     }
 
-    const field = GROUP_FIELD[request.activityType];
+    const activityType = normalizeActivityType(request.activityType);
+    const field = GROUP_FIELD[activityType];
     if (!field) throw httpError(400, 'Invalid activity type');
 
     const registration = await Registration.findById(request.registration);
@@ -398,7 +436,7 @@ export async function decideSlotChangeRequest(req, res) {
     if (String(offering.course) !== String(request.course)) throw httpError(409, 'Course offering does not match the requested course');
     if (offering.status !== 'published') throw httpError(409, 'The course offering is no longer published');
 
-    const ofType = offering.slots.filter((s) => s.type === request.activityType);
+    const ofType = offering.slots.filter((s) => normalizeActivityType(s.type) === activityType);
     const oldSlots = ofType.filter((s) => Number(s.groupNumber) === Number(currentGroup));
     const newSlots = ofType.filter((s) => Number(s.groupNumber) === selectedGroup);
     if (!oldSlots.length) throw httpError(409, 'Current group slots were not found');
@@ -407,7 +445,7 @@ export async function decideSlotChangeRequest(req, res) {
       throw httpError(409, 'The replacement group no longer has enough capacity');
     }
     const clashes = await findTimetableClashes(
-      request.student, request.registration, request.activityType, selectedGroup, request.courseOffering
+      request.student, request.registration, activityType, selectedGroup, request.courseOffering
     );
     if (clashes.length) throw httpError(409, 'The replacement group creates a timetable clash', { clashes });
 

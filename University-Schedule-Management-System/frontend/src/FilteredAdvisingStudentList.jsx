@@ -1,5 +1,6 @@
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import './filtered-advising-student-list.css';
 
 const EMPTY_FILTERS = {
   search: '',
@@ -56,16 +57,28 @@ function CourseList({ title, courses }) {
 
 function PreferencesSummary({ preferences }) {
   if (!preferences) return null;
-  const count = [
-    'preferences', 'priorityOrder', 'rankedPreferences', 'preferredDays', 'avoidedDays',
-    'preferredTimeRanges', 'avoidedTimeRanges', 'preferredGroups', 'desiredDaysOff'
-  ].reduce((sum, key) => sum + asList(preferences[key]).length, 0);
+  const groups = [
+    ['Preferences', preferences.preferences],
+    ['Priority order', preferences.priorityOrder],
+    ['Ranked preferences', preferences.rankedPreferences],
+    ['Preferred days', preferences.preferredDays],
+    ['Avoided days', preferences.avoidedDays],
+    ['Preferred time ranges', preferences.preferredTimeRanges],
+    ['Avoided time ranges', preferences.avoidedTimeRanges],
+    ['Preferred groups', preferences.preferredGroups],
+    ['Desired days off', preferences.desiredDaysOff]
+  ].filter(([, items]) => asList(items).length);
+  const formatItems = (items) => asList(items).map((item) => typeof item === 'object' && item
+    ? Object.entries(item).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`).join(' · ')
+    : String(item)).join('; ');
+  const count = groups.reduce((sum, [, items]) => sum + asList(items).length, 0);
 
   return <section className="assigned-advisor-card" style={{ marginTop: 12 }}>
     <div className="advisor-card-title"><h3>Scheduling preferences</h3><span className="assignment-indicator">{count}</span></div>
     <div className="student-facts" style={{ margin: 0 }}>
       <div><span>Last update</span><b>{dateText(preferences.lastUpdate || preferences.updatedAt || preferences.submittedAt)}</b></div>
       <div><span>Note</span><b>{valueOrDash(preferences.note || 'None')}</b></div>
+      {groups.map(([label, items]) => <div key={label}><span>{label}</span><b>{formatItems(items)}</b></div>)}
     </div>
   </section>;
 }
@@ -79,6 +92,9 @@ export default function FilteredAdvisingStudentList({ base, token }) {
   const [selected, setSelected] = useState(null);
   const [details, setDetails] = useState(null);
   const [detailError, setDetailError] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const detailsDialogRef = useRef(null);
   const [showMore, setShowMore] = useState(false);
   const version = useRef(0);
   const cache = useRef(new Map());
@@ -98,6 +114,7 @@ export default function FilteredAdvisingStudentList({ base, token }) {
       if (selected && !nextStudents.some((student) => student.id === selected.id)) {
         setSelected(null);
         setDetails(null);
+        setShowDetailsModal(false);
       }
     } catch (err) {
       if (id !== version.current) return;
@@ -108,7 +125,7 @@ export default function FilteredAdvisingStudentList({ base, token }) {
     }
   }
 
-  // Filters apply as soon as they change (search is debounced), like the student directory.
+  // Search and filter results update as soon as values change (search is debounced).
   useEffect(() => {
     const t = setTimeout(() => load(filters), filters.search ? 300 : 0);
     return () => clearTimeout(t);
@@ -138,11 +155,6 @@ export default function FilteredAdvisingStudentList({ base, token }) {
 
   const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
 
-  function applyFilters(event) {
-    event.preventDefault();
-    load(filters);
-  }
-
   function clearFilters() {
     setFilters(EMPTY_FILTERS);
   }
@@ -167,6 +179,7 @@ export default function FilteredAdvisingStudentList({ base, token }) {
   // Shows the row's data instantly, then fills in the full details (cached after the first time).
   async function choose(student) {
     const key = student.studentId || student.id;
+    setShowDetailsModal(false);
     selKey.current = key;
     setSelected(student);
     setDetailError('');
@@ -190,6 +203,7 @@ export default function FilteredAdvisingStudentList({ base, token }) {
     ['Student ID', personal.studentId || selected?.studentId],
     ['Full name', personal.name || personal.fullName || selected?.fullName],
     ['GUC email', personal.email || selected?.studentEmail],
+    ['Faculty', personal.faculty],
     ['Major', personal.major || selected?.major],
     ['Current semester', personal.currentSemester],
     ['Academic standing', personal.academicStanding],
@@ -201,6 +215,28 @@ export default function FilteredAdvisingStudentList({ base, token }) {
     ['Last update', dateText(advising.lastUpdate || selected?.lastUpdate)]
   ] : [];
 
+  useEffect(() => {
+    if (!showDetailsModal) return undefined;
+    const dialog = detailsDialogRef.current;
+    const previousFocus = document.activeElement;
+    dialog?.showModal();
+    return () => {
+      if (dialog?.open) dialog.close();
+      if (previousFocus?.isConnected && !previousFocus.disabled) previousFocus.focus();
+    };
+  }, [showDetailsModal]);
+
+  const fullDetails = d && <>
+    {detailError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{detailError}</div></div>}
+    <div className="student-facts">{facts.map(([label, value]) => <div key={label}><span>{label}</span><b>{valueOrDash(value)}</b></div>)}</div>
+    <section className="assigned-advisor-card"><div className="advisor-card-title"><h3>Assigned advisor</h3>{assigned && <span className="assignment-indicator assigned">Current</span>}</div>
+      {assigned ? <div className="advisor-identity"><span className="advisor-avatar">{initials(advisorName(assigned))}</span><div><b>{advisorName(assigned)}</b>{advisorEmail(assigned) && <a href={`mailto:${advisorEmail(assigned)}`}>{advisorEmail(assigned)}</a>}</div></div> : <p className="muted">No advisor is currently assigned to this student.</p>}
+    </section>
+    <CourseList title="Failed mandatory candidates" courses={academic.failedCourses} />
+    <CourseList title="Unattended mandatory candidates" courses={academic.unattendedCourses} />
+    <PreferencesSummary preferences={d?.schedulingPreferences} />
+  </>;
+
   return <section className="advisor-workflow">
     <div className="feature-view-head"><div>
       <div className="breadcrumb">University services <span>&gt;</span> Advising students</div>
@@ -208,24 +244,20 @@ export default function FilteredAdvisingStudentList({ base, token }) {
 
     </div></div>
 
-    <section className="student-picker" style={{ marginTop: 20 }}>
-      <form onSubmit={applyFilters}>
-        <div className="advising-search-row">
-        <label className="student-search">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <circle cx="10.5" cy="10.5" r="6.5" />
-            <path d="m16 16 4 4" />
-          </svg>
+    <section className="student-picker advising-student-filter-card" style={{ marginTop: 20 }}>
+      <div className="advising-request-search-row">
           <input
+            type="search"
             aria-label="Search students"
             placeholder="Search by student ID, full name or GUC email"
             value={filters.search}
             onChange={setFilter('search')}
           />
-        </label>
-        <button type="submit" className="action-submit" disabled={loading}>Search</button>
-        </div>
-        <div className="field-grid">
+        <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+          Filters <span aria-hidden="true" className={filtersOpen ? 'advising-filter-chevron is-open' : 'advising-filter-chevron'} />
+        </button>
+      </div>
+      {filtersOpen && <div className="field-grid advising-request-filters">
           <div className="advising-advisor-filter"><div className="advising-advisor-heading"><label htmlFor="advising-advisor">Advisor</label>
         {filterOptions.currentAdvisorId && (
           <label className="advising-mine-toggle">
@@ -236,7 +268,6 @@ export default function FilteredAdvisingStudentList({ base, token }) {
               onChange={(event) => {
                 const next = {...filters, advisor: event.target.checked ? 'me' : ''};
                 setFilters(next);
-                load(next);
               }}
             />
             My assigned students
@@ -258,10 +289,10 @@ export default function FilteredAdvisingStudentList({ base, token }) {
           <label className="form-field"><span>Pending request type</span><select value={filters.requestType} onChange={setFilter('requestType')}>
             <option value="">Any request</option>{pendingRequestTypes.map((value) => <option key={value}>{value}</option>)}
           </select></label>
+        <div className="advising-filter-actions">
+          <ClearButton type="button" className="quiet-button" onClear={clearFilters} disabled={loading}>Clear</ClearButton>
         </div>
-        <button className="action-submit" disabled={loading}>{loading ? 'Please wait...' : 'Apply filters'}</button>{' '}
-        <ClearButton type="button" className="secondary-button" onClear={clearFilters} disabled={loading}>Clear</ClearButton>
-      </form>
+      </div>}
       <div className="picker-head" style={{ marginTop: 14 }}><p>{loading ? 'Loading...' : `${students.length} student${students.length === 1 ? '' : 's'}`}</p></div>
     </section>
 
@@ -278,19 +309,29 @@ export default function FilteredAdvisingStudentList({ base, token }) {
 
       <section className="student-detail-panel" style={{ height: 'clamp(460px, 72vh, 720px)', minHeight: 0, overflowY: 'auto' }}>
         {!selected ? <div className="detail-placeholder"><span className="placeholder-icon">i</span><h2>Select a student</h2><p>Student details will appear here.</p></div> : <>
-          <div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{personal.name || personal.fullName || selected.fullName}</h2><p>{personal.email || selected.studentEmail}</p></div></div>
-          {detailError && <div className="notice error-notice"><span className="notice-icon">!</span><div>{detailError}</div></div>}
-          <>
-            <div className="student-facts">{facts.map(([label, value]) => <div key={label}><span>{label}</span><b>{valueOrDash(value)}</b></div>)}</div>
-            <section className="assigned-advisor-card"><div className="advisor-card-title"><h3>Assigned advisor</h3>{assigned && <span className="assignment-indicator assigned">Current</span>}</div>
-              {assigned ? <div className="advisor-identity"><span className="advisor-avatar">{initials(advisorName(assigned))}</span><div><b>{advisorName(assigned)}</b>{advisorEmail(assigned) && <a href={`mailto:${advisorEmail(assigned)}`}>{advisorEmail(assigned)}</a>}</div></div> : <p className="muted">No advisor is currently assigned to this student.</p>}
-            </section>
-            <CourseList title="Failed mandatory candidates" courses={academic.failedCourses} />
-            <CourseList title="Unattended mandatory candidates" courses={academic.unattendedCourses} />
-            <PreferencesSummary preferences={d?.schedulingPreferences} />
-          </>
+          <div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{personal.name || personal.fullName || selected.fullName}</h2><p>{personal.email || selected.studentEmail}</p></div>
+            <button type="button" className="student-expand-button" aria-haspopup="dialog" disabled={!details} onClick={() => setShowDetailsModal(true)}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg>
+              Expand
+            </button>
+          </div>
+          {fullDetails}
         </>}
       </section>
     </div>
+    {showDetailsModal && d && (
+      <dialog ref={detailsDialogRef} className="student-details-dialog advising-student-full-dialog" aria-labelledby="advising-student-dialog-title"
+        onCancel={event => { event.preventDefault(); setShowDetailsModal(false); }}>
+        <header className="student-details-heading">
+          <span className="student-details-avatar" aria-hidden="true">{initials(personal.name || personal.fullName || selected?.fullName)}</span>
+          <div><span className="student-details-kicker">STUDENT PROFILE</span><h2 id="advising-student-dialog-title">{personal.name || personal.fullName || selected?.fullName}</h2><p>{personal.studentId || selected?.studentId || 'Student details'}</p></div>
+          <button type="button" className="student-details-close" aria-label="Close student details" onClick={() => setShowDetailsModal(false)}>×</button>
+        </header>
+        <div className="student-details-body">{fullDetails}</div>
+        <footer className="advising-student-dialog-footer">
+          <button type="button" className="quiet-button" onClick={() => setShowDetailsModal(false)}>Close</button>
+        </footer>
+      </dialog>
+    )}
   </section>;
 }

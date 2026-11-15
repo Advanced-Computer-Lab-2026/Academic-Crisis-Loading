@@ -13,7 +13,7 @@ function formatClock(minutes) {
   return `${String(hours).padStart(2, '0')}:00`;
 }
 
-export default function WeeklyTimetable({ week, showChangeRequests, onRequestChange, showTimeHint = true, label = 'Weekly timetable' }) {
+export default function WeeklyTimetable({ week, showChangeRequests, onRequestChange, onSessionClick, showTimeHint = true, label = 'Weekly timetable' }) {
   const days = Array.isArray(week) ? week : [];
   const sessions = [];
   const untimedSessions = [];
@@ -80,10 +80,22 @@ export default function WeeklyTimetable({ week, showChangeRequests, onRequestCha
           const endSlot = Math.min(slotCount, Math.ceil((end - timelineStart) / QUARTER_HOUR));
           const duration = Math.max(1, endSlot - startSlot);
           const type = String(session.type || '').toLowerCase();
+          const interactive = typeof onSessionClick === 'function';
+          const selectSession = () => onSessionClick({...session, day});
           return <article
-            className={`weekly-timetable-session${laneCount > 1 ? ' weekly-timetable-session-concurrent' : ''}`}
+            className={`weekly-timetable-session${laneCount > 1 ? ' weekly-timetable-session-concurrent' : ''}${interactive ? ' is-interactive' : ''}`}
             data-type={type}
             aria-label={`${session.courseCode || 'Course'} ${session.courseName || ''}, ${type}, ${day}, ${session.startTime} to ${session.endTime}, group ${session.groupNumber || 'not specified'}, room ${session.room || 'not specified'}`}
+            role={interactive ? 'button' : undefined}
+            tabIndex={interactive ? 0 : undefined}
+            aria-haspopup={interactive ? 'dialog' : undefined}
+            onClick={interactive ? selectSession : undefined}
+            onKeyDown={interactive ? event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                selectSession();
+              }
+            } : undefined}
             key={`${day}-${session.courseCode}-${type}-${session.groupNumber}-${sessionIndex}`}
             style={{
               gridColumn: dayIndex + 2,

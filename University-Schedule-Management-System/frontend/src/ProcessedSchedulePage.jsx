@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import WeeklyTimetable from './WeeklyTimetable.jsx';
 import {downloadTimetablePdf, enableTimetablePrinting} from './scheduleExport.js';
+import CalendarSyncPanel from './CalendarSyncPanel.jsx';
 
 // Req 49 - Normal student / Advising student:
 // "download or print my processed schedule"
@@ -119,56 +120,6 @@ export default function ProcessedSchedulePage({
   }
 
   const [reload, setReload] = useState(0);
-  const [changeRequestInfo, setChangeRequestInfo] = useState(null);
-  const [selectedSession, setSelectedSession] = useState(null);
-  const [preferenceNote, setPreferenceNote] = useState('');
-  const [submittingChange, setSubmittingChange] = useState(false);
-  const [changeError, setChangeError] = useState('');
-  const [showRequests, setShowRequests] = useState(false);
-  const [withdrawTarget, setWithdrawTarget] = useState(null);
-  const [withdrawingRequest, setWithdrawingRequest] = useState(false);
-  const [withdrawError, setWithdrawError] = useState('');
-  const [withdrawSuccess, setWithdrawSuccess] = useState('');
-  const isAdvisingStudent = String(user?.role || '').replace(/_/g, '-') === 'advising-student';
-  const [calBusy, setCalBusy] = useState(false);
-  const [calNotice, setCalNotice] = useState(null);
-
-  const CAL_MESSAGES = {
-    removed: ['ok', 'Your schedule events were removed from your Google Calendar.'],
-    denied: ['error', 'Permission was not given, so nothing was added to your calendar.'],
-    'not-ready': ['error', 'Your schedule has not been processed yet, so it cannot be synchronized.'],
-    'no-term': ['error', 'No teaching period is defined yet, so the schedule cannot be synchronized.'],
-    error: ['error', 'We couldn’t sync your schedule. Please try again.']
-  };
-
-  useEffect(() => {
-    const p = new URLSearchParams(window.location.search);
-    const result = p.get('calendar');
-    if (!result) return;
-    const cal = p.get('provider') === 'outlook' ? 'Outlook' : 'Google';
-    setCalNotice(result === 'synced'
-      ? ['ok', `Done! ${p.get('count')} weekly events were added to your ${cal} Calendar.`]
-      : result === 'removed'
-        ? ['ok', `Your schedule events were removed from your ${cal} Calendar.`]
-        : CAL_MESSAGES[result] || CAL_MESSAGES.error);
-    window.history.replaceState({}, '', window.location.pathname);
-  }, []);
-
-  async function connectCalendar(action = 'sync', provider = 'google') {
-    setCalBusy(true);
-    setCalNotice(null);
-    try {
-      const r = await fetch(`${base.replace(/\/$/, '')}/api/calendar/${provider === 'outlook' ? 'outlook/' : ''}connect${action === 'remove' ? '?action=remove' : ''}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw Error(d.message || 'Something went wrong.');
-      window.location.assign(d.url);
-    } catch (err) {
-      setCalNotice(['error', err.message]);
-      setCalBusy(false);
-    }
-  }
 
   // The API accepts a student ID (61-10007), an email, or a Mongo id.
   const ref = allowStudentSelection
@@ -216,30 +167,6 @@ export default function ProcessedSchedulePage({
     };
   }, [ref, base, token, user?.id, user?._id, reload]);
 
-  useEffect(() => {
-    let cancelled = false;
-    if (!isAdvisingStudent || !ref) {
-      setChangeRequestInfo(null);
-      return () => { cancelled = true; };
-    }
-
-    async function loadChangeRequestInfo() {
-      try {
-        const response = await fetch(`${base.replace(/\/$/, '')}/api/schedule-changes/me`, {
-          headers: token ? {Authorization: `Bearer ${token}`} : {}
-        });
-        const body = await response.json();
-        if (!response.ok) throw Error(body.message || 'Could not load schedule change request eligibility.');
-        if (!cancelled) setChangeRequestInfo(body);
-      } catch (err) {
-        if (!cancelled) setChangeRequestInfo({eligible: false, message: err.message, unavailable: true});
-      }
-    }
-
-    loadChangeRequestInfo();
-    return () => { cancelled = true; };
-  }, [base, token, ref, isAdvisingStudent, reload]);
-
   // Flat list of sessions in week order, used for the summary and empty check.
   const rows = useMemo(
     () => (data?.week || []).flatMap((d) => d.sessions.map((s) => ({ ...s, day: d.day }))),
@@ -253,18 +180,17 @@ export default function ProcessedSchedulePage({
     if (!studentTimetableExport || !canExport) return;
     return enableTimetablePrinting(() => timetableRef.current);
   }, [studentTimetableExport, canExport]);
-  const pendingChangeRequests = changeRequestInfo?.requests?.filter(request => request.status === 'Pending').length || 0;
-  const changeRequestCount = changeRequestInfo?.requests?.length || 0;
-  const requestNotice = pendingChangeRequests > 0
-    ? 'Your slot-change request is pending review. Your current schedule has not been changed.'
-    : `You have ${changeRequestCount} slot-change ${changeRequestCount === 1 ? 'request' : 'requests'} on record.`;
   const scheduleSummary = !hasSessions
     ? 'There is nothing to print or download yet.'
     : data?.scheduleKind === 'review-ready-draft'
       ? `${rows.length} weekly ${rows.length === 1 ? 'session' : 'sessions'} / draft schedule`
       : `${rows.length} weekly ${rows.length === 1 ? 'session' : 'sessions'}`;
   const pageTitle = mode === 'weekly'
-    ? allowStudentSelection ? 'Student weekly schedule' : 'My weekly schedule'
+    ? allowStudentSelection
+      ? 'Student weekly schedule'
+      : String(user?.role || '').toLowerCase().replace(/_/g, '-') === 'normal-student'
+        ? 'My Schedule'
+        : 'My weekly schedule'
     : 'Print or save processed schedule';
   const pageCopy = mode === 'weekly'
     ? 'View your weekly lectures, tutorials, labs and days off.'
@@ -379,89 +305,6 @@ export default function ProcessedSchedulePage({
     }
   }
 
-  async function submitChangeRequest(event) {
-    event.preventDefault();
-    if (!selectedSession || !changeRequestInfo?.eligible) return;
-    setSubmittingChange(true);
-    setChangeError('');
-    try {
-      const response = await fetch(`${base.replace(/\/$/, '')}/api/schedule-changes`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? {Authorization: `Bearer ${token}`} : {})
-        },
-        body: JSON.stringify({
-          courseCode: selectedSession.courseCode,
-          componentType: selectedSession.type,
-          groupNumber: Number(selectedSession.groupNumber),
-          day: selectedSession.day,
-          startTime: selectedSession.startTime,
-          endTime: selectedSession.endTime,
-          room: selectedSession.room || '',
-          preferenceNote
-        })
-      });
-      const body = await response.json();
-      if (!response.ok) throw Error(body.message || 'Could not submit your schedule change request.');
-      setChangeRequestInfo(info => ({
-        ...info,
-        eligible: Boolean(info?.deadline && Date.now() < new Date(info.deadline).getTime()),
-        status: 'Ready for Student Review',
-        message: null,
-        requests: [body.request, ...(info?.requests || [])]
-      }));
-      setSelectedSession(null);
-      setPreferenceNote('');
-    } catch (err) {
-      setChangeError(err.message);
-    } finally {
-      setSubmittingChange(false);
-    }
-  }
-
-  async function confirmWithdrawRequest() {
-    if (!withdrawTarget || withdrawingRequest) return;
-    setWithdrawingRequest(true);
-    setWithdrawError('');
-    try {
-      const response = await fetch(
-        `${base.replace(/\/$/, '')}/api/schedule-changes/${encodeURIComponent(withdrawTarget.id)}/withdraw`,
-        {
-          method: 'POST',
-          headers: token ? { Authorization: 'Bearer ' + token } : {}
-        }
-      );
-      const body = await response.json();
-      if (!response.ok) throw Error(body.message || 'Could not withdraw this request.');
-
-      const updatedRequest = body.request;
-      setChangeRequestInfo(info => {
-        const requests = (info?.requests || []).map(request =>
-          request.id === updatedRequest.id ? updatedRequest : request
-        );
-        return {
-          ...info,
-          requests,
-          status: 'Ready for Student Review',
-          eligible: Boolean(
-            info?.deadline &&
-            Date.now() < new Date(info.deadline).getTime()
-          ),
-          message: info?.deadline && Date.now() >= new Date(info.deadline).getTime()
-            ? 'The advising deadline has passed'
-            : null
-        };
-      });
-      setWithdrawTarget(null);
-      setWithdrawSuccess(body.message || 'Request has been successfully withdrawn');
-    } catch (err) {
-      setWithdrawError(err.message);
-    } finally {
-      setWithdrawingRequest(false);
-    }
-  }
-
   return (
     <section className="schedule-page">
       <div className="feature-view-head">
@@ -474,32 +317,7 @@ export default function ProcessedSchedulePage({
       </div>
 
       {mode === 'weekly' && !allowStudentSelection && (
-        <>
-          {calNotice && (
-            <div className={`notice ${calNotice[0] === 'error' ? 'error-notice' : ''}`} role={calNotice[0] === 'error' ? 'alert' : 'status'}>
-              <span className="notice-icon">{calNotice[0] === 'error' ? '!' : '✓'}</span>
-              <div>{calNotice[1]}</div>
-            </div>
-          )}
-          <section className="data-card">
-            <h3>Calendar sync</h3>
-
-            <button type="button" className="action-submit" onClick={() => connectCalendar()} disabled={calBusy}>
-              {calBusy ? 'Opening Google…' : 'Connect Google Calendar'}
-            </button>{' '}
-            <button type="button" className="action-submit" onClick={() => connectCalendar('remove')} disabled={calBusy}>
-              Remove from Google
-            </button>
-            <div style={{ marginTop: 10 }}>
-              <button type="button" className="action-submit" onClick={() => connectCalendar('sync', 'outlook')} disabled={calBusy}>
-                Connect Outlook Calendar
-              </button>{' '}
-              <button type="button" className="action-submit" onClick={() => connectCalendar('remove', 'outlook')} disabled={calBusy}>
-                Remove from Outlook
-              </button>
-            </div>
-          </section>
-        </>
+        <CalendarSyncPanel base={base} token={token} />
       )}
 
       {allowStudentSelection && (
@@ -625,27 +443,6 @@ export default function ProcessedSchedulePage({
         </div>
       )}
 
-      {!loading && available && isAdvisingStudent && changeRequestInfo?.eligible && (
-        <div className="schedule-change-intro">
-          <b>Need a different assigned class time?</b>
-          <span>Select “Request change” beside one lecture, tutorial or lab. You can add a preferred group or day. Your schedule will not change until the request is reviewed.</span>
-          {changeRequestInfo.deadline && <small>Requests close {new Intl.DateTimeFormat('en-EG', {dateStyle: 'medium'}).format(new Date(changeRequestInfo.deadline))}.</small>}
-        </div>
-      )}
-      {!loading && available && isAdvisingStudent && changeRequestInfo?.requests?.length > 0 && (
-        <div className="schedule-change-pending-note" role="status">
-          <div>
-            <b>NOTE:</b>{' '}
-            {requestNotice}
-          </div>
-        </div>
-      )}
-      {!loading && available && isAdvisingStudent && !changeRequestInfo?.eligible
-        && !changeRequestInfo?.unavailable && changeRequestInfo?.message
-        && !changeRequestInfo?.requests?.some(request => request.status === 'Pending') && (
-        <div className="schedule-change-info">{changeRequestInfo.message}</div>
-      )}
-
       {!loading && available && (
         <article className="schedule-document">
           <div className="schedule-toolbar">
@@ -654,15 +451,6 @@ export default function ProcessedSchedulePage({
               <small>{scheduleSummary}</small>
             </div>
             <div className="schedule-actions">
-              {isAdvisingStudent && changeRequestInfo && !changeRequestInfo.unavailable && (
-                <button
-                  type="button"
-                  className="action-submit schedule-view-request-button"
-                  onClick={() => setShowRequests(true)}
-                >
-                  View request/s
-                </button>
-              )}
               <button
                 type="button"
                 className="quiet-button"
@@ -717,12 +505,6 @@ export default function ProcessedSchedulePage({
             <div ref={timetableRef} className="schedule-timetable">
               <WeeklyTimetable
                 week={data.week}
-                showChangeRequests={isAdvisingStudent && changeRequestInfo?.eligible}
-                onRequestChange={(session) => {
-                  setSelectedSession(session);
-                  setPreferenceNote('');
-                  setChangeError('');
-                }}
               />
             </div>
           ) : (
@@ -737,106 +519,6 @@ export default function ProcessedSchedulePage({
           </footer>
         </article>
       )}
-      {selectedSession && <div className="schedule-change-backdrop" onClick={() => !submittingChange && setSelectedSession(null)}>
-        <section className="schedule-change-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-change-title" onClick={event => event.stopPropagation()}>
-          <button type="button" className="modal-close" aria-label="Close request form" disabled={submittingChange} onClick={() => setSelectedSession(null)}>×</button>
-          <div className="schedule-change-kicker">SCHEDULE REVIEW</div>
-          <h2 id="schedule-change-title">Request a slot change</h2>
-
-          <div className="schedule-change-current">
-            <b>{selectedSession.courseCode} · {String(selectedSession.type).replace(/^./, char => char.toUpperCase())} group {selectedSession.groupNumber}</b>
-            <span>{selectedSession.day}, {selectedSession.startTime}–{selectedSession.endTime}{selectedSession.room ? ' · ' + selectedSession.room : ''}</span>
-          </div>
-          <form onSubmit={submitChangeRequest}>
-            <label className="form-field schedule-change-note">
-              <span>Preference note <small>Optional</small></span>
-              <textarea rows={4} maxLength={500} value={preferenceNote} onChange={event => setPreferenceNote(event.target.value)} placeholder="For example: I prefer group 2 or a Monday class." />
-              <small>{preferenceNote.length}/500 characters</small>
-            </label>
-            {changeError && <div className="notice error-notice schedule-change-notice" role="alert">{changeError}</div>}
-            <div className="schedule-change-actions">
-              <button type="button" className="quiet-button" disabled={submittingChange} onClick={() => setSelectedSession(null)}>Cancel</button>
-              <button type="submit" className="action-submit" disabled={submittingChange}>{submittingChange ? 'Submitting…' : 'Submit request'}</button>
-            </div>
-          </form>
-        </section>
-      </div>}
-      {showRequests && <div className="schedule-change-backdrop" onClick={() => setShowRequests(false)}>
-        <section className="schedule-change-modal schedule-request-history-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-request-history-title" onClick={event => event.stopPropagation()}>
-          <button type="button" className="modal-close" aria-label="Close slot-change requests" onClick={() => setShowRequests(false)}>×</button>
-          <div className="schedule-change-kicker">REQUEST HISTORY</div>
-          <h2 id="schedule-request-history-title">Your slot-change requests</h2>
-
-          {withdrawSuccess && <div className="notice success-notice schedule-withdraw-success" role="status">{withdrawSuccess}</div>}
-          <div className="schedule-request-list">
-            {(changeRequestInfo.requests || []).length === 0 ? (
-              <div className="schedule-request-empty">
-                <b>No slot-change requests yet</b>
-                <span>Requests you submit will appear here with their status and any Advisor or Coordinator response.</span>
-              </div>
-            ) : changeRequestInfo.requests.map(request => (
-              <article className="schedule-request-detail" key={request.id}>
-                <header>
-                  <div>
-                    <b>{request.courseCode} · {request.courseName}</b>
-                    <small>Term: {request.season} {request.academicYear}</small>
-                  </div>
-                </header>
-                <div className="schedule-request-detail-grid">
-                  <div><small>Status:</small><b><span className={'schedule-request-status status-' + String(request.status).toLowerCase()}>{request.status}</span></b></div>
-                  <div><small>Course:</small><b>{request.courseCode} · {request.courseName}</b></div>
-                  <div><small>Component:</small><b>{request.componentType} · Group {request.currentSlot.groupNumber}</b></div>
-                  <div><small>Current slot:</small><b>{request.currentSlot.day}, {request.currentSlot.startTime}–{request.currentSlot.endTime}{request.currentSlot.room ? ' · ' + request.currentSlot.room : ''}</b></div>
-                  <div><small>Submitted:</small><b>{request.createdAt ? new Intl.DateTimeFormat('en-EG', {dateStyle: 'medium'}).format(new Date(request.createdAt)) : '—'}</b></div>
-                  {request.preferenceNote && <div className="schedule-request-full-width"><small>Your preference:</small><b>{request.preferenceNote}</b></div>}
-                </div>
-                <div className="schedule-request-response">
-                  <small>Advisor or Coordinator response:</small>
-                  {request.response?.responderName && <b>{request.response.responderName}{request.response?.responderRole ? ' · ' + request.response.responderRole : ''}</b>}
-                  <p>{request.response?.message || 'No response has been added yet.'}</p>
-                  {request.status === 'Approved' && request.replacementSlot && (
-                    <div className="schedule-request-replacement">
-                      <b>Approved replacement slot:</b>
-                      <span>Group {request.replacementSlot.groupNumber} · {request.replacementSlot.day}, {request.replacementSlot.startTime}–{request.replacementSlot.endTime}{request.replacementSlot.room ? ' · ' + request.replacementSlot.room : ''}</span>
-                    </div>
-                  )}
-                </div>
-                {request.status === 'Pending' && (
-                  <button
-                    type="button"
-                    className="schedule-withdraw-button"
-                    onClick={() => {
-                      setWithdrawTarget(request);
-                      setWithdrawError('');
-                      setWithdrawSuccess('');
-                    }}
-                  >
-                    Withdraw request
-                  </button>
-                )}
-              </article>
-            ))}
-          </div>
-          <div className="schedule-change-actions">
-            <button type="button" className="action-submit" onClick={() => setShowRequests(false)}>Close</button>
-          </div>
-        </section>
-      </div>}
-      {withdrawTarget && <div className="schedule-change-backdrop schedule-withdraw-backdrop" onClick={() => !withdrawingRequest && setWithdrawTarget(null)}>
-        <section className="schedule-change-modal schedule-withdraw-modal" role="alertdialog" aria-modal="true" aria-labelledby="schedule-withdraw-title" onClick={event => event.stopPropagation()}>
-          <button type="button" className="modal-close" aria-label="Close withdrawal confirmation" disabled={withdrawingRequest} onClick={() => setWithdrawTarget(null)}>×</button>
-          <div className="schedule-change-kicker">CONFIRM WITHDRAWAL</div>
-          <h2 id="schedule-withdraw-title">Withdraw this request?</h2>
-          <p className="schedule-change-description">Are you sure you want to withdraw your pending slot-change request for {withdrawTarget.courseCode}? This action cannot be undone.</p>
-          {withdrawError && <div className="notice error-notice schedule-change-notice" role="alert">{withdrawError}</div>}
-          <div className="schedule-change-actions">
-            <button type="button" className="quiet-button" disabled={withdrawingRequest} onClick={() => setWithdrawTarget(null)}>No</button>
-            <button type="button" className="action-submit" disabled={withdrawingRequest} onClick={confirmWithdrawRequest}>
-              {withdrawingRequest ? 'Withdrawing…' : 'Yes, withdraw'}
-            </button>
-          </div>
-        </section>
-      </div>}
     </section>
   );
 }

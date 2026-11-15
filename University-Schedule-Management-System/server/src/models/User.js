@@ -89,6 +89,19 @@ const rankedPreferenceSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const schedulingPreferenceSubmissionSchema = new mongoose.Schema({
+  preferredDays: [dayPreferenceSchema],
+  avoidedDays: [dayPreferenceSchema],
+  preferredTimeRanges: [timeRangePreferenceSchema],
+  avoidedTimeRanges: [timeRangePreferenceSchema],
+  preferredGroups: [groupPreferenceSchema],
+  desiredDaysOff: [dayPreferenceSchema],
+  rankedPreferences: [rankedPreferenceSchema],
+  note: { type: String, trim: true, maxlength: 1000 },
+  submittedAt: Date,
+  updatedAt: Date
+});
+
 const schedulingPreferencesSchema = new mongoose.Schema(
   {
     preferredDays: [dayPreferenceSchema],
@@ -99,6 +112,7 @@ const schedulingPreferencesSchema = new mongoose.Schema(
     desiredDaysOff: [dayPreferenceSchema],
     rankedPreferences: [rankedPreferenceSchema],
     note: { type: String, trim: true, maxlength: 1000 },
+    submissions: [schedulingPreferenceSubmissionSchema],
     submittedAt: { type: Date },
     updatedAt: { type: Date }
   },
@@ -169,6 +183,10 @@ const userSchema = new mongoose.Schema(
     // --- Academic ---
     studentType: String,
     major: { type: String, trim: true },
+    calendarConnections: {
+      google: { type: Boolean, default: false },
+      outlook: { type: Boolean, default: false }
+    },
     gpa: { type: Number, min: 0, max: 4 },
     completedHours: { type: Number, min: 0 },
     currentSemester: { type: String, trim: true },

@@ -12,7 +12,7 @@ import { protect } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
-router.get('/groups', getEligibleSwapGroups);
+router.get('/groups', protect, getEligibleSwapGroups);
 
 // whole-schedule swap requests (normal students only)
 router.get('/my-schedule', protect, getMySwapSchedule);

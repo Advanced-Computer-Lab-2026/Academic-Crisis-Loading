@@ -104,7 +104,7 @@ export const dashboards={
   feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),
 ],
  'advising-student':[
-  feature(119,'Slot-change requests',[action('GET','/api/advisors/slot-change-requests','View your requests.'),action('POST','/api/advisors/slot-change-requests','Submit a slot-change request and notify your assigned Advisor.',[b('offering','Published offering ID'),b('slot','Destination slot ID'),b('reason','Reason')]),action('POST','/api/advisors/slot-change-requests/:id/withdraw','Withdraw a pending request and notify your assigned Advisor.',[p('id','Request ID')])]),
+  feature(119,'Slot-Change request',[],'Submit a request for an assigned slot and track its status and Advisor or Coordinator response.'),
   ...commonFeatures,
   feature('extra-hours-request-history','Extra-hours request history',[],'View Coordinator decisions and payment status history.'),
   feature(15,'Assigned advisor',[],'View the advisor assigned to your account, or see whether you currently have no assignment.'),

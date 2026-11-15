@@ -1,7 +1,7 @@
 import {useEffect, useId, useRef} from 'react';
 import './workspace-feedback.css';
 
-export default function NotificationDetailsDialog({notification, formattedTime, busy, error, returnFocusRef, onMarkRead, onClose}) {
+export default function NotificationDetailsDialog({notification, formattedTime, busy, error, returnFocusRef, onMarkRead, onClose, toast}) {
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
   const titleId = useId();
@@ -63,6 +63,7 @@ export default function NotificationDetailsDialog({notification, formattedTime, 
       {!notification.isRead && <div className="notification-details-actions">
         <button type="button" className="mark-read-button" disabled={busy} aria-busy={busy} onClick={onMarkRead}>{busy ? 'Marking...' : 'Mark as read'}</button>
       </div>}
+      {toast}
     </dialog>
   );
 }

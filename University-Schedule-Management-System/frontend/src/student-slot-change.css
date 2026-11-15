@@ -1,0 +1,30 @@
+.student-slot-change-page{display:grid;gap:18px}
+.slot-change-page-header{align-items:center}
+.slot-change-page-header>div{min-width:0}
+.slot-change-page-header .breadcrumb{margin-bottom:5px;color:#7a879d;font-size:.6875rem}
+.slot-change-page-header h1{margin:0;color:#26354e;font:800 1.5625rem Manrope,sans-serif}
+.slot-change-page-header p{margin:6px 0 0;color:#69758a;font-size:.8125rem;line-height:1.55}
+.slot-change-open-button{flex:none;margin:0;white-space:nowrap}
+.slot-change-request-section{display:grid;gap:14px}
+.slot-change-list-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+.slot-change-list-heading h2{margin:0;color:#26354e;font:700 1rem Manrope,sans-serif}
+.slot-change-list-heading p{margin:5px 0 0;color:#718098;font-size:.75rem;line-height:1.5}
+.slot-change-request-count{flex:none;padding:6px 10px;border-radius:20px;background:#edf2ff;color:#3458af;font-size:.6875rem;font-weight:700}
+.schedule-change-modal.slot-change-timetable-modal{width:min(1250px,calc(100vw - 48px));max-height:92vh}
+.slot-change-timetable-modal .weekly-timetable-scroll{max-height:60vh}
+.slot-change-request-backdrop{z-index:68}
+.slot-change-request-modal{width:min(100%,520px)}
+.weekly-timetable-session.is-interactive{cursor:pointer;transition:box-shadow .15s ease,transform .15s ease}
+.weekly-timetable-session.is-interactive:hover{z-index:4;box-shadow:0 5px 14px #25395a24;transform:translateY(-1px)}
+.weekly-timetable-session.is-interactive:focus-visible{outline:3px solid #4163b5;outline-offset:2px}
+.schedule-request-detail{padding:0;overflow:hidden}
+.schedule-request-summary{display:flex;align-items:center;gap:14px;min-height:68px;padding:16px 20px;cursor:pointer;list-style:none}
+.schedule-request-summary::-webkit-details-marker{display:none}
+.schedule-request-summary::marker{content:""}
+.schedule-request-summary:focus-visible{outline:3px solid #4163b5;outline-offset:-3px}
+.schedule-request-title{flex:1;min-width:0;color:#26354e;font:700 0.875rem Manrope,'DM Sans',sans-serif}
+.schedule-request-chevron{width:9px;height:9px;flex:none;border-right:2px solid #718098;border-bottom:2px solid #718098;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
+.schedule-request-detail[open] .schedule-request-chevron{transform:rotate(225deg) translate(-2px,-1px)}
+.schedule-request-expanded{padding:0 18px 18px}
+.schedule-request-term{display:block;padding:0 0 12px;color:#7b879a;font-size:.6875rem}
+@media(max-width:700px){.slot-change-page-header{align-items:stretch;flex-direction:column;gap:12px}.slot-change-open-button{width:100%;white-space:normal}.schedule-change-modal.slot-change-timetable-modal{width:calc(100vw - 24px);padding:24px 18px}.slot-change-timetable-modal .weekly-timetable-scroll{max-height:55vh}.slot-change-list-heading{align-items:flex-start}.schedule-request-summary{gap:9px;padding:14px}.schedule-request-title{font-size:.8125rem}.schedule-request-expanded{padding:0 14px 14px}}

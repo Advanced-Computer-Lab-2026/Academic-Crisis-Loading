@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 async function getData(url, token) {
   const response = await fetch(url, {
@@ -11,7 +11,43 @@ async function getData(url, token) {
   return data;
 }
 
-function TranscriptDocument({ transcript, student, studentId, onPrint }) {
+async function downloadRenderedTranscript(element, filename) {
+  await document.fonts?.ready;
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import('html2canvas'),
+    import('jspdf')
+  ]);
+  const canvas = await html2canvas(element, {
+    backgroundColor: '#ffffff',
+    scale: 2,
+    useCORS: true,
+    logging: false,
+    width: element.scrollWidth,
+    height: element.scrollHeight
+  });
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const margin = 8;
+  const pageWidth = pdf.internal.pageSize.getWidth() - margin * 2;
+  const pageHeight = pdf.internal.pageSize.getHeight() - margin * 2;
+  const renderedHeight = canvas.height * pageWidth / canvas.width;
+  const sourcePageHeight = Math.floor(canvas.height * pageHeight / renderedHeight);
+  let sourceY = 0;
+  let page = 0;
+  while (sourceY < canvas.height) {
+    const sliceHeight = Math.min(sourcePageHeight, canvas.height - sourceY);
+    const pageCanvas = document.createElement('canvas');
+    pageCanvas.width = canvas.width;
+    pageCanvas.height = sliceHeight;
+    pageCanvas.getContext('2d').drawImage(canvas, 0, sourceY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
+    if (page > 0) pdf.addPage();
+    pdf.addImage(pageCanvas.toDataURL('image/png'), 'PNG', margin, margin, pageWidth, sliceHeight * pageWidth / canvas.width);
+    sourceY += sliceHeight;
+    page += 1;
+  }
+  pdf.save(filename);
+}
+
+function TranscriptDocument({ transcript, student, studentId }) {
   const courses = useMemo(
     () => transcript?.terms?.flatMap(term =>
       (term.results || []).map(result => ({ ...result, term: term.term }))
@@ -54,11 +90,6 @@ function TranscriptDocument({ transcript, student, studentId, onPrint }) {
         <div><span>Terms recorded</span><b>{transcript.terms?.length || 0}</b></div>
         <div><span>Courses completed</span><b>{courses.length}</b></div>
         <div><span>Credits earned</span><b>{totalCredits}</b></div>
-        {onPrint && (
-          <button className="quiet-button transcript-print" onClick={onPrint}>
-            Print or save as PDF
-          </button>
-        )}
       </section>
       <div className="transcript-terms">
         {(transcript.terms || []).map((term, index) => (
@@ -98,7 +129,158 @@ function TranscriptDocument({ transcript, student, studentId, onPrint }) {
   );
 }
 
-export default function TranscriptPage({ base, token, user, selfView = false }) {
+function StaffTranscriptBrowser({ base, token, user }) {
+  const [students, setStudents] = useState([]);
+  const [studentsLoading, setStudentsLoading] = useState(true);
+  const [studentsError, setStudentsError] = useState('');
+  const [search, setSearch] = useState('');
+  const [expanded, setExpanded] = useState({});
+  const [yearsByStudent, setYearsByStudent] = useState({});
+  const [yearsLoading, setYearsLoading] = useState({});
+  const [modal, setModal] = useState(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  const modalRequest = useRef(0);
+  const root = base.replace(/\/$/, '');
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadStudents() {
+      setStudentsLoading(true);
+      setStudentsError('');
+      try {
+        const data = await getData(`${root}/api/students?studentType=advising`, token);
+        if (!cancelled) setStudents((data.students || []).filter(student => student.studentId && student.accountStatus !== 'inactive'));
+      } catch (requestError) {
+        if (!cancelled) setStudentsError(requestError.message);
+      } finally {
+        if (!cancelled) setStudentsLoading(false);
+      }
+    }
+    loadStudents();
+    return () => { cancelled = true; };
+  }, [root, token]);
+
+  const filteredStudents = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    if (!query) return students;
+    return students.filter(student => [student.fullName, student.name, student.email, student.studentId]
+      .some(value => String(value || '').toLocaleLowerCase().includes(query)));
+  }, [students, search]);
+
+  async function toggleStudent(student) {
+    const id = student.studentId;
+    const opening = !expanded[id];
+    setExpanded(current => ({ ...current, [id]: opening }));
+    if (!opening || Object.hasOwn(yearsByStudent, id)) return;
+    setYearsLoading(current => ({ ...current, [id]: true }));
+    try {
+      const data = await getData(`${root}/api/transcripts/years?studentId=${encodeURIComponent(id)}`, token);
+      setYearsByStudent(current => ({ ...current, [id]: data.academicYears || [] }));
+    } catch (requestError) {
+      setYearsByStudent(current => ({ ...current, [id]: { error: requestError.message } }));
+    } finally {
+      setYearsLoading(current => ({ ...current, [id]: false }));
+    }
+  }
+
+  async function openTranscript(student, academicYear) {
+    const requestId = ++modalRequest.current;
+    setDownloadError('');
+    setModal({ student, academicYear, transcript: null, loading: true, error: '' });
+    try {
+      const data = await getData(`${root}/api/transcripts?studentId=${encodeURIComponent(student.studentId)}&academicYear=${encodeURIComponent(academicYear)}`, token);
+      if (modalRequest.current === requestId) setModal({ student: data.transcript?.student || student, academicYear, transcript: data.transcript || data, loading: false, error: '' });
+    } catch (requestError) {
+      if (modalRequest.current === requestId) setModal({ student, academicYear, transcript: null, loading: false, error: requestError.message });
+    }
+  }
+
+  function closeModal() {
+    modalRequest.current += 1;
+    setModal(null);
+    setDownloadError('');
+  }
+
+  async function downloadTranscript() {
+    const documentElement = document.querySelector('.transcript-view-modal-content .transcript-document');
+    if (!modal || !documentElement) return;
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      const safeStudentId = String(modal.student.studentId || 'student').replace(/[^A-Za-z0-9-]/g, '-');
+      const safeYear = String(modal.academicYear).replace(/[^A-Za-z0-9-]/g, '-');
+      await downloadRenderedTranscript(documentElement, `transcript-${safeStudentId}-${safeYear}.pdf`);
+    } catch (requestError) {
+      setDownloadError(requestError.message);
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!modal) return undefined;
+    const onKeyDown = event => { if (event.key === 'Escape') closeModal(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modal]);
+
+  return (
+    <section className="transcript-page transcript-staff-page">
+      <div className="feature-view-head">
+        <div><div className="breadcrumb">University services <span>›</span> Academic records</div><h1>Academic transcript</h1></div>
+        <span className="status-chip">Academic records</span>
+      </div>
+
+      <section className="transcript-search-card transcript-staff-browser">
+        <div className="transcript-staff-search-head"><div><h2>Student transcripts</h2><p>Search for a student, expand their record, then choose an academic year.</p></div><span>{filteredStudents.length} {filteredStudents.length === 1 ? 'student' : 'students'}</span></div>
+        <label className="transcript-search-label" htmlFor="transcript-student-search">Search students</label>
+        <div className="transcript-student-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg><input id="transcript-student-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by student name, GUC email or ID" /></div>
+        {studentsError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{studentsError}</div></div>}
+        <div className="transcript-student-list">
+          {studentsLoading ? <div className="transcript-student-state"><span className="transcript-spinner" />Loading students…</div>
+            : filteredStudents.length ? filteredStudents.map(student => {
+              const id = student.studentId;
+              const studentYears = yearsByStudent[id];
+              const initials = (student.fullName || student.name || 'Student').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+              return <article className={`transcript-student-row${expanded[id] ? ' is-expanded' : ''}`} key={student.id || id}>
+                <button className="transcript-student-toggle" type="button" aria-expanded={Boolean(expanded[id])} onClick={() => toggleStudent(student)}>
+                  <span className="transcript-student-avatar">{initials}</span>
+                  <span className="transcript-student-primary"><b>{student.fullName || student.name || 'Student'}</b><small>{student.studentId}{student.email ? ` · ${student.email}` : ''}</small></span>
+                  <span className={`transcript-student-chevron${expanded[id] ? ' is-open' : ''}`} aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg></span>
+                </button>
+                {expanded[id] && <div className="transcript-student-years">
+                  {yearsLoading[id] ? <div className="transcript-student-state"><span className="transcript-spinner" />Loading academic years…</div>
+                    : studentYears?.error ? <div className="transcript-student-state transcript-student-error">{studentYears.error}</div>
+                      : studentYears?.length ? studentYears.map(academicYear => <div className="transcript-academic-year" key={academicYear}><span>{academicYear}</span><button className="action-submit" type="button" onClick={() => openTranscript(student, academicYear)}>View transcript</button></div>)
+                        : <div className="transcript-student-state">{studentYears ? 'No transcripts are available for this student.' : 'No academic years to show.'}</div>}
+                </div>}
+              </article>;
+            }) : <div className="transcript-student-state">{search ? 'No students match your search.' : 'No advising students are available.'}</div>}
+        </div>
+      </section>
+
+      {modal && <div className="transcript-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) closeModal(); }}>
+        <section className="transcript-view-modal" role="dialog" aria-modal="true" aria-labelledby="transcript-modal-title">
+          <button type="button" className="transcript-modal-x" aria-label="Close transcript" onClick={closeModal}>×</button>
+          <div className="transcript-view-modal-content">
+            <span className="sr-only" id="transcript-modal-title">Academic Transcript · {modal.academicYear}</span>
+            {modal.loading ? <div className="transcript-student-state"><span className="transcript-spinner" />Loading transcript…</div>
+              : modal.error ? <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{modal.error}</div></div>
+                : <TranscriptDocument transcript={modal.transcript} student={modal.student} studentId={modal.student.studentId} />}
+          </div>
+          <footer className="transcript-view-modal-footer">
+            {downloadError && <div className="transcript-download-error" role="alert">{downloadError}</div>}
+            <button className="quiet-button" type="button" onClick={closeModal}>Close</button>
+            <button className="action-submit" type="button" onClick={downloadTranscript} disabled={!modal.transcript || downloading}>{downloading ? 'Preparing PDF…' : 'Download as PDF'}</button>
+          </footer>
+        </section>
+      </div>}
+    </section>
+  );
+}
+
+function TranscriptPageContent({ base, token, user, selfView = false }) {
   const isStaff = ['advisor', 'coordinator'].includes(String(user?.role || '').replace(/_/g, '-'));
   const [mode, setMode] = useState('single');
   const [studentId, setStudentId] = useState('');
@@ -146,6 +328,7 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
   const [loadingBulkYears, setLoadingBulkYears] = useState(false);
   const [loadingBulk, setLoadingBulk] = useState(false);
   const [downloadingBulk, setDownloadingBulk] = useState(false);
+  const [savingTranscript, setSavingTranscript] = useState(false);
   const [error, setError] = useState('');
   const root = base.replace(/\/$/, '');
 
@@ -178,15 +361,18 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
     }
   }
 
-  async function viewTranscript(event) {
-    event.preventDefault();
-    if (!studentId.trim() || !year) return;
+  async function viewTranscript(event, selectedYear = year) {
+    event?.preventDefault();
+    if (!studentId.trim() || !selectedYear) {
+      setError('This field is required');
+      return;
+    }
     setLoadingTranscript(true);
     setError('');
     setTranscript(null);
     try {
       const data = await getData(
-        `${root}/api/transcripts?studentId=${encodeURIComponent(studentId.trim())}&academicYear=${encodeURIComponent(year)}`,
+        `${root}/api/transcripts?studentId=${encodeURIComponent(studentId.trim())}&academicYear=${encodeURIComponent(selectedYear)}`,
         token
       );
       setTranscript(data.transcript || data);
@@ -246,6 +432,22 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
     }
   }
 
+  async function saveTranscriptPdf() {
+    const documentElement = document.querySelector('.transcript-page-self .transcript-document');
+    if (!transcript || !documentElement) return;
+    setSavingTranscript(true);
+    setError('');
+    try {
+      const safeStudentId = String(student?.studentId || studentId || 'student').replace(/[^A-Za-z0-9-]/g, '-');
+      const safeYear = String(transcript.academicYear || year).replace(/[^A-Za-z0-9-]/g, '-');
+      await downloadRenderedTranscript(documentElement, `transcript-${safeStudentId}-${safeYear}.pdf`);
+    } catch (requestError) {
+      setError(requestError.message || 'Could not save this transcript as a PDF.');
+    } finally {
+      setSavingTranscript(false);
+    }
+  }
+
   useEffect(() => {
     const ref = user?.studentId || user?.id;
     if (selfView && ref) loadYears(ref);
@@ -277,14 +479,14 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
   const transcriptName = student?.name || student?.fullName || 'Student';
 
   return (
-    <section className="transcript-page">
+    <section className={`transcript-page${selfView ? ' transcript-page-self' : ''}`}>
       <div className="feature-view-head">
         <div>
           <div className="breadcrumb">University services <span>›</span> Academic records</div>
-          <h1>{selfView ? 'My academic transcript' : 'Academic transcript'}</h1>
+          <h1>{selfView ? 'My transcript' : 'Academic transcript'}</h1>
 
         </div>
-        <span className="status-chip">Academic records</span>
+        {!selfView && <span className="status-chip">Academic records</span>}
       </div>
 
       {isStaff && (
@@ -339,17 +541,7 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
               </form>
             </>
           )}
-          {selfView && (
-            <div className="self-transcript-status">
-              {loadingYears ? <><span className="transcript-spinner" />Loading your academic record…</> : student ? (
-                <div className="student-found">
-                  <span className="student-avatar">{transcriptName.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span>
-                  <div><b>{transcriptName}</b><small>{student.studentId || ''} {student.email ? `· ${student.email}` : ''}</small></div>
-                  <span className="found-check">✓</span>
-                </div>
-              ) : null}
-            </div>
-          )}
+          {selfView && loadingYears && <div className="self-transcript-status"><span className="transcript-spinner" />Loading your academic record…</div>}
           {!selfView && student && (
             <div className="student-found">
               <span className="student-avatar">{transcriptName.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span>
@@ -358,16 +550,19 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
             </div>
           )}
           {years.length > 0 && (
-            <form onSubmit={viewTranscript} className="transcript-year-form">
+            <form onSubmit={viewTranscript} className="transcript-year-form" noValidate>
               <label className="form-field">
                 <span>Academic year<i className="required-mark">Required</i></span>
                 <select
                   required
+                  aria-invalid={Boolean(error && !year)}
                   value={year}
                   onChange={event => {
-                    setYear(event.target.value);
+                    const selectedYear = event.target.value;
+                    setYear(selectedYear);
                     setTranscript(null);
                     setError('');
+                    if (selfView && selectedYear) viewTranscript(null, selectedYear);
                   }}
                 >
                   {selfView && <option value="">Choose an academic year</option>}
@@ -424,12 +619,10 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
       )}
 
       {transcript && mode === 'single' && (
-        <TranscriptDocument
-          transcript={transcript}
-          student={student}
-          studentId={studentId}
-          onPrint={() => window.print()}
-        />
+        <>
+          {selfView && <div className="transcript-save-actions"><button className="quiet-button" type="button" onClick={saveTranscriptPdf} disabled={savingTranscript}>{savingTranscript ? 'Preparing PDF…' : 'Save as PDF'}</button></div>}
+          <TranscriptDocument transcript={transcript} student={student} studentId={studentId} />
+        </>
       )}
       {isStaff && mode === 'all' && bulkTranscripts.length > 0 && (
         <div className="transcript-bulk-results">
@@ -451,4 +644,12 @@ export default function TranscriptPage({ base, token, user, selfView = false }) 
       )}
     </section>
   );
+}
+
+export default function TranscriptPage(props) {
+  const role = String(props.user?.role || '').replace(/_/g, '-');
+  if (['advisor', 'coordinator'].includes(role)) {
+    return <StaffTranscriptBrowser base={props.base} token={props.token} user={props.user} />;
+  }
+  return <TranscriptPageContent {...props} />;
 }

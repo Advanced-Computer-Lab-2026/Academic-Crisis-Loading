@@ -41,7 +41,7 @@ function CourseList({ courses, type }) {
           {type === 'Completed' && (
             <div className="history-course-grade">
               <span>Grade</span>
-              <b>{course.grade || '—'}</b>
+              <b>{course.grade || 'â€”'}</b>
             </div>
           )}
           {type === 'Remaining' && (
@@ -66,7 +66,8 @@ function CourseList({ courses, type }) {
   );
 }
 
-function HistorySection({ title, description, courses, type }) {
+function HistorySection({ title, description, courses, type, collapsible = false }) {
+  const [open, setOpen] = useState(!collapsible);
   const credits = courses.reduce(
     (sum, course) => sum + (Number(course.creditHours) || 0),
     0
@@ -81,11 +82,12 @@ function HistorySection({ title, description, courses, type }) {
         </div>
         <span>
           {courses.length} {courses.length === 1 ? 'course' : 'courses'}
-          <i aria-hidden="true">·</i>
+          <i aria-hidden="true">Â·</i>
           {credits} credits
         </span>
+        {collapsible && <button type="button" className="history-section-toggle" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${title}`} onClick={() => setOpen(value => !value)}><svg className={open ? 'is-open' : ''} width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>}
       </header>
-      <CourseList courses={courses} type={type} />
+      {open && <CourseList courses={courses} type={type} />}
     </section>
   );
 }
@@ -96,8 +98,11 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [students, setStudents] = useState([]);
+  const [searchText, setSearchText] = useState('');
+  const [searchOpen, setSearchOpen] = useState(true);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState('');
+  const staffView = ['advisor', 'coordinator'].includes(String(user?.role || '').replace(/_/g, '-'));
 
   // Staff pick from the advising students stored in the database.
   useEffect(() => {
@@ -143,7 +148,7 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
       );
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.message || 'We couldn’t load academic history. Please try again.');
+        throw new Error(data.message || 'We couldnâ€™t load academic history. Please try again.');
       }
       setHistory({ ...EMPTY_HISTORY, ...data.academicHistory });
     } catch (requestError) {
@@ -164,8 +169,32 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
 
   function submitSearch(event) {
     event.preventDefault();
-    loadHistory(studentId);
+    if (studentId) {
+      loadHistory(studentId);
+      return;
+    }
+    const query = searchText.trim().toLocaleLowerCase();
+    if (!query) {
+      setError('Search for a student by name, email or ID.');
+      return;
+    }
+    const matches = students.filter(student => [student.fullName, student.name, student.email, student.studentId]
+      .some(value => String(value || '').toLocaleLowerCase().includes(query)));
+    if (matches.length === 1) {
+      setStudentId(matches[0].studentId);
+      setSearchText(matches[0].fullName || matches[0].name || matches[0].studentId);
+      loadHistory(matches[0].studentId);
+    } else {
+      setError(matches.length ? 'Select a student from the matching results.' : 'No matching student was found.');
+    }
   }
+
+  const searchMatches = searchOpen
+    ? (searchText.trim()
+      ? students.filter(student => [student.fullName, student.name, student.email, student.studentId]
+        .some(value => String(value || '').toLocaleLowerCase().includes(searchText.trim().toLocaleLowerCase())))
+      : students)
+    : [];
 
   const initials = (history?.student?.name || '?')
     .split(/\s+/)
@@ -179,7 +208,7 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
       <div className="feature-view-head">
         <div>
           <div className="breadcrumb">
-            University services <span>›</span> Academic history
+            University services <span>â€º</span> Academic history
           </div>
           <h1>{selfView ? 'My academic history' : 'Academic history'}</h1>
 
@@ -189,24 +218,13 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
 
       {!selfView && (
         <form className="history-search" onSubmit={submitSearch}>
-          <label className="form-field">
-            <span>Advising student ID</span>
-            <select
-              required
-              value={studentId}
-              onChange={(event) => setStudentId(event.target.value)}
-              disabled={studentsLoading}
-            >
-              <option value="">{studentsLoading ? 'Loading students…' : 'Select an advising student'}</option>
-              {students.map((student) => (
-                <option key={student.id || student.studentId} value={student.studentId}>
-                  {student.studentId} — {student.fullName}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="history-search-field">
+            <label htmlFor="academic-history-student-search">Search students</label>
+            <div className="history-search-input"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="academic-history-student-search" type="search" value={searchText} placeholder={studentsLoading ? 'Loading students…' : 'Search by student name, GUC email or ID'} disabled={studentsLoading} autoComplete="off" aria-autocomplete="list" aria-expanded={searchOpen} aria-controls="academic-history-student-options" onFocus={() => setSearchOpen(true)} onChange={event => { setSearchOpen(true); setSearchText(event.target.value); setStudentId(''); setHistory(null); setError(''); }} /><button type="button" className="history-search-dropdown-toggle" aria-label={searchOpen ? 'Hide student list' : 'Show all students'} aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><svg className={searchOpen ? 'is-open' : ''} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button></div>
+            {searchOpen && <div className="history-search-results" id="academic-history-student-options" role="listbox" aria-label="Students">{studentsLoading ? <div className="history-search-no-results">Loading students…</div> : searchMatches.length ? searchMatches.map(student => <button type="button" role="option" aria-selected={studentId === student.studentId} key={student.id || student.studentId} onClick={() => { setStudentId(student.studentId); setSearchText(student.fullName || student.name || student.studentId); setSearchOpen(false); setError(''); loadHistory(student.studentId); }}><b>{student.fullName || student.name || 'Student'}</b><span>{student.studentId}{student.email ? ` · ${student.email}` : ''}</span></button>) : <div className="history-search-no-results">No matching students found.</div>}</div>}
+          </div>
           <button className="action-submit" disabled={loading}>
-            {loading ? 'Loading history…' : 'View academic history'}
+            {loading ? 'Loading historyâ€¦' : 'View academic history'}
           </button>
         </form>
       )}
@@ -217,7 +235,7 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
       {loading && selfView && (
         <div className="history-loading" role="status">
           <span className="transcript-spinner" />
-          Loading your academic history…
+          Loading your academic historyâ€¦
         </div>
       )}
 
@@ -238,7 +256,7 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
                 <h2>{history.student?.name || history.student?.fullName || 'Student'}</h2>
                 <p>
                   {history.student?.studentId || 'Student ID unavailable'}
-                  {history.student?.email ? ` · ${history.student.email}` : ''}
+                  {history.student?.email ? ` Â· ${history.student.email}` : ''}
                 </p>
               </div>
             </div>
@@ -256,7 +274,7 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
             </div>
             <div>
               <span>GPA</span>
-              <b>{history.gpa ?? '—'}</b>
+              <b>{history.gpa ?? 'â€”'}</b>
             </div>
             <div>
               <span>Completed hours</span>
@@ -273,18 +291,21 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
             description="Courses completed and grades earned"
             courses={history.completedCourses}
             type="Completed"
+            collapsible={staffView || selfView}
           />
           <HistorySection
             title="Current courses"
             description="Courses in progress this semester"
             courses={history.currentCourses}
             type="Current"
+            collapsible={staffView || selfView}
           />
           <HistorySection
             title="Remaining courses"
             description="Courses still required to complete the degree"
             courses={history.remainingCourses}
             type="Remaining"
+            collapsible={staffView || selfView}
           />
         </div>
       )}
