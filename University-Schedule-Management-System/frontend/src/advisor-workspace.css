@@ -1,0 +1,115 @@
+.advisor-student-workspace{width:100%;max-width:none}
+.advisor-student-workspace .feature-view-head{margin-bottom:22px}
+.advisor-student-workspace .feature-view-head h1{margin-bottom:6px}
+.advisor-page-intro{max-width:760px;margin:0;color:#738099;font-size:.82rem;line-height:1.6}
+.advisor-student-workspace .advising-student-picker{margin:22px 0;padding:24px;border:1px solid #e0e6f0;border-radius:15px;background:linear-gradient(145deg,#fff,#fbfcff);box-shadow:0 5px 18px #24324d08}
+.advisor-student-workspace .advising-student-picker-head{align-items:flex-start;margin-bottom:18px}
+.advisor-student-workspace .advising-student-picker-head h2{margin:0;color:#26354e;font:700 1.05rem Manrope,sans-serif}
+.advisor-student-workspace .advising-student-picker-head p{margin:5px 0 0;color:#78869d;font-size:.74rem}
+.advisor-student-workspace .advising-student-picker-head .status-chip{flex:none;padding:7px 12px;border-radius:18px;background:#edf2ff;color:#3155ad;font-size:.68rem}
+.advisor-advisee-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 14px;margin-bottom:15px}
+.advisor-advisee-search label{grid-column:1/-1;color:#4e5e79;font-size:.7rem;font-weight:700}
+.advisor-advisee-search input{width:100%;min-width:0;height:48px;padding:0 15px;border:1px solid #dce4f1;border-radius:9px;background:#fff;color:#26354e;font:inherit;font-size:.79rem;outline:0}
+.advisor-advisee-search input:focus{border-color:#5273d2;box-shadow:0 0 0 3px #5273d21c}
+.advisor-advisee-search input::placeholder{color:#8996aa}
+.advisor-advisee-search>span{grid-column:2;grid-row:2;color:#8390a5;font-size:.66rem;white-space:nowrap}
+.advisor-student-workspace .advising-student-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
+.advisor-student-workspace .advising-student-option{min-height:78px;padding:13px 15px;border-color:#e2e8f2;border-radius:10px;background:#fff;transition:transform .15s,border-color .15s,background .15s,box-shadow .15s}
+.advisor-student-workspace .advising-student-option:hover{transform:translateY(-1px);border-color:#a9b9df;background:#fbfcff;box-shadow:0 5px 14px #24324d0b}
+.advisor-student-workspace .advising-student-option.selected{border-color:#4569c5;background:#f1f5ff;box-shadow:inset 0 0 0 1px #4569c5}
+.advisor-student-workspace .advising-student-info b{color:#2d3d58;font-size:.78rem}
+.advisor-student-workspace .advising-student-info small{color:#78869d;font-size:.67rem}
+.advisor-student-workspace .advising-student-grid:empty:before{content:"No assigned advisees match your search.";grid-column:1/-1;padding:22px;border:1px dashed #d6deeb;border-radius:9px;color:#7d899e;text-align:center;font-size:.75rem}
+.advisor-student-workspace>h3{margin:22px 0 0;padding:19px 21px 3px;border:1px solid #dfe6f1;border-bottom:0;border-radius:13px 13px 0 0;background:linear-gradient(115deg,#fff 35%,#f3f6fd);color:#293a57;font:700 1.08rem Manrope,sans-serif}
+.advisor-student-workspace>h3+p{margin:0;padding:3px 21px 18px;border:1px solid #dfe6f1;border-top:0;border-radius:0 0 13px 13px;background:#f8faff;color:#718099;font-size:.74rem}
+.advisor-selected-profile{display:flex;align-items:center;justify-content:space-between;gap:22px;margin:22px 0 0;padding:21px 23px;border:1px solid #dfe6f1;border-radius:14px;background:linear-gradient(115deg,#fff 35%,#f3f6fd);box-shadow:0 4px 15px #24324d06}
+.advisor-profile-eyebrow{color:#6175a5;font-size:.59rem;font-weight:750;letter-spacing:.12em}
+.advisor-selected-profile h3{margin:6px 0 4px;color:#26354e;font:700 1.12rem Manrope,sans-serif}
+.advisor-selected-profile small{color:#78869d;font-size:.7rem}
+.advisor-selected-metrics{display:flex;gap:10px;flex-wrap:wrap}
+.advisor-selected-metrics>div{display:grid;gap:5px;min-width:155px;padding:11px 13px;border:1px solid #e3e9f3;border-radius:9px;background:#fff}
+.advisor-selected-metrics span{color:#8290a5;font-size:.6rem}
+.advisor-selected-metrics b{color:#354660;font-size:.74rem}
+.advisor-student-workspace .advising-tabs{gap:4px;margin:20px 0 0;padding:5px;border:1px solid #e2e8f1;border-radius:10px;background:#f7f9fc}
+.advisor-student-workspace .advising-tabs button{border:0;border-radius:7px;padding:11px 16px;color:#687790;font-size:.74rem}
+.advisor-student-workspace .advising-tabs button.selected{background:#fff;color:#294fae;box-shadow:0 1px 4px #24324d16}
+.advisor-student-workspace .advising-panel{margin-top:15px;padding:22px;border:1px solid #e1e7f0;border-radius:14px;background:#fff;box-shadow:0 4px 14px #24324d06}
+.advisor-panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:17px}
+.advisor-panel-heading h2{margin:0;color:#2c3b56;font:700 .95rem Manrope,sans-serif}
+.advisor-panel-heading p{margin:5px 0 0;color:#7b879c;font-size:.7rem}
+.advisor-student-workspace .advising-form{margin:0 0 23px;padding:19px;border-color:#e6ebf3;border-radius:11px;background:#fbfcfe;gap:15px}
+.advisor-student-workspace .advising-form .form-field{font-size:.7rem}
+.advisor-student-workspace .advising-form h4{margin:0;color:#354660;font:700 .85rem Manrope,sans-serif}
+.advisor-student-workspace .advising-form>p{margin:0;color:#748198;font-size:.7rem}
+.advisor-student-workspace .advising-form .action-submit{min-height:43px;padding:10px 18px}
+.advisor-student-workspace .advising-panel>h2{margin:19px 0 10px;color:#35445e;font:700 .82rem Manrope,sans-serif}
+.advisor-student-workspace .advising-panel>.data-card{padding:16px 18px;border-color:#e3e8f0;border-radius:10px;box-shadow:0 2px 8px #24324d05}
+.advisor-student-workspace .advising-panel>.data-card>p{margin:9px 0;color:#66748b;font-size:.72rem}
+.advisor-student-workspace .advising-panel>.data-card>.status-chip{float:right;margin-left:12px}
+.advisor-student-workspace .advising-panel .graduation-plan-actions{display:flex;gap:8px;flex-wrap:wrap}
+.advisor-student-workspace .graduation-plan-actions button{min-height:38px;margin:0;padding:8px 13px;font-size:.68rem}
+.advisor-student-workspace .graduation-draft-editor{margin-top:19px;padding:20px;border-color:#dce5f3;background:#f9fbff}
+.advisor-student-workspace .graduation-plan-notice,.advisor-student-workspace .advising-request-submit .notice,.advisor-student-workspace>.notice{display:none}
+.advisor-confirm-backdrop{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;padding:20px;background:#18243b78;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.advisor-confirm-dialog{position:relative;width:min(100%,490px);padding:30px;border:1px solid #e0e6f0;border-radius:16px;background:#fff;box-shadow:0 24px 70px #17233d40}
+.advisor-confirm-kicker{color:#4968b5;font-size:.61rem;font-weight:750;letter-spacing:.12em}
+.advisor-confirm-dialog h2{margin:8px 42px 8px 0;color:#293a57;font:700 1.1rem Manrope,sans-serif}
+.advisor-confirm-dialog p{margin:0;color:#748198;font-size:.78rem;line-height:1.6}
+.advisor-confirm-x{position:absolute;top:19px;right:19px;display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:9px;background:#eef2f8;color:#50617b;font-size:1.5rem;line-height:1}
+.advisor-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:23px}
+.advisor-confirm-actions button{min-height:44px;margin:0}
+.advisor-toast{position:fixed;right:24px;bottom:24px;z-index:1550;display:flex;align-items:center;gap:11px;width:min(520px,calc(100vw - 32px));min-height:58px;padding:13px 16px 16px;border:1px solid;border-radius:11px;box-shadow:0 12px 32px #1d2b461f;animation:advisor-toast-in .18s ease-out;overflow:hidden}
+.advisor-toast.success{border-color:#cfe6d9;background:#f3faf6;color:#326b49}
+.advisor-toast.error{border-color:#ecc2c2;background:#fff5f5;color:#9a3f3f}
+.advisor-toast>span{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:currentColor;color:#fff;font-size:.75rem;font-weight:800}
+.advisor-toast>b{flex:1;color:inherit;font-size:.74rem;line-height:1.45}
+.advisor-toast>button{flex:none;border:0;background:transparent;color:inherit;font-size:1.2rem;opacity:.7}
+.advisor-toast:after{position:absolute;right:0;bottom:0;left:0;height:3px;background:currentColor;content:"";opacity:.28;transform-origin:left;animation:advisor-toast-timer 5s linear forwards}
+@keyframes advisor-toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes advisor-toast-timer{to{transform:scaleX(0)}}
+@media(max-width:760px){.advisor-student-workspace .advising-student-picker{padding:17px}.advisor-selected-profile{align-items:flex-start;flex-direction:column;padding:17px}.advisor-selected-metrics{width:100%}.advisor-selected-metrics>div{flex:1}.advisor-student-workspace .advising-panel{padding:16px}.advisor-student-workspace .advising-form{padding:15px}}
+@media(max-width:520px){.advisor-advisee-search{grid-template-columns:minmax(0,1fr)}.advisor-advisee-search>span{grid-column:1;grid-row:auto}.advisor-student-workspace .advising-tabs button{padding:10px 8px;font-size:.68rem}.advisor-confirm-dialog{padding:24px 20px}.advisor-toast{right:16px;bottom:16px}}
+@media(prefers-reduced-motion:reduce){.advisor-toast,.advisor-toast:after{animation:none}}
+.advisor-advisee-search{display:block;margin-bottom:0}
+.advisor-advisee-search>label{display:block;margin-bottom:7px}
+.advisor-advisee-combobox{position:relative}
+.advisor-advisee-combobox>input{padding-right:125px}
+.advisor-advisee-match-count{position:absolute;top:50%;right:14px;color:#8390a5;font-size:.68rem;pointer-events:none;transform:translateY(-50%)}
+.advisor-advisee-options{position:absolute;top:calc(100% + 7px);right:0;left:0;z-index:30;max-height:min(390px,55vh);overflow:auto;padding:6px;border:1px solid #dce4f1;border-radius:11px;background:#fff;box-shadow:0 14px 34px #24324d20}
+.advisor-advisee-option{display:flex;width:100%;min-height:66px;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:8px;background:#fff;text-align:left;cursor:pointer}
+.advisor-advisee-option:hover,.advisor-advisee-option:focus-visible{background:#f3f6fd;outline:none}
+.advisor-advisee-option.selected{background:#eef3ff}
+.advisor-advisee-option .advising-student-info{min-width:0;flex:1}
+.advisor-advisee-option .advising-student-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.advisor-advisee-no-results{margin:0;padding:18px;color:#78869d;font-size:.76rem;text-align:center}
+.advisor-request-history{margin-top:22px;border:1px solid #e1e7f0;border-radius:12px;background:#fff;overflow:hidden}
+.advisor-history-toggle{display:flex;width:100%;min-height:72px;align-items:center;justify-content:space-between;gap:16px;padding:15px 19px;border:0;background:#fbfcfe;color:#2c3b56;text-align:left;cursor:pointer}
+.advisor-history-toggle:hover{background:#f5f7fc}
+.advisor-history-toggle>span:first-child{display:grid;gap:4px}
+.advisor-history-toggle b{font:700 .84rem Manrope,sans-serif}
+.advisor-history-toggle small{color:#7b879c;font-size:.68rem}
+.advisor-history-chevron{color:#4e68ad;font-size:1.35rem;line-height:1;transform:rotate(0);transition:transform .18s ease}
+.advisor-history-chevron.expanded{transform:rotate(180deg)}
+.advisor-request-history-list{display:grid;gap:11px;padding:14px;border-top:1px solid #e8edf5}
+.advisor-request-history-card{margin:0}
+.advisor-request-history-card>header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}
+.advisor-request-history-card>header>div{display:grid;gap:5px}
+.advisor-request-history-card>header b{color:#2c3b56;font:700 .83rem Manrope,sans-serif}
+.advisor-request-history-card>header small{color:#7b879c;font-size:.66rem}
+.advisor-request-history-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:9px;margin-bottom:13px}
+.advisor-request-history-details>div{display:grid;gap:5px;padding:11px 12px;border:1px solid #e7ebf2;border-radius:8px;background:#fafbfd}
+.advisor-request-history-details span,.advisor-request-history-reason>span,.advisor-request-history-response>span{color:#7c899e;font-size:.62rem;font-weight:700;letter-spacing:.025em}
+.advisor-request-history-details b{color:#35445e;font-size:.7rem;line-height:1.45}
+.advisor-request-history-reason,.advisor-request-history-response{padding:12px 13px;border-radius:8px;background:#f7f9fc}
+.advisor-request-history-reason p,.advisor-request-history-response p{margin:5px 0 0;color:#596982;font-size:.71rem;line-height:1.55;white-space:pre-wrap}
+.advisor-request-history-card .extra-hours-history-details{margin:11px 0;padding:12px 13px;border:1px solid #e7ebf2;border-radius:8px;background:#fff}
+.advisor-request-history-card .extra-hours-history-details ul{margin:8px 0 0;padding-left:20px;color:#596982;font-size:.7rem;line-height:1.7}
+.advisor-request-history-card>.quiet-button{margin-top:12px}
+@media(max-width:520px){.advisor-advisee-combobox>input{padding-right:100px}.advisor-advisee-match-count{right:10px;font-size:.6rem}.advisor-history-toggle{padding:13px 14px}.advisor-request-history-list{padding:9px}.advisor-request-history-details{grid-template-columns:1fr 1fr}}
+.advisor-history-toggle:focus-visible{outline:3px solid #5979d0;outline-offset:-3px}
+.advisor-history-chevron{display:block;width:10px;height:10px;flex:none;border-right:2px solid #63779e;border-bottom:2px solid #63779e;font-size:0;transform:translateY(-2px) rotate(45deg);transition:transform .18s ease}
+.advisor-history-chevron.expanded{transform:translateY(3px) rotate(225deg)}
+.advisor-history-empty{display:flex;align-items:center;gap:13px;padding:18px 19px;border:1px solid #e3e9f3;border-radius:10px;background:linear-gradient(120deg,#f8faff,#fff);color:#536580}
+.advisor-history-empty>span{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#edf2ff;color:#4162b2;font-weight:800}
+.advisor-history-empty b{display:block;color:#354660;font-size:.76rem}
+.advisor-history-empty p{margin:4px 0 0;color:#78869d;font-size:.7rem;line-height:1.5}

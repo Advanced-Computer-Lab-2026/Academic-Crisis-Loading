@@ -805,7 +805,7 @@ return (
         ) : selected &&
           selected.id === 60 &&
           ['advisor', 'coordinator'].includes(role) ? (
-          <BachelorProjectPage base={base} token={token} />
+          <BachelorProjectPage base={base} token={token} role={role} />
         ) : selected && role === 'coordinator' && selected.id === 28 ? (
           <ScheduleTemplatesPage base={base} token={token} ResultPanel={ResultPanel} />
         ) : selected ? (

@@ -67,10 +67,10 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
   );
   const send = (path, body, ok) =>
     ctx.run(() => ctx.api('POST', `${API}/students/${ctx.id}/${path}`, body), ok);
-  const withdraw = (path, what) => {
-    if (!window.confirm(`Withdraw your ${what} request for ${code}?`)) return;
-    return send(path, { courseCode: code }, `Your ${what} request for ${code} was withdrawn.`);
-  };
+  const withdraw = (path, what) => ctx.confirm(
+    `Are you sure you want to withdraw your ${what} request for ${code}?`,
+    () => send(path, { courseCode: code }, `Your ${what} request for ${code} was withdrawn.`)
+  );
 
   return (
     <div className="asb-help">
@@ -92,9 +92,8 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
             type="button"
             className="secondary-button"
             disabled={ctx.busy}
-            onClick={() =>
-              send('request-publish', { courseCode: code }, `Request sent: the Administrator was asked to publish ${code}.`)
-            }
+            onClick={() => ctx.confirm(`Are you sure you want to ask the Administrator to publish ${code}?`, () =>
+              send('request-publish', { courseCode: code }, `Request sent: the Administrator was asked to publish ${code}.`))}
           >
             Ask Administrator to publish
           </button>
@@ -136,12 +135,14 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
               className="action-submit"
               disabled={ctx.busy || reason.trim().length < 5}
               onClick={async () => {
+                ctx.confirm(`Are you sure you want to ask the Coordinator to remove ${code} from the mandatory course list?`, async () => {
                 const res = await send(
                   'request-removal',
                   { courseCode: code, reason: reason.trim() },
                   `Request sent: the Coordinator was asked to remove ${code}.`
                 );
                 if (res) setOpen(false);
+                });
               }}
             >
               Send removal request
@@ -182,7 +183,7 @@ function Notice({ notice, onDismiss }) {
   const isError = notice.type === 'error';
   const list = (notice.list || []).filter((x) => x && x !== notice.text);
   return (
-    <div className={`notice ${isError ? 'error-notice' : 'success-notice'}`} role={isError ? 'alert' : 'status'}>
+    <div className={`notice asb-toast ${isError ? 'error-notice' : 'success-notice'}`} role={isError ? 'alert' : 'status'}>
       <span className="notice-icon">{isError ? '!' : '✓'}</span>
       <div>
         <b>{notice.text}</b>
@@ -197,6 +198,24 @@ function Notice({ notice, onDismiss }) {
           &times;
         </button>
       )}
+      <span className="asb-toast-timer" aria-hidden="true" />
+    </div>
+  );
+}
+
+function ConfirmationDialog({ confirmation, onClose, onConfirm }) {
+  if (!confirmation) return null;
+  return (
+    <div className="asb-confirm-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="asb-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="asb-confirm-title">
+        <button type="button" className="asb-confirm-x" aria-label="Close confirmation" onClick={onClose}>×</button>
+        <h2 id="asb-confirm-title">Please confirm</h2>
+        <p>{confirmation.message}</p>
+        <div className="asb-confirm-actions">
+          <button type="button" className="secondary-button" onClick={onClose}>No</button>
+          <button type="button" className="action-submit" onClick={onConfirm}>Yes</button>
+        </div>
+      </section>
     </div>
   );
 }
@@ -332,12 +351,11 @@ function SlotPicker({ ctx, code, tick }) {
                   aria-pressed={g.assigned}
                   title={g.clashes.join('\n')}
                   disabled={!ctx.editable || ctx.busy || g.assigned || (g.full && !g.assigned)}
-                  onClick={() =>
+                  onClick={() => ctx.confirm(`Are you sure you want to ${assigned == null ? 'assign' : 'change'} the ${t} slot to group ${g.groupNumber}?`, () =>
                     ctx.run(
                       () => api(assigned == null ? 'PUT' : 'PATCH', base, body(t, g.groupNumber)),
                       `${cap(t)} group ${g.groupNumber} ${assigned == null ? 'assigned' : 'changed'}.`
-                    )
-                  }
+                    ))}
                 >
                   <b>Group {g.groupNumber}</b>
                   <span className="asb-meetings">
@@ -359,9 +377,8 @@ function SlotPicker({ ctx, code, tick }) {
                 type="button"
                 className="secondary-button asb-small"
                 disabled={ctx.busy}
-                onClick={() =>
-                  ctx.run(() => api('DELETE', `${base}/${t}`), `${cap(t)} slot removed.`)
-                }
+                onClick={() => ctx.confirm(`Are you sure you want to remove the ${t} slot?`, () =>
+                  ctx.run(() => api('DELETE', `${base}/${t}`), `${cap(t)} slot removed.`))}
               >
                 Remove {t} slot
               </button>
@@ -414,13 +431,11 @@ function CoursesTab({ ctx, draft, tick }) {
                   type="button"
                   className="secondary-button"
                   disabled={ctx.busy}
-                  onClick={() => {
-                    if (!window.confirm(`Remove ${c.courseCode} from this schedule?`)) return;
+                  onClick={() => ctx.confirm(`Are you sure you want to remove ${c.courseCode} from this schedule?`, () =>
                     ctx.run(
                       () => ctx.api('DELETE', `${API}/students/${ctx.id}/courses/${enc(c.courseCode)}`),
                       `${c.courseCode} removed.`
-                    );
-                  }}
+                    ))}
                 >
                   Remove
                 </button>
@@ -510,12 +525,11 @@ function AddCoursesTab({ ctx, tick, draft }) {
               type="button"
               className="action-submit"
               disabled={ctx.busy || !checked.length}
-              onClick={() =>
+              onClick={() => ctx.confirm(`Are you sure you want to select ${checked.length} mandatory course${checked.length === 1 ? '' : 's'}?`, () =>
                 ctx.run(
                   () => api('POST', `${API}/students/${id}/mandatory-courses`, { courseCodes: checked }),
                   'Mandatory courses selected.'
-                )
-              }
+                ))}
             >
               Select checked ({checked.length})
             </button>
@@ -523,12 +537,11 @@ function AddCoursesTab({ ctx, tick, draft }) {
               type="button"
               className="secondary-button"
               disabled={ctx.busy}
-              onClick={() =>
+              onClick={() => ctx.confirm('Are you sure you want to select all mandatory courses?', () =>
                 ctx.run(
                   () => api('POST', `${API}/students/${id}/mandatory-courses`, { all: true }),
                   'All mandatory courses selected.'
-                )
-              }
+                ))}
             >
               Select all mandatory
             </button>
@@ -580,12 +593,11 @@ function AddCoursesTab({ ctx, tick, draft }) {
                     type="button"
                     className="quiet-button"
                     disabled={ctx.busy}
-                    onClick={() =>
+                    onClick={() => ctx.confirm(`Are you sure you want to add ${c.code} to this schedule?`, () =>
                       ctx.run(
                         () => api('POST', `${API}/students/${id}/courses`, { courseCode: c.code }),
                         `${c.code} added.`
-                      )
-                    }
+                      ))}
                   >
                     Add
                   </button>
@@ -693,11 +705,11 @@ function ReviewTab({ ctx, draft, tick }) {
 
             <div className="asb-row">
               <button type="button" className="action-submit" disabled={ctx.busy}
-                onClick={() => post('ready', undefined, 'Schedule marked Ready for Student Review.')}>
+                onClick={() => ctx.confirm('Are you sure you want to mark this schedule Ready for Student Review?', () => post('ready', undefined, 'Schedule marked Ready for Student Review.'))}>
                 Mark ready for student review
               </button>
               <button type="button" className="secondary-button" disabled={ctx.busy}
-                onClick={() => post('process', undefined, 'Schedule processed.')}>
+                onClick={() => ctx.confirm('Are you sure you want to process this schedule?', () => post('process', undefined, 'Schedule processed.'))}>
                 Process schedule
               </button>
             </div>
@@ -708,7 +720,7 @@ function ReviewTab({ ctx, draft, tick }) {
 
             <div className="asb-row">
               <button type="button" className="action-submit" disabled={ctx.busy}
-                onClick={() => post('process', undefined, 'Schedule processed.')}>
+                onClick={() => ctx.confirm('Are you sure you want to process this schedule?', () => post('process', undefined, 'Schedule processed.'))}>
                 Process schedule
               </button>
             </div>
@@ -734,10 +746,10 @@ function ReviewTab({ ctx, draft, tick }) {
                 type="button"
                 className="action-submit"
                 disabled={ctx.busy || reason.trim().length < 3}
-                onClick={async () => {
+                onClick={() => ctx.confirm('Are you sure you want to reopen this schedule as a draft?', async () => {
                   const res = await post('reopen', { reason: reason.trim() }, 'Schedule reopened as a draft.');
                   if (res) setReason('');
-                }}
+                })}
               >
                 Reopen schedule
               </button>
@@ -774,10 +786,19 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
   const [tab, setTab] = useState('courses');
   const [tick, setTick] = useState(0);
   const [newYear, setNewYear] = useState('');
   const [newTerm, setNewTerm] = useState('');
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const askConfirmation = (message, action) => setConfirmation({ message, action });
 
   // Loads the student list. quiet = refresh in the background (no spinner, no error banner).
   const loadStudents = useCallback(async (quiet = false) => {
@@ -876,8 +897,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
     }
   }
 
-  async function createDraft(event) {
-    event.preventDefault();
+  async function createDraft() {
     const body = newYear && newTerm ? { academicYear: newYear, term: newTerm } : {};
     setBusy(true);
     setNotice(null);
@@ -910,7 +930,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
     return (method, path, requestBody) =>
       api(method, `${path}${path.includes('?') ? '&' : '?'}draftId=${enc(draftId)}`, requestBody);
   }, [api, draft?.id]);
-  const ctx = { api: draftApi, id: student ? enc(student.id) : '', editable, busy, run };
+  const ctx = { api: draftApi, id: student ? enc(student.id) : '', editable, busy, run, confirm: askConfirmation };
 
   return (
     <section className="advisor-workflow asb-page">
@@ -920,7 +940,6 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
           <h1>Build advising schedule</h1>
 
         </div>
-        {draft && <span className="status-chip">{draft.status}</span>}
       </div>
 
       {!student ? (
@@ -1024,7 +1043,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
                 </select>
               </label>
             )}
-            <button type="button" className="secondary-button" disabled={busy} onClick={() => { setStudent(null); setDraft(null); setNotice(null); loadStudents(true); }}>
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => askConfirmation('Are you sure you want to change the selected student?', () => { setStudent(null); setDraft(null); setNotice(null); loadStudents(true); })}>
               Change student
             </button>
           </section>
@@ -1033,7 +1052,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
           {loading && <div className="wallet-loading"><span className="transcript-spinner" />Loading schedule...</div>}
 
           {!loading && (noDraft || creating) && (
-            <form className="assigned-advisor-card asb-create" onSubmit={createDraft}>
+            <form className="assigned-advisor-card asb-create" onSubmit={(event) => { event.preventDefault(); askConfirmation('Are you sure you want to create this draft schedule?', createDraft); }}>
               <div className="advisor-card-title"><h3>{creating ? 'New schedule for another term' : 'No draft schedule yet'}</h3></div>
               <p className="muted">
                 Create an open draft for this student. Leave the term empty to use the current or next term.
@@ -1079,10 +1098,10 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
                     type="button"
                     className="quiet-button"
                     disabled={busy}
-                    onClick={() => run(
+                    onClick={() => askConfirmation('Are you sure you want to save this draft?', () => run(
                       () => ctx.api('POST', `${API}/students/${ctx.id}/save`),
                       'Draft saved. You can continue editing it later.'
-                    )}
+                    ))}
                   >
                     Save draft
                   </button>
@@ -1130,6 +1149,15 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
           )}
         </>
       )}
+      <ConfirmationDialog
+        confirmation={confirmation}
+        onClose={() => setConfirmation(null)}
+        onConfirm={() => {
+          const action = confirmation?.action;
+          setConfirmation(null);
+          action?.();
+        }}
+      />
     </section>
   );
 }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import './mandatory-courses-page.css';
 
 async function request(base, path, token, options = {}) {
   const response = await fetch(`${base.replace(/\/$/, '')}${path}`, {
@@ -17,6 +18,10 @@ async function request(base, path, token, options = {}) {
 
 export default function MandatoryCoursesPage({ base, token }) {
   const [studentId, setStudentId] = useState('');
+  const [studentQuery, setStudentQuery] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [activeOption, setActiveOption] = useState(0);
+  const searchRef = useRef(null);
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState('');
@@ -53,9 +58,28 @@ export default function MandatoryCoursesPage({ base, token }) {
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
-  async function loadCourses(event) {
-    event.preventDefault();
-    if (!studentId.trim()) {
+  const matchingStudents = useMemo(() => {
+    const query = studentQuery.trim().toLowerCase();
+    if (!query) return students;
+    return students.filter((item) => [item.fullName, item.name, item.studentId, item.email]
+      .some((value) => String(value || '').toLowerCase().includes(query)));
+  }, [studentQuery, students]);
+
+  function chooseStudent(selected) {
+    setStudentId(selected.studentId);
+    setStudentQuery(`${selected.studentId} — ${selected.fullName || selected.name || 'Student'}`);
+    setPickerOpen(false);
+    setActiveOption(0);
+    setCourses([]);
+    setStudent(null);
+    setSubmitted(false);
+    setError('');
+    loadCourses(null, selected.studentId);
+  }
+
+  async function loadCourses(event, requestedStudentId = studentId) {
+    event?.preventDefault();
+    if (!requestedStudentId.trim()) {
       setError('Please enter a student ID.');
       return;
     }
@@ -69,7 +93,7 @@ export default function MandatoryCoursesPage({ base, token }) {
     try {
       const data = await request(
         base,
-        `/api/academic/students/${encodeURIComponent(studentId.trim())}/mandatory-courses`,
+        `/api/academic/students/${encodeURIComponent(requestedStudentId.trim())}/mandatory-courses`,
         token
       );
       setCourses(data.mandatoryCourses || []);
@@ -95,31 +119,69 @@ export default function MandatoryCoursesPage({ base, token }) {
       </div>
 
       <div className="mandatory-search-card">
-        <div className="transcript-step">
-          <span>1</span>
-          <div>
-            <h2>Find a student</h2>
-
-          </div>
-        </div>
+        <div className="mandatory-search-heading"><div><h2>Find a student</h2><p>Search by student name, ID, or university email.</p></div>{!studentsLoading && <span>{students.length} students</span>}</div>
         <form onSubmit={loadCourses} className="transcript-search-form">
-          <label className="form-field">
-            <span>Student ID<i className="required-mark">Required</i></span>
-            <select
-              required
-              value={studentId}
-              onChange={(event) => setStudentId(event.target.value)}
-              disabled={studentsLoading}
-            >
-              <option value="">{studentsLoading ? 'Loading students…' : 'Select an advising student'}</option>
-              {students.map((student) => (
-                <option key={student.id || student.studentId} value={student.studentId}>
-                  {student.studentId} — {student.fullName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="action-submit" disabled={loading}>
+          <div className="mandatory-student-picker">
+            <div className="form-field">
+              <label htmlFor="mandatory-student-search"><span>Search students<i className="required-mark">Required</i></span></label>
+              <div className="mandatory-student-searchbox">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+                <input
+                  id="mandatory-student-search"
+                  ref={searchRef}
+                  type="search"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={pickerOpen && !studentsLoading && (matchingStudents.length > 0 || Boolean(studentQuery.trim()))}
+                  aria-controls="mandatory-student-options"
+                  aria-activedescendant={pickerOpen && matchingStudents[activeOption] ? `mandatory-student-option-${activeOption}` : undefined}
+                  autoComplete="off"
+                  required
+                  value={studentQuery}
+                  disabled={studentsLoading}
+                  placeholder={studentsLoading ? 'Loading advising students…' : 'Search by student name, GUC email or ID'}
+                  onFocus={() => setPickerOpen(true)}
+                  onChange={(event) => {
+                    setStudentQuery(event.target.value);
+                    setStudentId('');
+                    setPickerOpen(true);
+                    setActiveOption(0);
+                    setCourses([]);
+                    setStudent(null);
+                    setSubmitted(false);
+                    setError('');
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown' && matchingStudents.length) {
+                      event.preventDefault(); setPickerOpen(true); setActiveOption(index => (index + 1) % matchingStudents.length);
+                    } else if (event.key === 'ArrowUp' && matchingStudents.length) {
+                      event.preventDefault(); setPickerOpen(true); setActiveOption(index => (index - 1 + matchingStudents.length) % matchingStudents.length);
+                    } else if (event.key === 'Escape') setPickerOpen(false);
+                    else if (event.key === 'Enter' && pickerOpen && matchingStudents.length) {
+                      event.preventDefault(); chooseStudent(matchingStudents[activeOption] || matchingStudents[0]);
+                    }
+                  }}
+                  onBlur={() => window.setTimeout(() => setPickerOpen(false), 120)}
+                />
+                {pickerOpen && !studentsLoading && matchingStudents.length > 0 && <div className="mandatory-student-options" id="mandatory-student-options" role="listbox" aria-label="Matching advising students">
+                  {matchingStudents.slice(0, 50).map((item, index) => <button
+                    type="button"
+                    role="option"
+                    aria-selected={studentId === item.studentId || activeOption === index}
+                    id={`mandatory-student-option-${index}`}
+                    key={item.id || item.studentId}
+                    className={`mandatory-student-option${activeOption === index ? ' is-active' : ''}`}
+                    onMouseDown={event => event.preventDefault()}
+                    onMouseEnter={() => setActiveOption(index)}
+                    onClick={() => chooseStudent(item)}
+                  ><span className="mandatory-option-avatar">{String(item.fullName || item.name || 'S').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span><span><b>{item.fullName || item.name}</b><small>{item.studentId}{item.email ? ` · ${item.email}` : ''}</small></span></button>)}
+                </div>}
+                {pickerOpen && !studentsLoading && studentQuery.trim() && matchingStudents.length === 0 && <div className="mandatory-student-options mandatory-student-no-match" id="mandatory-student-options" role="status">No advising students match “{studentQuery.trim()}”.</div>}
+              </div>
+            </div>
+            {studentsError && <small className="mandatory-student-load-error" role="alert">{studentsError}</small>}
+          </div>
+          <button className="action-submit" disabled={loading || studentsLoading || !studentId}>
             {loading ? 'Loading…' : 'View mandatory courses'}
           </button>
         </form>

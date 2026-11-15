@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import './removal-requests-ui.css';
 
 // Req 65-69, ONE page: the list of mandatory-course removal requests (65), a search box (66),
 // filters for advisor, request status and submission date (67), a details panel (68), and for a
@@ -26,7 +27,7 @@ function friendlyError(status, message) {
 
 function Row({ label, children }) {
   return (
-    <div className="rr-row">
+    <div className={`rr-row${label.toLowerCase().includes('explanation') || label.toLowerCase() === 'note' ? ' rr-row-wide' : ''}`}>
       <dt>{label}</dt>
       <dd>{children ?? '—'}</dd>
     </div>
@@ -34,7 +35,7 @@ function Row({ label, children }) {
 }
 
 // Req 69: approve (note optional), or reject (note required).
-function DecisionForm({ onDecide }) {
+function DecisionForm({ onDecide, onConfirm, onNotify, onClose }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -49,12 +50,19 @@ function DecisionForm({ onDecide }) {
       decision === 'approved'
         ? 'Approve this request? The course is removed from the mandatory list and from any unprocessed draft schedule.'
         : 'Reject this request? The course stays mandatory.';
-    if (!window.confirm(question)) return;
-    setBusy(true);
-    setError('');
-    const result = await onDecide(decision, trimmed);
-    if (!result.ok) setError(result.message);
-    setBusy(false);
+    onConfirm(question, async () => {
+      setBusy(true);
+      setError('');
+      const result = await onDecide(decision, trimmed);
+      if (!result.ok) {
+        setError(result.message);
+        onNotify('error', result.message);
+      } else {
+        onNotify('success', decision === 'approved' ? 'Request approved successfully.' : 'Request rejected successfully.');
+        onClose();
+      }
+      setBusy(false);
+    });
   }
 
   return (
@@ -87,15 +95,14 @@ function DecisionForm({ onDecide }) {
   );
 }
 
-function Details({ state, onClose, onDecide }) {
+function Details({ state, onClose, onDecide, onConfirm, onNotify }) {
   const d = state.data;
   return (
-    <aside className="rr-detail" aria-label="Removal request details">
+    <div className="rr-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <section className="rr-detail" role="dialog" aria-modal="true" aria-label="Removal request details">
       <div className="rr-detail-head">
-        <h3>Request details</h3>
-        <button type="button" className="secondary-button" onClick={onClose}>
-          Close
-        </button>
+        <div><span>MANDATORY-COURSE REMOVAL</span><h3>Request details</h3>{d&&<p>{d.course.code} · {d.course.name}</p>}</div>
+        <button type="button" className="rr-modal-x" aria-label="Close request details" onClick={onClose}>&times;</button>
       </div>
       {state.loading && (
         <div className="gp-loading">
@@ -147,14 +154,15 @@ function Details({ state, onClose, onDecide }) {
               </>
             )}
           </dl>
-          {d.status === 'pending' && <DecisionForm key={d.id} onDecide={onDecide} />}
+          {d.status === 'pending' && <DecisionForm key={d.id} onDecide={onDecide} onConfirm={onConfirm} onNotify={onNotify} onClose={onClose} />}
         </>
       )}
-    </aside>
+      </section>
+    </div>
   );
 }
 
-const EMPTY = { status: '', advisor: '', submittedFrom: '', submittedTo: '' };
+const EMPTY = { status: '', advisor: '', submittedAt: '' };
 
 export default function RemovalRequestsPage({ base, token }) {
   const [filters, setFilters] = useState(EMPTY);
@@ -165,11 +173,26 @@ export default function RemovalRequestsPage({ base, token }) {
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(NO_DETAIL);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
+  const [toast, setToast] = useState(null);
   const latest = useRef(0); // ignore list answers that arrive after a newer request
   const latestDetail = useRef(0);
+  const searchTimer = useRef(null);
+  const toastTimer = useRef(null);
 
   const root = `${base.replace(/\/$/, '')}/api/coordinator/mandatory-course-removal-requests`;
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+  function notify(kind, message) {
+    window.clearTimeout(toastTimer.current);
+    setToast({ kind, message });
+    toastTimer.current = window.setTimeout(() => setToast(null), 5000);
+  }
+
+  function askConfirmation(message, action) {
+    setConfirmation({ message, action });
+  }
 
   function closeDetails() {
     latestDetail.current++;
@@ -251,13 +274,16 @@ export default function RemovalRequestsPage({ base, token }) {
 
   // One request carries the search text and every filter together.
   function run(nextText = text, nextFilters = filters) {
-    if (nextFilters.submittedFrom && nextFilters.submittedTo && nextFilters.submittedFrom > nextFilters.submittedTo) {
-      setError('“From” date must be on or before the “To” date.');
-      return;
-    }
     const query = new URLSearchParams();
     if (nextText.trim()) query.set('q', nextText.trim());
-    Object.entries(nextFilters).forEach(([key, value]) => value && query.set(key, value));
+    Object.entries(nextFilters).forEach(([key, value]) => {
+      if (!value || key === 'submittedAt') return;
+      query.set(key, value);
+    });
+    if (nextFilters.submittedAt) {
+      query.set('submittedFrom', nextFilters.submittedAt);
+      query.set('submittedTo', nextFilters.submittedAt);
+    }
     const qs = query.toString();
     load(`${root}${qs ? `?${qs}` : ''}`);
   }
@@ -268,15 +294,22 @@ export default function RemovalRequestsPage({ base, token }) {
     return () => {
       latest.current++;
       latestDetail.current++;
+      window.clearTimeout(searchTimer.current);
+      window.clearTimeout(toastTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
+  const setFilter = (key) => (event) => { window.clearTimeout(searchTimer.current); const next = { ...filters, [key]: event.target.value }; setFilters(next); run(text, next); };
   const reset = () => {
-    setFilters(EMPTY);
-    setText('');
-    run('', EMPTY);
+    askConfirmation('Are you sure you want to clear all search filters?', () => {
+      window.clearTimeout(searchTimer.current);
+      setFilters(EMPTY);
+      setText('');
+      setError('');
+      run('', EMPTY);
+      notify('success', 'Search filters cleared.');
+    });
   };
 
   const requests = data?.requests || [];
@@ -292,59 +325,9 @@ export default function RemovalRequestsPage({ base, token }) {
         <span className="status-chip">Available</span>
       </div>
 
-      <form
-        className="gp-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          run();
-        }}
-      >
-        <label className="form-field rr-search-field">
-          <span>Search</span>
-          <input
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="Student ID, course code, advisor name or GUC email — e.g. 64-20456, COMM 401, Reda"
-          />
-        </label>
-        <label className="form-field">
-          <span>Request status</span>
-          <select value={filters.status} onChange={setFilter('status')}>
-            <option value="">All statuses</option>
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {cap(status)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="form-field">
-          <span>Advisor</span>
-          <select value={filters.advisor} onChange={setFilter('advisor')}>
-            <option value="">All advisors</option>
-            {advisors.map((advisor) => (
-              <option key={advisor.id} value={advisor.id}>
-                {advisor.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="form-field">
-          <span>Submitted from</span>
-          <input type="date" value={filters.submittedFrom} onChange={setFilter('submittedFrom')} />
-        </label>
-        <label className="form-field">
-          <span>Submitted to</span>
-          <input type="date" value={filters.submittedTo} onChange={setFilter('submittedTo')} />
-        </label>
-        <div className="gp-actions">
-          <button type="submit" className="action-submit" disabled={busy}>
-            Apply
-          </button>
-          <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
-            Reset
-          </button>
-        </div>
+      <form className="gp-form rr-filter-card" onSubmit={(event)=>{event.preventDefault();window.clearTimeout(searchTimer.current);run();}}>
+        <div className="rr-search-line"><label className="form-field rr-search-field"><span>Search requests</span><input value={text} onChange={event=>{const value=event.target.value;setText(value);window.clearTimeout(searchTimer.current);searchTimer.current=window.setTimeout(()=>run(value),300);}} placeholder="Student ID, course code, advisor name or GUC email" /></label><button type="submit" className="action-submit rr-search-button" disabled={busy}>Search</button><button type="button" className="secondary-button rr-filters-toggle" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(open=>!open)}>Filters <span className={`rr-filter-chevron${filtersOpen?' expanded':''}`} aria-hidden="true" /></button></div>
+        {filtersOpen&&<div className="rr-filter-fields"><label className="form-field"><span>Request status</span><select value={filters.status} onChange={setFilter('status')}><option value="">All statuses</option>{STATUSES.map(status=><option key={status} value={status}>{cap(status)}</option>)}</select></label><label className="form-field"><span>Advisor</span><select value={filters.advisor} onChange={setFilter('advisor')}><option value="">All advisors</option>{advisors.map(advisor=><option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}</select></label><label className="form-field"><span>Submitted at</span><input type="date" value={filters.submittedAt} onChange={setFilter('submittedAt')} /></label><div className="rr-filter-actions"><button type="button" className="secondary-button rr-clear-button" disabled={busy} onClick={reset}>Clear</button></div></div>}
       </form>
 
       {error && (
@@ -385,6 +368,7 @@ export default function RemovalRequestsPage({ base, token }) {
                     <th>Advisor</th>
                     <th>Status</th>
                     <th>Submitted</th>
+                    <th>Details</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -418,15 +402,18 @@ export default function RemovalRequestsPage({ base, token }) {
                         <span className={`pill ${request.status}`}>{cap(request.status)}</span>
                       </td>
                       <td>{formatDate(request.submittedAt)}</td>
+                      <td><button type="button" className="secondary-button rr-view-button" onClick={event=>{event.stopPropagation();loadDetails(request.id);}}>View</button></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            {selectedId && <Details state={detail} onClose={closeDetails} onDecide={decide} />}
+            {selectedId && <Details state={detail} onClose={closeDetails} onDecide={decide} onConfirm={askConfirmation} onNotify={notify} />}
           </div>
         </>
       )}
+      {confirmation&&<div className="rr-confirm-backdrop"><section className="rr-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="rr-confirm-title"><button type="button" className="rr-confirm-x" aria-label="Close confirmation" onClick={()=>setConfirmation(null)}>&times;</button><span className="rr-confirm-kicker">CONFIRM ACTION</span><h2 id="rr-confirm-title">Are you sure?</h2><p>{confirmation.message}</p><div className="rr-confirm-actions"><button type="button" className="secondary-button" onClick={()=>setConfirmation(null)}>No</button><button type="button" className="action-submit" onClick={()=>{const action=confirmation.action;setConfirmation(null);action?.();}}>Yes</button></div></section></div>}
+      {toast&&<div className={`rr-toast ${toast.kind}`} role={toast.kind==='error'?'alert':'status'}><span aria-hidden="true">{toast.kind==='error'?'!':<>&#10003;</>}</span><b>{toast.message}</b><button type="button" aria-label="Dismiss message" onClick={()=>setToast(null)}>&times;</button></div>}
     </section>
   );
 }

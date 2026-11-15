@@ -1,0 +1,25 @@
+.mandatory-courses-page .mandatory-search-card{width:100%;max-width:none;margin:20px 0;padding:24px 26px}
+.mandatory-search-heading{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.mandatory-search-heading h2{margin:0;color:#2c3a52;font:700 1rem Manrope,sans-serif}
+.mandatory-search-heading p{margin:5px 0 0;color:#7c899e;font-size:.75rem}
+.mandatory-search-heading>span{flex:none;padding:7px 12px;border-radius:20px;background:#edf2ff;color:#3155ad;font-size:.7rem;font-weight:700}
+.mandatory-courses-page .mandatory-search-card .transcript-search-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:13px;width:100%;max-width:none;margin:20px 0 0}
+.mandatory-courses-page .mandatory-search-card .transcript-search-form .form-field{display:grid;gap:7px;min-width:0;margin:0;color:#4e5b71;font-size:.7rem;font-weight:650}
+.mandatory-student-picker{position:relative;min-width:0}
+.mandatory-student-picker> .form-field>label{display:block;margin-bottom:7px}
+.mandatory-student-searchbox{position:relative;display:flex;align-items:center;min-height:52px;padding:0 15px;border:1px solid #dce4f1;border-radius:10px;background:#fff;color:#7184a5;transition:border-color .16s,box-shadow .16s}
+.mandatory-student-searchbox:focus-within{border-color:#5273d2;box-shadow:0 0 0 3px #5273d21c}
+.mandatory-student-searchbox>svg{flex:none;width:19px;height:19px;margin-right:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mandatory-courses-page .mandatory-student-searchbox>input{width:100%;min-width:0;height:50px;padding:0;border:0;outline:0;background:transparent;color:#26354e;font:inherit;font-size:.84rem}
+.mandatory-courses-page .mandatory-student-searchbox>input:focus{border:0;outline:0;box-shadow:none}
+.mandatory-courses-page .mandatory-student-searchbox>input::placeholder{color:#8996aa}
+.mandatory-student-options{position:absolute;top:calc(100% + 7px);right:0;left:0;z-index:30;max-height:min(330px,50vh);overflow:auto;padding:5px;border:1px solid #dce4f1;border-radius:10px;background:#fff;box-shadow:0 15px 35px #1b2b481f}
+.mandatory-student-option{display:flex;align-items:center;width:100%;gap:11px;padding:10px 11px;border:0;border-radius:7px;background:transparent;text-align:left;color:inherit;cursor:pointer}
+.mandatory-student-option:hover,.mandatory-student-option.is-active{background:#f1f5ff}
+.mandatory-option-avatar{display:grid;place-items:center;flex:none;width:35px;height:35px;border-radius:10px;background:#edf2ff;color:#3155ad;font:700 .66rem Manrope,sans-serif}
+.mandatory-student-option>span:last-child{display:grid;gap:3px;min-width:0}
+.mandatory-student-option b{overflow:hidden;color:#35435b;font-size:.72rem;text-overflow:ellipsis;white-space:nowrap}
+.mandatory-student-option small{overflow:hidden;color:#8290a5;font-size:.63rem;text-overflow:ellipsis;white-space:nowrap}
+.mandatory-search-card .transcript-search-form>.action-submit{min-width:210px;min-height:52px;margin:0 0 1px;white-space:nowrap}
+.mandatory-student-load-error{display:block;margin-top:7px;color:#a34141;font-size:.65rem;line-height:1.4}
+@media(max-width:650px){.mandatory-courses-page .mandatory-search-card{padding:19px 16px}.mandatory-search-heading{align-items:flex-start}.mandatory-courses-page .mandatory-search-card .transcript-search-form{grid-template-columns:1fr;margin-left:0}.mandatory-search-card .transcript-search-form>.action-submit{width:100%;min-width:0}.mandatory-student-options{max-height:45vh}}

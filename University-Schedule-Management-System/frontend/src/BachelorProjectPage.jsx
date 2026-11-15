@@ -4,7 +4,7 @@ import ErrorToast from './ErrorToast.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './bachelor-project-page.css';
 
-export default function BachelorProjectPage({ base, token }) {
+export default function BachelorProjectPage({ base, token, role }) {
   const [search, setSearch] = useState('');
   const [students, setStudents] = useState([]);
   const [addedIds, setAddedIds] = useState([]);
@@ -94,7 +94,7 @@ export default function BachelorProjectPage({ base, token }) {
 
       {error && !student && <div className="notice error-notice bachelor-page-notice" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
       {loading && !students.length ? <div className="workflow-state">Loading eligible students…</div> : null}
-      {!loading && !error && !students.length && <div className="empty-feature bachelor-empty"><div className="empty-icon">i</div><div><b>No eligible students found</b><p>{search ? 'Try a different name, email, or student ID.' : 'There are currently no students who meet the bachelor-project requirements.'}</p></div></div>}
+      {!loading && !error && !students.length && <div className="empty-feature bachelor-empty"><div className="empty-icon">i</div><div><b>No eligible students found</b><p>{search ? 'Try a different name, email, or student ID.' : role === 'advisor' ? 'There are currently no eligible students assigned to your advising list.' : 'There are currently no students who meet the bachelor-project requirements.'}</p></div></div>}
       {!!students.length && <div className="bachelor-eligible-list">{students.map(item => <article className="bachelor-eligible-row" key={item.id}>
         <div className="bachelor-eligible-avatar" aria-hidden="true">{String(item.fullName || 'S').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</div>
         <div className="bachelor-eligible-info"><strong>{item.fullName}</strong><span>{item.studentId} · {item.email || 'No university email'}</span><small>{item.advisingReason || 'No advising reason recorded'}{item.major ? ` · ${item.major}` : ''}</small></div>
