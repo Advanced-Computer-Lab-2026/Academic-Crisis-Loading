@@ -1,6 +1,7 @@
 import {presentExtraRequest,withdrawableExtraFilter} from '../services/requestCompatibility.js';
 import { GraduationPlan, AdvisorRequest, ExitExamRequest, ExtraHoursRecord, MandatoryRemovalRequest } from '../models/AdvisorRequest.js';
 import slotChangeRequests from './slotChangeRequests.js';
+import { loadRemovalEligibility, checkRemovalReason, removalReasonType } from '../services/mandatoryRemovalPolicy.js';
 import { Router } from 'express';
 import { getAdvisingStudents, getStudentDetails, lookupAdvisor, addAdvisor, removeAdvisor } from '../controllers/advisorController.js';
 import { protect } from '../middleware/authMiddleware.js';
@@ -68,9 +69,10 @@ studentAdvisorRouter.get('/workspace',wrap(async(req,res)=>{
  const approvedExits=await ExitExamRequest.find({student:req.student._id,status:'approved'}).lean();
  const limits=termLimits(req.student,ctx.terms,extra,approved);
  const approvedExitCodes=new Set(ctx.failed.map(f=>codeKey(f.course.code))).size===1?[...approvedExits.map(r=>r.course?.code),...approved.filter(r=>r.type==='exit-exam').map(r=>r.courseCode)].filter(code=>ctx.failed.some(f=>codeKey(f.course.code)===codeKey(code))).map(codeKey):[];
- res.json({...ctx,limits,approvedExitCodes,student:req.student,requests:[...requests,...extraRequests.map(presentExtraRequest),...removals.map(r=>({...r,type:'mandatory-removal',courseCode:r.course?.code})),...exits.map(r=>({...r,type:'exit-exam',courseCode:r.course?.code}))],plans:(await GraduationPlan.find(scope(req)).sort({createdAt:-1}).lean()).map(presentPlan)});
+ const removalEligibility=await loadRemovalEligibility(req.student,ctx);
+ res.json({...ctx,removalEligibility,limits,approvedExitCodes,student:req.student,requests:[...requests,...extraRequests.map(presentExtraRequest),...removals.map(r=>({...r,type:'mandatory-removal',courseCode:r.course?.code})),...exits.map(r=>({...r,type:'exit-exam',courseCode:r.course?.code}))],plans:(await GraduationPlan.find(scope(req)).sort({createdAt:-1}).lean()).map(presentPlan)});
 }));
-const requestInput=Joi.object({type:Joi.string().valid('mandatory-removal','extra-hours','exit-exam').required(),term:Joi.string().hex().length(24),courseCode:Joi.string().trim(),reason:Joi.string().trim().min(5).max(2000).required(),reasonType:Joi.string().valid('first-makeup','second-makeup','completed-hours','restricted-pair'),courses:Joi.array().items(Joi.string().trim()).unique().min(1),requestedHours:Joi.number().positive()});
+const requestInput=Joi.object({type:Joi.string().valid('mandatory-removal','extra-hours','exit-exam').required(),term:Joi.string().hex().length(24),courseCode:Joi.string().trim(),reason:Joi.string().trim().min(5).max(2000).required(),reasonType:Joi.string().valid('first-makeup','second-makeup','completed-hours','restricted-pair','deferral-157-hours','deferral-restricted-courses'),courses:Joi.array().items(Joi.string().trim()).unique().min(1),requestedHours:Joi.number().positive()});
 studentAdvisorRouter.post('/requests',wrap(async(req,res)=>{
  const {value,error}=requestInput.validate(req.body);if(error)return res.status(400).json({message:error.message});
  const ctx=await context(req),s=req.student;
@@ -93,13 +95,13 @@ studentAdvisorRouter.post('/requests',wrap(async(req,res)=>{
  }else{
  if(!course)return reject('Select a valid course');value.courseCode=course.code;
  if(value.type==='mandatory-removal'){
- const mandatory=ctx.records.find(r=>r.course&&codeKey(r.course.code)===codeKey(course.code)&&['failed','unattended'].includes(r.status)&&!r.hasApprovedRemoval);
- if(!mandatory)return reject('Course is not mandatory');
- const failed=ctx.failed.some(r=>codeKey(r.course.code)===codeKey(course.code));
- if(value.reasonType==='restricted-pair'&&!s.restrictedCoursePairs?.length)return reject('Restricted course pairs have not been configured for this student. Contact the Coordinator.');
- const valid=(value.reasonType==='first-makeup'&&failed)||(value.reasonType==='second-makeup'&&failed&&new Set(ctx.failed.map(r=>codeKey(r.course.code))).size<=2)||(value.reasonType==='completed-hours'&&(s.completedHours??s.academicHistory?.completedHours)>157)||(value.reasonType==='restricted-pair'&&(s.restrictedCoursePairs||[]).some(pair=>pair.map(codeKey).includes(codeKey(course.code))&&pair.every(code=>(s.currentCourses||[]).some(c=>codeKey(c.code||c.courseCode)===codeKey(code))||codeKey(code)===codeKey(course.code))));
- if(!valid)return reject('Student does not meet the selected removal reason');
- const removal=await MandatoryRemovalRequest.create({...scope(req),course:{code:course.code,creditHours:course.creditHours},courseStatus:mandatory.status,reasonType:value.reasonType,reason:value.reason,submittedAt:new Date()});
+ const eligibility=await loadRemovalEligibility(s,ctx);
+ const invalid=checkRemovalReason(eligibility,course.code,value.term,value.reasonType);
+ if(invalid)return reject(invalid);
+ const mandatory=eligibility.courses.find(item=>codeKey(item.code)===codeKey(course.code));
+ if(await MandatoryRemovalRequest.exists({student:s._id,'course.code':course.code,status:'pending'}))return res.status(409).json({message:'A pending removal request already exists for this course.'});
+ const termDoc=ctx.terms.find(t=>String(t._id)===value.term);
+ const removal=await MandatoryRemovalRequest.create({...scope(req),term:{academicYear:termDoc.academicYear,season:termDoc.season},course:{code:course.code,name:course.name,creditHours:course.creditHours},courseStatus:mandatory.status,reasonType:removalReasonType(value.reasonType),reason:value.reason,submittedAt:new Date()});
  await notifyCoordinators({type:NT.MANDATORY_REMOVAL,title:'Mandatory course removal request',message:`${byAdvisor(req)} submitted a mandatory-course removal request for student ${who(s)}, course ${course.code}.`});
  return res.status(201).json({request:{...removal.toObject(),type:'mandatory-removal'}});
  }else{

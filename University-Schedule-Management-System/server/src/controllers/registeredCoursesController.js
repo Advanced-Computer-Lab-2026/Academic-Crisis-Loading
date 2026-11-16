@@ -1,22 +1,9 @@
 import mongoose from 'mongoose';
 import { Registration } from '../models/Registration.js';
 import { findUserByRef, resolveCourseId } from '../utils/resolveRef.js';
+import { registeredCoursesForStudent, visibleRegistrations } from '../services/registeredCoursesService.js';
 
-const ObjectId = mongoose.Types.ObjectId;
-
-// Which registrations a student is allowed to see (used by Req 32 and Req 33)
-export function visibleRegistrations(userId, studentType) {
-  const filter = { student: new ObjectId(userId) };
-  if (studentType === 'advising') {
-    // Advising student: normal registrations, plus failed courses only if the advisor agreed
-    filter.$or = [
-      { isFailed: { $ne: true } },
-      { isFailed: true, advisorApproved: true }
-    ];
-  }
-  // Normal student: take every registration as it is
-  return filter;
-}
+export { visibleRegistrations } from '../services/registeredCoursesService.js';
 
 const STUDENT_ROLES = ['normal-student', 'normal_student', 'advising-student', 'advising_student'];
 const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
@@ -58,14 +45,8 @@ export async function getMyRegisteredCourses(req, res, next) {
     const resolved = await getRequestedStudent(req);
     if (resolved.error) return res.status(resolved.error.status).json({ message: resolved.error.message });
 
-    const db = mongoose.connection.db;
     const { id: userId, studentType } = resolved.student;
-
-    const registrations = await Registration.find(visibleRegistrations(userId, studentType));
-    const courseIds = registrations.map((r) => r.course);
-    const courses = courseIds.length
-      ? await db.collection('courses').find({ _id: { $in: courseIds } }).sort({ code: 1 }).toArray()
-      : [];
+    const courses = await registeredCoursesForStudent(userId, studentType);
 
     if (courses.length === 0) {
       return res.json({ totalCreditHours: 0, courses: [], message: 'You have no registered courses' });
@@ -73,12 +54,7 @@ export async function getMyRegisteredCourses(req, res, next) {
 
     res.json({
       totalCreditHours: courses.reduce((sum, c) => sum + (c.creditHours || 0), 0),
-      courses: courses.map((c) => ({
-        id: c._id.toString(),
-        code: c.code,
-        name: c.name,
-        creditHours: c.creditHours
-      }))
+      courses
     });
   } catch (err) { next(err); }
 }

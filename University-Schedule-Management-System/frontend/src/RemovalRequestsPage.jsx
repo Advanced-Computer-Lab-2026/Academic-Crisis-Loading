@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import './advising-slot-change-requests.css';
 import './removal-requests-ui.css';
 
 // Req 65-69, ONE page: the list of mandatory-course removal requests (65), a search box (66),
@@ -97,76 +98,73 @@ function DecisionForm({ onDecide, onConfirm, onNotify, onClose }) {
 
 function Details({ state, onClose, onDecide, onConfirm, onNotify }) {
   const d = state.data;
-  return (
-    <div className="rr-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="rr-detail" role="dialog" aria-modal="true" aria-label="Removal request details">
-      <div className="rr-detail-head">
-        <div><span>MANDATORY-COURSE REMOVAL</span><h3>Request details</h3>{d&&<p>{d.course.code} · {d.course.name}</p>}</div>
+  const dialogRef = useRef(null);
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialogRef.current?.querySelector('button')?.focus();
+    return () => { document.body.style.overflow = previousOverflow; previousFocus?.focus?.(); };
+  }, []);
+  function handleKeyDown(event) {
+    if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
+    if (event.key === 'Tab') {
+      const elements = [...dialogRef.current.querySelectorAll('button:not(:disabled), textarea, input, select, [tabindex="0"]')];
+      const first = elements[0], last = elements.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    }
+  }
+  return <div className="rr-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
+    <section ref={dialogRef} className="rr-detail" role="dialog" aria-modal="true" aria-labelledby="rr-detail-title" onKeyDown={handleKeyDown}>
+      <header className="rr-detail-head">
+        <div><span>MANDATORY-COURSE REMOVAL</span><h2 id="rr-detail-title">Request details</h2>
+          {d && <p>{[d.course.code, d.course.name].filter(Boolean).join(' · ')}</p>}
+        </div>
         <button type="button" className="rr-modal-x" aria-label="Close request details" onClick={onClose}>&times;</button>
-      </div>
-      {state.loading && (
-        <div className="gp-loading">
-          <span className="transcript-spinner" /> Loading details…
-        </div>
-      )}
-      {state.error && <p className="rr-error">{state.error}</p>}
-      {state.notice && (
-        <div className="notice success-notice" role="status">
-          <span className="notice-icon">✓</span>
-          <div>{state.notice}</div>
-        </div>
-      )}
-      {d && (
-        <>
-          <span className={`pill ${d.status}`}>{cap(d.status)}</span>
-          <dl>
-            <h4>Mandatory course</h4>
-            <Row label="Course">
-              <b>{d.course.code}</b> {d.course.name}
-            </Row>
+      </header>
+      <div className="rr-detail-content">
+        {state.loading && <div className="gp-loading"><span className="transcript-spinner" /> Loading details...</div>}
+        {state.error && <p className="rr-error" role="alert">{state.error}</p>}
+        {state.notice && <p className="notice success-notice" role="status">{state.notice}</p>}
+        {d && <>
+          <div className="rr-detail-status"><span className={'pill ' + d.status}>{cap(d.status)}</span><span>{d.student.name} · {d.student.studentId}</span></div>
+          <section className="rr-detail-section"><h4>Mandatory course</h4><dl>
+            <Row label="Course"><b>{d.course.code}</b> {d.course.name}</Row>
             <Row label="Credit hours">{d.course.creditHours}</Row>
             <Row label="Course status">{d.course.status ? cap(d.course.status) : null}</Row>
-
-            <h4>Request</h4>
+          </dl></section>
+          <section className="rr-detail-section"><h4>Request</h4><dl>
             <Row label="Submitted">{formatDate(d.submittedAt)}</Row>
             <Row label="Reason type">{reasonLabel(d.reasonType)}</Row>
             <Row label="Advisor’s explanation">{d.reason}</Row>
-
-            <h4>Student</h4>
-            <Row label="Name">{d.student.name}</Row>
-            <Row label="Student ID">{d.student.studentId}</Row>
-            <Row label="GUC email">{d.student.email}</Row>
-            <Row label="Major">{d.student.major}</Row>
-            <Row label="Completed hours">{d.student.completedHours}</Row>
-            <Row label="GPA">{d.student.gpa}</Row>
+          </dl></section>
+          <section className="rr-detail-section"><h4>Student</h4><dl>
+            <Row label="Name">{d.student.name}</Row><Row label="Student ID">{d.student.studentId}</Row>
+            <Row label="GUC email">{d.student.email}</Row><Row label="Major">{d.student.major}</Row>
+            <Row label="Completed hours">{d.student.completedHours}</Row><Row label="GPA">{d.student.gpa}</Row>
             <Row label="Academic standing">{d.student.academicStanding}</Row>
-
-            <h4>Advisor</h4>
-            <Row label="Name">{d.advisor.name}</Row>
-            <Row label="GUC email">{d.advisor.email}</Row>
-
-            {d.decision && (
-              <>
-                <h4>Decision</h4>
-                <Row label="Decided">{formatDate(d.decision.decidedAt)}</Row>
-                <Row label="Decided by">{d.decision.decidedBy?.name}</Row>
-                <Row label="Note">{d.decision.note}</Row>
-              </>
-            )}
-          </dl>
+          </dl></section>
+          <section className="rr-detail-section"><h4>Advisor</h4><dl>
+            <Row label="Name">{d.advisor.name}</Row><Row label="GUC email">{d.advisor.email}</Row>
+          </dl></section>
+          {d.decision && <section className="rr-detail-section"><h4>Decision</h4><dl>
+            <Row label="Decided">{formatDate(d.decision.decidedAt)}</Row>
+            <Row label="Decided by">{d.decision.decidedBy?.name}</Row><Row label="Note">{d.decision.note}</Row>
+          </dl></section>}
           {d.status === 'pending' && <DecisionForm key={d.id} onDecide={onDecide} onConfirm={onConfirm} onNotify={onNotify} onClose={onClose} />}
-        </>
-      )}
-      </section>
-    </div>
-  );
+        </>}
+      </div>
+    </section>
+  </div>;
 }
 
 const EMPTY = { status: '', advisor: '', submittedAt: '' };
 
-export default function RemovalRequestsPage({ base, token }) {
+export default function RemovalRequestsPage({ base, token, initialSelection = null }) {
   const [filters, setFilters] = useState(EMPTY);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialSelection?.studentCode || '');
+  const [studentScope, setStudentScope] = useState(initialSelection?.studentId || '');
   const [data, setData] = useState(null);
   const [advisors, setAdvisors] = useState([]);
   const [error, setError] = useState('');
@@ -275,6 +273,7 @@ export default function RemovalRequestsPage({ base, token }) {
   // One request carries the search text and every filter together.
   function run(nextText = text, nextFilters = filters) {
     const query = new URLSearchParams();
+    if (studentScope && nextText === (initialSelection?.studentCode || '')) query.set('student', studentScope);
     if (nextText.trim()) query.set('q', nextText.trim());
     Object.entries(nextFilters).forEach(([key, value]) => {
       if (!value || key === 'submittedAt') return;
@@ -291,6 +290,7 @@ export default function RemovalRequestsPage({ base, token }) {
   // The page starts by listing every request (and fills the advisor dropdown).
   useEffect(() => {
     run();
+    if (initialSelection?.requestId) loadDetails(initialSelection.requestId);
     return () => {
       latest.current++;
       latestDetail.current++;
@@ -306,6 +306,7 @@ export default function RemovalRequestsPage({ base, token }) {
       window.clearTimeout(searchTimer.current);
       setFilters(EMPTY);
       setText('');
+      setStudentScope('');
       setError('');
       run('', EMPTY);
       notify('success', 'Search filters cleared.');
@@ -326,8 +327,8 @@ export default function RemovalRequestsPage({ base, token }) {
       </div>
 
       <form className="gp-form rr-filter-card" onSubmit={(event)=>{event.preventDefault();window.clearTimeout(searchTimer.current);run();}}>
-        <div className="rr-search-line"><label className="form-field rr-search-field"><span>Search requests</span><input value={text} onChange={event=>{const value=event.target.value;setText(value);window.clearTimeout(searchTimer.current);searchTimer.current=window.setTimeout(()=>run(value),300);}} placeholder="Student ID, course code, advisor name or GUC email" /></label><button type="submit" className="action-submit rr-search-button" disabled={busy}>Search</button><button type="button" className="secondary-button rr-filters-toggle" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(open=>!open)}>Filters <span className={`rr-filter-chevron${filtersOpen?' expanded':''}`} aria-hidden="true" /></button></div>
-        {filtersOpen&&<div className="rr-filter-fields"><label className="form-field"><span>Request status</span><select value={filters.status} onChange={setFilter('status')}><option value="">All statuses</option>{STATUSES.map(status=><option key={status} value={status}>{cap(status)}</option>)}</select></label><label className="form-field"><span>Advisor</span><select value={filters.advisor} onChange={setFilter('advisor')}><option value="">All advisors</option>{advisors.map(advisor=><option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}</select></label><label className="form-field"><span>Submitted at</span><input type="date" value={filters.submittedAt} onChange={setFilter('submittedAt')} /></label><div className="rr-filter-actions"><button type="button" className="secondary-button rr-clear-button" disabled={busy} onClick={reset}>Clear</button></div></div>}
+        <div className="rr-search-line"><label className="form-field rr-search-field"><span>Search requests</span><input value={text} onChange={event=>{const value=event.target.value;setText(value);window.clearTimeout(searchTimer.current);searchTimer.current=window.setTimeout(()=>run(value),300);}} placeholder="Student ID, course code, advisor name or GUC email" /></label><button type="submit" className="action-submit rr-search-button" disabled={busy}>Search</button><button type="button" className="quiet-button advising-filter-toggle rr-filters-toggle" aria-expanded={filtersOpen} aria-controls="removal-request-filters" onClick={()=>setFiltersOpen(open=>!open)}>Filters <span className={`advising-filter-chevron${filtersOpen?' is-open':''}`} aria-hidden="true" /></button></div>
+        {filtersOpen&&<div className="rr-filter-fields" id="removal-request-filters"><label className="form-field"><span>Request status</span><select value={filters.status} onChange={setFilter('status')}><option value="">All statuses</option>{STATUSES.map(status=><option key={status} value={status}>{cap(status)}</option>)}</select></label><label className="form-field"><span>Advisor</span><select value={filters.advisor} onChange={setFilter('advisor')}><option value="">All advisors</option>{advisors.map(advisor=><option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}</select></label><label className="form-field"><span>Submitted at</span><input type="date" value={filters.submittedAt} onChange={setFilter('submittedAt')} /></label><div className="rr-filter-actions"><button type="button" className="secondary-button rr-clear-button" disabled={busy} onClick={reset}>Clear</button></div></div>}
       </form>
 
       {error && (

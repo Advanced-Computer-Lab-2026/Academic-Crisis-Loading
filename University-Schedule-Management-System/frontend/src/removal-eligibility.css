@@ -1,0 +1,36 @@
+.advisor-selected-student{margin:22px 0 0;padding:0}
+.advisor-selected-student h3{margin:0 0 6px;color:#293a56;font:700 1rem Manrope,sans-serif}
+.advisor-selected-student p{margin:0;color:#77859a;font-size:.75rem}
+.assigned-advisor-card.advisor-academic-details{--asb-accent:#3559ad;--asb-soft:rgba(53,89,173,.09);width:100%;margin:20px 0;padding:22px 24px;color:#26354e}
+.advisor-academic-details summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;color:#26354e;font-size:.8rem;padding:2px 0}
+.advisor-academic-details summary b{font-weight:700}
+.advisor-academic-details summary::-webkit-details-marker{display:none}
+.advisor-academic-details .asb-pref-list{display:grid;grid-template-columns:1fr;gap:12px;margin:18px 0 0;padding-top:16px;border-top:1px solid #e4eaf3}
+.advisor-academic-details .asb-pref-list>div{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px}
+.advisor-academic-details dt{color:#7a879b;font-size:.75rem;line-height:1.6}
+.advisor-academic-details dd{margin:0;color:#293a56;font-size:.75rem;line-height:1.6;overflow-wrap:anywhere}
+.advisor-academic-pairs{grid-column:1/-1}.advisor-academic-pairs ul{margin:0;padding-left:18px}
+.removal-basis-hint,.removal-basis-explanations small{color:#78859a;font-size:.68rem;line-height:1.5;font-weight:400}
+.removal-basis-explanations{display:grid;gap:5px;margin-top:3px}
+.asb-student-searchbar{display:flex;gap:12px;align-items:center;margin-bottom:18px}
+.asb-student-searchbar .student-search{flex:1;min-width:0;margin:0}
+.asb-student-searchbar>.action-submit,.asb-student-searchbar>.quiet-button{flex:none;min-height:44px;margin:0}
+.asb-page .asb-student-searchbar .advising-filter-toggle{height:44px;white-space:nowrap}
+.asb-page .asb-student-searchbar{margin-bottom:0}
+.asb-student-filters .asb-filters-clear{grid-column:1/-1;min-height:44px;height:44px;margin:0}
+.advisor-advisee-search-row{display:flex;align-items:center;gap:12px}
+.advisor-advisee-search-row>.advisor-advisee-combobox{flex:1;min-width:0}
+.advisor-advisee-search-row>.advisor-advisee-search-button{flex:none;min-width:110px;height:48px;margin:0}
+.asb-removal-history{margin-top:20px}
+.asb-removal-requests{margin-top:14px;border-top:1px solid #e7ecf3}
+.asb-removal-request,.asb-removal-request-link{border:0;border-bottom:1px solid #e7ecf3;background:transparent;width:100%;border-radius:0}
+.asb-removal-history .asb-removal-request>summary,.asb-removal-request-link{display:flex;align-items:center;gap:15px;padding:16px 0;cursor:pointer;list-style:none;text-align:left}
+.asb-removal-request>summary::-webkit-details-marker{display:none}
+.asb-removal-request>summary>span:first-child,.asb-removal-request-link>span:first-child{flex:1;display:grid;gap:5px;min-width:0}
+.asb-removal-request b,.asb-removal-request-link b{color:#293c59;font-size:.8rem}
+.asb-removal-request small,.asb-removal-request-link small{color:#7d899b;font-size:.68rem}
+.asb-removal-history .asb-removal-request>summary>.asb-chevron{transform:rotate(45deg);margin-top:-3px}
+.asb-removal-history .asb-removal-request[open]>summary>.asb-chevron{transform:rotate(225deg);margin-top:3px}
+.asb-removal-history button.asb-removal-request-link>.asb-chevron{transform:rotate(-45deg);margin-top:0}
+.asb-removal-request dl{display:grid;gap:14px;padding:0 0 17px;margin:0}.asb-removal-request dt{font-size:.67rem;color:#78859a;margin-bottom:5px}.asb-removal-request dd{margin:0;color:#34445e;font-size:.76rem;white-space:pre-wrap}
+@media(max-width:650px){.assigned-advisor-card.advisor-academic-details{padding:18px 16px}.advisor-academic-details .asb-pref-list>div{grid-template-columns:minmax(110px,35%) minmax(0,1fr);gap:12px}.advisor-advisee-search-row{flex-wrap:wrap}.advisor-advisee-search-row>.advisor-advisee-combobox{flex-basis:100%}.advisor-advisee-search-row>.advisor-advisee-search-button{width:100%}.asb-student-searchbar{flex-wrap:wrap}.asb-student-searchbar .student-search{flex-basis:100%}.asb-student-searchbar>button{flex:1}.asb-removal-request>summary,.asb-removal-request-link{gap:9px}}

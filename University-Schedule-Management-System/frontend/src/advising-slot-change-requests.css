@@ -3,7 +3,7 @@
 .advising-request-search-row>input{flex:1;min-width:0;height:48px;padding:0 15px;border:1px solid #dbe3f2;border-radius:10px;background:#fff;color:#26354e;font-size:.875rem;outline:none}
 .advising-request-search-row>input::placeholder{color:#8995ad}
 .advising-request-search-row>input:focus{border-color:#6785d2;box-shadow:0 0 0 3px #4669b51a}
-.advising-filter-toggle{display:flex;align-items:center;justify-content:center;gap:11px;min-width:116px;height:48px;border-color:#7189db;color:#3458af;font-size:.8125rem}
+button.advising-filter-toggle{display:flex;align-items:center;justify-content:center;gap:11px;min-width:116px;height:48px;border-color:#7189db;color:#3458af;font-size:.8125rem}
 .advising-filter-chevron,.advising-request-chevron{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .15s ease}
 .advising-filter-chevron.is-open,.advising-request-item[open] .advising-request-chevron{transform:rotate(225deg) translate(-2px,-1px)}
 .advising-request-filters{margin-top:16px;padding-top:16px;border-top:1px solid #edf0f5}

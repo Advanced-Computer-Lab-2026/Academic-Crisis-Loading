@@ -33,6 +33,7 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
     input.type = 'text';
     input.autocomplete = 'off';
     input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-expanded', 'false');
     COPY.forEach((p) => { input.style[p] = cs[p]; });
     input.style.boxSizing = 'border-box';
     input.style.paddingRight = (parseFloat(cs.paddingRight) + 22) + 'px';
@@ -42,6 +43,7 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
     select.tabIndex = -1;
 
     let list = null, items = [], active = 0, query = '';
+    let wasOpenOnMouseDown = false;
 
     const label = () => { const o = select.options[select.selectedIndex]; return o && o.value !== '' ? o.text : ''; };
     const sync = () => {
@@ -84,12 +86,14 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
       query = '';
       list = document.createElement('div');
       list.className = 'ss-list';
+      input.setAttribute('aria-expanded', 'true');
       (select.closest('dialog[open]') || document.body).appendChild(list);
       active = Math.max(0, [...select.options].findIndex((o) => o.selected));
       render();
     };
     const close = () => {
       if (list) { list.remove(); list = null; }
+      input.setAttribute('aria-expanded', 'false');
       input.value = label();
     };
     const pick = (o) => {
@@ -102,7 +106,13 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
 
     input.addEventListener('focus', () => { input.style.borderColor = '#6785d2'; input.style.boxShadow = '0 0 0 3px #4669b51a'; open(); input.select(); });
     input.addEventListener('blur', () => { input.style.borderColor = borderColor; input.style.boxShadow = ''; close(); });
-    input.addEventListener('click', open);
+    // Capture before focus opens the list, so the first click keeps it open.
+    input.addEventListener('mousedown', () => { wasOpenOnMouseDown = Boolean(list); });
+    input.addEventListener('click', () => {
+      if (wasOpenOnMouseDown) close();
+      else open();
+      wasOpenOnMouseDown = false;
+    });
     input.addEventListener('input', () => { open(); query = input.value.trim().toLowerCase(); active = 0; render(); });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

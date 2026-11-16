@@ -1,0 +1,46 @@
+.eh-filter-card .eh-filter-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+.eh-filter-fields .rr-filter-actions{grid-column:1/-1}
+.eh-filter-card .form-field input,.eh-filter-card .form-field select{height:48px}
+.eh-requests-results,.eh-requests-results .data-table-wrap{min-width:0;max-width:100%}
+.eh-requests-results .data-table-wrap{overflow-x:auto}
+.eh-requests-results .gp-table{min-width:960px;width:100%}
+.eh-requests-results .gp-table th:last-child,.eh-requests-results .gp-table td:last-child{width:88px;text-align:right}
+.eh-requests-results .rr-view-button{min-height:36px;font-size:.75rem}
+.eh-requests-results .gp-table td:nth-child(4),.eh-requests-results .gp-table td:nth-child(7){white-space:nowrap}
+
+dialog.rr-detail.eh-request-dialog{position:fixed;inset:0;width:min(960px,calc(100vw - 40px));max-width:none;max-height:calc(100dvh - 48px);margin:auto;padding:0;overflow:hidden;border:1px solid #dfe6f1;border-radius:16px;background:#fff;color:#2c3a52;box-shadow:0 24px 75px #17233d40}
+dialog.eh-request-dialog[open]{display:flex;flex-direction:column}
+dialog.eh-request-dialog::backdrop{background:#17243b80;backdrop-filter:blur(4px)}
+.eh-request-dialog .rr-detail-head{position:relative;top:auto;flex:none;margin:0;padding:22px 28px}
+.eh-request-dialog .rr-detail-head h2{color:#fff}
+.eh-request-dialog .rr-detail-content{flex:1;min-height:60px;padding:22px 28px;overflow:auto}
+.eh-request-dialog .eh-pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
+.eh-request-dialog .eh-pills .pill{margin:0}
+.eh-request-dialog .rr-detail-section .eh-mini{width:100%;margin:16px 0 0;table-layout:fixed}
+.eh-request-dialog .eh-mini td,.eh-request-dialog .eh-mini th{overflow-wrap:anywhere}
+.eh-request-dialog .eh-mini td:first-child small{display:block}
+.eh-request-dialog .rr-detail-section .rr-row dd{white-space:pre-wrap}
+.eh-request-dialog .eh-request-decision{flex:none;padding:18px 28px 20px;border-top:1px solid #e5eaf2;background:#fff}
+.eh-request-decision .form-field{margin:0}
+.eh-request-decision textarea{display:block;width:100%;min-height:56px;max-height:100px;margin-top:7px;resize:vertical}
+.eh-request-decision-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:12px}
+.eh-request-decision-actions .action-submit{min-width:130px;min-height:42px;margin:0}
+.eh-decision-confirmation p{margin:14px 0 0;color:#63728c;font-size:.85rem;line-height:1.6}
+.eh-decision-confirmation .sign-out-close{font:400 1.5rem/1 Arial,sans-serif}
+.eh-request-dialog .ehr-detail{margin:22px 0;padding:22px 0;border:0;border-top:1px solid #e5eaf2;border-radius:0;box-shadow:none}
+.eh-request-dialog .ehr-detail header{flex-wrap:wrap;gap:10px}
+.eh-request-dialog .eh-history-retry{margin:10px 0}
+@media(max-width:1000px){.eh-filter-card .eh-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){
+  .eh-filter-card .eh-filter-fields{grid-template-columns:1fr}
+  .gp-form.rr-filter-card.eh-filter-card{padding:18px}
+  .eh-filter-card .rr-search-line{grid-template-columns:auto auto;gap:10px;justify-content:start}
+  .eh-filter-card .rr-search-field{grid-column:1/-1;width:100%}
+  .eh-filter-card .rr-search-button,.eh-filter-card .rr-filters-toggle{min-width:0;padding:0 15px}
+  dialog.rr-detail.eh-request-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 20px);border-radius:12px}
+  .eh-request-dialog .rr-detail-head{padding:18px}
+  .eh-request-dialog .rr-detail-content{padding:18px}
+  .eh-request-dialog .eh-request-decision{padding:14px 18px}
+  .eh-request-decision-actions{gap:8px}
+  .eh-request-decision-actions .action-submit{flex:1;min-width:0;padding:9px 12px;font-size:.75rem}
+}

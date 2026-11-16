@@ -1,0 +1,90 @@
+.financial-records-page { width: 100%; min-width: 0; font-family: Manrope, Arial, sans-serif; }
+.financial-records-filter-card { margin-top: 24px; padding: 24px; border: 1px solid #e3e8f1; border-radius: 14px; background: #fff; }
+.financial-records-search-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; }
+.financial-records-search-line .student-search { width: 100%; min-width: 0; height: 48px; margin: 0; box-sizing: border-box; }
+.financial-records-search-line .student-search svg { flex: none; color: #8294bc; }
+.financial-records-search-line .student-search input { width: 100%; min-width: 0; }
+.financial-records-search-line > .action-submit { min-width: 110px; min-height: 48px; margin: 0; }
+.financial-records-search-line > .advising-filter-toggle { margin: 0; white-space: nowrap; }
+.financial-records-filter-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-top: 22px; padding-top: 22px; border-top: 1px solid #edf0f6; }
+.financial-records-filter-fields[hidden] { display: none; }
+.financial-records-filter-fields .catalogue-field input, .financial-records-filter-fields .catalogue-field select { height: 48px; }
+.financial-records-filter-fields .catalogue-field select { appearance: auto; }
+.financial-records-filter-fields > .catalogue-clear { grid-column: 1 / -1; min-height: 44px; }
+.financial-records-results-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 28px 0 16px; }
+.financial-records-results-header h2 { margin: 0; color: #26354e; font-size: 1.125rem; }
+.financial-records-results-header p { margin: 7px 0 0; color: #7c889c; font-size: .75rem; }
+.financial-records-results-header > button { flex: none; }
+.financial-records-results { width: 100%; min-width: 0; border: 1px solid #e3e8f1; border-radius: 14px; background: #fff; overflow: hidden; }
+.financial-records-table-wrap { width: 100%; overflow-x: auto; }
+.financial-records-table { width: 100%; min-width: 900px; margin: 0; border-collapse: collapse; }
+.financial-records-table th { color: #687a96; background: #f8faff; font-size: .6875rem; text-align: left; }
+.financial-records-table td { color: #43536e; font-size: .75rem; }
+.financial-records-table th, .financial-records-table td { padding: 16px 18px; vertical-align: middle; }
+.financial-records-table tbody tr { cursor: pointer; }
+.financial-records-table tbody tr:hover { background: #f5f8ff; }
+.financial-records-table tbody tr:focus-visible { outline: 2px solid #7189db; outline-offset: -3px; }
+.financial-records-table td:first-child b { display: block; color: #2a3a53; font-weight: 700; }
+.financial-records-table td small { display: block; margin-top: 6px; color: #8a97ac; font-size: .6875rem; }
+.financial-record-reference { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.financial-records-table td:nth-child(3), .financial-records-table-amount { white-space: nowrap; }
+.financial-records-table .financial-records-table-amount { color: #314c7e; font-weight: 700; }
+.financial-records-table th:last-child, .financial-records-table td:last-child { text-align: right; width: 84px; }
+.financial-record-view { min-height: 36px; color: #3458af; }
+.financial-record-status { display: inline-block; padding: 5px 10px; border-radius: 18px; background: #f0f2f6; color: #65738c; font-size: .6875rem; font-weight: 700; line-height: 1.5; }
+.financial-record-status.is-paid { background: #e5f5eb; color: #28774d; }
+.financial-record-status.is-deferred { background: #fff0d7; color: #946b21; }
+.financial-record-status.is-awaiting { background: #fff5dc; color: #8b681d; }
+.financial-record-status.is-failed { background: #fdeced; color: #ad4148; }
+.financial-record-status.is-refunded { background: #edf1ff; color: #4560ae; }
+.financial-record-state { padding: 36px 24px; color: #76849b; text-align: center; font-size: .8125rem; }
+dialog.financial-record-dialog { position: fixed; inset: 0; width: min(960px, calc(100vw - 40px)); max-width: none; max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 0; border-radius: 16px; background: #fff; color: #2c3a52; font-family: Manrope, Arial, sans-serif; overflow: hidden; box-shadow: 0 24px 75px #17233d40; }
+dialog.financial-record-dialog[open] { display: flex; flex-direction: column; }
+.financial-record-dialog::backdrop { background: #17243b80; backdrop-filter: blur(4px); }
+.financial-record-dialog-head { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 24px 28px; background: linear-gradient(115deg, #25458e, #345bb1); color: #fff; }
+.financial-record-dialog-head > div { min-width: 0; }
+.financial-record-dialog-head span { color: #dbe7ff; font-size: .625rem; font-weight: 800; letter-spacing: 1.4px; }
+.financial-record-dialog-head h2 { margin: 9px 0 0; color: #fff; font-size: 1.5rem; }
+.financial-record-dialog-head p { margin: 9px 0 0; color: #e3ebff; font-size: .8125rem; overflow-wrap: anywhere; }
+.financial-record-x { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid #ffffff45; border-radius: 10px; background: #ffffff20; color: #fff; font: 400 1.7rem/1 Arial, sans-serif; cursor: pointer; }
+.financial-record-x:hover:enabled { background: #ffffff35; }
+.financial-record-x:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.financial-record-dialog-body { flex: 1; min-height: 80px; padding: 24px 28px; overflow-y: auto; overscroll-behavior: contain; }
+.financial-record-dialog .detail-title { margin: 0 0 20px; padding: 0 0 20px; border-bottom: 1px solid #e5eaf3; }
+.financial-record-dialog .detail-title .eyebrow { display: none; }
+.financial-record-dialog .detail-title h2 { margin: 0; color: #2f5099; font-family: Manrope, Arial, sans-serif; font-size: 1.625rem; }
+.financial-record-dialog .detail-title p { color: #7a89a0; font-size: .8125rem; }
+.financial-record-dialog .student-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin: 0 0 24px; }
+.financial-record-dialog .student-facts > div { min-width: 0; padding: 12px 0; border: 0; border-radius: 0; background: transparent; }
+.financial-record-dialog .student-facts > div > span { display: block; color: #8a98ad; font-size: .6875rem; }
+.financial-record-dialog .student-facts b { display: block; margin-top: 6px; color: #354661; font-size: .8125rem; font-weight: 500; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.financial-record-dialog-body h3 { color: #3458af; font-size: .875rem; }
+.financial-record-dialog .data-table-wrap { max-width: 100%; overflow-x: auto; margin: 16px 0 24px; }
+.financial-record-dialog .data-table { width: 100%; min-width: 550px; }
+.financial-record-dialog .data-table td, .financial-record-dialog .data-table th { font-size: .75rem; }
+.financial-record-dialog-body > div > p, .financial-record-dialog .form-field { color: #71809a; font-size: .8125rem; line-height: 1.7; }
+.financial-record-dialog textarea { width: 100%; min-height: 90px; padding: 12px; border: 1px solid #dfe6f1; border-radius: 9px; color: #34465f; background: #fff; font: 400 .8125rem/1.6 Manrope, Arial, sans-serif; box-sizing: border-box; resize: vertical; }
+.financial-record-dialog textarea:focus { outline: 2px solid #718bda; outline-offset: 2px; }
+.financial-record-dialog .result-list { color: #71809a; font-size: .75rem; line-height: 1.7; padding-left: 18px; }
+.financial-record-dialog .result-list li { margin: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.financial-record-dialog-footer { display: flex; flex: none; justify-content: flex-end; padding: 16px 28px; border-top: 1px solid #e5eaf3; background: #fff; }
+.financial-reversal-confirmation p { color: #63728c; font-size: .85rem; line-height: 1.7; }
+.financial-reversal-confirmation .sign-out-close { font: 400 1.5rem/1 Arial, sans-serif; }
+@media (max-width: 900px) { .financial-records-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) {
+  .financial-records-filter-card { padding: 18px; }
+  .financial-records-search-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .financial-records-search-line .student-search { grid-column: 1 / -1; }
+  .financial-records-search-line > .action-submit { min-width: 100px; }
+  .financial-records-filter-fields { grid-template-columns: minmax(0, 1fr); }
+  .financial-records-results-header { gap: 12px; }
+  .financial-records-results-header h2 { font-size: 1rem; }
+  .financial-records-results-header p { line-height: 1.6; }
+  .financial-records-results-header > button { padding: 10px 12px; font-size: .75rem; }
+  dialog.financial-record-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: 12px; }
+  .financial-record-dialog-head { padding: 20px; gap: 14px; }
+  .financial-record-dialog-head h2 { font-size: 1.25rem; }
+  .financial-record-dialog-body { padding: 20px; }
+  .financial-record-dialog .student-facts { grid-template-columns: minmax(0, 1fr); }
+  .financial-record-dialog-footer { padding: 14px 20px; }
+}

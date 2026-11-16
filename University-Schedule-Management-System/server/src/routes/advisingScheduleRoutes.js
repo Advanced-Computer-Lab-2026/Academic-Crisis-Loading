@@ -1,7 +1,9 @@
 import { Router } from 'express';
+import { protect } from '../middleware/authMiddleware.js';
 import {
   createDraft,
   getDraft,
+  getStudentRemovalRequests,
   listDrafts,
   getMandatoryCourses,
   selectMandatoryCourses,
@@ -34,6 +36,7 @@ const router = Router();
 const base = '/students/:studentId';
 
 router.get(`${base}/drafts`, listDrafts);
+router.get(`${base}/removal-requests`, protect, getStudentRemovalRequests);
 
 router.post(base, createDraft); //                                        req 62
 router.get(base, getDraft); //                                            req 74 (continue editing)

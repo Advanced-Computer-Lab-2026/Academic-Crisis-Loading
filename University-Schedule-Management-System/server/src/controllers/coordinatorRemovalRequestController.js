@@ -37,6 +37,10 @@ function parseDate(value, name, isEnd) {
 // Req 65 + 66 + 67: search (q) and filters by status, advisor and submission date. All combine with AND.
 export function buildFilter(query = {}) {
   const match = {};
+  if (query.student) {
+    if (typeof query.student !== 'string' || !HEX24.test(query.student)) return { error: 'Invalid student id' };
+    match.student = query.student;
+  }
   let advisorText = '';
 
   const status = String(query.status ?? '').trim().toLowerCase();

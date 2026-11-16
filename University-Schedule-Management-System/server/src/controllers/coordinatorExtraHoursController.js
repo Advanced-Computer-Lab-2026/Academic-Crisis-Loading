@@ -133,6 +133,7 @@ export function shapeRequest(doc, users, financeRecords = []) {
 
   return {
     id: String(doc._id),
+    reason: doc.reason ?? null,
     submittedAt: doc.submittedAt ?? null,
     term: doc.term ? { academicYear: doc.term.academicYear, season: doc.term.season } : null,
     student: {

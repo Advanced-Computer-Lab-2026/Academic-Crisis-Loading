@@ -1,6 +1,10 @@
 import ClearButton from './ClearButton.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import './AdvisingScheduleBuilder.css';
+import './advising-slot-change-requests.css';
+import './course-catalogues.css';
+import { RemovalBasisSelect, removalReasons } from './RemovalEligibility.jsx';
+import StudentRemovalRequestsPanel from './StudentRemovalRequestsPanel.jsx';
 
 // Reqs 62, 63, 70-82 (Advisor / Coordinator):
 // create a draft schedule for an advising student, pick mandatory and other courses, assign
@@ -60,6 +64,7 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
   const info = requests?.byCourse?.[codeKey(code)] || {};
   const canRemove = mandatory && requests?.viewerRole === 'advisor';
   const [open, setOpen] = useState(false);
+  const [reasonType, setReasonType] = useState('');
   const [reason, setReason] = useState(
     `Not offered in ${draft?.term ?? 'this term'} ${draft?.academicYear ?? ''}: no published offering for this mandatory course.`
       .replace(/\s+/g, ' ')
@@ -125,6 +130,7 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
       </div>
       {open && canRemove && !info.removal && (
         <div className="asb-help-form">
+          <RemovalBasisSelect eligibility={requests?.removalEligibility} courseCode={code} draft={draft} value={reasonType} onChange={setReasonType} disabled={ctx.busy} />
           <label>
             Reason for the Coordinator (required)
             <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
@@ -133,12 +139,12 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
             <button
               type="button"
               className="action-submit"
-              disabled={ctx.busy || reason.trim().length < 5}
+              disabled={ctx.busy || reason.trim().length < 5 || !removalReasons(requests?.removalEligibility, code, null, draft).some(option => option.value === reasonType && option.eligible)}
               onClick={async () => {
                 ctx.confirm(`Are you sure you want to ask the Coordinator to remove ${code} from the mandatory course list?`, async () => {
                 const res = await send(
                   'request-removal',
-                  { courseCode: code, reason: reason.trim() },
+                  { courseCode: code, reason: reason.trim(), reasonType },
                   `Request sent: the Coordinator was asked to remove ${code}.`
                 );
                 if (res) setOpen(false);
@@ -521,7 +527,7 @@ function AddCoursesTab({ ctx, tick, draft }) {
       .then(([m, e]) => {
         if (off) return;
         setMandatory(m.mandatoryCourses);
-        setRequests(m.requests || null);
+        setRequests({ ...m.requests, removalEligibility: m.removalEligibility });
         setEligible(e);
         setChecked([]);
       })
@@ -627,7 +633,11 @@ function AddCoursesTab({ ctx, tick, draft }) {
             aria-label="Search eligible courses"
             placeholder="Search by course code or name"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              setQuery(value);
+              setSearch(value.trim());
+            }}
           />
         </form>
         {eligible.publishedOfferingCount === 0 && (
@@ -832,7 +842,7 @@ function ReviewTab({ ctx, draft, tick }) {
 }
 
 // ---------- Page ----------
-export default function AdvisingScheduleBuilderPage({ base, token, user }) {
+export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenRemovalRequest }) {
   const viewerId = user?.id || user?._id || '';
   const api = useMemo(
     () => (method, path, body) => call(base, token, viewerId, method, path, body),
@@ -841,6 +851,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
 
   const [students, setStudents] = useState([]);
   const [search, setSearch] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [fPrefix, setFPrefix] = useState('');
   const [fMajor, setFMajor] = useState('');
   const [fStatus, setFStatus] = useState('');
@@ -1014,6 +1025,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
 
       {!student ? (
         <section className="student-picker" style={{ marginTop: 20 }}>
+          <form className="asb-student-searchbar" onSubmit={event => { event.preventDefault(); setSearch(value => value.trim()); }}>
           <label className="student-search">
             <span aria-hidden="true">⌕</span>
             <input
@@ -1023,37 +1035,41 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
-          <div className="asb-filters" role="group" aria-label="Filter students">
-            <label className="form-field">
+          <button type="submit" className="action-submit" disabled={listLoading}>Search</button>
+          <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen} aria-controls="asb-student-filters" onClick={() => setFiltersOpen(open => !open)}>
+            {filtersOpen ? 'Hide filters' : 'Show filters'} <span className={`advising-filter-chevron${filtersOpen ? ' is-open' : ''}`} aria-hidden="true" />
+          </button>
+          </form>
+          {filtersOpen && <div className="catalogue-filters asb-student-filters" id="asb-student-filters" role="group" aria-label="Filter students">
+            <label className="catalogue-field">
               <span>ID group</span>
-              <select value={fPrefix} onChange={(e) => setFPrefix(e.target.value)}>
-                <option value="">All</option>
+              <select data-native-select value={fPrefix} onChange={(e) => setFPrefix(e.target.value)}>
+                <option value="">All ID groups</option>
                 {prefixOptions.map((v) => <option key={v} value={v}>{v}</option>)}
               </select>
             </label>
-            <label className="form-field">
+            <label className="catalogue-field">
               <span>Major</span>
-              <select value={fMajor} onChange={(e) => setFMajor(e.target.value)}>
-                <option value="">All</option>
+              <select data-native-select value={fMajor} onChange={(e) => setFMajor(e.target.value)}>
+                <option value="">All majors</option>
                 {majorOptions.map((v) => <option key={v} value={v}>{v}</option>)}
               </select>
             </label>
-            <label className="form-field">
+            <label className="catalogue-field">
               <span>Status</span>
-              <select value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
-                <option value="">All</option>
+              <select data-native-select value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
+                <option value="">All statuses</option>
                 {statusOptions.map((v) => <option key={v} value={v}>{v}</option>)}
                 {hasNoStatus && <option value="__none__">No schedule</option>}
               </select>
             </label>
-            {filtersActive && (
-              <ClearButton
+            <ClearButton
                 type="button"
-                className="quiet-button asb-filters-clear"
-                onClear={() => { setFPrefix(''); setFMajor(''); setFStatus(''); }}
+                className="secondary-button catalogue-clear asb-filters-clear"
+                disabled={!filtersActive && !search.trim()}
+                onClear={() => { setSearch(''); setFPrefix(''); setFMajor(''); setFStatus(''); }}
               >Clear</ClearButton>
-            )}
-          </div>
+          </div>}
           <div className="picker-head" style={{ marginTop: 14 }}>
             <p>
               {listLoading
@@ -1119,6 +1135,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user }) {
           </section>
 
           <Notice notice={notice} onDismiss={() => setNotice(null)} />
+          <StudentRemovalRequestsPanel key={student.id} api={api} student={student} role={String(user?.role || '').replace('_', '-')} tick={tick} onOpenRequest={onOpenRemovalRequest} />
           {loading && <div className="wallet-loading"><span className="transcript-spinner" />Loading schedule...</div>}
 
           {!loading && (noDraft || creating) && (

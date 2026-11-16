@@ -30,33 +30,62 @@ export function receiptRows(document) {
   return rows;
 }
 
-export async function createReceiptPdf(document) {
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
-    import('jspdf'), import('jspdf-autotable')
-  ]);
-  const pdf = new jsPDF();
-  const ascii = value => String(value ?? '').replace(/[–—]/g, '-');
-  pdf.setProperties({ title: document.title, subject: document.status });
-  pdf.setFontSize(18);
-  pdf.text(document.title, 14, 22);
-  pdf.setFontSize(11);
-  pdf.text(document.type === 'deferred-confirmation' ? 'DEFERRED' : 'PAID', 14, 32);
-  autoTable(pdf, {
-    startY: 40,
-    body: receiptRows(document).map(row => row.map(ascii)),
-    theme: 'grid',
-    styles: { fontSize: 10, cellPadding: 4, overflow: 'linebreak' },
-    columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' } },
-    margin: { bottom: 35 }
+export async function captureReceiptCanvas(element) {
+  if (!element?.isConnected) throw Error('The receipt is no longer open.');
+  const { default: html2canvas } = await import('html2canvas');
+  const owner = element.ownerDocument;
+  await owner.fonts?.ready;
+  const width = element.getBoundingClientRect().width;
+  const font = owner.defaultView.getComputedStyle(element).fontFamily;
+  // Copy only the receipt into an unclipped container. The dialog's scroll
+  // position, close button, download toolbar and notifications are not exported.
+  const copy = element.cloneNode(true);
+  copy.removeAttribute('id');
+  copy.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+  Object.assign(copy.style, {
+    position: 'absolute', left: '-10000px', top: '0', width: `${width}px`,
+    maxHeight: 'none', overflow: 'visible', fontFamily: font, boxSizing: 'border-box'
   });
-  if (document.notice) {
-    const lines = pdf.splitTextToSize(ascii(document.notice), 180);
-    let y = pdf.lastAutoTable.finalY + 12;
-    if (y + lines.length * 6 > 280) {
-      pdf.addPage();
-      y = 20;
-    }
-    pdf.text(lines, 14, y);
+  owner.body.append(copy);
+  try {
+    return await html2canvas(copy, { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true });
+  } finally {
+    copy.remove();
   }
+}
+
+export async function createReceiptPdf(document, element, capture = captureReceiptCanvas) {
+  const [{ jsPDF }, canvas] = await Promise.all([import('jspdf'), capture(element)]);
+  if (!canvas.width || !canvas.height) throw Error('The receipt could not be rendered.');
+  const pdf = new jsPDF();
+  pdf.setProperties({ title: document.title, subject: document.status });
+  const margin = 12;
+  const width = pdf.internal.pageSize.getWidth() - margin * 2;
+  const height = pdf.internal.pageSize.getHeight() - margin * 2;
+  const mmPerPixel = width / canvas.width;
+  const pagePixels = height / mmPerPixel;
+  const bounds = element?.getBoundingClientRect();
+  const scale = bounds?.width ? canvas.width / bounds.width : 1;
+  const breaks = bounds ? [...element.querySelectorAll('header, .extra-hours-receipt-amount, dl > div, .extra-hours-receipt-notice, .extra-hours-receipt-footnote')]
+    .map(node => (node.getBoundingClientRect().bottom - bounds.top) * scale) : [];
+  const image = canvas.toDataURL('image/png');
+  let start = 0;
+  while (start < canvas.height) {
+    if (start) pdf.addPage();
+    const limit = Math.min(canvas.height, start + pagePixels);
+    // Keep a detail row together when the receipt spans multiple pages.
+    const end = limit === canvas.height ? limit : breaks.filter(value => value > start + 1 && value <= limit).at(-1) || limit;
+    pdf.saveGraphicsState();
+    pdf.rect(margin, margin, width, (end - start) * mmPerPixel).clip().discardPath();
+    pdf.addImage(image, 'PNG', margin, margin - start * mmPerPixel, width, canvas.height * mmPerPixel, 'receipt', 'FAST');
+    pdf.restoreGraphicsState();
+    start = end;
+  }
+  // Retain searchable receipt data underneath the exact visual export.
+  pdf.setPage(1);
+  pdf.setFontSize(8);
+  const ascii = value => String(value ?? '').replace(/[–—]/g, '-');
+  const text = [document.title, ...receiptRows(document).map(row => row.join(': ')), document.notice || ''].map(ascii);
+  pdf.text(pdf.splitTextToSize(text.join('\n'), width), margin, margin, { renderingMode: 'invisible' });
   return pdf;
 }

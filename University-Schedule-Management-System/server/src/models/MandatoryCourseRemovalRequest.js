@@ -7,6 +7,7 @@ const schema = new Schema(
     student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     advisor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     course: new Schema({ code: String, name: String, creditHours: Number }, { _id: false }),
+    term: new Schema({ academicYear: String, season: String }, { _id: false }),
     courseStatus: { type: String, enum: ['failed', 'unattended'] },
     reasonType: {
       type: String,
@@ -22,5 +23,6 @@ const schema = new Schema(
   { timestamps: true, collection: 'mandatorycourseremovalrequests' }
 );
 
-export default mongoose.models.MandatoryCourseRemovalRequest ||
+export const MandatoryCourseRemovalRequest = mongoose.models.MandatoryCourseRemovalRequest ||
   mongoose.model('MandatoryCourseRemovalRequest', schema);
+export default MandatoryCourseRemovalRequest;

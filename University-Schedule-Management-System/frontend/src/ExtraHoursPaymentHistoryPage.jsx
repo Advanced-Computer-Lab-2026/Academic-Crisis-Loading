@@ -1,5 +1,7 @@
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useState } from 'react';
+import './advising-slot-change-requests.css';
+import './course-catalogues.css';
 import './ExtraHoursPaymentHistoryPage.css';
 
 const statuses = {
@@ -26,6 +28,7 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -79,19 +82,34 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
       ) : data && (
         <>
           <dl className="payment-history-summary" aria-label="Payment history totals">
-            <div><dt>Total records</dt><dd>{data.summary.total}</dd></div>
-            <div><dt>Paid</dt><dd>{data.summary.paid}</dd></div>
-            <div><dt>Deferred</dt><dd>{data.summary.deferred}</dd></div>
+            {[
+              { label: 'Total records', count: data.summary.total, tone: 'total', path: 'M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M8 3v5h5M8 3l5 5M8 13h8M8 17h5' },
+              { label: 'Paid', count: data.summary.paid, tone: 'paid', path: 'M9 12l2 2 4-4M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0' },
+              { label: 'Deferred', count: data.summary.deferred, tone: 'deferred', path: 'M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0' }
+            ].map(metric => <div className={`payment-history-metric metric-${metric.tone}`} key={metric.label}>
+              <dt><span className="payment-history-metric-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={metric.path} /></svg></span>{metric.label}</dt>
+              <dd>{metric.count}</dd>
+            </div>)}
           </dl>
-          <div className="payment-history-list-header">
-            <h2>Payment records</h2>
-            <label>
-              <span className="payment-history-filter-label">Filter by status</span>
-              <select value={status} onChange={event => setStatus(event.target.value)}>
-                <option value="">All statuses</option>
-                {Object.entries(statuses).map(([value, details]) => <option key={value} value={value}>{details.label}</option>)}
-              </select>
-            </label>
+          <div className="payment-history-filter-card">
+            <div className="payment-history-list-header">
+              <h2>Payment records</h2>
+              <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen}
+                aria-controls="payment-history-filters" onClick={() => setFiltersOpen(open => !open)}>
+                {filtersOpen ? 'Hide filters' : 'Show filters'}
+                <span className={`advising-filter-chevron${filtersOpen ? ' is-open' : ''}`} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="payment-history-filter-fields" id="payment-history-filters" role="group" aria-label="Filter payment records" hidden={!filtersOpen}>
+              <label className="catalogue-field">
+                <span>Payment status</span>
+                <select data-native-select value={status} onChange={event => setStatus(event.target.value)}>
+                  <option value="">All statuses</option>
+                  {Object.entries(statuses).map(([value, details]) => <option key={value} value={value}>{details.label}</option>)}
+                </select>
+              </label>
+              <ClearButton className="secondary-button catalogue-clear" disabled={!status} onClear={() => setStatus('')}>Clear</ClearButton>
+            </div>
           </div>
           <p className="payment-history-result-count" role="status">Showing {visible.length} of {records.length} records</p>
           {visible.length ? (
@@ -99,21 +117,22 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
               {visible.map(record => {
                 const details = statuses[record.status] || { label: record.status, tone: 'awaiting' };
                 return (
-                  <article className="payment-history-record" key={record.id}>
-                    <header>
-                      <div>
-                        <h3>{[record.term?.season, record.term?.academicYear].filter(Boolean).join(' ') || 'Extra-hours charge'}</h3>
-                        {record.courses.length > 0 && <p>{record.courses.map(course => course.code).join(' · ')}</p>}
-                      </div>
+                  <details className="payment-history-record" key={record.id}>
+                    <summary className="payment-history-record-toggle">
+                      <span className="payment-history-record-heading">
+                        <span className="payment-history-record-season">{[record.term?.season, record.term?.academicYear].filter(Boolean).join(' ') || 'Academic term unavailable'}</span>
+                        <span className="payment-history-record-courses">{record.courses.map(course => course.code).join(' · ') || 'Course unavailable'}</span>
+                      </span>
                       <span className={`payment-history-status status-${details.tone}`}>{details.label}</span>
-                    </header>
+                      <span className="payment-history-record-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg></span>
+                    </summary>
                     <dl>
                       <div><dt>Extra credit hours</dt><dd>{record.totalHours} {record.totalHours === 1 ? 'hour' : 'hours'}</dd></div>
                       <div><dt>Amount</dt><dd>{money(record)}</dd></div>
                       <div><dt>Settlement option</dt><dd>{settlementLabel(record.settlementOption)}</dd></div>
                       <div><dt>Record date</dt><dd>{date(record.date)}</dd></div>
                     </dl>
-                  </article>
+                  </details>
                 );
               })}
             </div>

@@ -29,7 +29,7 @@ let eligibleOffering;
 let existingOffering;
 
 async function getSlots(path) {
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetch(`${baseUrl}${path}${path.includes('?') ? '&' : '?'}viewerId=${actorId}`, {
     headers: { Authorization: `Bearer ${token}` }
   });
   return { status: response.status, body: await response.json() };

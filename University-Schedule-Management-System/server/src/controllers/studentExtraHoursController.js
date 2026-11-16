@@ -240,7 +240,8 @@ export async function getMyApprovedExtraHoursRequests(req, res, next) {
           if (Number.isSafeInteger(record.courseIndex) && items[record.courseIndex]) {
             items[record.courseIndex].settlement = {
               option: record.settlementOption,
-              status
+              status,
+              ...(record.semesterPaymentId ? { semesterPaymentId: String(record.semesterPaymentId) } : {})
             };
             continue;
           }
@@ -249,7 +250,8 @@ export async function getMyApprovedExtraHoursRequests(req, res, next) {
             if (matchingIndex >= 0) {
               items[matchingIndex].settlement = {
                 option: record.settlementOption,
-                status
+                status,
+                ...(record.semesterPaymentId ? { semesterPaymentId: String(record.semesterPaymentId) } : {})
               };
             }
           }
@@ -669,6 +671,7 @@ export async function confirmStripeExtraHoursPayment(req, res, next) {
       gatewayCheckoutSessionId: sessionId
     }).lean();
     if (!record) return res.status(404).json({ message: 'Stripe checkout session not found for this course.' });
+    if (record.semesterPaymentId) return res.status(409).json({ message: 'Confirm this payment from its semester checkout return link.' });
 
     const session = await getStripeCheckoutSession(sessionId);
     const finalized = await finalizeStripePayment(context, record, session);
@@ -693,6 +696,7 @@ export async function cancelStripeExtraHoursCheckout(req, res, next) {
       status: 'Awaiting Payment Choice'
     }).lean();
     if (!record) return res.json({ cancelled: true });
+    if (record.semesterPaymentId) return res.status(409).json({ message: 'Cancel this payment from its semester checkout return link.' });
     if (!record.gatewayCheckoutSessionId) {
       await saveSettlementAttempt(context, record, 'Cancelled', 'Stripe checkout was cancelled without a completed payment.');
       await ExtraHoursFinancialRecord.deleteOne({ _id: record._id, status: 'Awaiting Payment Choice' });

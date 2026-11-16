@@ -1,5 +1,10 @@
 import ClearButton from './ClearButton.jsx';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import ErrorToast from './ErrorToast.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import './advising-slot-change-requests.css';
+import './course-catalogues.css';
 import './ExtraHoursRequestHistoryPage.css';
 
 const STATUSES = ['Awaiting Payment Choice', 'Paid', 'Deferred to Next Installment', 'Failed', 'Cancelled', 'Refunded'];
@@ -9,7 +14,7 @@ const date = value => value && Number.isFinite(new Date(value).getTime())
 const money = (amount, currency = 'EGP') => amount == null ? 'Amount not recorded'
   : new Intl.NumberFormat('en-EG', { style: 'currency', currency }).format(amount);
 const tone = status => ({ Paid: 'paid', Approved: 'paid', Failed: 'failed', Rejected: 'failed', Refunded: 'refunded',
-  'Deferred to Next Installment': 'deferred', 'Awaiting Payment Choice': 'awaiting' }[status] || 'neutral');
+  Pending: 'awaiting', 'Deferred to Next Installment': 'deferred', 'Awaiting Payment Choice': 'awaiting' }[status] || 'neutral');
 const Badge = ({ status }) => <span className={`ehr-badge ehr-${tone(status)}`}>{status}</span>;
 
 function useHistory(base, token, path, reload) {
@@ -34,14 +39,17 @@ function useHistory(base, token, path, reload) {
   return state;
 }
 
-export function ExtraHoursRequestTimeline({ base, token, requestId }) {
+export function ExtraHoursRequestTimeline({ base, token, requestId, onError }) {
   const [reload, setReload] = useState(0);
   const { loading, error, data } = useHistory(base, token, `${requestId}/history`, reload);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+  useEffect(() => { if (error) onErrorRef.current?.(error); }, [error]);
   const request = data?.request;
   return <section className="ehr-detail" aria-label="Status and decision history">
     <header><h3>Status and decision history</h3><button type="button" className="quiet-button" disabled={loading} onClick={() => setReload(value => value + 1)}>Refresh history</button></header>
     {loading && <p role="status">Loading request history…</p>}
-    {error && <div role="alert"><p>{error}</p><button type="button" className="quiet-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
+    {error && <div className="eh-history-retry" role={onError ? undefined : 'alert'}>{!onError && <p>{error}</p>}<button type="button" className="quiet-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
     {request && <>
       <dl className="ehr-decision">
         <div><dt>Coordinator decision</dt><dd>{DECISIONS[request.decision.status] || request.decision.status}</dd></div>
@@ -70,32 +78,106 @@ export function ExtraHoursRequestTimeline({ base, token, requestId }) {
   </section>;
 }
 
-export default function ExtraHoursRequestHistoryPage({ base, token }) {
+function WithdrawConfirmation({ request, onCancel, onConfirm }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const modal = ref.current;
+    modal.showModal();
+    modal.querySelector('[data-cancel]')?.focus();
+    return () => { modal.close(); if (previousFocus?.isConnected && !previousFocus.disabled) previousFocus.focus(); };
+  }, []);
+  return createPortal(<dialog ref={ref} className="sign-out-dialog ehr-withdraw-confirmation" aria-labelledby="ehr-withdraw-title"
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); onCancel(); }}>
+    <button type="button" className="sign-out-close" aria-label="Close withdrawal confirmation" onClick={onCancel}>&times;</button>
+    <h2 id="ehr-withdraw-title">Withdraw this request?</h2>
+    <p>Withdraw the pending extra-hours request for <strong>{request.student.name || request.student.studentId || 'this student'}</strong>?
+      {' '}It will no longer be considered for approval.</p>
+    <div className="sign-out-actions"><button type="button" className="secondary-button" data-cancel onClick={onCancel}>No</button>
+      <button type="button" className="primary-button" onClick={onConfirm}>Yes, withdraw</button></div>
+  </dialog>, document.body);
+}
+
+export default function ExtraHoursRequestHistoryPage({ base, token, role }) {
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
   const [status, setStatus] = useState('');
   const [decision, setDecision] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
+  const [withdrawing, setWithdrawing] = useState(null);
+  const [toast, setToast] = useState(null);
+  const submitting = useRef(false);
+  const toastId = useRef(0);
+  const notify = useCallback((kind, message) => setToast({ kind, message, id: ++toastId.current }), []);
   const { loading, error, data } = useHistory(base, token, 'history', reload);
+  useEffect(() => { if (error) notify('error', error); }, [error, notify]);
   const requests = data?.requests || [];
   const visible = requests.filter(request => (!status || request.currentStatuses.includes(status)) && (!decision || request.decision.status === decision));
+  const clearFilters = () => { setStatus(''); setDecision(''); setSelectedId(null); };
+  async function withdraw(request) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setConfirmation(null);
+    setWithdrawing(request.id);
+    setToast(null);
+    try {
+      const response = await fetch(`${base.replace(/\/$/, '')}/api/advisors/students/${encodeURIComponent(request.student.studentId)}/sprint2/requests/${encodeURIComponent(request.id)}/withdraw`, {
+        method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        if (response.status === 409) { setSelectedId(null); setReload(value => value + 1); }
+        throw Error(body.message || 'Could not withdraw this request. Please try again.');
+      }
+      setSelectedId(null);
+      setReload(value => value + 1);
+      notify('success', 'Extra-hours request withdrawn successfully.');
+    } catch (err) {
+      notify('error', err.message || 'Could not withdraw this request. Please try again.');
+    } finally {
+      submitting.current = false;
+      setWithdrawing(null);
+    }
+  }
   return <section className="ehr-page">
     <div className="feature-view-head"><div><div className="breadcrumb">University services › Extra hours</div><h1>Extra-hours request history</h1>
       </div>
-      <button type="button" className="quiet-button" disabled={loading} onClick={() => { setSelectedId(null); setReload(value => value + 1); }}>Refresh</button></div>
-    {loading ? <p className="wallet-loading" role="status">Loading extra-hours requests…</p> : error ? <div className="notice error-notice" role="alert"><div><p>{error}</p><button type="button" className="quiet-button" onClick={() => setReload(value => value + 1)}>Try again</button></div></div> : <>
-      <div className="ehr-filters">
-        <label>Coordinator decision<select value={decision} onChange={event => { setDecision(event.target.value); setSelectedId(null); }}><option value="">All decisions</option>{Object.entries(DECISIONS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
-        <label>Payment status<select value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }}><option value="">All statuses</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
+      <button type="button" className="quiet-button" disabled={loading || Boolean(withdrawing)} onClick={() => { setSelectedId(null); setReload(value => value + 1); }}>Refresh</button></div>
+    {loading ? <p className="wallet-loading" role="status">Loading extra-hours requests…</p> : error ? <div className="ehr-empty"><b>Could not load request history</b><p>Please try again to reload your requests.</p><button type="button" className="quiet-button" onClick={() => setReload(value => value + 1)}>Try again</button></div> : <>
+      <div className="ehr-filter-card">
+        <div className="ehr-filter-heading"><h2>Extra-hours requests</h2>
+          <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen} aria-controls="ehr-history-filters" onClick={() => setFiltersOpen(open => !open)}>
+            {filtersOpen ? 'Hide filters' : 'Show filters'}<span className={`advising-filter-chevron${filtersOpen ? ' is-open' : ''}`} aria-hidden="true" /></button>
+        </div>
+        <div className="ehr-filters" id="ehr-history-filters" role="group" aria-label="Filter request history" hidden={!filtersOpen}>
+          <label className="catalogue-field"><span>Coordinator decision</span><select data-native-select value={decision} onChange={event => { setDecision(event.target.value); setSelectedId(null); }}><option value="">All decisions</option>{Object.entries(DECISIONS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
+          <label className="catalogue-field"><span>Payment status</span><select data-native-select value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }}><option value="">All statuses</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
+          <ClearButton className="secondary-button catalogue-clear" disabled={!status && !decision} onClear={clearFilters}>Clear</ClearButton>
+        </div>
       </div><p className="ehr-count" role="status">Showing {visible.length} of {requests.length} requests</p>
       {!visible.length && <div className="ehr-empty"><b>{requests.length ? 'No requests match these filters' : 'No extra-hours requests yet'}</b><p>Your accessible requests and their history will appear here.</p>
-        {requests.length > 0 && <ClearButton type="button" className="quiet-button" onClear={() => { setStatus(''); setDecision(''); }}>Clear</ClearButton>}</div>}
+        {requests.length > 0 && <ClearButton type="button" className="quiet-button" onClear={clearFilters}>Clear</ClearButton>}</div>}
       <div className="ehr-list">{visible.map(request => <article className="ehr-card" key={request.id}>
         <header><div><h2>{[request.term?.season, request.term?.academicYear].filter(Boolean).join(' ') || 'Extra-hours request'}</h2><p>{request.student.name || 'Student'}{request.student.studentId ? ` · ${request.student.studentId}` : ''}</p></div><Badge status={DECISIONS[request.decision.status] || request.decision.status} /></header>
-        <p>{request.courses.map(course => course.code).join(' · ')}</p><div className="ehr-current">{request.currentStatuses.length ? request.currentStatuses.map(value => <Badge key={value} status={value} />) : <span>Settlement not applicable</span>}</div>
-        <p className="ehr-meta">Request {request.id} · Submitted {date(request.submittedAt)}</p>
-        <button type="button" className="quiet-button" aria-expanded={selectedId === request.id} onClick={() => setSelectedId(selectedId === request.id ? null : request.id)}>{selectedId === request.id ? 'Close history' : 'View history'}</button>
-        {selectedId === request.id && <ExtraHoursRequestTimeline key={request.id} base={base} token={token} requestId={request.id} />}
+        <div className="ehr-card-overview"><p className="ehr-request-courses">{request.courses.map(course => course.code).join(' · ') || 'Course details unavailable'}</p>
+          <div className="ehr-current">{request.currentStatuses.length ? request.currentStatuses.map(value => <Badge key={value} status={value} />) : <span className="ehr-settlement-empty">{request.decision.status === 'pending' ? 'Awaiting coordinator decision' : 'Payment not required'}</span>}</div>
+        </div>
+        <footer className="ehr-card-footer"><p className="ehr-meta">Submitted {date(request.submittedAt)}</p>
+          <div className="ehr-card-actions">
+            {role === 'advisor' && request.decision.status === 'pending' && <button type="button" className="quiet-button ehr-withdraw-button" disabled={Boolean(withdrawing) || !request.student.studentId} onClick={() => { setToast(null); setConfirmation(request); }}>
+              {withdrawing === request.id ? 'Withdrawing…' : 'Withdraw request'}</button>}
+            <button type="button" className="quiet-button ehr-history-toggle" aria-expanded={selectedId === request.id} aria-controls={`ehr-history-${request.id}`} onClick={() => setSelectedId(selectedId === request.id ? null : request.id)}>
+              {selectedId === request.id ? 'Hide history' : 'Show history'}<span className={`advising-filter-chevron${selectedId === request.id ? ' is-open' : ''}`} aria-hidden="true" /></button>
+          </div>
+        </footer>
+        <div id={`ehr-history-${request.id}`} hidden={selectedId !== request.id}>
+          {selectedId === request.id && <><p className="ehr-request-reference">Request reference: {request.id}</p><ExtraHoursRequestTimeline key={request.id} base={base} token={token} requestId={request.id} onError={message => notify('error', message)} /></>}
+        </div>
       </article>)}</div>
     </>}
+    {confirmation && <WithdrawConfirmation request={confirmation} onCancel={() => setConfirmation(null)} onConfirm={() => withdraw(confirmation)} />}
+    {toast?.kind === 'success' && <LoginSuccessToast key={toast.id} topLayer message={toast.message} dismissLabel="Dismiss withdrawal notification" onDismiss={() => setToast(null)} />}
+    {toast?.kind === 'error' && <ErrorToast key={toast.id} message={toast.message} onDismiss={() => setToast(null)} />}
   </section>;
 }

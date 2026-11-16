@@ -58,14 +58,18 @@ describe('Requirement 102: refund a paid charge / cancel a deferred charge', () 
   beforeEach(() => {
     records = { [REC('a')]: baseRecord(), [REC('b')]: baseRecord({ _id: REC('b'), status: 'Deferred to Next Installment', settlementOption: 'next-installment', transactionReference: null, deferredChargeReference: 'DEF-1', requestId: 'R-2' }) };
     wallet = { _id: 'w1', student: STUDENT, balancePiasters: 10000, transactions: [{ type: 'payment', relatedPayment: 'TXN-1', amountPiasters: 300000 }] };
-    user = { schedule: [{ course: 'CSEN 301', extraHoursRequestId: 'R-1' }, { course: 'MATH 101' }] };
+    user = { schedule: [{ courseCode: 'CSEN 301', extraHoursRequestId: 'R-1' }, { courseCode: 'MATH 101', extraHoursRequestId: 'R-1' }] };
     account = { _id: STAFF, role: 'coordinator', isActive: true, fullName: 'Dr. Sara Nabil Farouk', email: 'sara.nabil@guc.edu.eg' };
     notified = []; failWalletWrite = false;
 
     mock.method(User, 'findById', () => ({
       select: (fields) => (fields === 'schedule' ? { lean: async () => user } : Promise.resolve(account))
     }));
-    mock.method(User, 'updateOne', async (_f, update) => { user.schedule = user.schedule.filter((e) => e.extraHoursRequestId !== update.$pull.schedule.extraHoursRequestId); });
+    mock.method(User, 'find', () => ({ select() { return this; }, lean: async () => [] }));
+    mock.method(User, 'updateOne', async (_f, update) => {
+      const removed = update.$pull.schedule;
+      user.schedule = user.schedule.filter(entry => !(entry.extraHoursRequestId === removed.extraHoursRequestId && removed.courseCode.$in.includes(entry.courseCode)));
+    });
     mock.method(Record, 'findById', (id) => ({ lean: async () => (records[id] ? structuredClone(records[id]) : null) }));
     mock.method(Record, 'findOneAndUpdate', (filter, update) => ({
       lean: async () => {

@@ -1,4 +1,6 @@
 import Joi from 'joi';
+import MandatoryCourseRemovalRequest from '../models/MandatoryCourseRemovalRequest.js';
+import { loadRemovalEligibility } from '../services/mandatoryRemovalPolicy.js';
 import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 import * as StudentModule from '../models/Student.js';
 import { Term } from '../models/Term.js';
@@ -321,6 +323,7 @@ export const getMandatoryCourses = route(async ({ res, actor, student, draft }) 
       offeredInTerm: ctx.offeringByCourse.has(id)
     })),
     creditHours: hours,
+    removalEligibility: await loadRemovalEligibility(plain(student), { terms: [{ academicYear: draft.academicYear, season: draft.term }] }),
     requests: {
       viewerRole: normalizeRole(actor.role),
       byCourse: await requestStatuses(plain(student), draft, catalog)
@@ -339,7 +342,8 @@ const publishRequestSchema = Joi.object({
 });
 const removalRequestSchema = Joi.object({
   courseCode: Joi.string().trim().min(1).required(),
-  reason: Joi.string().trim().min(5).max(500).required()
+  reason: Joi.string().trim().min(5).max(500).required(),
+  reasonType: Joi.string().valid('first-makeup', 'second-makeup', 'deferral-157-hours', 'deferral-restricted-courses').required()
 });
 
 // The course must be one of the student's mandatory courses (or already in the draft) and must
@@ -391,7 +395,7 @@ export const requestMandatoryRemoval = route(async ({ req, res, actor, student, 
   if (!found.mandatory) {
     return res.status(400).json({ message: `${found.course.code} is not a mandatory course. Remove it from the schedule instead.` });
   }
-  const result = await createRemovalRequest({ course: found.course, student, draft, actor, reason: value.reason });
+  const result = await createRemovalRequest({ course: found.course, student, draft, actor, reason: value.reason, reasonType: value.reasonType });
   if (result.error) return res.status(result.error.status).json({ message: result.error.message });
   res.status(201).json({
     message: `The Coordinator has been asked to remove ${found.course.code} from the mandatory courses.`,
@@ -904,3 +908,16 @@ export const reopenSchedule = route(async ({ req, res, actor, student, draft }) 
   });
   await respond(res, 200, draft, student, { message: 'The schedule is back in Draft and hidden from the student' });
 });
+// Student-specific history: advisor ownership is enforced in the database query.
+export const getStudentRemovalRequests = route(async ({ res, actor, student }) => {
+  const filter = { student: student._id };
+  if (normalizeRole(actor.role) === 'advisor') filter.advisor = actor._id;
+  const docs = await MandatoryCourseRemovalRequest.find(filter).sort({ submittedAt: -1, _id: -1 })
+    .populate('advisor', 'name fullName').lean();
+  res.json({ requests: docs.map(doc => ({
+    id: String(doc._id), course: doc.course, term: doc.term, status: doc.status,
+    reasonType: doc.reasonType, reason: doc.reason, submittedAt: doc.submittedAt,
+    advisor: { id: String(doc.advisor?._id || doc.advisor || ''), name: doc.advisor?.fullName || doc.advisor?.name || 'Advisor' },
+    decisionNote: doc.decisionNote, decidedAt: doc.decidedAt
+  })) });
+}, { needDraft: false });

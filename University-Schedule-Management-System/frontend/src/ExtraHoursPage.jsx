@@ -1,18 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import ClearButton from './ClearButton.jsx';
+import ErrorToast from './ErrorToast.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import './advising-slot-change-requests.css';
+import './removal-requests-ui.css';
+import './extra-hours-requests.css';
 import { ExtraHoursRequestTimeline } from './ExtraHoursRequestHistoryPage.jsx';
 
 // Req 84-86, ONE page: every extra credit-hours request with its details (84), a search by student
 // ID (85), and filters for the requesting advisor, Coordinator decision, settlement option and
-// settlement status (86). Search and filters work together. Select a row to open the full request.
+// settlement status (86). Search and filters work together. View opens the full request in a dialog.
 // Req 87: a PENDING request can be approved or rejected from its details. Approving opens it for the
 // student to settle (nothing else changes); rejecting needs a response note.
-const DECISION_LABELS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
-const OPTION_LABELS = { wallet: 'Wallet', 'next-installment': 'Next installment' };
+const DECISION_LABELS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' };
+const OPTION_LABELS = { wallet: 'Wallet', 'pay-now': 'Pay now', 'next-installment': 'Next installment' };
 const STATUS_LABELS = {
   'not-applicable': 'Not applicable',
   'awaiting-choice': 'Awaiting student choice',
   paid: 'Paid',
-  deferred: 'Deferred'
+  deferred: 'Deferred',
+  unpaid: 'Unpaid',
+  refunded: 'Refunded',
+  cancelled: 'Cancelled'
 };
 const KIND_LABELS = { repeated: 'Repeated course', new: 'New course' };
 
@@ -34,7 +44,7 @@ function friendlyError(status, message) {
 function decisionError(status, message) {
   if (status === 401) return 'Your session has expired. Please sign in again.';
   if (status === 403) return 'Only coordinators can approve or reject extra-hours requests.';
-  if (status === 409) return `${message || 'This request has already been decided.'} Press Apply to refresh the list.`;
+  if (status === 409) return `${message || 'This request has already been decided.'} Use Search to refresh the list.`;
   return message || 'Please try again.';
 }
 
@@ -47,112 +57,112 @@ function Row({ name, children }) {
   );
 }
 
-// Req 87: approve or reject a pending request. Approving re-checks the eligibility rules and the cost
-// on the server; if they do not hold the request stays pending and the problems are listed here.
-function DecisionPanel({ request: r, root, token, onDecided }) {
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState('');
-  const [error, setError] = useState(null);
-
-  async function decide(decision) {
-    const text = note.trim();
-    if (decision === 'rejected' && !text) {
-      setError({ message: 'Write a response note to reject this request.' });
-      return;
-    }
-    const question =
-      decision === 'approved'
-        ? `Approve this request? The student will be able to choose how to settle ${money(r.cost.total, r.cost.currency)}. No hours are added and the schedule is not changed.`
-        : 'Reject this request? The student will not be charged and this cannot be undone.';
-    if (!window.confirm(question)) return;
-
-    setBusy(decision);
-    setError(null);
-    try {
-      const response = await fetch(`${root}/${encodeURIComponent(r.id)}/decision`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ decision, note: text })
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const problems = Array.isArray(body.problems) && body.problems.length ? body.problems : null;
-        setError({
-          message: problems
-            ? 'This request cannot be approved. It stays pending, and you can reject it instead.'
-            : decisionError(response.status, body.message),
-          problems
-        });
-        return;
-      }
-      onDecided(body);
-    } catch {
-      setError({ message: 'We could not reach the server. Check your connection and try again.' });
-    } finally {
-      setBusy('');
-    }
-  }
-
-  return (
-    <div className="eh-decide">
-      <label className="form-field">
-        <span>
-          Response note<i className="required-mark">Required to reject</i>
-        </span>
-        <textarea
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          maxLength={1000}
-          rows={3}
-          placeholder="Explain your decision to the advisor and student"
-        />
-      </label>
-      <p className="eh-decide-hint">
-        Approving checks the eligibility rules and the cost again, then opens the request for the student to choose how to settle it. No hours are added and the schedule is not changed.
-      </p>
-      <div className="eh-decide-actions">
-        <button type="button" className="action-submit" disabled={Boolean(busy)} onClick={() => decide('approved')}>
-          {busy === 'approved' ? 'Approving…' : 'Approve request'}
-        </button>
-        <button type="button" className="action-submit danger-button" disabled={Boolean(busy)} onClick={() => decide('rejected')}>
-          {busy === 'rejected' ? 'Rejecting…' : 'Reject request'}
-        </button>
-      </div>
-      {error && (
-        <div className="notice error-notice" role="alert">
-          <span className="notice-icon">!</span>
-          <div>
-            <b>{error.message}</b>
-            {Array.isArray(error.problems) && error.problems.length > 0 && (
-              <ul className="eh-decide-problems">
-                {error.problems.map((problem) => (
-                  <li key={problem}>{problem}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+function DecisionConfirmation({ message, onConfirm, onCancel }) {
+  const dialogRef = useRef(null);
+  const cancelRef = useRef(null);
+  const titleId = useId();
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    cancelRef.current?.focus();
+    return () => { dialog.close(); if (previousFocus?.isConnected) previousFocus.focus(); };
+  }, []);
+  return createPortal(<dialog ref={dialogRef} className="sign-out-dialog eh-decision-confirmation"
+    aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onCancel(); }}>
+    <button type="button" className="sign-out-close" aria-label="Close decision confirmation" onClick={onCancel}>&times;</button>
+    <h2 id={titleId}>Confirm decision</h2><p>{message}</p>
+    <div className="sign-out-actions"><button ref={cancelRef} type="button" className="secondary-button" onClick={onCancel}>No</button>
+      <button type="button" className="primary-button" onClick={onConfirm}>Yes</button></div>
+  </dialog>, document.body);
 }
 
-function Details({ request: r, onClose, root, token, onDecided, base }) {
+function DecisionPanel({ request: r, root, token, onDecided, onConfirm, onNotify, onBusyChange }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState('');
+  const submitting = useRef(false);
+
+  function decide(decision) {
+    if (submitting.current) return;
+    const text = note.trim();
+    if (decision === 'rejected' && !text) {
+      onNotify('error', 'Write a response note to reject this request.');
+      return;
+    }
+    const question = decision === 'approved'
+      ? 'Approve this request for ' + money(r.cost.total, r.cost.currency) + '? The student can then choose how to settle it.'
+      : 'Reject this request? The advisor and student will receive your response note.';
+    onConfirm(question, async () => {
+      if (submitting.current) return;
+      submitting.current = true;
+      setBusy(decision);
+      onBusyChange(true);
+      try {
+        const response = await fetch(root + '/' + encodeURIComponent(r.id) + '/decision', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+          body: JSON.stringify({ decision, note: text })
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          onNotify('error', decisionError(response.status, body.message), Array.isArray(body.problems) ? body.problems : []);
+          return;
+        }
+        onDecided(body);
+      } catch {
+        onNotify('error', 'We could not reach the server. Check your connection and try again.');
+      } finally {
+        submitting.current = false;
+        setBusy('');
+        onBusyChange(false);
+      }
+    });
+  }
+
+  return <footer className="eh-request-decision">
+    <label className="form-field"><span>Response note (required to reject)</span>
+      <textarea value={note} onChange={event => setNote(event.target.value)} disabled={Boolean(busy)} maxLength={1000} rows={2}
+        placeholder="Explain your decision to the advisor and student" /></label>
+    <div className="eh-request-decision-actions">
+      <button type="button" className="action-submit" disabled={Boolean(busy)} onClick={() => decide('approved')}>
+        {busy === 'approved' ? 'Approving…' : 'Approve request'}</button>
+      <button type="button" className="action-submit danger-button" disabled={Boolean(busy)} onClick={() => decide('rejected')}>
+        {busy === 'rejected' ? 'Rejecting…' : 'Reject request'}</button>
+    </div>
+  </footer>;
+}
+
+function Details({ request: r, onClose, root, token, onDecided, base, onConfirm, onNotify, feedback }) {
   const e = r.eligibility;
-  return (
-    <aside className="rr-detail" aria-label="Extra-hours request details">
-      <div className="rr-detail-head">
-        <h3>Request details</h3>
-        <button type="button" className="secondary-button" onClick={onClose}>
-          Close
-        </button>
-      </div>
+  const dialogRef = useRef(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    const dialog = dialogRef.current;
+    document.body.style.overflow = 'hidden';
+    dialog.showModal();
+    dialog.querySelector('button')?.focus();
+    return () => {
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, []);
+  return createPortal(
+    <dialog ref={dialogRef} className="rr-detail eh-request-dialog" aria-labelledby="eh-request-title"
+      onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
+      <header className="rr-detail-head"><div><span>EXTRA CREDIT-HOURS REQUEST</span>
+        <h2 id="eh-request-title">Request details</h2><p>{r.student.name} · {r.student.studentId}</p></div>
+        <button type="button" className="rr-modal-x" aria-label="Close request details" disabled={saving} onClick={onClose}>&times;</button>
+      </header>
+      <div className="rr-detail-content">
       <div className="eh-pills">
         <span className={`pill ${r.decision.status}`}>{label(DECISION_LABELS, r.decision.status)}</span>
         {(r.settlement.statuses?.length ? r.settlement.statuses : [label(STATUS_LABELS, r.settlement.status)]).map(value => <span className="pill" key={value}>{value}</span>)}
       </div>
 
-      <h4>Student</h4>
+      <section className="rr-detail-section"><h4>Student</h4>
       <dl>
         <Row name="Name">{r.student.name}</Row>
         <Row name="Student ID">{r.student.studentId}</Row>
@@ -165,13 +175,15 @@ function Details({ request: r, onClose, root, token, onDecided, base }) {
         </Row>
       </dl>
 
-      <h4>Requesting advisor</h4>
+      </section>
+      <section className="rr-detail-section"><h4>Requesting advisor</h4>
       <dl>
         <Row name="Name">{r.advisor.name}</Row>
         <Row name="GUC email">{r.advisor.email}</Row>
       </dl>
 
-      <h4>Requested courses and hours</h4>
+      </section>
+      <section className="rr-detail-section"><h4>Requested courses and hours</h4>
       <dl>
         <Row name="Term">{r.term ? `${r.term.season} ${r.term.academicYear}` : null}</Row>
       </dl>
@@ -202,7 +214,8 @@ function Details({ request: r, onClose, root, token, onDecided, base }) {
         </tfoot>
       </table>
 
-      <h4>Eligibility</h4>
+      </section>
+      <section className="rr-detail-section"><h4>Eligibility</h4>
       <dl>
         <Row name="Result">
           <b className={e.eligible ? 'eh-yes' : 'eh-no'}>{e.eligible === null ? '—' : e.eligible ? 'Eligible' : 'Not eligible'}</b>
@@ -224,7 +237,8 @@ function Details({ request: r, onClose, root, token, onDecided, base }) {
         ))}
       </ul>
 
-      <h4>Itemized cost</h4>
+      </section>
+      <section className="rr-detail-section"><h4>Itemized cost</h4>
       <table className="eh-mini">
         <thead>
           <tr>
@@ -255,29 +269,38 @@ function Details({ request: r, onClose, root, token, onDecided, base }) {
         </tfoot>
       </table>
 
-      <h4>Coordinator decision</h4>
+      </section>
+      <section className="rr-detail-section"><h4>Coordinator decision</h4>
       <dl>
         <Row name="Decision">{label(DECISION_LABELS, r.decision.status)}</Row>
         <Row name="Decided by">{r.decision.decidedBy?.name}</Row>
         <Row name="Decided on">{r.decision.decidedAt ? formatDateTime(r.decision.decidedAt) : null}</Row>
         <Row name="Note">{r.decision.note}</Row>
       </dl>
-      {r.decision.status === 'pending' && (
-        <DecisionPanel key={r.id} request={r} root={root} token={token} onDecided={onDecided} />
-      )}
 
-      <h4>Settlement</h4>
+
+      </section>
+      <section className="rr-detail-section"><h4>Settlement</h4>
       <dl>
         <Row name="Option">{r.settlement.option ? label(OPTION_LABELS, r.settlement.option) : 'Not chosen yet'}</Row>
         <Row name="Status">{r.settlement.statuses?.join(' · ') || label(STATUS_LABELS, r.settlement.status)}</Row>
       </dl>
 
-      <ExtraHoursRequestTimeline key={`${r.id}-${r.decision.status}`} base={base} token={token} requestId={r.id} />
-      <h4>Submitted</h4>
+      </section>
+      <ExtraHoursRequestTimeline onError={message => onNotify('error', message)} key={`${r.id}-${r.decision.status}`} base={base} token={token} requestId={r.id} />
+      <section className="rr-detail-section"><h4>Submission</h4>
       <dl>
-        <Row name="Submission date">{formatDateTime(r.submittedAt)}</Row>
+        <Row name="Request ID">{r.id}</Row>
+        <Row name="Submitted">{formatDateTime(r.submittedAt)}</Row>
+        <Row name="Last updated">{formatDateTime(r.updatedAt)}</Row>
+        <Row name="Advisor’s reason">{r.reason || 'No reason recorded'}</Row>
       </dl>
-    </aside>
+      </section>
+      </div>
+      {r.decision.status === 'pending' && <DecisionPanel key={r.id} request={r} root={root} token={token}
+        onDecided={onDecided} onConfirm={onConfirm} onNotify={onNotify} onBusyChange={setSaving} />}
+      {feedback}
+    </dialog>, document.body
   );
 }
 
@@ -285,29 +308,33 @@ const EMPTY = { studentId: '', advisor: '', decision: '', settlementOption: '', 
 
 export default function ExtraHoursPage({ base, token }) {
   const [filters, setFilters] = useState(EMPTY);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [data, setData] = useState(null);
   const [options, setOptions] = useState({ advisors: [], decisions: [], settlementOptions: [], settlementStatuses: [] });
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
-  const [notice, setNotice] = useState('');
-  const latest = useRef(0); // ignore answers that arrive after a newer request
+  const [confirmation, setConfirmation] = useState(null);
+  const [toast, setToast] = useState(null);
+  const latest = useRef(0);
+  const searchTimer = useRef(null);
+  const toastId = useRef(0);
+  const root = base.replace(/\/$/, '') + '/api/coordinator/extra-hours-requests';
 
-  const root = `${base.replace(/\/$/, '')}/api/coordinator/extra-hours-requests`;
+  function notify(kind, message, problems = []) {
+    setToast({ id: ++toastId.current, kind, message, problems });
+  }
 
   async function load(url) {
     const ticket = ++latest.current;
     setBusy(true);
-    setError('');
-    setNotice('');
     setSelectedId(null);
     try {
-      const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const response = await fetch(url, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
       const body = await response.json().catch(() => ({}));
       if (ticket !== latest.current) return;
       if (!response.ok) {
         setData(null);
-        setError(friendlyError(response.status, body.message));
+        notify('error', friendlyError(response.status, body.message));
       } else {
         setData(body);
         if (body.filterOptions) setOptions(body.filterOptions);
@@ -315,53 +342,60 @@ export default function ExtraHoursPage({ base, token }) {
     } catch {
       if (ticket === latest.current) {
         setData(null);
-        setError('We could not reach the server. Check your connection and try again.');
+        notify('error', 'We could not reach the server. Check your connection and try again.');
       }
     } finally {
       if (ticket === latest.current) setBusy(false);
     }
   }
 
-  // One request carries the student ID search and every filter together.
   function run(next = filters) {
+    window.clearTimeout(searchTimer.current);
     const id = next.studentId.trim();
-    if (id) {
-      const digits = id.replace(/[\s-]/g, '');
-      if (!/^\d[\d\s-]*$/.test(id) || digits.length > 7) {
-        setError('Enter a student ID such as 61-10007.');
-        return;
-      }
+    if (id && (!/^\d[\d\s-]*$/.test(id) || id.replace(/[\s-]/g, '').length > 7)) {
+      latest.current++;
+      setBusy(false);
+      setData(null);
+      setSelectedId(null);
+      notify('error', 'Enter a student ID such as 61-10007.');
+      return;
     }
     const query = new URLSearchParams();
     Object.entries({ ...next, studentId: id }).forEach(([key, value]) => value && query.set(key, value));
-    load(`${root}${query.size ? `?${query}` : ''}`);
+    load(root + (query.size ? '?' + query : ''));
   }
 
-  // The page starts by listing every request (and fills the dropdowns).
   useEffect(() => {
-    run();
-    return () => {
-      latest.current++;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
-  const reset = () => {
-    setFilters(EMPTY);
     run(EMPTY);
+    return () => { latest.current++; window.clearTimeout(searchTimer.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [root, token]);
+
+  const setFilter = key => event => {
+    const next = { ...filters, [key]: event.target.value };
+    setFilters(next);
+    window.clearTimeout(searchTimer.current);
+    latest.current++; // Invalidate any response for the previous input immediately.
+    if (key === 'studentId') searchTimer.current = window.setTimeout(() => run(next), 250);
+    else run(next);
   };
-
-  // Req 87: the server returns the updated request; swap it into the list and keep it open.
-  function decided(updated) {
-    const { message, ...request } = updated;
-    setData((current) => current && { ...current, requests: current.requests.map((r) => (r.id === request.id ? request : r)) });
-    setNotice(message || 'Decision saved.');
+  function reset() {
+    setFilters(EMPTY);
+    setToast(null);
+    run(EMPTY);
   }
-
+  function decided(updated) {
+    setSelectedId(null);
+    run();
+    notify('success', updated.message || (updated.decision?.status === 'approved' ? 'Request approved successfully.' : 'Request rejected successfully.'));
+  }
   const requests = data?.requests || [];
-  const selected = requests.find((r) => r.id === selectedId) || null;
-  const select = (id) => setSelectedId((current) => (current === id ? null : id));
+  const selected = requests.find(request => request.id === selectedId) || null;
+  const select = id => { setToast(null); setSelectedId(id); };
+  const feedback = toast && (toast.kind === 'error'
+        ? <ErrorToast key={toast.id} message={toast.message} onDismiss={() => setToast(null)}>
+            {toast.problems.length > 0 && <ul>{toast.problems.map(problem => <li key={problem}>{problem}</li>)}</ul>}</ErrorToast>
+        : <LoginSuccessToast key={toast.id} topLayer message={toast.message} onDismiss={() => setToast(null)} dismissLabel="Dismiss decision notification" />);
 
   return (
     <section className="feature-view gp-page">
@@ -374,95 +408,32 @@ export default function ExtraHoursPage({ base, token }) {
         <span className="status-chip">Available</span>
       </div>
 
-      <form
-        className="gp-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          run();
-        }}
-      >
-        <label className="form-field rr-search-field">
-          <span>Search by student ID</span>
-          <input
-            value={filters.studentId}
-            onChange={setFilter('studentId')}
-            placeholder="e.g. 61-10007"
-            inputMode="numeric"
-          />
-        </label>
-        <label className="form-field">
-          <span>Requesting advisor</span>
-          <select value={filters.advisor} onChange={setFilter('advisor')}>
-            <option value="">All advisors</option>
-            {options.advisors.map((advisor) => (
-              <option key={advisor.id} value={advisor.id}>
-                {advisor.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="form-field">
-          <span>Coordinator decision</span>
-          <select value={filters.decision} onChange={setFilter('decision')}>
-            <option value="">All decisions</option>
-            {options.decisions.map((value) => (
-              <option key={value} value={value}>
-                {label(DECISION_LABELS, value)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="form-field">
-          <span>Settlement option</span>
-          <select value={filters.settlementOption} onChange={setFilter('settlementOption')}>
-            <option value="">Any option</option>
-            {options.settlementOptions.map((value) => (
-              <option key={value} value={value}>
-                {label(OPTION_LABELS, value)}
-              </option>
-            ))}
+      <form className="gp-form rr-filter-card eh-filter-card" onSubmit={event => { event.preventDefault(); run(); }}>
+        <div className="rr-search-line">
+          <label className="form-field rr-search-field"><span>Search by student ID</span>
+            <input value={filters.studentId} onChange={setFilter('studentId')} placeholder="e.g. 61-10007" inputMode="numeric" /></label>
+          <button type="submit" className="action-submit rr-search-button">Search</button>
+          <button type="button" className="quiet-button advising-filter-toggle rr-filters-toggle" aria-expanded={filtersOpen}
+            aria-controls="extra-hours-request-filters" onClick={() => setFiltersOpen(open => !open)}>
+            {filtersOpen ? 'Hide filters' : 'Show filters'}<span className={'advising-filter-chevron' + (filtersOpen ? ' is-open' : '')} aria-hidden="true" /></button>
+        </div>
+        {filtersOpen && <div className="rr-filter-fields eh-filter-fields" id="extra-hours-request-filters">
+          <label className="form-field"><span>Requesting advisor</span><select data-native-select value={filters.advisor} onChange={setFilter('advisor')}>
+            <option value="">All advisors</option>{options.advisors.map(advisor => <option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}
+          </select></label>
+          <label className="form-field"><span>Coordinator decision</span><select data-native-select value={filters.decision} onChange={setFilter('decision')}>
+            <option value="">All decisions</option>{options.decisions.map(value => <option key={value} value={value}>{label(DECISION_LABELS, value)}</option>)}
+          </select></label>
+          <label className="form-field"><span>Settlement option</span><select data-native-select value={filters.settlementOption} onChange={setFilter('settlementOption')}>
+            <option value="">Any option</option>{options.settlementOptions.map(value => <option key={value} value={value}>{label(OPTION_LABELS, value)}</option>)}
             <option value="none">Not chosen yet</option>
-          </select>
-        </label>
-        <label className="form-field">
-          <span>Settlement status</span>
-          <select value={filters.settlementStatus} onChange={setFilter('settlementStatus')}>
-            <option value="">Any status</option>
-            {options.settlementStatuses.map((value) => (
-              <option key={value} value={value}>
-                {label(STATUS_LABELS, value)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="gp-actions">
-          <button type="submit" className="action-submit" disabled={busy}>
-            Apply
-          </button>
-          <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
-            Reset
-          </button>
-        </div>
+          </select></label>
+          <label className="form-field"><span>Settlement status</span><select data-native-select value={filters.settlementStatus} onChange={setFilter('settlementStatus')}>
+            <option value="">Any status</option>{options.settlementStatuses.map(value => <option key={value} value={value}>{label(STATUS_LABELS, value)}</option>)}
+          </select></label>
+          <div className="rr-filter-actions"><ClearButton className="secondary-button rr-clear-button" disabled={!Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton></div>
+        </div>}
       </form>
-
-      {error && (
-        <div className="notice error-notice" role="alert">
-          <span className="notice-icon">!</span>
-          <div>
-            <b>We couldn’t complete that request</b>
-            <p>{error}</p>
-          </div>
-        </div>
-      )}
-
-      {notice && (
-        <div className="notice success-notice" role="status">
-          <span className="notice-icon">✓</span>
-          <div>
-            <b>{notice}</b>
-          </div>
-        </div>
-      )}
 
       {busy && (
         <div className="gp-loading">
@@ -479,10 +450,10 @@ export default function ExtraHoursPage({ base, token }) {
           <div className="gp-summary">
             <b>Results</b>
             <span>
-              {data.total} {data.total === 1 ? 'request' : 'requests'} · select a row to open its details
+              {data.total} {data.total === 1 ? 'request' : 'requests'} · view a request for details
             </span>
           </div>
-          <div className={`rr-layout eh-wide ${selected ? 'has-detail' : ''}`}>
+          <div className="eh-requests-results">
             <div className="data-table-wrap">
               <table className="data-table gp-table">
                 <thead>
@@ -494,6 +465,7 @@ export default function ExtraHoursPage({ base, token }) {
                     <th>Decision</th>
                     <th>Settlement</th>
                     <th>Submitted</th>
+                    <th>Details</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -505,7 +477,7 @@ export default function ExtraHoursPage({ base, token }) {
                       aria-selected={selectedId === r.id}
                       onClick={() => select(r.id)}
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
+                        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
                           event.preventDefault();
                           select(r.id);
                         }
@@ -529,17 +501,22 @@ export default function ExtraHoursPage({ base, token }) {
                         {r.settlement.option && <small>{label(OPTION_LABELS, r.settlement.option)}</small>}
                       </td>
                       <td>{formatDate(r.submittedAt)}</td>
+                      <td><button type="button" className="secondary-button rr-view-button" aria-label={'View request for ' + (r.student.name || r.student.studentId)} onClick={event => { event.stopPropagation(); select(r.id); }}>View</button></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            {selected && (
-              <Details request={selected} onClose={() => setSelectedId(null)} root={root} token={token} onDecided={decided} base={base} />
-            )}
+
           </div>
         </>
       )}
+      {selected && <Details key={selected.id} request={selected} onClose={() => setSelectedId(null)} root={root} token={token}
+        onDecided={decided} base={base} feedback={feedback} onConfirm={(message, action) => setConfirmation({ message, action })} onNotify={notify} />}
+      {confirmation && <DecisionConfirmation message={confirmation.message} onCancel={() => setConfirmation(null)}
+        onConfirm={() => { const action = confirmation.action; setConfirmation(null); action(); }} />}
+
+      {!selected && feedback}
     </section>
   );
 }

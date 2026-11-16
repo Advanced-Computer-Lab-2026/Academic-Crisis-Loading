@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { loadRemovalEligibility, checkRemovalReason, removalReasonType } from './mandatoryRemovalPolicy.js';
 import { allExtraHoursCoursesSettled, confirmedSettlementStatus } from '../utils/extraHoursSettlement.js';
 import { Course } from '../models/Course.js';
 import { CourseOffering } from '../models/CourseOffering.js';
@@ -232,7 +233,7 @@ export async function unresolvedApprovals(student) {
       const records = await Finance.find({
         requestId: { $in: requestIds },
         status: { $in: ['Paid', 'Deferred to Next Installment'] }
-      }).select('requestId courseIndex courses status').lean();
+      }).select('requestId courseIndex courses status settlementOption paymentMethod transactionReference deferredChargeReference deferredChargePaidAt').lean();
       const recordsByRequest = new Map();
       for (const record of records) {
         const requestRecords = recordsByRequest.get(record.requestId) || [];
@@ -324,7 +325,10 @@ export async function createPublishRequest({ course, student, draft, actor, note
 }
 
 // Files a mandatory-course removal request (requirement 64) for the Coordinator to decide.
-export async function createRemovalRequest({ course, student, draft, actor, reason }) {
+export async function createRemovalRequest({ course, student, draft, actor, reason, reasonType }) {
+  const eligibility = await loadRemovalEligibility(plain(student), { terms: [{ academicYear: draft.academicYear, season: draft.term }] });
+  const invalid = checkRemovalReason(eligibility, course.code, null, reasonType, draft);
+  if (invalid) return { error: { status: 400, message: invalid } };
   const Removal = await externalModel('removal');
   if (!Removal) {
     return { error: { status: 501, message: 'Mandatory-course removal requests are not available yet.' } };
@@ -348,6 +352,8 @@ export async function createRemovalRequest({ course, student, draft, actor, reas
       course: { code: course.code, name: course.name, creditHours: course.creditHours ?? course.credits ?? 0 },
       ...(courseStatus ? { courseStatus } : {}),
       reason,
+      reasonType: removalReasonType(reasonType),
+      term: { academicYear: draft.academicYear, season: draft.term },
       status: 'pending',
       submittedAt: new Date()
     });

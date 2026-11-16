@@ -503,6 +503,8 @@ export default function App(){
     : new URLSearchParams(window.location.search).has('extraHoursPayment') ? '90' : 'home'
  );
 
+ const [removalSelection, setRemovalSelection] = useState(null);
+ const navigateFeature = next => { setRemovalSelection(null); setActive(next); };
  const role = normalizeRole(user?.role);
  const {unreadCount, updateUnreadCount} = useUnreadNotificationCount({base, token, user});
 
@@ -646,15 +648,15 @@ return (
       </div>
 
       <WorkspaceAccountControls user={user} active={workspaceActive} unreadCount={unreadCount}
-        onNavigate={setActive} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
+        onNavigate={navigateFeature} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
     </header>
 
     <div className="page-layout">
-      <WorkspaceSidebar features={features} active={workspaceActive} onNavigate={setActive} role={role} />
+      <WorkspaceSidebar features={features} active={workspaceActive} onNavigate={navigateFeature} role={role} />
 
       <main className="workspace">
         {active === 'home' ? (
-          <OverviewPage user={user} role={role} features={features} onNavigate={setActive} base={base} token={token} />
+          <OverviewPage user={user} role={role} features={features} onNavigate={navigateFeature} base={base} token={token} />
         ) : active === 'profile' || (selected && selected.id === 4) ? (
           <ProfilePage
             user={user}
@@ -729,13 +731,13 @@ return (
         ) : selected && role === 'coordinator' && selected.id === 109 ? (
           <ExitExamRequestsPage base={base} token={token} />
         ) : selected && ['coordinator', 'advisor', 'advising-student'].includes(role) && selected.id === 'extra-hours-request-history' ? (
-          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} />
+          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} />
         ) : selected && ['advisor', 'advising-student'].includes(role) && selected.id === 84 ? (
-          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} />
+          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} />
         ) : selected && role === 'coordinator' && selected.id === 84 ? (
           <ExtraHoursPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 65 ? (
-          <RemovalRequestsPage base={base} token={token} />
+          <RemovalRequestsPage key={removalSelection?.requestId || 'all'} base={base} token={token} initialSelection={removalSelection} />
         ) : selected && role === 'coordinator' && selected.id === 122 ? (
           <PendingWorkPage base={base} token={token} />
         ) : selected && selected.id === 6 ? (
@@ -797,7 +799,7 @@ return (
         ) : selected &&
           selected.id === 64 &&
           ['advisor', 'coordinator'].includes(role) ? (
-          <AdvisingScheduleBuilderPage base={base} token={token} user={user} />
+          <AdvisingScheduleBuilderPage base={base} token={token} user={user} onOpenRemovalRequest={selection => { setRemovalSelection(selection); setActive('65'); }} />
         ) : selected &&
           selected.id === 66 &&
           ['advisor', 'coordinator', 'administrator'].includes(role) ? (

@@ -6,6 +6,7 @@ import { isAdvisingStudent, probationStandingForGpa } from '../utils/probationEl
 import { Term } from '../models/Term.js';
 import { userFilter } from '../utils/resolveRef.js';
 import { sendAdvisorAddedEmail, sendAdvisorRemovedEmail } from '../services/emailService.js';
+import { registeredCoursesForStudent } from '../services/registeredCoursesService.js';
 
 const ROLES = [
   'normal-student',
@@ -348,9 +349,8 @@ function completedHoursFor(user, completedCourses) {
   return completedCourses.reduce((sum, course) => sum + (Number(course.creditHours) || 0), 0);
 }
 
-function publicAcademicHistory(student) {
+function publicAcademicHistory(student, currentCourses) {
   const completedCourses = coursesFrom(student, 'completedCourses');
-  const currentCourses = coursesFrom(student, 'currentCourses');
   const remainingCourses = coursesFrom(student, 'remainingCourses');
 
   return {
@@ -409,7 +409,10 @@ async function academicHistoryForRequest(req) {
     return { status: 403, message: 'Not authorized to view this academic history' };
   }
 
-  return { academicHistory: publicAcademicHistory(student) };
+  // Current enrollments are live registrations, not the copied history arrays.
+  // An empty registration list must stay empty even if an older snapshot has courses.
+  const currentCourses = await registeredCoursesForStudent(student._id, student.studentType || 'advising');
+  return { academicHistory: publicAcademicHistory(student, currentCourses) };
 }
 
 function pdfText(value) {

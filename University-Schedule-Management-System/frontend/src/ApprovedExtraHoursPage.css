@@ -16,85 +16,52 @@
   white-space: nowrap;
 }
 
+
 .extra-hours-receipt-dialog {
   width: min(760px, calc(100% - 32px));
+  max-width: none;
   max-height: calc(100dvh - 40px);
   padding: 0;
-  border: 1px solid #e2e6ed;
+  border: 0;
   border-radius: 16px;
   background: #fff;
   color: #26354e;
+  overflow: hidden;
   box-shadow: 0 24px 70px #1a233a40;
 }
-
-.extra-hours-receipt-dialog::backdrop {
-  background: #1a233a73;
-}
-
-.extra-hours-receipt-content {
-  position: relative;
-  padding: 30px;
-  direction: ltr;
-  text-align: left;
-}
-
-.extra-hours-receipt-header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 0 30px 20px 0;
-  border-bottom: 1px solid #e8ebf0;
-}
-
-.extra-hours-receipt-header h2 {
-  flex: 1;
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-.extra-hours-receipt-status {
-  padding: 5px 10px;
-  border-radius: 20px;
-  background: #edf7ef;
-  color: #327148;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.extra-hours-receipt-status.is-deferred {
-  background: #fce5d9;
-  color: #a54216;
-}
-
-.extra-hours-receipt-subtitle,
-.extra-hours-receipt-notice {
-  color: #657189;
-  line-height: 1.6;
-}
-
-.extra-hours-receipt-details {
-  margin: 20px 0;
-  font-size: 0.875rem;
-}
-
-.extra-hours-receipt-details > div {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid #eff1f5;
-}
-
-.extra-hours-receipt-details dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
+.extra-hours-receipt-dialog::backdrop { background: #1a233a73; backdrop-filter: blur(3px); }
+.extra-hours-receipt-content { position: relative; display: flex; flex-direction: column; max-height: calc(100dvh - 40px); direction: ltr; text-align: left; }
+.extra-hours-receipt-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.extra-hours-receipt-paper { background: #fff; color: #26354e; font-family: Manrope, Arial, sans-serif; line-height: 1.5; text-align: left; direction: ltr; }
+.extra-hours-receipt-header { position: relative; padding: 28px 76px 26px 32px; background: linear-gradient(115deg, #25458e, #345bb1); color: #fff; }
+.extra-hours-receipt-brand { margin: 0 0 10px; color: #dbe7ff; font-size: 11px; font-weight: 800; letter-spacing: 1.8px; }
+.extra-hours-receipt-header h2 { margin: 0; color: #fff; font-size: 26px; font-weight: 800; line-height: 1.25; }
+.extra-hours-receipt-subtitle { margin: 10px 0 16px; color: #e2ebff; font-size: 12px; }
+.extra-hours-receipt-status { display: inline-block; padding: 5px 13px; border-radius: 20px; background: #e7f6ec; color: #216d45; font-size: 11px; font-weight: 800; }
+.extra-hours-receipt-status.is-deferred { background: #fff1d5; color: #885b09; }
+.extra-hours-receipt-close { position: absolute; right: 24px; top: 24px; z-index: 2; width: 36px; height: 36px; padding: 0; border: 1px solid #ffffff50; border-radius: 10px; color: #fff; background: #4265b2; font-size: 26px; cursor: pointer; }
+.extra-hours-receipt-close:hover { background: #294b96; }
+.extra-hours-receipt-close:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.extra-hours-receipt-body { padding: 26px 32px 22px; }
+.extra-hours-receipt-amount { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 2px solid #dfe7f5; }
+.extra-hours-receipt-amount span { color: #657189; font-size: 13px; font-weight: 600; }
+.extra-hours-receipt-amount strong { color: #294b97; font-size: 27px; font-weight: 800; }
+.extra-hours-receipt-details { margin: 10px 0 0; font-size: 12px; }
+.extra-hours-receipt-details > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 24px; padding: 13px 0; border-bottom: 1px solid #e9edf4; }
+.extra-hours-receipt-details dt { color: #728099; font-weight: 600; }
+.extra-hours-receipt-details dd { margin: 0; color: #26354e; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+.extra-hours-receipt-notice { margin: 20px 0 0; padding-left: 14px; border-left: 3px solid #d5a24a; color: #6c5b3a; font-size: 12px; line-height: 1.7; }
+.extra-hours-receipt-footnote { margin: 22px 0 0; color: #7c879b; font-size: 11px; line-height: 1.6; }
+.extra-hours-receipt-actions { flex-shrink: 0; display: flex; justify-content: flex-end; padding: 18px 32px; background: #f8faff; border-top: 1px solid #e4eaf4; }
 @media (max-width: 480px) {
-  .extra-hours-receipt-content { padding: 24px 18px; }
-  .extra-hours-receipt-details > div { grid-template-columns: 1fr; gap: 5px; }
-  .extra-hours-receipt-details dt { font-weight: 700; }
+  .extra-hours-receipt-header { padding: 24px 62px 22px 22px; }
+  .extra-hours-receipt-header h2 { font-size: 22px; }
+  .extra-hours-receipt-close { right: 16px; top: 20px; }
+  .extra-hours-receipt-body { padding: 22px; }
+  .extra-hours-receipt-details > div { grid-template-columns: 1fr; gap: 5px; padding: 11px 0; }
+  .extra-hours-receipt-amount { flex-wrap: wrap; gap: 6px 14px; }
+  .extra-hours-receipt-amount strong { font-size: 24px; }
+  .extra-hours-receipt-actions { padding: 16px 22px; }
 }
 
 .approved-extra-hours-response b {
@@ -179,4 +146,30 @@
   .approved-extra-hours-response {
     margin: 0 14px 14px;
   }
+}
+
+.semester-payment-total{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:24px;margin:0 22px 20px;padding:20px 10px 0;border-top:2px solid #e2e7f0}
+.semester-payment-total>div:first-child{display:grid;grid-template-columns:auto auto;align-items:center;gap:6px 18px;color:#2c3a52;font-size:.85rem}
+.semester-payment-total b{font-size:1rem}
+.semester-payment-total small{grid-column:1/-1;color:#758299;font-size:.75rem;text-align:right}
+.semester-payment-total-actions{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+.semester-payment-total-actions .action-submit{min-width:90px;margin:0}
+.semester-payment-total .approved-extra-hours-settlement-badge{font-size:.75rem}
+.semester-payment-total .is-awaiting{border-color:#e2e6ed;background:#f4f6fa;color:#69768b}
+dialog.semester-payment-dialog{position:fixed;inset:0;width:min(640px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 40px);margin:auto;padding:36px;overflow:auto;box-sizing:border-box;color:#26354e}
+dialog.semester-payment-dialog::backdrop{background:#1a233a73;backdrop-filter:blur(3px)}
+dialog.semester-payment-dialog h2{font-size:1.35rem;line-height:1.4}
+dialog.semester-payment-dialog .modal-close{top:16px;right:16px;left:auto;width:32px;height:32px;font:400 1.5rem/1 Arial,sans-serif}
+dialog.semester-payment-dialog .semester-payment-description{margin:14px 0;color:#657189;font-size:.9rem;line-height:1.6}
+.semester-payment-amount{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:24px 0;padding:18px 0;border-top:1px solid #e5eaf2;border-bottom:1px solid #e5eaf2;color:#657189;font-size:.85rem}
+.semester-payment-amount b{color:#26354e;font-size:1.2rem}
+dialog.semester-payment-dialog .semester-payment-hint{margin:0;color:#7a879b;font-size:.8rem;line-height:1.6}
+.semester-payment-dialog .approved-extra-hours-payment-actions button{min-height:44px;padding:10px 18px;font-size:.8rem}
+dialog.semester-payment-confirmation{width:min(500px,calc(100vw - 32px))}
+@media(max-width:600px){
+  .semester-payment-total{justify-content:flex-start;gap:16px;margin:0 14px 18px;padding:18px 0 0}
+  .semester-payment-total-actions{width:100%;justify-content:space-between}
+  dialog.semester-payment-dialog{padding:28px 22px}
+  .semester-payment-dialog .approved-extra-hours-payment-actions{justify-content:stretch}
+  .semester-payment-dialog .approved-extra-hours-payment-actions button{flex:1}
 }

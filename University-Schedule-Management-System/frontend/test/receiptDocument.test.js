@@ -16,6 +16,13 @@ const deferred = {
   notice: 'This document confirms that the charge has been added to the next installment. It does not constitute proof of payment.'
 };
 
+// A PNG stands in for the browser-rendered receipt in these Node tests.
+// Browser checks exercise the actual DOM capture and downloaded PDF.
+const capture = async () => ({
+  width: 760, height: 850,
+  toDataURL: () => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='
+});
+
 describe('Payment document display and PDF', () => {
   it('shows paid amounts, payment methods, transaction references and the Cairo payment date', () => {
     const rows = Object.fromEntries(receiptRows(paid));
@@ -40,9 +47,10 @@ describe('Payment document display and PDF', () => {
   });
 
   it('creates a real paid PDF containing the payment method and transaction reference', async () => {
-    const pdf = await createReceiptPdf(paid);
+    const pdf = await createReceiptPdf(paid, null, capture);
     const content = pdf.output();
     assert.ok(content.startsWith('%PDF-'));
+    assert.match(content, /\/Subtype \/Image/);
     for (const value of ['Payment receipt', 'Amount paid', 'Wallet', paid.transactionReference]) {
       assert.ok(content.includes(value), value);
     }
@@ -50,7 +58,7 @@ describe('Payment document display and PDF', () => {
   });
 
   it('creates a deferred PDF with its original details and no proof-of-payment label', async () => {
-    const pdf = await createReceiptPdf(deferred);
+    const pdf = await createReceiptPdf(deferred, null, capture);
     const content = pdf.output();
     for (const value of ['Deferred-payment confirmation', 'Next installment', 'Amount due', 'Confirmation date', 'Not Paid - Deferred', deferred.deferredChargeReference]) {
       assert.ok(content.includes(value), value);
@@ -61,5 +69,19 @@ describe('Payment document display and PDF', () => {
     for (const value of ['Payment receipt', 'Amount paid', 'Transaction reference']) {
       assert.ok(!content.includes(value), value);
     }
+  });
+
+  it('exports the supplied receipt element and paginates long content', async () => {
+    const element = { getBoundingClientRect: () => ({ width: 760, top: 0 }), querySelectorAll: () => [] };
+    const pdf = await createReceiptPdf(paid, element, async actual => {
+      assert.equal(actual, element);
+      return { ...await capture(), height: 2500 };
+    });
+    assert.equal(pdf.getNumberOfPages(), 3);
+    assert.match(pdf.output(), /3 Tr/); // Searchable text is invisible; the image supplies the visual layout.
+  });
+
+  it('propagates capture failures instead of producing a different-looking PDF', async () => {
+    await assert.rejects(createReceiptPdf(paid, null, async () => { throw Error('Capture failed'); }), /Capture failed/);
   });
 });
