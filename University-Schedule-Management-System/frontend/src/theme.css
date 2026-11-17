@@ -1835,6 +1835,20 @@ tr[style*="rgba(0, 0, 0, 0.04)"] { background-color: color-mix(in srgb, var(--md
 :root[data-theme="dark"] .ss input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23BDB8D6' stroke-width='1.5'/%3E%3C/svg%3E"); }
 @media print { :root[data-theme="dark"] .ss input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234D4866' stroke-width='1.5'/%3E%3C/svg%3E"); } }
 
+/* ---- Session types: lecture / tutorial / lab = purple / teal / amber, same soft-tint recipe ---- */
+.weekly-timetable-legend span::before { background: var(--md-primary); }
+.weekly-timetable-legend [data-type="tutorial"]::before { background: var(--md-secondary); }
+.weekly-timetable-legend [data-type="lab"]::before { background: var(--md-tertiary); }
+.weekly-timetable-session { border-color: color-mix(in srgb, var(--md-primary) 28%, var(--t-card)); border-left-color: var(--md-primary); background-color: color-mix(in srgb, var(--md-primary) 16%, var(--t-card)); color: var(--md-on-surface); }
+.weekly-timetable-session[data-type="tutorial"] { border-color: color-mix(in srgb, var(--md-secondary) 28%, var(--t-card)); border-left-color: var(--md-secondary); background-color: color-mix(in srgb, var(--md-secondary) 16%, var(--t-card)); color: var(--md-on-surface); }
+.weekly-timetable-session[data-type="lab"] { border-color: color-mix(in srgb, var(--md-tertiary) 34%, var(--t-card)); border-left-color: var(--md-tertiary); background-color: color-mix(in srgb, var(--md-tertiary) 20%, var(--t-card)); color: var(--md-on-surface); }
+.weekly-session-time { color: color-mix(in srgb, var(--md-primary) 50%, var(--md-on-surface)); }
+.weekly-timetable-session[data-type="tutorial"] .weekly-session-time { color: color-mix(in srgb, var(--md-secondary) 50%, var(--md-on-surface)); }
+.weekly-timetable-session[data-type="lab"] .weekly-session-time { color: color-mix(in srgb, var(--md-tertiary) 50%, var(--md-on-surface)); }
+.registered-session { --session-color: var(--md-primary); background-color: color-mix(in srgb, var(--md-primary) 8%, var(--t-card)); }
+.registered-session-tutorial { --session-color: var(--md-secondary); background-color: color-mix(in srgb, var(--md-secondary) 8%, var(--t-card)); }
+.registered-session-lab { --session-color: var(--md-tertiary); background-color: color-mix(in srgb, var(--md-tertiary) 8%, var(--t-card)); }
+
 /* ---- Sun / moon toggle ---- */
 .theme-toggle { display: inline-grid; place-items: center; flex: none; width: var(--md-button-height); height: var(--md-button-height); padding: 0; border: 1px solid var(--md-outline-v); border-radius: var(--md-radius-button); background-color: var(--t-card); color: var(--md-on-surface-v); cursor: pointer; }
 .theme-toggle:hover { background-color: var(--md-primary-c); color: var(--md-on-primary-c); border-color: var(--md-primary); }
