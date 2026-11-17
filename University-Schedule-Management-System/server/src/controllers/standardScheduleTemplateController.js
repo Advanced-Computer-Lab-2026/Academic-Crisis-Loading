@@ -1,4 +1,7 @@
 import Joi from 'joi';
+import mongoose from 'mongoose';
+import { Registration } from '../models/Registration.js';
+import { latestTermOfCourses } from '../services/swapService.js';
 import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { overlaps } from '../services/offeringService.js';
@@ -55,8 +58,11 @@ const nameOf = (offering) => offering.courseName ?? offering.course?.name ?? '';
 // Rules of a study-group schedule. Returns a list of messages (empty = valid):
 //  - a course has only ONE lecture group (all its meetings, each with its own from-till time)
 //  - a course may have several tutorial / lab groups, each with a different group number
-//  - no two sessions of the schedule may overlap in time, EXCEPT different tutorial / lab
-//    groups of the same course: they are alternatives for different students, so they may overlap
+//  - no two sessions of the schedule may overlap in time, EXCEPT sessions for different students:
+//    tutorial / lab groups with different group numbers (tutorial 2 and lab 1, tutorial 1 and tutorial 2, ...)
+//    are alternatives for different students, so they may overlap. A lecture is attended by everyone in the
+//    study group, so it can never overlap anything. (Assigning a student picks one group per course and
+//    activity type, and skips groups that would clash with what the student already attends.)
 export function findScheduleProblems(sessions) {
   const label = (x) => `${x.courseCode} ${x.activityType} group ${x.groupNumber} (${x.day} ${x.startTime}-${x.endTime})`;
   const problems = [];
@@ -68,9 +74,8 @@ export function findScheduleProblems(sessions) {
     if (groups.size > 1) problems.push(`${code} can only have one lecture in a schedule (lecture groups ${[...groups].join(', ')} were added)`);
   }
   const alternatives = (a, b) =>
-    a.courseCode === b.courseCode &&
-    a.activityType === b.activityType &&
     a.activityType !== 'lecture' &&
+    b.activityType !== 'lecture' &&
     String(a.groupNumber) !== String(b.groupNumber);
 
   sessions.forEach((a, i) => sessions.slice(i + 1).forEach((b) => {
@@ -178,6 +183,62 @@ export async function createStandardScheduleTemplate(req, res, next) {
   }
 }
 
+async function assignedSessionsBeingRemoved(existingSessions, newSessions, identity) {
+  const same = (a, b) => norm(a) === norm(b);
+  const kept = new Set(newSessions.map(item => `${norm(item.courseCode)}|${item.activityType}|${String(item.groupNumber)}`));
+  const removed = (existingSessions || []).filter(item =>
+    !kept.has(`${norm(item.courseCode)}|${item.activityType}|${String(item.groupNumber)}`));
+  if (!removed.length) return [];
+
+  const db = mongoose.connection.db;
+  // Students of this study group. Be tolerant about how the profile stores its fields:
+  // currentSemester can be a number or a string, major may differ in case.
+  const candidates = await db.collection('users').find(
+    { studyGroup: String(identity.studyGroup).trim() },
+    { projection: { _id: 1, user: 1, major: 1, currentSemester: 1, studentType: 1, role: 1 } }
+  ).toArray();
+  const students = candidates.filter(student =>
+    String(student.major ?? '').trim().toUpperCase() === String(identity.major).trim().toUpperCase() &&
+    Number(student.currentSemester) === Number(identity.semester) &&
+    (student.studentType === 'normal' || student.role === 'normal_student'));
+  if (!students.length) return [];
+
+  // Course codes are compared without spaces / case ("CSEN 101" == "CSEN101").
+  const wanted = new Set(removed.map(item => norm(item.courseCode)));
+  const allCourses = await db.collection('courses').find({}, { projection: { code: 1 } }).toArray();
+  const courses = allCourses.filter(course => wanted.has(norm(course.code)));
+  const codeOfCourse = new Map(courses.map(course => [String(course._id), course.code]));
+  const courseStays = code => newSessions.some(item => same(item.courseCode, code));
+
+  const academicYear = toOfferingYear(identity.academicYear);
+  const holders = new Map(); // message key -> student ids
+  const note = (key, student) => holders.set(key, new Set([...(holders.get(key) ?? []), String(student)]));
+
+  for (const student of students) {
+    // registrations can be stored under the profile id or under the linked user id
+    const ownerIds = [student._id, student.user].filter(Boolean);
+    const mine = await Registration.find({ student: { $in: ownerIds } }).lean();
+    // only students whose registered courses belong to this template's academic year and term
+    const term = await latestTermOfCourses(mine.map(registration => registration.course));
+    if (!term || term.academicYear !== academicYear || term.term !== identity.term) continue;
+    for (const registration of mine) {
+      const code = codeOfCourse.get(String(registration.course));
+      if (!code) continue;
+      const held = { lecture: registration.lectureGroup, tutorial: registration.tutorialGroup, lab: registration.labGroup };
+      if (!courseStays(code)) {
+        if (Object.values(held).some(group => group != null)) note(`${code} cannot be removed because it is assigned to`, student._id);
+        continue;
+      }
+      for (const item of removed.filter(entry => same(entry.courseCode, code))) {
+        if (held[item.activityType] != null && String(held[item.activityType]) === String(item.groupNumber)) {
+          note(`${code} ${item.activityType} group ${item.groupNumber} cannot be removed because it is assigned to`, student._id);
+        }
+      }
+    }
+  }
+  return [...holders].map(([message, ids]) => `${message} ${ids.size} student${ids.size === 1 ? '' : 's'}`);
+}
+
 export async function updateStandardScheduleTemplate(req, res, next) {
   try {
     const { value: identity, error: idError } = identitySchema.validate(req.params, {
@@ -219,6 +280,10 @@ export async function updateStandardScheduleTemplate(req, res, next) {
     const requestedSessions = body.sessions ?? existing.sessions ?? [];
     const resolved = await resolveSessionsFromOfferings(requestedSessions, targetIdentity);
     if (resolved.error) return res.status(400).json({ message: resolved.error });
+    
+    const assigned = await assignedSessionsBeingRemoved(existing.sessions, resolved.sessions, identity);
+    if (assigned.length) return res.status(409).json({ message: `${assigned.join('; ')}.` });
+
     const template = await StandardScheduleTemplate.findOneAndUpdate(
       identity,
       {

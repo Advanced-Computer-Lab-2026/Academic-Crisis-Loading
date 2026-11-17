@@ -4,9 +4,10 @@ import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js'
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Registration } from '../models/Registration.js';
 import { recordWorkflowAction } from './workflowController.js';
-import { closeOpenRequestsOf } from '../services/swapService.js';
+import { closeOpenRequestsOf, registeredTermMismatch } from '../services/swapService.js';
 import { userFilter } from '../utils/resolveRef.js';
 import { findScheduleProblems } from './standardScheduleTemplateController.js';
+import { overlaps } from '../services/offeringService.js';
  
 const Student = StudentModule.default ?? StudentModule.StudentProfile ?? StudentModule.Student;
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -57,16 +58,13 @@ async function offeringsForTemplate(template) {
   return map;
 }
  
-// A course can have one lecture group but several tutorial / lab groups, and a group can
-// meet several times a week: collect every meeting (slot) and group number per course|type.
 const addGroup = (map, session, offering, slots) => {
   const key = sessionKey(norm(session.courseCode), session.activityType);
-  const entry = map.get(key) ?? { offering, slots: [], groupNumbers: [] };
-  for (const slot of slots) if (!entry.slots.includes(slot)) entry.slots.push(slot);
-  const number = Number(slots[0].groupNumber);
-  if (!entry.groupNumbers.includes(number)) entry.groupNumbers.push(number);
+  const entry = map.get(key) ?? { offering, options: new Map() };
+  entry.options.set(Number(slots[0].groupNumber), slots);
   map.set(key, entry);
 };
+const belongsTo = (slot, studyGroup) => slot.type === 'lecture' || slot.parentGroup == null || String(slot.parentGroup) === String(studyGroup).trim();
 
 // +1 to a slot's assignedCount, only if it is still below maxCapacity (atomic).
 const takeSeat = (offering, slot) =>
@@ -91,6 +89,12 @@ export const assignStudyGroup = async (req, res) => {
     if (!group) return res.status(400).json({ message: 'studyGroup is required' });
     if (!str(req.body?.academicYear)) return res.status(400).json({ message: 'academicYear is required' });
     if (!str(req.body?.term)) return res.status(400).json({ message: 'term is required' });
+    const termMismatch = await registeredTermMismatch(
+      [student._id, student.user],
+      str(req.body.academicYear),
+      str(req.body.term)
+    );
+    if (termMismatch) return res.status(400).json({ message: termMismatch });
     if (student.studyGroup === group) {
       return res.status(400).json({ message: `Student is already assigned to group ${group}` });
     }
@@ -135,7 +139,7 @@ export const assignStudyGroup = async (req, res) => {
         continue;
       }
       const slots = offering.slots.filter(
-        (x) => x.type === session.activityType && String(x.groupNumber) === String(session.groupNumber)
+        (x) => x.type === session.activityType && String(x.groupNumber) === String(session.groupNumber) && belongsTo(x, template.studyGroup)
       );
       if (!slots.length) {
         problems.push(`${slotLabel(session.courseCode, session.activityType, session.groupNumber)} no longer exists in the course offering`);
@@ -161,7 +165,7 @@ export const assignStudyGroup = async (req, res) => {
           const offering = oldOfferings.get(norm(session.courseCode));
           if (!offering) continue;
           const slots = offering.slots.filter(
-            (x) => x.type === session.activityType && String(x.groupNumber) === String(session.groupNumber)
+            (x) => x.type === session.activityType && String(x.groupNumber) === String(session.groupNumber) && belongsTo(x, student.studyGroup)
           );
           if (slots.length) addGroup(held, session, offering, slots);
         }
@@ -188,49 +192,86 @@ export const assignStudyGroup = async (req, res) => {
       });
     }
 
-    // ---- 4. Work out which seats to take and which to give back ----
-    // Seats follow the study group: joining the new group takes one seat in each of its
-    // slots, leaving the old group gives back one seat in each of its slots. A slot that
-    // both groups share keeps its seat. (This does not depend on what the registration says.)
+    const inSlots = (slots, slot) => (slots ?? []).some((y) => String(y._id) === String(slot._id));
+    const heldSlotsOf = (key) => {
+      const entry = held.get(key);
+      const registration = registrationOf.get(courseIdOf(entry.offering));
+      const number = registration?.[GROUP_FIELD[key.split('|')[1]]];
+      if (number != null && entry.options.has(Number(number))) return entry.options.get(Number(number));
+      // The registration does not say which group: assume the student holds every group of the old template.
+      const all = [...entry.options.values()].flat();
+      return all.filter((slot, i) => all.findIndex((y) => String(y._id) === String(slot._id)) === i);
+    };
+    const heldSlots = new Map([...held.keys()].map((key) => [key, heldSlotsOf(key)]));
+
+    const chosen = new Map(); // courseCode|type -> { number, slots, added, label }
+    const attended = []; // { slot, label } meetings the student will attend (for clash checks)
+    const unplaced = [];
+    let anyClash = false;
+    // lectures first: everyone in the study group attends them
+    const order = [...wanted.keys()].sort((a, b) => Number(!a.endsWith('|lecture')) - Number(!b.endsWith('|lecture')));
+    for (const key of order) {
+      const target = wanted.get(key);
+      const type = key.split('|')[1];
+      const oldSlots = heldSlots.get(key) ?? [];
+      const keep = oldSlots.length ? Number(oldSlots[0].groupNumber) : null;
+      const numbers = [...target.options.keys()].sort((a, b) => a - b);
+      if (keep != null && numbers.includes(keep)) numbers.unshift(...numbers.splice(numbers.indexOf(keep), 1));
+      const reasons = [];
+      let pick = null;
+      for (const number of numbers) {
+        const slots = target.options.get(number);
+        const added = slots.filter((slot) => !inSlots(oldSlots, slot));
+        const fullSlot = added.find((slot) => (slot.assignedCount ?? 0) >= slot.maxCapacity);
+        if (fullSlot) {
+          reasons.push(`group ${number} is full (${fullSlot.assignedCount ?? 0}/${fullSlot.maxCapacity})`);
+          continue;
+        }
+        const clash = attended.find((x) => slots.some((slot) => overlaps(x.slot, slot)));
+        if (clash) {
+          anyClash = true;
+          reasons.push(`group ${number} would clash with ${clash.label}`);
+          continue;
+        }
+        pick = { number, slots, added };
+        break;
+      }
+      if (!pick) {
+        unplaced.push(`${codeOf(target.offering)} ${type}: ${reasons.join(', ')}`);
+        continue;
+      }
+      const label = slotLabel(codeOf(target.offering), type, pick.number);
+      chosen.set(key, { ...pick, label });
+      for (const slot of pick.slots) attended.push({ slot, label });
+    }
+    if (unplaced.length) {
+      return res.status(409).json({ message: `${anyClash ? 'Cannot assign' : 'No capacity left in'}: ${unplaced.join('; ')}` });
+    }
+
+    // Seats follow the chosen groups: take a seat in each meeting of a newly chosen group, give back
+    // the seats of groups the student leaves. A meeting that is kept keeps its seat.
     const takes = []; // { offering, slot, label }
     const frees = [];
     const registrationUpdates = new Map(); // registration _id -> $set fields
-    const full = [];
     for (const key of new Set([...wanted.keys(), ...held.keys()])) {
-      const target = wanted.get(key);
-      const old = held.get(key);
-      const offering = (target || old).offering;
+      const target = chosen.get(key);
+      const offering = (wanted.get(key) || held.get(key)).offering;
       const type = key.split('|')[1];
-      // Slot by slot: give back the old group's meetings that the new group does not have,
-      // take the new group's meetings that the old group did not have.
-      const inSlots = (x, slot) => (x?.slots ?? []).some((y) => String(y._id) === String(slot._id));
-      for (const slot of old?.slots ?? []) if (!inSlots(target, slot)) frees.push({ offering, slot });
-      if (target) {
-        const label = slotLabel(codeOf(offering), type, target.groupNumbers.join(', '));
-        const added = target.slots.filter((slot) => !inSlots(old, slot));
-        const fullSlot = added.find((slot) => (slot.assignedCount ?? 0) >= slot.maxCapacity);
-        if (fullSlot) {
-          full.push(`${label} (${fullSlot.assignedCount ?? 0}/${fullSlot.maxCapacity})`);
-          continue;
-        }
-        for (const slot of added) takes.push({ offering, slot, label });
-      }
- 
-      // Keep the student's registration in line with the group
+      for (const slot of heldSlots.get(key) ?? []) if (!inSlots(target?.slots, slot)) frees.push({ offering, slot });
+      if (target) for (const slot of target.added) takes.push({ offering, slot, label: target.label });
+
+      // Keep the student's registration in line with the chosen group
       const registration = registrationOf.get(courseIdOf(offering));
       if (registration) {
         const field = GROUP_FIELD[type];
-        const desired = target ? Math.min(...target.groupNumbers) : null; // registration holds one number per type
+        const desired = target ? target.number : null;
         if ((registration[field] ?? null) !== desired) {
           const id = String(registration._id);
           registrationUpdates.set(id, { ...(registrationUpdates.get(id) || {}), [field]: desired });
         }
       }
     }
-    if (full.length) {
-      return res.status(409).json({ message: `No capacity left in: ${full.join(', ')}` });
-    }
- 
+
     // ---- 5. Apply: seats first (atomic, checked again), then registrations, then the student ----
     const appliedTakes = [];
     const appliedFrees = [];

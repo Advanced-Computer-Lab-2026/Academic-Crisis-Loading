@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client';
 import App from './App.jsx';
 import './style.css';
 import './typography.css';
+import './theme.css';
+import './theme.js';
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
 
 // Searchable dropdowns: upgrades every single <select> in the app (type to filter).

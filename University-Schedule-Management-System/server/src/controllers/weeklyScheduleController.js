@@ -5,6 +5,7 @@ import { findUserByRef } from '../utils/resolveRef.js';
 import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
 import { Instructor } from '../models/Instructor.js';
+import { latestTermOfCourses } from '../services/swapService.js';
 
 const ObjectId = mongoose.Types.ObjectId;
 
@@ -131,12 +132,20 @@ export async function buildWeeklySchedule(req) {
       if (!student.studyGroup) {
         emptyMessage = 'No study group has been assigned yet';
       } else {
+        
+        const registeredTerm = await latestTermOfCourses(courseIds);
         template = await StandardScheduleTemplate.findForGroup({
           major: student.major,
           semester: student.currentSemester,
-          studyGroup: student.studyGroup
+          studyGroup: student.studyGroup,
+          academicYear: registeredTerm ? String(registeredTerm.academicYear).replace('/', '-') : undefined,
+          term: registeredTerm?.term
         }).lean();
-        if (!template) emptyMessage = `No standard schedule template found for study group ${student.studyGroup}`;
+        if (!template) {
+          emptyMessage = registeredTerm
+            ? `No standard schedule template found for study group ${student.studyGroup} in ${String(registeredTerm.academicYear).replace('/', '-')} ${registeredTerm.term}`
+            : `No standard schedule template found for study group ${student.studyGroup}`;
+        }
       }
     }
 

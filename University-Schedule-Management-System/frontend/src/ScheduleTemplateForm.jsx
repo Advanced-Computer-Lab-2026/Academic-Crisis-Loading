@@ -13,6 +13,42 @@ import './schedule-template-form.css';
 
 const yearKey = (year) => String(year || '').replace('/', '-');
 const sameCode = (a, b) => String(a ?? '').replace(/\s+/g, '').toUpperCase() === String(b ?? '').replace(/\s+/g, '').toUpperCase();
+const toMinutes = (time) => { const [h, m] = String(time || '').split(':').map(Number); return h * 60 + (m || 0); };
+const SESSION_FIX = 'Fix the highlighted sessions before saving.';
+
+// Problems between the chosen sessions, per row: {course, group} messages ('' = fine).
+//  - a course that is no longer offered to this cohort,
+//  - the exact same course + activity type + group picked twice,
+//  - two sessions for the same students (a lecture, or the same group number) that overlap in time on one day (touching times are fine).
+export function sessionIssues(rows, offeringOf, slotsOf) {
+  const issues = rows.map(() => ({course: '', group: ''}));
+  const add = (i, field, message) => { issues[i][field] = issues[i][field] ? `${issues[i][field]} ${message}` : message; };
+  const full = (r) => r.courseCode && r.activityType && r.groupNumber !== '';
+  const slots = rows.map((r) => (full(r) ? slotsOf(r) : []));
+  const label = (r) => `${r.courseCode} ${r.activityType} group ${r.groupNumber}`;
+  rows.forEach((row, i) => {
+    if (row.courseCode && !offeringOf(row)) add(i, 'course', 'This course is no longer offered to this major and semester. Remove this session or choose another course.');
+    for (let j = 0; j < i; j++) {
+      const other = rows[j];
+      if (!row.courseCode || !other.courseCode) continue;
+      if (sameCode(row.courseCode, other.courseCode) && row.activityType && row.activityType === other.activityType && row.groupNumber !== '' && row.groupNumber === other.groupNumber) {
+        add(i, 'group', `This is the same ${row.activityType} group as Session ${j + 1}. Remove one of them.`);
+      }
+      // Lectures are attended by everyone in the study group; tutorials and labs only by students of the same group number.
+      // So different group numbers (tutorial 2 vs lab 1) are different students and never clash.
+      const sameStudents = row.activityType === 'lecture' || other.activityType === 'lecture' || String(row.groupNumber) === String(other.groupNumber);
+      const clash = !sameStudents ? undefined : slots[i].flatMap((a) => slots[j].filter((b) => a.day === b.day && toMinutes(a.startTime) < toMinutes(b.endTime) && toMinutes(b.startTime) < toMinutes(a.endTime)).map((b) => ({a, b})))[0];
+      if (clash) {
+        add(i, 'group', `Overlaps with Session ${j + 1} (${label(other)}) on ${clash.a.day}, ${clash.b.startTime}–${clash.b.endTime}. Choose another group or remove one of them.`);
+        add(j, 'group', `Overlaps with Session ${i + 1} (${label(row)}) on ${clash.a.day}, ${clash.a.startTime}–${clash.a.endTime}.`);
+      }
+    }
+  });
+  return issues;
+}
+const scrollToIssue = () => requestAnimationFrame(() => document.querySelector('[data-session-error]')?.scrollIntoView({block: 'center', behavior: 'smooth'}));
+const sessionError = (message) => message ? <small className="schedule-template-field-error" data-session-error>{message}</small> : null;
+
 const COHORT = ['academicYear', 'term', 'major', 'semester'];
 const LABELS = {
   academicYear: 'Academic year',
@@ -164,7 +200,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
   };
   const offeringOf = (row) => available.find((o) => sameCode(o.courseCode, row.courseCode));
   // Every weekly meeting of the chosen group (a group can meet more than once a week).
-  const slotsOf = (row) => (offeringOf(row)?.slots || []).filter((s) => s.type === row.activityType && String(s.groupNumber) === row.groupNumber);
+  const slotsOf = (row) => eligibleSlots(row).filter((s) => String(s.groupNumber) === row.groupNumber);
   const typesOf = (row) => {
     const types = new Set((offeringOf(row)?.slots || []).map((s) => s.type));
     return ['lecture', 'tutorial', 'lab'].filter((t) => types.has(t));
@@ -205,6 +241,8 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
     }));
   }, [studyGroup, available, update]);
 
+  const issues = sessionIssues(rows, offeringOf, slotsOf);
+  const hasIssues = issues.some((item) => item.course || item.group);
   const GROUP_MSG = 'Study group must be a whole number from 1 up (1, 2, 3, …).';
   const groupInvalid = !update && studyGroup !== '' && !/^[1-9]\d*$/.test(studyGroup);
   const duplicate = !update && ready && studyGroup &&
@@ -224,6 +262,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
     if (groupInvalid) return fail(GROUP_MSG);
     const complete = rows.filter((r) => r.courseCode && r.activityType && r.groupNumber !== '');
     if (complete.length !== rows.length) return fail('Finish or remove the incomplete session rows.');
+    if (hasIssues) { scrollToIssue(); return fail(SESSION_FIX); }
     if (update && !complete.length) return fail('An update needs at least one session.');
 
     const sessions = complete.map((r) => ({courseCode: r.courseCode, activityType: r.activityType, groupNumber: String(r.groupNumber)}));
@@ -326,18 +365,18 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
             const slots = slotsOf(row);
             const offering = offeringOf(row);
             return (
-              <div key={i} className="action-card schedule-template-session">
+              <div key={i} className="action-card schedule-template-session" style={issues[i]?.course || issues[i]?.group ? {borderColor: '#c66875'} : undefined}>
                 <div className="schedule-template-session-heading">
                   <b>Session {i + 1}</b>
                   <button type="button" className="secondary-button" disabled={busy} onClick={() => { setSuccess(''); setRemoval(i); }}>Remove</button>
                 </div>
                 <div className="field-grid">
                   <label className="form-field"><span>Course</span>
-                    <select value={offering?.courseCode ?? row.courseCode} disabled={busy} onChange={(e) => setRow(i, {courseCode: e.target.value, activityType: '', groupNumber: ''})}>
+                    <select value={offering?.courseCode ?? row.courseCode} disabled={busy} aria-invalid={issues[i]?.course ? 'true' : undefined} onChange={(e) => setRow(i, {courseCode: e.target.value, activityType: '', groupNumber: ''})}>
                       <option value="">Choose a course</option>
                       {available.map((o) => <option key={o.id} value={o.courseCode}>{o.courseCode} — {o.courseName}</option>)}
                       {row.courseCode && !offering && <option value={row.courseCode}>{row.courseCode} (no longer offered)</option>}
-                    </select></label>
+                    </select>{sessionError(issues[i]?.course)}</label>
                   <label className="form-field"><span>Activity type</span>
                     <select value={row.activityType} disabled={busy || !offering} onChange={(e) => {
                       const type = e.target.value;
@@ -350,16 +389,16 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
                       {row.activityType && !typesOf(row).includes(row.activityType) && <option value={row.activityType}>{typeName(row.activityType)}</option>}
                     </select></label>
                   <label className="form-field"><span>Group</span>
-                    <select value={row.groupNumber} disabled={busy || !row.activityType || !studyGroup} onChange={(e) => setRow(i, {groupNumber: e.target.value})}>
+                    <select value={row.groupNumber} disabled={busy || !row.activityType || !studyGroup} aria-invalid={issues[i]?.group ? 'true' : undefined} onChange={(e) => setRow(i, {groupNumber: e.target.value})}>
                       <option value="">Choose a group</option>
                       {groupsOf(row, i).map((g) => <option key={g} value={g}>Group {g}</option>)}
                       {row.groupNumber && !groupsOf(row, i).includes(row.groupNumber) && <option value={row.groupNumber}>Group {row.groupNumber}</option>}
-                    </select></label>
+                    </select>{sessionError(issues[i]?.group)}</label>
                   <div className="form-field"><span>From the course offering</span>
                     <small className="muted">
                       {slots.length
                         ? slots.map((s, k) => (
-                          <span key={k} style={{display: 'block'}}>{s.day} · {s.startTime}–{s.endTime} · Room {s.room}</span>
+                          <span key={k} style={{display: 'block'}}>{s.day} · {s.startTime}–{s.endTime} · Room {s.room}{s.parentGroup != null ? ` · Lecture group ${s.parentGroup}` : ''}</span>
                         ))
                         : !studyGroup
                           ? 'Choose the study group first.'
