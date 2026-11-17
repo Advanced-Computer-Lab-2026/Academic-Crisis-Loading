@@ -11,14 +11,6 @@ const EMPTY_FILTERS = { academicYear: '', term: '', major: '', semester: '', stu
 const yearKey = value => String(value || '').trim().replace(/\s*\/\s*/, '-');
 const templateKey = template => [template.academicYear, template.term, template.major, template.semester, template.studyGroup].join('|');
 const displayValue = value => value == null || value === '' ? 'Not provided' : String(value);
-const sameCode = (a, b) => String(a ?? '').replace(/\s+/g, '').toUpperCase() === String(b ?? '').replace(/\s+/g, '').toUpperCase();
-const typeName = type => type.charAt(0).toUpperCase() + type.slice(1);
-const rowsFrom = sessions => {
-  const seen = new Set();
-  return (sessions || []).filter(s => { const key = `${s.courseCode}|${s.activityType}|${s.groupNumber}`; if (seen.has(key)) return false; seen.add(key); return true; })
-    .map(s => ({ courseCode: s.courseCode, activityType: s.activityType, groupNumber: String(s.groupNumber) }));
-};
-const rowsSignature = rows => JSON.stringify(rows.map(r => `${r.courseCode}|${r.activityType}|${r.groupNumber}`).sort());
 const Chevron = () => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>;
 
 function ScheduleTemplateCreateDialog({ base, token, onCreated, onClose }) {
@@ -70,11 +62,6 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   const [confirmation, setConfirmation] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [offerings, setOfferings] = useState([]);
-  const [offeringsError, setOfferingsError] = useState('');
-  const initialRows = useMemo(() => rowsFrom(template.sessions), [template]);
-  const [rows, setRows] = useState(initialRows);
-  const [removal, setRemoval] = useState(null);
   const root = String(base || '').replace(/\/$/, '');
   const originalMajor = String(template.major ?? '');
   const originalStudyGroup = String(template.studyGroup ?? '');
@@ -82,31 +69,9 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   const semesterNumber = Number(semester);
   const semesterInvalid = attempted && (!semester.trim() || !Number.isInteger(semesterNumber) || semesterNumber < 1 || semesterNumber > 20);
   const studyGroupMissing = attempted && !studyGroup.trim();
-  const sessionsChanged = rowsSignature(rows) !== rowsSignature(initialRows);
   const changed = major.trim().toUpperCase() !== originalMajor.toUpperCase()
     || semesterNumber !== Number(template.semester)
-    || studyGroup.trim() !== originalStudyGroup
-    || sessionsChanged;
-
-  // Published offerings open to this cohort; sessions can only be picked from these.
-  const available = useMemo(() => offerings
-    .filter(o => yearKey(o.academicYear) === yearKey(template.academicYear) && o.term === template.term
-      && (o.eligibleGroups || []).some(g => sameCode(g.major, major) && String(g.semester) === String(semesterNumber)))
-    .sort((a, b) => String(a.courseCode).localeCompare(String(b.courseCode))), [offerings, template, major, semesterNumber]);
-  const offeringOf = row => available.find(o => sameCode(o.courseCode, row.courseCode));
-  const slotsOf = row => (offeringOf(row)?.slots || []).filter(s => s.type === row.activityType && String(s.groupNumber) === row.groupNumber);
-  const typesOf = row => { const types = new Set((offeringOf(row)?.slots || []).map(s => s.type)); return ['lecture', 'tutorial', 'lab'].filter(t => types.has(t)); };
-  const eligibleSlots = row => (offeringOf(row)?.slots || []).filter(s => {
-    if (s.type !== row.activityType) return false;
-    const sg = studyGroup.trim();
-    if (!sg) return false;
-    return s.type === 'lecture' ? String(s.groupNumber) === sg : s.parentGroup == null || String(s.parentGroup) === sg;
-  });
-  const groupsOf = (row, index) => {
-    const taken = new Set(rows.filter((other, i) => i !== index && sameCode(other.courseCode, row.courseCode) && other.activityType === row.activityType).map(other => other.groupNumber));
-    return [...new Set(eligibleSlots(row).filter(s => !taken.has(String(s.groupNumber))).map(s => String(s.groupNumber)))].sort((a, b) => Number(a) - Number(b));
-  };
-  const setRow = (index, patch) => { setError(''); setRows(old => old.map((row, i) => i === index ? { ...row, ...patch } : row)); };
+    || studyGroup.trim() !== originalStudyGroup;
   const valid = Boolean(major.trim()) && Number.isInteger(semesterNumber) && semesterNumber >= 1 && semesterNumber <= 20 && Boolean(studyGroup.trim());
 
   useEffect(() => {
@@ -120,24 +85,9 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
     };
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const response = await fetch(`${root}/api/offerings?status=published`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal });
-        if (!response.ok) throw new Error('Could not load the published course offerings.');
-        const data = await response.json().catch(() => ({}));
-        if (!controller.signal.aborted) setOfferings(data.offerings || []);
-      } catch (failure) {
-        if (!controller.signal.aborted) setOfferingsError(failure.message);
-      }
-    })();
-    return () => controller.abort();
-  }, [root, token]);
-
   function keepFocus(event) {
-    if (confirmation || removal !== null || event.defaultPrevented || event.key !== 'Tab' || event.target.closest('dialog') !== dialogRef.current) return;
-    const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), summary')].filter(control => control.getClientRects().length);
+    if (confirmation || event.defaultPrevented || event.key !== 'Tab' || event.target.closest('dialog') !== dialogRef.current) return;
+    const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled)')].filter(control => control.getClientRects().length);
     const first = controls[0];
     const last = controls[controls.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
@@ -150,15 +100,11 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
     setError('');
     if (!valid) { setError('Complete the required fields and check the highlighted values.'); return; }
     if (!changed) return;
-    const complete = rows.filter(r => r.courseCode && r.activityType && r.groupNumber !== '');
-    if (complete.length !== rows.length) { setError('Finish or remove the incomplete session rows.'); return; }
-    if (sessionsChanged && !complete.length) { setError('An update needs at least one session.'); return; }
     const payload = {};
     if (major.trim().toUpperCase() !== originalMajor.toUpperCase()) payload.major = major.trim().toUpperCase();
     if (semesterNumber !== Number(template.semester)) payload.semester = semesterNumber;
     if (studyGroup.trim() !== originalStudyGroup) payload.studyGroup = studyGroup.trim();
-    if (sessionsChanged) payload.sessions = complete.map(r => ({ courseCode: r.courseCode, activityType: r.activityType, groupNumber: String(r.groupNumber) }));
-    setConfirmation({ payload, target: { major: major.trim().toUpperCase(), semester: semesterNumber, studyGroup: studyGroup.trim(), sessions: sessionsChanged } });
+    setConfirmation({ payload, target: { major: major.trim().toUpperCase(), semester: semesterNumber, studyGroup: studyGroup.trim() } });
   }
 
   async function save(target) {
@@ -182,10 +128,10 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   }
 
   const confirmationMessage = confirmation
-    ? `Are you sure you want to update this schedule template to ${confirmation.target.major}, semester ${confirmation.target.semester}, study group ${confirmation.target.studyGroup}${confirmation.target.sessions ? ' with the edited sessions' : ''}?`
+    ? `Are you sure you want to update this schedule template to ${confirmation.target.major}, semester ${confirmation.target.semester}, study group ${confirmation.target.studyGroup}?`
     : '';
 
-  return <dialog ref={dialogRef} className="schedule-template-dialog schedule-template-update-dialog" style={{ width: 'min(760px, calc(100% - 32px))' }} aria-labelledby={titleId}
+  return <dialog ref={dialogRef} className="schedule-template-dialog schedule-template-update-dialog" aria-labelledby={titleId}
     onKeyDown={keepFocus} onCancel={event => { if (event.target !== dialogRef.current) return; event.preventDefault(); if (!busy) onClose(); }}>
     <header className="schedule-template-dialog-header">
       <div><span className="schedule-template-dialog-kicker">Schedule templates</span><h2 id={titleId}>Update schedule template</h2></div>
@@ -209,52 +155,6 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
           <input required maxLength={30} value={studyGroup} aria-invalid={studyGroupMissing || undefined} aria-describedby={studyGroupMissing ? `${titleId}-group-error` : undefined} onChange={event => { setStudyGroup(event.target.value); setError(''); }}/>
           {studyGroupMissing && <small id={`${titleId}-group-error`} className="schedule-template-field-error">This field is required</small>}
         </label>
-        <div className="schedule-template-form" style={{ padding: 0, border: 0, boxShadow: 'none', borderRadius: 0, background: 'none' }}>
-          <div className="form-field schedule-template-sessions" style={{ marginTop: 4 }}>
-            <span>Sessions</span>
-            {offeringsError && <p className="muted">{offeringsError}</p>}
-            {!offeringsError && !available.length && <p className="muted">No published course offering is open to this major and semester in this term.</p>}
-            {rows.map((row, i) => {
-              const slots = slotsOf(row);
-              const offering = offeringOf(row);
-              return <div key={i} className="action-card schedule-template-session">
-                <div className="schedule-template-session-heading">
-                  <b>Session {i + 1}</b>
-                  <button type="button" className="secondary-button" disabled={busy} onClick={() => setRemoval(i)}>Remove</button>
-                </div>
-                <div className="field-grid">
-                  <label className="form-field"><span>Course</span>
-                    <select value={offering?.courseCode ?? row.courseCode} disabled={busy} onChange={event => setRow(i, { courseCode: event.target.value, activityType: '', groupNumber: '' })}>
-                      <option value="">Choose a course</option>
-                      {available.map(o => <option key={o.id} value={o.courseCode}>{o.courseCode} — {o.courseName}</option>)}
-                      {row.courseCode && !offering && <option value={row.courseCode}>{row.courseCode} (no longer offered)</option>}
-                    </select></label>
-                  <label className="form-field"><span>Activity type</span>
-                    <select value={row.activityType} disabled={busy || !offering} onChange={event => {
-                      const type = event.target.value;
-                      const options = type ? groupsOf({ ...row, activityType: type }, i) : [];
-                      setRow(i, { activityType: type, groupNumber: type === 'lecture' && options.length === 1 ? options[0] : '' });
-                    }}>
-                      <option value="">Choose a type</option>
-                      {typesOf(row).map(t => <option key={t} value={t}>{typeName(t)}</option>)}
-                      {row.activityType && !typesOf(row).includes(row.activityType) && <option value={row.activityType}>{typeName(row.activityType)}</option>}
-                    </select></label>
-                  <label className="form-field"><span>Group</span>
-                    <select value={row.groupNumber} disabled={busy || !row.activityType || !studyGroup.trim()} onChange={event => setRow(i, { groupNumber: event.target.value })}>
-                      <option value="">Choose a group</option>
-                      {groupsOf(row, i).map(g => <option key={g} value={g}>Group {g}</option>)}
-                      {row.groupNumber && !groupsOf(row, i).includes(row.groupNumber) && <option value={row.groupNumber}>Group {row.groupNumber}</option>}
-                    </select></label>
-                  <div className="form-field"><span>From the course offering</span>
-                    <small className="muted">{slots.length
-                      ? slots.map((s, k) => <span key={k} style={{ display: 'block' }}>{s.day} · {s.startTime}–{s.endTime} · Room {s.room}</span>)
-                      : !studyGroup.trim() ? 'Enter the study group first.' : 'Day, time and room appear once a group is chosen.'}</small></div>
-                </div>
-              </div>;
-            })}
-            <button type="button" className="secondary-button schedule-template-add-session" disabled={busy || !available.length} onClick={() => { setError(''); setRows(old => [...old, { courseCode: '', activityType: '', groupNumber: '' }]); }}>+ Add session</button>
-          </div>
-        </div>
         {error && <ErrorToast message={error} dismissLabel="Dismiss schedule template error" onDismiss={() => setError('')}/>}
         <div className="schedule-template-edit-actions">
           <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancel</button>
@@ -262,7 +162,6 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
         </div>
       </form>
     </div>
-    {removal !== null && <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); setError(''); }}/>}
     {confirmation && <AccountStatusConfirmation className="schedule-template-confirmation" message={confirmationMessage} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>}
   </dialog>;
 }
