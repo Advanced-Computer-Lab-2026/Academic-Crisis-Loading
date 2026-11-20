@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import CourseCatalogueForm, { COURSE_SEASONS, COURSE_TYPES, courseList } from './CourseCatalogueForm.jsx';
 import CreateCourseCatalogueDialog from './CreateCourseCatalogueDialog.jsx';
@@ -114,11 +115,10 @@ export default function CourseCataloguePage({ base, token }) {
   return <section className="course-catalogues-page" aria-labelledby={`${id}-title`}>
     <div className="feature-view-head catalogue-page-heading"><h1 id={`${id}-title`}>Course Catalogues</h1><button type="button" className="primary-button catalogue-add-button" disabled={loading || busy || Boolean(editing)} onClick={() => { setSaveError(null); setCreating(true); }}><span aria-hidden="true">+</span> Add a new course catalogue</button></div>
     {success && <LoginSuccessToast key={success} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss course catalogue notification"/>}
-    <div className="catalogue-toolbar">
-      <div className="catalogue-search-row"><label className="catalogue-search"><span className="header-sr-only">Search by course code or name</span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" name="q" placeholder="Search by course code or name" value={filters.q} disabled={busy || Boolean(editing)} onChange={event => setFilters(current => ({ ...current, q: event.target.value }))}/></label>
-        <button type="button" className="catalogue-filter-toggle" aria-expanded={filtersOpen} aria-controls={`${id}-filters`} onClick={() => setFiltersOpen(current => !current)}>Filters <Chevron/></button>
-      </div>
-      <div className="catalogue-filters" id={`${id}-filters`} hidden={!filtersOpen}>{filterSelect('courseType', 'Course type', options('courseType', COURSE_TYPES))}{filterSelect('faculty', 'Faculty', options('faculty'))}{filterSelect('major', 'Major', options('majors'))}{filterSelect('semester', 'Semester', Array.from({ length: 10 }, (_, index) => index + 1))}{filterSelect('season', 'Season', COURSE_SEASONS)}<ClearButton className="secondary-button catalogue-clear" disabled={busy || Boolean(editing) || !filtered} onClear={() => setFilters(emptyFilters)}/></div>
+    <div className="catalogue-toolbar sb-host">
+      <SearchBar value={filters.q} disabled={busy || Boolean(editing)} onChange={value => setFilters(current => ({ ...current, q: value }))} ariaLabel="Search by course code or name" placeholder="Search by course code or name" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'q' && value).length}>
+      <div className="catalogue-filters" id={`${id}-filters`}>{filterSelect('courseType', 'Course type', options('courseType', COURSE_TYPES))}{filterSelect('faculty', 'Faculty', options('faculty'))}{filterSelect('major', 'Major', options('majors'))}{filterSelect('semester', 'Semester', Array.from({ length: 10 }, (_, index) => index + 1))}{filterSelect('season', 'Season', COURSE_SEASONS)}<ClearButton className="secondary-button catalogue-clear" disabled={busy || Boolean(editing) || !filtered} onClear={() => setFilters(emptyFilters)}/></div>
+      </SearchBar>
     </div>
     <p className="catalogue-count" role="status" aria-live="polite">{loading ? 'Loading course catalogues…' : loadError ? 'Course catalogues unavailable' : `${visible.length}${filtered ? ` of ${courses.length}` : ''} course catalogue${visible.length === 1 ? '' : 's'}`}</p>
     {loadError ? <div className="catalogue-state" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>

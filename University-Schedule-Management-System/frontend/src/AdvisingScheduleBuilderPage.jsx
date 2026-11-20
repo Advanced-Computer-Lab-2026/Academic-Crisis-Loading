@@ -1,4 +1,6 @@
+import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
+import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import './AdvisingScheduleBuilder.css';
 import './advising-slot-change-requests.css';
@@ -142,12 +144,12 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
               disabled={ctx.busy || reason.trim().length < 5 || !removalReasons(requests?.removalEligibility, code, null, draft).some(option => option.value === reasonType && option.eligible)}
               onClick={async () => {
                 ctx.confirm(`Are you sure you want to ask the Coordinator to remove ${code} from the mandatory course list?`, async () => {
-                const res = await send(
-                  'request-removal',
-                  { courseCode: code, reason: reason.trim(), reasonType },
-                  `Request sent: the Coordinator was asked to remove ${code}.`
-                );
-                if (res) setOpen(false);
+                  const res = await send(
+                    'request-removal',
+                    { courseCode: code, reason: reason.trim(), reasonType },
+                    `Request sent: the Coordinator was asked to remove ${code}.`
+                  );
+                  if (res) setOpen(false);
                 });
               }}
             >
@@ -624,22 +626,7 @@ function AddCoursesTab({ ctx, tick, draft }) {
             Select the mandatory courses first: {eligible.unselectedMandatory.join(', ')}.
           </p>
         )}
-        <form
-          className="student-search"
-          onSubmit={(e) => { e.preventDefault(); setSearch(query.trim()); }}
-        >
-          <span aria-hidden="true">⌕</span>
-          <input
-            aria-label="Search eligible courses"
-            placeholder="Search by course code or name"
-            value={query}
-            onChange={(e) => {
-              const value = e.target.value;
-              setQuery(value);
-              setSearch(value.trim());
-            }}
-          />
-        </form>
+        <SearchBar value={query} onChange={value => { setQuery(value); setSearch(value.trim()); }} ariaLabel="Search eligible courses" placeholder="Search by course code or name" />
         {eligible.publishedOfferingCount === 0 && (
           <p className="asb-warn">
             No course offerings are published for {eligible.term} {eligible.academicYear}, so nothing can be
@@ -781,30 +768,24 @@ function ReviewTab({ ctx, draft, tick }) {
           <p className="muted">Reopened: {draft.reopenReason}</p>
         )}
         {phaseOf(status) === 'draft' && (
-          <>
-
-            <div className="asb-row">
-              <button type="button" className="action-submit" disabled={ctx.busy}
-                onClick={() => ctx.confirm('Are you sure you want to mark this schedule Ready for Student Review?', () => post('ready', undefined, 'Schedule marked Ready for Student Review.'))}>
-                Mark ready for student review
-              </button>
-              <button type="button" className="secondary-button" disabled={ctx.busy}
-                onClick={() => ctx.confirm('Are you sure you want to process this schedule?', () => post('process', undefined, 'Schedule processed.'))}>
-                Process schedule
-              </button>
-            </div>
-          </>
+          <div className="asb-row">
+            <button type="button" className="action-submit" disabled={ctx.busy}
+              onClick={() => ctx.confirm('Are you sure you want to mark this schedule Ready for Student Review?', () => post('ready', undefined, 'Schedule marked Ready for Student Review.'))}>
+              Mark ready for student review
+            </button>
+            <button type="button" className="secondary-button" disabled={ctx.busy}
+              onClick={() => ctx.confirm('Are you sure you want to process this schedule?', () => post('process', undefined, 'Schedule processed.'))}>
+              Process schedule
+            </button>
+          </div>
         )}
         {phaseOf(status) === 'ready' && (
-          <>
-
-            <div className="asb-row">
-              <button type="button" className="action-submit" disabled={ctx.busy}
-                onClick={() => ctx.confirm('Are you sure you want to process this schedule?', () => post('process', undefined, 'Schedule processed.'))}>
-                Process schedule
-              </button>
-            </div>
-          </>
+          <div className="asb-row">
+            <button type="button" className="action-submit" disabled={ctx.busy}
+              onClick={() => ctx.confirm('Are you sure you want to process this schedule?', () => post('process', undefined, 'Schedule processed.'))}>
+              Process schedule
+            </button>
+          </div>
         )}
         {phaseOf(status) === 'processed' && (
           <>
@@ -851,7 +832,6 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
 
   const [students, setStudents] = useState([]);
   const [search, setSearch] = useState('');
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [fPrefix, setFPrefix] = useState('');
   const [fMajor, setFMajor] = useState('');
   const [fStatus, setFStatus] = useState('');
@@ -1019,83 +999,81 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
         <div>
           <div className="breadcrumb">University services <span>›</span> Build advising schedule</div>
           <h1>Build advising schedule</h1>
-
         </div>
       </div>
 
       {!student ? (
-        <section className="student-picker" style={{ marginTop: 20 }}>
-          <form className="asb-student-searchbar" onSubmit={event => { event.preventDefault(); setSearch(value => value.trim()); }}>
-          <label className="student-search">
-            <span aria-hidden="true">⌕</span>
-            <input
-              aria-label="Search students"
-              placeholder="Search by ID, name, email, major or status"
+        <>
+          <div style={{ marginTop: 20 }}>
+            <SearchBar
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          <button type="submit" className="action-submit" disabled={listLoading}>Search</button>
-          <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen} aria-controls="asb-student-filters" onClick={() => setFiltersOpen(open => !open)}>
-            {filtersOpen ? 'Hide filters' : 'Show filters'} <span className={`advising-filter-chevron${filtersOpen ? ' is-open' : ''}`} aria-hidden="true" />
-          </button>
-          </form>
-          {filtersOpen && <div className="catalogue-filters asb-student-filters" id="asb-student-filters" role="group" aria-label="Filter students">
-            <label className="catalogue-field">
-              <span>ID group</span>
-              <select data-native-select value={fPrefix} onChange={(e) => setFPrefix(e.target.value)}>
-                <option value="">All ID groups</option>
-                {prefixOptions.map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
-            </label>
-            <label className="catalogue-field">
-              <span>Major</span>
-              <select data-native-select value={fMajor} onChange={(e) => setFMajor(e.target.value)}>
-                <option value="">All majors</option>
-                {majorOptions.map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
-            </label>
-            <label className="catalogue-field">
-              <span>Status</span>
-              <select data-native-select value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
-                <option value="">All statuses</option>
-                {statusOptions.map((v) => <option key={v} value={v}>{v}</option>)}
-                {hasNoStatus && <option value="__none__">No schedule</option>}
-              </select>
-            </label>
-            <ClearButton
-                type="button"
-                className="secondary-button catalogue-clear asb-filters-clear"
-                disabled={!filtersActive && !search.trim()}
-                onClear={() => { setSearch(''); setFPrefix(''); setFMajor(''); setFStatus(''); }}
-              >Clear</ClearButton>
-          </div>}
-          <div className="picker-head" style={{ marginTop: 14 }}>
-            <p>
-              {listLoading
-                ? 'Loading...'
-                : `${filtered.length}${filtered.length !== students.length ? ` of ${students.length}` : ''} advising student${students.length === 1 ? '' : 's'}`}
-            </p>
+              onChange={setSearch}
+              onSubmit={() => setSearch(value => value.trim())}
+              ariaLabel="Search students"
+              placeholder="Search by ID, name, email, major or status"
+              activeCount={(fPrefix ? 1 : 0) + (fMajor ? 1 : 0) + (fStatus ? 1 : 0)}
+            >
+              <div className="catalogue-filters asb-student-filters" id="asb-student-filters" role="group" aria-label="Filter students">
+                <label className="catalogue-field">
+                  <span>ID group</span>
+                  <select data-native-select value={fPrefix} onChange={(e) => setFPrefix(e.target.value)}>
+                    <option value="">All ID groups</option>
+                    {prefixOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                </label>
+                <label className="catalogue-field">
+                  <span>Major</span>
+                  <select data-native-select value={fMajor} onChange={(e) => setFMajor(e.target.value)}>
+                    <option value="">All majors</option>
+                    {majorOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                </label>
+                <label className="catalogue-field">
+                  <span>Status</span>
+                  <select data-native-select value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
+                    <option value="">All statuses</option>
+                    {statusOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+                    {hasNoStatus && <option value="__none__">No schedule</option>}
+                  </select>
+                </label>
+                <ClearButton
+                  type="button"
+                  className="secondary-button catalogue-clear asb-filters-clear"
+                  disabled={!filtersActive && !search.trim()}
+                  onClear={() => { setSearch(''); setFPrefix(''); setFMajor(''); setFStatus(''); }}
+                >Clear</ClearButton>
+              </div>
+            </SearchBar>
           </div>
-          {listError ? (
-            <div className="notice error-notice"><span className="notice-icon">!</span><div>{listError}</div></div>
-          ) : (
-            <div className="student-list">
-              {filtered.length ? filtered.map((s) => (
-                <button key={s.id} type="button" className="student-row" onClick={() => openStudent(s)}>
-                  <span className="student-avatar">{initials(s.fullName)}</span>
-                  <span className="student-row-info">
-                    <b>{s.fullName}</b>
-                    <small>{s.studentId || s.studentEmail}</small>
-                    <small>{s.major || '-'} / {s.scheduleStatus || s.workflowStatus || '-'}</small>
-                  </span>
-                </button>
-              )) : (
-                <div className="workflow-state">{listLoading ? 'Loading students...' : 'No students match your search or filters.'}</div>
-              )}
+
+          <section className="student-picker" style={{ marginTop: 14 }}>
+            <div className="picker-head">
+              <p>
+                {listLoading
+                  ? 'Loading...'
+                  : `${filtered.length}${filtered.length !== students.length ? ` of ${students.length}` : ''} advising student${students.length === 1 ? '' : 's'}`}
+              </p>
             </div>
-          )}
-        </section>
+            {listError ? (
+              <div className="notice error-notice"><span className="notice-icon">!</span><div>{listError}</div></div>
+            ) : (
+              <div className="student-list">
+                {filtered.length ? filtered.map((s) => (
+                  <button key={s.id} type="button" className="student-row" onClick={() => openStudent(s)}>
+                    <span className="student-avatar">{initials(s.fullName)}</span>
+                    <span className="student-row-info">
+                      <b>{s.fullName}</b>
+                      <small>{s.studentId || s.studentEmail}</small>
+                      <small>{s.major || '-'} / {s.scheduleStatus || s.workflowStatus || '-'}</small>
+                    </span>
+                  </button>
+                )) : (
+                  <div className="workflow-state">{listLoading ? 'Loading students...' : 'No students match your search or filters.'}</div>
+                )}
+              </div>
+            )}
+          </section>
+        </>
       ) : (
         <>
           <section className="asb-student">
@@ -1213,7 +1191,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
               <CreditMeter hours={draft.creditHours} />
 
               <div className="asb-tabs" role="tablist">
-                {[['courses', `Courses (${draft.courses.length})`], ['add', 'Add courses'], ['review', 'Validation and status']].map(([key, label]) => (
+                {[['courses', `Courses (${draft.courses.length})`], ['add', 'Add courses'], ['review', 'Validation and status'], ['schedule', 'View schedule']].map(([key, label]) => (
                   <button
                     key={key}
                     type="button"
@@ -1231,6 +1209,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
                 {tab === 'courses' && <CoursesTab ctx={ctx} draft={draft} tick={tick} />}
                 {tab === 'add' && <AddCoursesTab ctx={ctx} tick={tick} draft={draft} />}
                 {tab === 'review' && <ReviewTab ctx={ctx} draft={draft} tick={tick} />}
+                {tab === 'schedule' && <ProcessedSchedulePage key={`s-${student.studentId || student.id}`} base={base} token={token} user={user} mode="weekly" allowStudentSelection embedded fixedStudent={String(student.studentId || student.id)} />}
               </div>
             </>
           )}

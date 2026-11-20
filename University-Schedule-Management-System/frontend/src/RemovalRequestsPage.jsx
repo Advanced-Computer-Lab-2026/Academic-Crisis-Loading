@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { useEffect, useRef, useState } from 'react';
 import './advising-slot-change-requests.css';
 import './removal-requests-ui.css';
@@ -326,9 +327,10 @@ export default function RemovalRequestsPage({ base, token, initialSelection = nu
         <span className="status-chip">Available</span>
       </div>
 
-      <form className="gp-form rr-filter-card" onSubmit={(event)=>{event.preventDefault();window.clearTimeout(searchTimer.current);run();}}>
-        <div className="rr-search-line"><label className="form-field rr-search-field"><span>Search requests</span><input value={text} onChange={event=>{const value=event.target.value;setText(value);window.clearTimeout(searchTimer.current);searchTimer.current=window.setTimeout(()=>run(value),300);}} placeholder="Student ID, course code, advisor name or GUC email" /></label><button type="submit" className="action-submit rr-search-button" disabled={busy}>Search</button><button type="button" className="quiet-button advising-filter-toggle rr-filters-toggle" aria-expanded={filtersOpen} aria-controls="removal-request-filters" onClick={()=>setFiltersOpen(open=>!open)}>Filters <span className={`advising-filter-chevron${filtersOpen?' is-open':''}`} aria-hidden="true" /></button></div>
-        {filtersOpen&&<div className="rr-filter-fields" id="removal-request-filters"><label className="form-field"><span>Request status</span><select value={filters.status} onChange={setFilter('status')}><option value="">All statuses</option>{STATUSES.map(status=><option key={status} value={status}>{cap(status)}</option>)}</select></label><label className="form-field"><span>Advisor</span><select value={filters.advisor} onChange={setFilter('advisor')}><option value="">All advisors</option>{advisors.map(advisor=><option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}</select></label><label className="form-field"><span>Submitted at</span><input type="date" value={filters.submittedAt} onChange={setFilter('submittedAt')} /></label><div className="rr-filter-actions"><button type="button" className="secondary-button rr-clear-button" disabled={busy} onClick={reset}>Clear</button></div></div>}
+      <form className="gp-form rr-filter-card sb-host" onSubmit={(event)=>{event.preventDefault();window.clearTimeout(searchTimer.current);run();}}>
+        <SearchBar value={text} disabled={busy} onChange={value=>{setText(value);window.clearTimeout(searchTimer.current);searchTimer.current=window.setTimeout(()=>run(value),300);}} onSubmit={()=>{window.clearTimeout(searchTimer.current);run();}} ariaLabel="Search requests" placeholder="Student ID, course code, advisor name or GUC email" activeCount={Object.entries(filters).filter(([key,value])=>key!=='q'&&value).length}>
+        <div className="rr-filter-fields" id="removal-request-filters"><label className="form-field"><span>Request status</span><select value={filters.status} onChange={setFilter('status')}><option value="">All statuses</option>{STATUSES.map(status=><option key={status} value={status}>{cap(status)}</option>)}</select></label><label className="form-field"><span>Advisor</span><select value={filters.advisor} onChange={setFilter('advisor')}><option value="">All advisors</option>{advisors.map(advisor=><option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}</select></label><label className="form-field"><span>Submitted at</span><input type="date" value={filters.submittedAt} onChange={setFilter('submittedAt')} /></label><div className="rr-filter-actions"><button type="button" className="secondary-button rr-clear-button" disabled={busy} onClick={reset}>Clear</button></div></div>
+        </SearchBar>
       </form>
 
       {error && (

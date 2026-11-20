@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import SearchBar from './SearchBar.jsx';
 
 const preferenceSections = [
   { key: 'preferredDays', title: 'Preferred days', description: 'Days the student prefers to attend classes.' },
@@ -57,127 +58,87 @@ function PreferenceSection({ section, entries = [] }) {
   );
 }
 
-export default function SubmittedPreferencesPage({ base, token }) {
-  const [studentId, setStudentId] = useState('');
-  const [searchText, setSearchText] = useState('');
-  const [studentsOpen, setStudentsOpen] = useState(false);
+export default function SubmittedPreferencesPage({ base, token, fixedStudent = '' }) {
+  const root = String(base || '').replace(/\/$/, '');
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
   const [students, setStudents] = useState([]);
-  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentsLoading, setStudentsLoading] = useState(!fixedStudent);
   const [studentsError, setStudentsError] = useState('');
-
-  // Staff pick from the advising students stored in the database.
-  useEffect(() => {
-    let cancelled = false;
-    async function loadStudents() {
-      setStudentsLoading(true);
-      setStudentsError('');
-      try {
-        const response = await fetch(
-          `${base.replace(/\/$/, '')}/api/students?studentType=advising`,
-          { headers: token ? { Authorization: `Bearer ${token}` } : {} }
-        );
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || 'Could not load the advising students.');
-        if (!cancelled) {
-          setStudents((data.students || []).filter((s) => s.studentId && s.accountStatus !== 'inactive'));
-        }
-      } catch (requestError) {
-        if (!cancelled) setStudentsError(requestError.message);
-      } finally {
-        if (!cancelled) setStudentsLoading(false);
-      }
-    }
-    loadStudents();
-    return () => { cancelled = true; };
-  }, [base, token]);
-
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState(null);
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const latest = useRef(0);
 
-  async function search(reference = studentId) {
-    if (reference && typeof reference.preventDefault === 'function') {
-      reference.preventDefault();
-      reference = studentId;
-    }
-    const id = String(reference || '').trim();
-    if (!id) return;
-    setStudentId(id);
+  // Staff pick from the advising students stored in the database.
+  useEffect(() => {
+    if (fixedStudent) return undefined;
+    let cancelled = false;
+    fetch(`${root}/api/students?studentType=advising`, { headers })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Could not load the advising students.');
+        if (!cancelled) setStudents((data.students || []).filter((s) => s.studentId && s.accountStatus !== 'inactive'));
+      })
+      .catch((e) => { if (!cancelled) setStudentsError(e.message); })
+      .finally(() => { if (!cancelled) setStudentsLoading(false); });
+    return () => { cancelled = true; };
+  }, [base, token, fixedStudent]);
+
+  async function search(id) {
+    const n = ++latest.current;
     setLoading(true);
     setError('');
     setRecord(null);
     try {
-      const response = await fetch(
-        `${base.replace(/\/$/, '')}/api/academic/students/${encodeURIComponent(id)}/preferences`,
-        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
-      );
+      const response = await fetch(`${root}/api/academic/students/${encodeURIComponent(id)}/preferences`, { headers });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'We couldn’t load submitted preferences.');
-      setRecord(data);
+      if (n === latest.current) setRecord(data);
     } catch (requestError) {
-      setError(requestError.message);
+      if (n === latest.current) setError(requestError.message);
     } finally {
-      setLoading(false);
+      if (n === latest.current) setLoading(false);
     }
   }
 
-  const matchingStudents = studentsOpen
-    ? (searchText.trim()
-      ? students.filter(item => [item.fullName, item.name, item.email, item.studentId]
-        .some(value => String(value || '').toLocaleLowerCase().includes(searchText.trim().toLocaleLowerCase())))
-      : students)
-    : [];
+  useEffect(() => { if (fixedStudent) search(fixedStudent); }, [fixedStudent, base, token]);
 
-  function submitStudentSearch(event) {
-    event.preventDefault();
-    if (studentId) {
-      search(studentId);
-      return;
-    }
-    const query = searchText.trim().toLocaleLowerCase();
-    const matches = students.filter(item => [item.fullName, item.name, item.email, item.studentId]
-      .some(value => String(value || '').toLocaleLowerCase().includes(query)));
-    if (query && matches.length === 1) {
-      const selected = matches[0];
-      setStudentId(selected.studentId);
-      setSearchText(selected.fullName || selected.name || selected.studentId);
-      setStudentsOpen(false);
-      search(selected.studentId);
-    } else {
-      setError(!query ? 'Search for a student by name, email or ID.' : matches.length ? 'Select a student from the matching results.' : 'No matching student was found.');
-    }
+  const name = (s) => s.fullName || s.name || s.email || s.studentId || 'Student';
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return students
+      .filter((s) => !q || [s.fullName, s.name, s.email, s.studentId].some((v) => String(v || '').toLowerCase().includes(q)))
+      .sort((a, b) => name(a).localeCompare(name(b)));
+  }, [query, students]);
+
+  function openStudent(s) { setSelected(s); search(s.studentId); }
+  const hoverTimer = useRef(0);
+  const leaveTimer = useRef(0);
+  useEffect(() => () => { clearTimeout(hoverTimer.current); clearTimeout(leaveTimer.current); }, []);
+  function closePanel() { latest.current++; setSelected(null); setRecord(null); setError(''); setLoading(false); }
+  // The card opens when the mouse is over a row and closes when the mouse leaves the results and the card.
+  function peek(s) {
+    clearTimeout(leaveTimer.current);
+    clearTimeout(hoverTimer.current);
+    if (s.studentId !== selected?.studentId) hoverTimer.current = setTimeout(() => openStudent(s), 120);
   }
+  const layoutHover = {
+    onMouseEnter: () => clearTimeout(leaveTimer.current),
+    onMouseLeave: () => { clearTimeout(hoverTimer.current); leaveTimer.current = setTimeout(closePanel, 250); }
+  };
 
   const student = record?.student;
   const preferences = record?.preferences;
 
-  return (
-    <section className="submitted-preferences-page">
-      <div className="feature-view-head">
-        <div>
-          <div className="breadcrumb">University services <span>›</span> Submitted scheduling preferences</div>
-          <h1>Submitted scheduling preferences</h1>
-
-        </div>
-      </div>
-
-      <form className="submitted-preferences-search submitted-preferences-searchable" onSubmit={submitStudentSearch}>
-        <div className="submitted-student-search-field">
-          <label htmlFor="submitted-preferences-student-search">Search students</label>
-          <div className="submitted-student-search-input"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="submitted-preferences-student-search" type="search" value={searchText} placeholder={studentsLoading ? 'Loading students…' : 'Search by student name, GUC email or ID'} disabled={studentsLoading} autoComplete="off" aria-autocomplete="list" aria-expanded={studentsOpen} aria-controls="submitted-preferences-student-options" onFocus={() => setStudentsOpen(true)} onChange={event => { setStudentsOpen(true); setSearchText(event.target.value); setStudentId(''); setRecord(null); setError(''); }} /><button type="button" className="submitted-student-search-toggle" aria-label={studentsOpen ? 'Hide student list' : 'Show student list'} aria-expanded={studentsOpen} onClick={() => setStudentsOpen(open => !open)}><svg className={studentsOpen ? 'is-open' : ''} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button></div>
-          {studentsOpen && <div className="submitted-student-search-results" id="submitted-preferences-student-options" role="listbox" aria-label="Advising students">{studentsLoading ? <div className="submitted-student-search-empty">Loading students…</div> : matchingStudents.length ? matchingStudents.map(item => <button type="button" role="option" aria-selected={studentId === item.studentId} key={item.id || item.studentId} onClick={() => { setStudentId(item.studentId); setSearchText(item.fullName || item.name || item.studentId); setStudentsOpen(false); setError(''); search(item.studentId); }}><b>{item.fullName || item.name || 'Student'}</b><span>{item.studentId}{item.email ? ` · ${item.email}` : ''}</span></button>) : <div className="submitted-student-search-empty">No matching students found.</div>}</div>}
-        </div>
-        <button className="action-submit" disabled={loading}>
-          {loading ? 'Loading preferences…' : 'View submitted preferences'}
-        </button>
-      </form>
-      {studentsError && <div className="notice error-notice submitted-preferences-error" role="alert"><span className="notice-icon">!</span><div>{studentsError}</div></div>}
-
-      {error && <div className="notice error-notice submitted-preferences-error" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
-
-      {record && student && (
-        <div className="submitted-preferences-record">
-          <section className="submitted-student-card">
+  const details = <>
+    {error && <div className="notice error-notice submitted-preferences-error" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
+    {loading && <div className="workflow-state"><span className="transcript-spinner" /> Loading preferences…</div>}
+    {record && student && (
+      <div className="submitted-preferences-record">
+        <section className="submitted-student-card">
+          {fixedStudent && (
             <div className="submitted-student-heading">
               <span className="submitted-student-avatar">
                 {(student.name || '?').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}
@@ -188,56 +149,109 @@ export default function SubmittedPreferencesPage({ base, token }) {
                 <p>{student.email || 'Email unavailable'}</p>
               </div>
             </div>
-            <div className="submitted-student-details">
-              <div><span>Student ID</span><b>{student.studentId || 'Unavailable'}</b></div>
-              <div><span>Major</span><b>{student.major || 'Not specified'}</b></div>
-              <div><span>Faculty</span><b>{student.faculty || 'Not specified'}</b></div>
-              <div><span>Current semester</span><b>{student.currentSemester || 'Not specified'}</b></div>
-            </div>
-            <div className="submitted-timestamps">
-              <span>Submitted {preferences?.submittedAt ? new Date(preferences.submittedAt).toLocaleString() : 'Not submitted'}</span>
-              {preferences?.updatedAt && <span>Last updated {new Date(preferences.updatedAt).toLocaleString()}</span>}
-            </div>
-          </section>
+          )}
+          <div className="submitted-student-details">
+            <div><span>Student ID</span><b>{student.studentId || 'Unavailable'}</b></div>
+            <div><span>Major</span><b>{student.major || 'Not specified'}</b></div>
+            <div><span>Faculty</span><b>{student.faculty || 'Not specified'}</b></div>
+            <div><span>Current semester</span><b>{student.currentSemester || 'Not specified'}</b></div>
+          </div>
+          <div className="submitted-timestamps">
+            <span>Submitted {preferences?.submittedAt ? new Date(preferences.submittedAt).toLocaleString() : 'Not submitted'}</span>
+            {preferences?.updatedAt && <span>Last updated {new Date(preferences.updatedAt).toLocaleString()}</span>}
+          </div>
+        </section>
 
-          {!preferences?.submittedAt ? (
-            <div className="submitted-preferences-empty">This student has not submitted scheduling preferences.</div>
+        {!preferences?.submittedAt ? (
+          <div className="submitted-preferences-empty">This student has not submitted scheduling preferences.</div>
+        ) : (
+          <>
+            <div className="submitted-preferences-grid">
+              {preferenceSections.map(section => (
+                <PreferenceSection key={section.key} section={section} entries={preferences[section.key]} />
+              ))}
+            </div>
+
+            {preferences.rankedPreferences?.length > 0 && (
+              <PreferenceSection
+                section={{ key: 'rankedPreferences', title: 'Other ranked preferences', description: 'Additional ranked preferences.' }}
+                entries={preferences.rankedPreferences.map(item => ({
+                  priority: item.priority,
+                  day: item.type,
+                  value: item.value,
+                  group: `${item.type}: ${item.value}`
+                }))}
+              />
+            )}
+
+            <section className="submitted-student-note">
+              <h2>Student note</h2>
+              <p>{preferences.note || 'No additional note submitted.'}</p>
+            </section>
+            <div className="preference-policy submitted-preference-policy" role="note">
+              <b>Scheduling policy</b>
+              <p>{preferences.policyNotice}</p>
+            </div>
+          </>
+        )}
+      </div>
+    )}
+  </>;
+
+  if (fixedStudent) return <section className="submitted-preferences-page">{details}</section>;
+
+  return (
+    <section className="submitted-preferences-page">
+      <div className="feature-view-head">
+        <div>
+          <div className="breadcrumb">University services <span>›</span> Submitted scheduling preferences</div>
+          <h1>Submitted scheduling preferences</h1>
+        </div>
+      </div>
+
+      <div className="ssl-search gp-form sb-host">
+        <SearchBar value={query} onChange={setQuery} ariaLabel="Search students" placeholder="Search by student name, GUC email or ID" />
+      </div>
+
+      <div className={`ssl-layout${selected ? ' has-panel' : ''}`} {...layoutHover}>
+        <div className="ssl-results">
+          {studentsError && <div className="notice error-notice submitted-preferences-error" role="alert"><span className="notice-icon">!</span><div>{studentsError}</div></div>}
+          <div className="gp-summary">
+            <b>Results</b>
+            <span role="status">{studentsLoading ? 'Loading students…' : `${visible.length} ${visible.length === 1 ? 'student' : 'students'} · hover a row to open it`}</span>
+          </div>
+          {!studentsLoading && visible.length === 0 ? (
+            <div className="gp-empty">{students.length ? 'No students match your search.' : 'No advising students were found.'}</div>
           ) : (
-            <>
-              <div className="submitted-preferences-grid">
-                {preferenceSections.map(section => (
-                  <PreferenceSection
-                    key={section.key}
-                    section={section}
-                    entries={preferences[section.key]}
-                  />
-                ))}
-              </div>
-
-              {preferences.rankedPreferences?.length > 0 && (
-                <PreferenceSection
-                  section={{ key: 'rankedPreferences', title: 'Other ranked preferences', description: 'Additional ranked preferences.' }}
-                  entries={preferences.rankedPreferences.map(item => ({
-                    priority: item.priority,
-                    day: item.type,
-                    value: item.value,
-                    group: `${item.type}: ${item.value}`
-                  }))}
-                />
-              )}
-
-              <section className="submitted-student-note">
-                <h2>Student note</h2>
-                <p>{preferences.note || 'No additional note submitted.'}</p>
-              </section>
-              <div className="preference-policy submitted-preference-policy" role="note">
-                <b>Scheduling policy</b>
-                <p>{preferences.policyNotice}</p>
-              </div>
-            </>
+            <div className="data-table-wrap ssl-scroll">
+              <table className="data-table gp-table">
+                <thead><tr><th>Student</th><th className="ssl-extra">GUC email</th></tr></thead>
+                <tbody>
+                  {visible.map((s) => (
+                    <tr key={s.id || s.studentId} className="ssl-tr" aria-selected={selected?.studentId === s.studentId}
+                      onMouseEnter={() => peek(s)} onFocus={() => peek(s)} onClick={() => { clearTimeout(hoverTimer.current); openStudent(s); }}>
+                      <td><button type="button" className="ssl-name" aria-label={`View submitted preferences of ${name(s)}`}>{name(s)}</button><small>{s.studentId}</small></td>
+                      <td className="ssl-extra">{s.email || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
-      )}
+
+        {selected && (
+          <aside className="ssl-panel" aria-label={`Submitted preferences of ${name(selected)}`} onKeyDown={(e) => { if (e.key === 'Escape') closePanel(); }}>
+            <div className="ssl-panel-head">
+              <div><h2>{name(selected)}</h2><p>{selected.studentId} · {selected.email || '—'}</p></div>
+              <button type="button" className="ssl-close" onClick={closePanel} aria-label="Close details" title="Close">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </button>
+            </div>
+            {details}
+          </aside>
+        )}
+      </div>
     </section>
   );
 }

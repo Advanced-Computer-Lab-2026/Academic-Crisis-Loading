@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useState } from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
@@ -179,21 +180,9 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
       )}
 
       {/* Search and filters (reqs 44, 45) */}
-      <section className="action-card advising-request-search" style={{ marginTop: 20 }}>
-        <div className="advising-request-search-row">
-          <input
-            type="search"
-            aria-label="Search requests"
-            placeholder="Search by student, course, status or advisor"
-            value={filters.search}
-            onChange={setFilter('search')}
-          />
-          <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
-            Filters <span aria-hidden="true" className={filtersOpen ? 'advising-filter-chevron is-open' : 'advising-filter-chevron'} />
-          </button>
-        </div>
-
-        {filtersOpen && <div className="field-grid advising-request-filters">
+      <section className="action-card advising-request-search sb-host" style={{ marginTop: 20 }}>
+        <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search requests" placeholder="Search by student ID, student name or course code" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>
+        <div className="field-grid advising-request-filters">
           <label className="form-field"><span>Request status</span>
             <select value={filters.status} onChange={setFilter('status')}>
               <option value="">All statuses</option>
@@ -226,7 +215,8 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
             <ClearButton type="button" className="quiet-button" disabled={loading}
               onClear={() => setFilters(EMPTY_FILTERS)}>Clear</ClearButton>
           </div>
-        </div>}
+        </div>
+        </SearchBar>
       </section>
 
       {/* Requests list (req 43, 46) */}

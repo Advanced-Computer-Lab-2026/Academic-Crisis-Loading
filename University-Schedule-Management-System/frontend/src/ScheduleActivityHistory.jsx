@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import {useEffect, useRef, useState} from 'react';
 
@@ -55,16 +56,20 @@ export default function ScheduleActivityHistory({base,token,studentId='',compact
  }
 
  const hasFilters=Object.values(filters).some(Boolean);
- return <section className="student-picker" style={compact?{marginTop:16}:undefined}>
-  {compact&&<h3 style={{margin:'0 0 8px'}}>Schedule activity history</h3>}
-  <label className="student-search"><span aria-hidden="true">⌕</span>
-   <input aria-label="Search schedule activity" placeholder={studentId?'Search by staff name or GUC email':'Search by student ID, staff name or GUC email'} value={filters.q} onChange={e=>set('q',e.target.value)}/>
-  </label>
+ const bar=(
+  <SearchBar value={filters.q} onChange={v=>set('q',v)} ariaLabel="Search schedule activity" placeholder={studentId?'Search by staff name or GUC email':'Search by student ID, staff name or GUC email'} activeCount={Object.entries(filters).filter(([k,v])=>k!=='q'&&v).length}>
   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:12}}>
    <label className="form-field"><span>Action</span><select value={filters.action} onChange={e=>set('action',e.target.value)}><option value="">All actions</option><option value="Processed">Processed</option><option value="Reopened">Reopened</option></select></label>
    <label className="form-field"><span>From date</span><input type="date" value={filters.dateFrom} max={filters.dateTo||undefined} onChange={e=>set('dateFrom',e.target.value)}/></label>
    <label className="form-field"><span>To date</span><input type="date" value={filters.dateTo} min={filters.dateFrom||undefined} onChange={e=>set('dateTo',e.target.value)}/></label>
   </div>
+  </SearchBar>
+ );
+ return <>
+ {!compact&&<div className="ssl-search gp-form sb-host">{bar}</div>}
+ <section className="student-picker" style={compact?{marginTop:16}:undefined}>
+  {compact&&<h3 style={{margin:'0 0 8px'}}>Schedule activity history</h3>}
+   {compact&&bar}
   <div className="picker-head" style={{marginTop:14}}>
    <p>{loading?'Loading…':`${entries.length} entr${entries.length===1?'y':'ies'}${truncated?' (showing the newest 1,000 — narrow the filters to see others)':''}`}</p>
    <span style={{display:'flex',gap:8}}>
@@ -80,5 +85,6 @@ export default function ScheduleActivityHistory({base,token,studentId='',compact
     <tbody>{entries.map(e=><tr key={e.id}><td>{e.studentId}</td><td>{e.action}</td><td>v{e.scheduleVersion}</td><td>{e.staffName||'—'}</td><td>{e.staffEmail||'—'}</td><td>{e.staffRole||'—'}</td><td>{when(e.performedAt)}</td><td>{e.action==='Reopened'?(e.reopeningReason||'Not recorded'):'—'}</td></tr>)}</tbody>
    </table></div>
   :<div className="workflow-state" style={{marginTop:10}}>{loading?'Loading history…':hasFilters?'No schedule activity matches your search or filters.':studentId?'This student\'s schedule has not been processed or reopened yet.':'No schedules have been processed or reopened yet.'}</div>}
- </section>;
+ </section>
+ </>;
 }

@@ -1,5 +1,5 @@
-import ClearButton from './ClearButton.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import SearchBar from './SearchBar.jsx';
 
 const EMPTY = { search: '', status: '', advisorId: '', fromDate: '', toDate: '' };
 const fmtDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
@@ -45,6 +45,14 @@ export default function GraduationPlansPage({ base, token, user }) {
   }, []);
 
   const setFilter = (key) => (e) => setFilters((old) => ({ ...old, [key]: e.target.value }));
+  const activeFilterCount = useMemo(
+    () =>
+      ['status', 'advisorId', 'fromDate', 'toDate'].filter((k) =>
+        k === 'advisorId' ? isCoordinator && Boolean(filters[k]) : Boolean(filters[k])
+      ).length,
+    [filters, isCoordinator]
+  );
+
   const selected = plans.find((p) => String(p.id) === String(selectedId));
 
   return (
@@ -53,7 +61,6 @@ export default function GraduationPlansPage({ base, token, user }) {
         <div>
           <div className="breadcrumb">University services › Submitted graduation plans</div>
           <h1>Submitted graduation plans</h1>
-
         </div>
         <span className="status-chip">Available</span>
       </div>
@@ -65,12 +72,13 @@ export default function GraduationPlansPage({ base, token, user }) {
         </div>
       )}
 
-      <article className="action-card">
+      <SearchBar
+        value={filters.search}
+        onChange={(val) => setFilters((old) => ({ ...old, search: val }))}
+        placeholder="Search…"
+        activeCount={activeFilterCount}
+      >
         <div className="field-grid">
-          <label className="form-field span-2"><span>Search</span>
-            <input type="text" placeholder="Student ID, student name, GUC email or advisor" value={filters.search}
-              onChange={setFilter('search')} onKeyDown={(e) => e.key === 'Enter' && load()} />
-          </label>
           <label className="form-field"><span>Status</span>
             <select value={filters.status} onChange={setFilter('status')}>
               <option value="">All statuses</option>
@@ -94,12 +102,18 @@ export default function GraduationPlansPage({ base, token, user }) {
             <input type="date" value={filters.toDate} onChange={setFilter('toDate')} />
           </label>
         </div>
-        <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
-          <button type="button" className="action-submit" onClick={() => load()} disabled={loading}>Search</button>
-          <ClearButton type="button" className="quiet-button" disabled={loading}
-            onClear={() => { setFilters(EMPTY); load(EMPTY); }}>Clear</ClearButton>
+        <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', marginTop: 10 }}>
+          <button type="button" className="action-submit" onClick={() => load()} disabled={loading}>Apply</button>
+          <button
+            type="button"
+            className="quiet-button"
+            disabled={loading}
+            onClick={() => { setFilters(EMPTY); load(EMPTY); }}
+          >
+            Clear filters
+          </button>
         </div>
-      </article>
+      </SearchBar>
 
       <article className="action-card" style={{ marginTop: 18 }}>
         <div className="result-heading">
@@ -166,7 +180,6 @@ export default function GraduationPlansPage({ base, token, user }) {
               <div className="data-pair"><span>Status</span><b>{selected.statusLabel}</b></div>
               <div className="data-pair"><span>Submitted</span><b>{fmtDateTime(selected.submittedAt)}</b></div>
               <div className="data-pair"><span>Last update</span><b>{fmtDateTime(selected.updatedAt)}</b></div>
-
             </div>
             <div className="data-card">
               <h3>Plan summary</h3>

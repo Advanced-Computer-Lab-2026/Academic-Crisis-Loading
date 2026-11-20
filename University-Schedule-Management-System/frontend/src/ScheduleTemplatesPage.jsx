@@ -4,6 +4,7 @@ import ClearButton from './ClearButton.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import ErrorToast from './ErrorToast.jsx';
 import ScheduleTemplateForm from './ScheduleTemplateForm.jsx';
+import SearchBar from './SearchBar.jsx';
 import './course-catalogues.css';
 import './schedule-template-list.css';
 
@@ -11,7 +12,6 @@ const EMPTY_FILTERS = { academicYear: '', term: '', major: '', semester: '', stu
 const yearKey = value => String(value || '').trim().replace(/\s*\/\s*/, '-');
 const templateKey = template => [template.academicYear, template.term, template.major, template.semester, template.studyGroup].join('|');
 const displayValue = value => value == null || value === '' ? 'Not provided' : String(value);
-const Chevron = () => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>;
 
 function ScheduleTemplateCreateDialog({ base, token, onCreated, onClose }) {
   const dialogRef = useRef(null);
@@ -140,7 +140,6 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
       </button>
     </header>
     <div className="schedule-template-update-body">
-
       <div className="schedule-template-fixed-term"><span>Academic year</span><strong>{template.academicYear}</strong><span>Term</span><strong>{template.term}</strong></div>
       <form className="schedule-template-edit-form" noValidate onSubmit={submit}>
         <label className="catalogue-field"><span>Major <i className="required-mark">Required</i></span>
@@ -174,7 +173,6 @@ export default function ScheduleTemplatesPage({ base, token }) {
   const [reload, setReload] = useState(0);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [updatingTemplate, setUpdatingTemplate] = useState(null);
   const [success, setSuccess] = useState('');
@@ -221,6 +219,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
     });
   }, [templates, search, filters]);
   const filtersActive = Object.values(filters).some(Boolean);
+  const activeFilterCount = useMemo(() => Object.values(filters).filter(Boolean).length, [filters]);
   const refresh = useCallback(() => setReload(value => value + 1), []);
 
   return <section className="course-catalogues-page schedule-templates-page" aria-labelledby={`${id}-title`}>
@@ -229,12 +228,13 @@ export default function ScheduleTemplatesPage({ base, token }) {
       <button type="button" className="primary-button catalogue-add-button" disabled={loading} onClick={() => setCreateOpen(true)}><span aria-hidden="true">+</span> Create normal student schedule template</button>
     </div>
     {success && <LoginSuccessToast key={successVersion} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
-    <div className="catalogue-toolbar">
-      <div className="catalogue-search-row">
-        <label className="catalogue-search"><span className="header-sr-only">Search schedule templates</span><input type="search" value={search} placeholder="Search by year, term, major, semester, group or course" onChange={event => setSearch(event.target.value)}/></label>
-        <button className="catalogue-filter-toggle" type="button" aria-expanded={filtersOpen} aria-controls={`${id}-filters`} onClick={() => setFiltersOpen(value => !value)}>Filters <Chevron/></button>
-      </div>
-      <div className="catalogue-filters schedule-template-filters" id={`${id}-filters`} hidden={!filtersOpen}>
+    <SearchBar
+      value={search}
+      onChange={setSearch}
+      placeholder="Search…"
+      activeCount={activeFilterCount}
+    >
+      <div className="catalogue-filters schedule-template-filters" id={`${id}-filters`}>
         <label className="catalogue-field"><span>Academic year</span><select data-native-select value={filters.academicYear} onChange={event => setFilters(current => ({ ...current, academicYear: event.target.value }))}><option value="">All academic years</option>{years.map(year => <option key={year} value={year}>{year}</option>)}</select></label>
         <label className="catalogue-field"><span>Term</span><select data-native-select value={filters.term} onChange={event => setFilters(current => ({ ...current, term: event.target.value }))}><option value="">All terms</option>{terms.map(term => <option key={term}>{term}</option>)}</select></label>
         <label className="catalogue-field"><span>Major</span><select data-native-select value={filters.major} onChange={event => setFilters(current => ({ ...current, major: event.target.value }))}><option value="">All majors</option>{majors.map(major => <option key={major}>{major}</option>)}</select></label>
@@ -242,7 +242,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
         <label className="catalogue-field"><span>Study group</span><select data-native-select value={filters.studyGroup} onChange={event => setFilters(current => ({ ...current, studyGroup: event.target.value }))}><option value="">All study groups</option>{studyGroups.map(group => <option key={group}>{group}</option>)}</select></label>
         <ClearButton className="secondary-button catalogue-clear" disabled={!filtersActive} onClear={() => setFilters(EMPTY_FILTERS)}/>
       </div>
-    </div>
+    </SearchBar>
     <p className="catalogue-count" role="status" aria-live="polite">{loading ? 'Loading schedule templates…' : loadError ? 'Schedule templates unavailable' : `${filteredTemplates.length}${search || filtersActive ? ` of ${templates.length}` : ''} schedule template${filteredTemplates.length === 1 ? '' : 's'}`}</p>
     {loadError ? <div className="catalogue-state" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={refresh}>Try again</button></div>
       : loading ? <div className="catalogue-state">Loading schedule templates…</div>

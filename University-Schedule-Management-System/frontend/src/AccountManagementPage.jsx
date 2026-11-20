@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeRole, roleNames } from './features.js';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
@@ -93,23 +94,18 @@ export default function AccountManagementPage({ base, token }) {
       onCancel={() => setConfirmation(null)}
       onConfirm={() => { setConfirmation(null); updateStatus(confirmation.user, confirmation.isActive); }} />}
 
-    <section className="account-management-card" aria-label="User accounts">
-      <div className="account-management-toolbar">
-        <label className="student-search account-management-search">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5" strokeLinecap="round"/></svg>
-          <input type="search" aria-label="Search accounts" placeholder="Search by email, full name or student ID" value={search} onChange={event => setSearch(event.target.value)}/>
-        </label>
-        <label className="account-management-status-filter">
-          <span className="header-sr-only">Filter by status</span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4 2v-9Z"/></svg>
-          <select data-native-select aria-label="Filter by status" value={status} onChange={event => setStatus(event.target.value)}>
-            <option value="">All accounts</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </label>
-      </div>
+    <SearchBar value={search} onChange={setSearch} ariaLabel="Search accounts" placeholder="Search by email, full name or student ID" activeCount={status ? 1 : 0}>
+      <label className="form-field"><span>Account status</span>
+        <select data-native-select value={status} onChange={event => setStatus(event.target.value)}>
+          <option value="">All accounts</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </label>
+      <button type="button" className="secondary-button" disabled={!status} onClick={() => setStatus('')}>Clear filter</button>
+    </SearchBar>
 
+    <section className="account-management-card" aria-label="User accounts">
       <div className="account-management-count" role="status" aria-live="polite">{loading ? 'Loading accounts…' : loadError ? 'Accounts unavailable' : `${filtered.length} user${filtered.length === 1 ? '' : 's'}`}</div>
       {feedback && !feedback.ok && <div className="notice error-notice" role="alert">{feedback.message}</div>}
 

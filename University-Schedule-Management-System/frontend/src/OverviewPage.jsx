@@ -1,113 +1,227 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { roleNames } from './features.js';
+import NotificationDetailsDialog from './NotificationDetailsDialog.jsx';
 import './workspace-feedback.css';
 
-function ShortcutIcon({ title }) {
+// Rule 18: statistics, then shortcuts, then recent notifications.
+// Rule 8: statistics live only here. Rule 9: 2-3 shortcuts only.
+const SHORTCUTS = {
+  'normal-student': [/swap/i, /schedule/i, /registered/i],
+  'advising-student': [/slot/i, /schedule/i, /wallet/i],
+  advisor: [/advising student list|advisee/i, /schedule/i, /graduation|request/i],
+  coordinator: [/pending-work/i, /student/i, /graduation/i],
+  administrator: [/account/i, /student/i, /advisor/i]
+};
+
+function Icon({ title }) {
   let path = <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></>;
-  if (/notification/i.test(title)) path = <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>;
-  else if (/wallet|payment|financial|credit|extra.hours/i.test(title)) path = <><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M17 13h4v4h-4a2 2 0 0 1 0-4Z"/></>;
+  if (/notification/i.test(title)) path = <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>;
+  else if (/swap/i.test(title)) path = <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>;
+  else if (/wallet|payment|financial|credit|balance|extra.hours/i.test(title)) path = <><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M17 13h4v4h-4a2 2 0 0 1 0-4Z"/></>;
+  else if (/pending/i.test(title)) path = <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>;
+  else if (/graduation/i.test(title)) path = <path d="m2 9 10-5 10 5-10 5ZM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>;
   else if (/schedule|calendar|slot|preference|term/i.test(title)) path = <><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 11h18M8 15h2M14 15h2"/></>;
-  else if (/student|advisor|advising|account/i.test(title)) path = <><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M21 21v-2a6 6 0 0 0-4-5.65"/></>;
-  else if (/course|offering|catalogue/i.test(title)) path = <><path d="M12 5C8 2 3 4 3 4v15s5-2 9 1c4-3 9-1 9-1V4s-5-2-9 1ZM12 5v15"/></>;
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
+  else if (/student|advisor|advising|account|active|deactivated/i.test(title)) path = <><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M21 21v-2a6 6 0 0 0-4-5.65"/></>;
+  else if (/course|offering|catalogue|credit/i.test(title)) path = <path d="M12 5C8 2 3 4 3 4v15s5-2 9 1c4-3 9-1 9-1V4s-5-2-9 1ZM12 5v15"/>;
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
 }
 
+const css = `
+.dash{display:grid;gap:20px}
+.dash h2{margin:0;font-size:1.05rem;color:var(--md-on-surface)}
+.dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.dash-stat,.dash-card{background:var(--md-surface-c);border:1px solid var(--md-outline-v);border-radius:var(--md-radius-card)}
+.dash{--c0-bg:#dbeafe;--c0-on:#1e3a8a;--c0-ac:#3b82f6;--c1-bg:#d5f1e1;--c1-on:#14532d;--c1-ac:#22a06b;--c2-bg:#fdf0c6;--c2-on:#5b4509;--c2-ac:#e0a800;--c3-bg:#fde0d6;--c3-on:#7c2d12;--c3-ac:#ef7a5a;--c4-bg:#ecdffa;--c4-on:#4a1d7a;--c4-ac:#9b5de5}
+:root[data-theme="dark"] .dash{--c0-bg:#1e3a5f;--c0-on:#cfe3ff;--c0-ac:#6aa7ff;--c1-bg:#1d4a35;--c1-on:#c8f0da;--c1-ac:#4cc08a;--c2-bg:#4d3f12;--c2-on:#f7e6a5;--c2-ac:#f0c53d;--c3-bg:#55302a;--c3-on:#ffd9cf;--c3-ac:#ff9d80;--c4-bg:#41295c;--c4-on:#ecd9ff;--c4-ac:#c08cff}
+.a0{--ac:var(--c0-ac);--acc:var(--c0-bg);--on:var(--c0-on)}
+.a1{--ac:var(--c1-ac);--acc:var(--c1-bg);--on:var(--c1-on)}
+.a2{--ac:var(--c2-ac);--acc:var(--c2-bg);--on:var(--c2-on)}
+.a3{--ac:var(--c3-ac);--acc:var(--c3-bg);--on:var(--c3-on)}
+.a4{--ac:var(--c4-ac);--acc:var(--c4-bg);--on:var(--c4-on)}
+.dash-stat{padding:9px 12px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 12px;border:0}
+.dash-stat.dash-card{background:var(--acc)}
+.dash-ico{grid-row:span 3;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--md-surface) 62%,transparent);color:var(--on)}
+.dash-stat span{color:var(--on);opacity:.85;font-size:.78rem;line-height:1.2}
+.dash-stat b{font-size:1.25rem;color:var(--on)}
+.dash-stat small{grid-column:2;color:var(--on);opacity:.75;font-size:.72rem;line-height:1.2}
+.dash-card{padding:16px;display:grid;gap:12px}
+.dash-bars{display:grid;gap:8px}
+.dash-bar{display:grid;grid-template-columns:130px 1fr 40px;align-items:center;gap:10px;font-size:.85rem;color:var(--md-on-surface-v)}
+.dash-bar i{display:block;height:10px;border-radius:6px;background:color-mix(in srgb,var(--ac) 45%,var(--md-surface));min-width:3px}
+.dash-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.dash-shortcut{all:unset;box-sizing:border-box;cursor:pointer;padding:16px;border-radius:var(--md-radius-card);background:var(--acc);color:var(--on);font-weight:600;display:flex;align-items:center;gap:12px;transition:transform .15s,box-shadow .15s}
+.dash-shortcut .dash-ico{width:44px;height:44px}
+.dash-shortcut em{margin-left:auto;font-style:normal;color:var(--on);opacity:.7}
+.dash-shortcut:hover,.dash-shortcut:focus-visible{transform:translateY(-2px);box-shadow:0 6px 16px color-mix(in srgb,var(--ac) 28%,transparent)}
+.dash-notes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dash-note{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--md-surface-ch);border-left:3px solid transparent;transition:background .15s}
+.dash-note.unread{border-left-color:var(--c2-ac)}
+.dash-note:hover,.dash-note:focus-visible{background:var(--c0-bg)}
+.dash-note b{color:var(--md-on-surface)}
+.dash-note span,.dash-note small{color:var(--md-on-surface-v)}
+.dash-card h2{display:flex;align-items:center;gap:8px}
+.dash-card h2 svg{color:var(--c0-ac)}
+.dash-note small,.dash-empty{color:var(--md-on-surface-v)}
+.dash-link{all:unset;cursor:pointer;color:var(--c0-ac);font-weight:600;justify-self:start}
+`;
+
+const fmtTime = value => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); };
+
 export default function OverviewPage({ user, role, features, onNavigate, base, token }) {
-  const [profileSummary, setProfileSummary] = useState(null);
-  const [profileState, setProfileState] = useState('loading');
+  const [stats, setStats] = useState([]);
+  const [notes, setNotes] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [noteError, setNoteError] = useState('');
+  const notesRef = useRef(null);
+  const name = user.fullName || user.name || 'Your account';
+  const accountType = roleNames[role] || 'University account';
+  const userId = user.id || user._id || user.studentId || user.email || '';
 
   useEffect(() => {
     const controller = new AbortController();
-    setProfileSummary(null);
-    setProfileState('loading');
-    async function loadSummary() {
-      try {
-        const response = await fetch(`${base}/api/auth/profile`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          signal: controller.signal
-        });
-        if (!response.ok) throw new Error('Profile unavailable');
-        const data = await response.json();
-        if (controller.signal.aborted) return;
-        setProfileSummary({ isActive: data.isActive, faculty: data.faculty });
-        setProfileState('ready');
-      } catch {
-        if (!controller.signal.aborted) setProfileState('error');
-      }
-    }
-    loadSummary();
-    return () => controller.abort();
-  }, [base, token]);
+    const root = base.replace(/\/$/, '');
+    const get = path => fetch(`${root}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal })
+      .then(r => { if (!r.ok) throw Error('failed'); return r.json(); });
+    const list = (data, key) => (Array.isArray(data?.[key]) ? data[key] : null);
+    const count = (items, test) => (items ? items.filter(test).length : null);
+    const phaseOf = st => (/process/i.test(st) ? 'processed' : /ready/i.test(st) ? 'ready' : 'draft');
+    const statusOf = x => String(x?.scheduleStatus || x?.workflowStatus || '').trim();
+    const hasValue = v => !!v && !/^(none|-|—)$/i.test(String(v).trim());
 
-  const name = user.fullName || user.name || 'Your account';
-  const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  const accountType = roleNames[role] || 'University account';
-  const isActive = profileSummary?.isActive ?? user.isActive;
-  const missingDetail = profileState === 'loading' ? 'Loading…' : profileState === 'error' ? 'Unavailable' : 'Not provided';
-  const accountStatus = isActive === true ? 'Active' : isActive === false ? 'Deactivated' : missingDetail;
-  const faculty = profileSummary?.faculty ?? user.faculty;
-  const hasSubmittedPlansPage = features.some(item => String(item.id) === '110');
-  const seen = new Set();
-  const shortcuts = features.filter(item => {
-    const id = String(item.id);
-    if (id === '4' || seen.has(id) || ['unavailable', 'indirect'].includes(item.status)) return false;
-    // Prefer the existing graduation-plan page over its duplicate legacy listing.
-    if (role === 'coordinator' && id === '103' && hasSubmittedPlansPage) return false;
-    seen.add(id);
-    return true;
-  });
+    const jobs = { notifications: get(`/api/notifications?${new URLSearchParams({ userId })}`) };
+    if (role === 'normal-student') { jobs.open = get('/api/schedule-swap/requests/open'); jobs.mine = get('/api/schedule-swap/requests/mine'); }
+    if (role === 'normal-student' || role === 'advising-student') jobs.courses = get('/api/registered-courses');
+    if (role === 'advising-student') jobs.wallet = get(`/api/wallet?${new URLSearchParams({ studentEmail: user.email || '' })}`);
+    if (role === 'advisor') jobs.advisees = get('/api/advisors/students?advisor=me');
+    if (role === 'coordinator') jobs.pending = get('/api/coordinator/pending-work');
+    if (role === 'administrator') { jobs.users = get('/api/users'); jobs.students = get('/api/students'); }
+
+    const keys = Object.keys(jobs);
+    Promise.allSettled(keys.map(k => jobs[k])).then(results => {
+      if (controller.signal.aborted) return;
+      const d = {};
+      keys.forEach((k, i) => { d[k] = results[i].status === 'fulfilled' ? results[i].value : null; });
+      const items = list(d.notifications, 'notifications');
+      setNotes(items ? items.slice(0, 5) : []);
+      const unread = d.notifications ? (Number.isSafeInteger(d.notifications.unreadCount) ? d.notifications.unreadCount : count(items, n => !n.isRead)) : null;
+      const out = [];
+      if (role === 'normal-student') {
+        out.push({ label: 'Open swap requests', value: list(d.open, 'requests')?.length ?? null, chart: true });
+        out.push({ label: 'My swap requests', value: list(d.mine, 'requests')?.length ?? null, chart: true });
+      }
+      if (d.courses !== undefined) {
+        out.push({ label: 'Registered courses', value: list(d.courses, 'courses')?.length ?? null, chart: true });
+        out.push({ label: 'Credit hours', value: d.courses?.totalCreditHours ?? null, chart: true });
+      }
+      if (d.wallet !== undefined) out.push({ label: 'Wallet balance (EGP)', value: (d.wallet?.wallet || d.wallet)?.balance ?? null });
+      if (d.advisees !== undefined) {
+        const a = list(d.advisees, 'students');
+        out.push({ label: 'Schedules to build', value: count(a, x => phaseOf(statusOf(x)) === 'draft'), chart: true });
+        out.push({ label: 'Ready to process', value: count(a, x => phaseOf(statusOf(x)) === 'ready'), chart: true });
+        out.push({ label: 'Processed', value: count(a, x => phaseOf(statusOf(x)) === 'processed'), chart: true });
+        out.push({ label: 'Pending requests', value: count(a, x => hasValue(x.pendingRequestType)), chart: true });
+      }
+      if (d.pending !== undefined) {
+        // Same figures as the stat cards on the Pending-work dashboard (/api/coordinator/pending-work totals).
+        const t = d.pending?.totals;
+        out.push({ label: 'Students', value: t?.students ?? null, chart: true, note: t ? `${t.advising} advising · ${t.normal} normal` : '' });
+        out.push({ label: 'Open', value: t?.open ?? null, chart: true, note: 'work still in progress' });
+        out.push({ label: 'Completed', value: t?.completed ?? null, chart: true, note: 'nothing pending' });
+        out.push({ label: 'Blocked', value: t?.blocked ?? null, chart: true, note: 'have a blocking step' });
+        out.push({ label: 'Awaiting action', value: t?.awaitingRequests ?? null, chart: true, note: t ? `${t.studentsWithRequests} students` : '' });
+      }
+      if (d.users !== undefined) {
+        const u = list(d.users, 'users');
+        out.push({ label: 'Deactivated accounts', value: count(u, x => x.isActive === false), chart: true });
+        out.push({ label: 'Active accounts', value: count(u, x => x.isActive !== false), chart: true });
+      }
+      if (d.students !== undefined) {
+        const st = list(d.students, 'students');
+        out.push({ label: 'Students without advisor', value: count(st, x => !x.assignedAdvisor), chart: true });
+      }
+      setStats(out);
+    });
+    return () => controller.abort();
+  }, [base, token, role, userId, user.email]);
+
+  const selected = notes?.find(n => n.id === selectedId) || null;
+  async function markRead(n) {
+    if (busy || n.isRead) return;
+    setBusy(true); setNoteError('');
+    try {
+      const r = await fetch(`${base.replace(/\/$/, '')}/api/notifications/${n.id}/read`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ userId })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw Error(data.message || 'We could not mark that notification as read.');
+      const updated = data.notification || { ...n, isRead: true, readAt: new Date().toISOString() };
+      setNotes(items => items.map(x => (x.id === n.id ? updated : x)));
+      setStats(items => items.map(x => (x.label === 'Unread notifications' && Number.isFinite(x.value) ? { ...x, value: Math.max(0, x.value - 1) } : x)));
+    } catch (e) { setNoteError(e.message); } finally { setBusy(false); }
+  }
+
+  const shortcuts = useMemo(() => {
+    const pool = features.filter(f => String(f.id) !== '4' && !['unavailable', 'indirect'].includes(f.status));
+    const picked = [];
+    (SHORTCUTS[role] || []).forEach(re => { const hit = pool.find(f => re.test(f.title) && !picked.includes(f)); if (hit) picked.push(hit); });
+    pool.forEach(f => { if (picked.length < 3 && !picked.includes(f)) picked.push(f); });
+    return picked.slice(0, 3);
+  }, [features, role]);
+
+  const notificationsFeature = features.find(f => /notification/i.test(f.title));
+  const chartRows = stats.filter(s => s.chart && Number.isFinite(Number(s.value)));
+  const max = Math.max(1, ...chartRows.map(s => Number(s.value)));
 
   return (
-    <section className="overview-page" aria-labelledby="overview-title">
+    <section className="overview-page dash" aria-labelledby="overview-title">
       <header className="overview-heading">
-        <div className="eyebrow">YOUR WORKSPACE</div>
+        <div className="eyebrow">{accountType.toUpperCase()}</div>
         <h1 id="overview-title">Welcome, {name}</h1>
-
       </header>
+      <style>{css}</style>
 
-      <div className="overview-columns">
-        <article className="overview-profile-card" aria-labelledby="overview-profile-title">
-          <div className="overview-profile-banner">
-            <span className="overview-avatar" aria-hidden="true">{initials}</span>
-            <div className="overview-profile-identity">
-              <span className="overview-profile-kicker">MY ACCOUNT</span>
-              <h2 id="overview-profile-title" title={name}>{name}</h2>
-              <span className="overview-role" title={accountType}>{accountType}</span>
-            </div>
-            <button type="button" className="overview-profile-link" onClick={() => onNavigate('profile')}>
-              Go to profile
-            </button>
+      <section aria-labelledby="dash-stats-title" className="dash">
+        <h2 id="dash-stats-title">Statistics</h2>
+        <div className="dash-stats">
+          {stats.length === 0 && <p className="dash-empty">Loading…</p>}
+          {stats.map((s, i) => <div className={`dash-stat dash-card a${i % 5}`} key={s.label}><span className="dash-ico"><Icon title={s.label}/></span><span>{s.label}</span><b>{s.value ?? '—'}</b>{s.note ? <small>{s.note}</small> : null}</div>)}
+        </div>
+        {chartRows.length > 1 && (
+          <div className="dash-card dash-bars" role="img" aria-label="Bar chart of the statistics above">
+            {chartRows.map((s, i) => (
+              <div className={`dash-bar a${i % 5}`} key={s.label}><span>{s.label}</span><i style={{ width: `${(Number(s.value) / max) * 100}%` }} /><b>{s.value}</b></div>
+            ))}
           </div>
-          <dl className="overview-profile-details" aria-busy={profileState === 'loading'}>
-            <div><dt>Email address</dt><dd>{user.email || 'Not provided'}</dd></div>
-            <div><dt>Account type</dt><dd>{accountType}</dd></div>
-            {user.studentId && <div><dt>Student ID</dt><dd>{user.studentId}</dd></div>}
-            <div><dt>Account status</dt><dd><span className={`overview-account-status${isActive === true ? ' active' : isActive === false ? ' inactive' : ''}`}>{accountStatus}</span></dd></div>
-            <div><dt>Faculty</dt><dd>{faculty || missingDetail}</dd></div>
-          </dl>
-        </article>
+        )}
+      </section>
 
-        <section className="overview-services" aria-labelledby="overview-services-title">
-          <header className="overview-services-heading">
-            <div>
-              <h2 id="overview-services-title">Service shortcuts</h2>
+      <section aria-labelledby="dash-shortcuts-title" className="dash">
+        <h2 id="dash-shortcuts-title">Shortcuts</h2>
+        <div className="dash-shortcuts">
+          {shortcuts.map((f, i) => <button type="button" className={`dash-shortcut a${i % 4}`} key={String(f.id)} onClick={() => onNavigate(String(f.id))}><span className="dash-ico"><Icon title={f.title}/></span>{f.title}<em aria-hidden="true">↗</em></button>)}
+        </div>
+      </section>
 
-            </div>
-            <span className="overview-shortcut-count">{shortcuts.length}</span>
-          </header>
-          {shortcuts.length ? (
-            <div className="overview-shortcuts-grid">
-              {shortcuts.map(item => (
-                <button type="button" className="overview-shortcut" key={String(item.id)} onClick={() => onNavigate(String(item.id))}>
-                  <span className="overview-shortcut-icon"><ShortcutIcon title={item.title}/></span>
-                  <span className="overview-shortcut-arrow" aria-hidden="true">↗</span>
-                  <b>{item.title}</b>
+      <section aria-labelledby="dash-notes-title" className="dash-card">
+        <h2 id="dash-notes-title"><Icon title="notification"/>Recent notifications</h2>
+        {notes === null ? <p className="dash-empty">Loading…</p> : notes.length === 0 ? <p className="dash-empty">No notifications yet.</p> : (
+          <ul className="dash-notes" ref={notesRef}>
+            {notes.map(n => (
+              <li key={n.id}>
+                <button type="button" className={`dash-note${n.isRead ? '' : ' unread'}`} aria-haspopup="dialog" aria-label={`View notification: ${n.title || 'Notification'}`} onClick={() => { setNoteError(''); setSelectedId(n.id); }}>
+                  <b>{n.title}</b><span>{n.message}</span><small>{fmtTime(n.createdAt)}</small>
                 </button>
-              ))}
-            </div>
-          ) : <p className="overview-services-empty">No services are available for this account.</p>}
-        </section>
-      </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {notificationsFeature && <button type="button" className="dash-link" onClick={() => onNavigate(String(notificationsFeature.id))}>View all notifications</button>}
+      </section>
+      {selected && (
+        <NotificationDetailsDialog notification={selected} formattedTime={fmtTime(selected.createdAt)} returnFocusRef={notesRef}
+          busy={busy} error={noteError} onClose={() => { setSelectedId(null); setNoteError(''); }} onMarkRead={() => markRead(selected)} />
+      )}
     </section>
   );
 }

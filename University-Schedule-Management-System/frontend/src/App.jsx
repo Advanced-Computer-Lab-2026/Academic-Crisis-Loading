@@ -39,20 +39,21 @@ import ProfilePage from './ProfilePage.jsx';
 import ExtraHoursFinancialRecordsPage from './Extrahoursfinancialrecordspage.jsx';
 import ScheduleActivityHistoryPage from './ScheduleActivityHistoryPage.jsx';
 
-import GraduationPlansPage from './GraduationPlansPage.jsx';
-import RemovalRequestsPage from './RemovalRequestsPage.jsx';
-import ExtraHoursPage from './ExtraHoursPage.jsx';
-import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
+import StudentScheduleListPage from './StudentScheduleListPage.jsx';
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 
 import PendingWorkPage from './PendingWorkPage.jsx';
 import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
 import AdvisingSummaryPage from './AdvisingSummaryPage.jsx';
-import BachelorProjectPage from './BachelorProjectPage.jsx';
 import CalendarSyncPage from './Calendarsyncpage.jsx';
 import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
 import SubmittedGraduationPlansPage from './SubmittedGraduationPlansPage.jsx';
 import StudentSlotChangePage from './StudentSlotChangePage.jsx';
+import MandatoryCoursesHubPage from './MandatoryCoursesHubPage.jsx';
+import GraduationPlansPage from './GraduationPlansPage.jsx';
+import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
+import ExtraHoursPage from './ExtraHoursPage.jsx';
+import BachelorProjectPage from './BachelorProjectPage.jsx';
 
 // Clear credentials saved before sign-in became scoped to each browser tab.
 localStorage.removeItem('ussmToken');
@@ -509,7 +510,8 @@ export default function App(){
  const {unreadCount, updateUnreadCount} = useUnreadNotificationCount({base, token, user});
 
  const features = workspaceFeatures(role);
- const workspaceActive = role === 'coordinator' && String(active) === '14' ? '11' : role === 'coordinator' && String(active) === '29' ? '28' : role === 'administrator' && String(active) === '17' ? '16' : role === 'administrator' && ['18', '20', '21'].includes(String(active)) ? '19' : role === 'administrator' && ['22', '25', '26'].includes(String(active)) ? '23' : active;
+ const requestsTab = role === 'coordinator' ? { 61: 'candidates', 65: 'removal' }[String(active)] : undefined;
+ const workspaceActive = requestsTab ? '61' : role === 'coordinator' && String(active) === '14' ? '11' : role === 'coordinator' && String(active) === '29' ? '28' : role === 'administrator' && String(active) === '17' ? '16' : role === 'administrator' && ['18', '20', '21'].includes(String(active)) ? '19' : role === 'administrator' && ['22', '25', '26'].includes(String(active)) ? '23' : active;
  const selected = features.find(item => String(item.id) === String(workspaceActive));
  function openRecovery() {
    const enteredEmail = email.trim().toLowerCase();
@@ -702,6 +704,8 @@ return (
           <SwapPage key={token} base={base} token={token} user={user} />
         ) : selected && role === 'advising-student' && selected.id === 119 ? (
           <StudentSlotChangePage key={token} base={base} token={token} user={user} />
+        ) : selected && selected.id === 31 && ['advisor', 'coordinator', 'administrator'].includes(role) ? (
+          <StudentScheduleListPage base={base} token={token} user={user} />
         ) : selected && selected.id === 31 ? (
           <ProcessedSchedulePage
             base={base}
@@ -724,20 +728,22 @@ return (
           role === 'advisor' &&
           selected.id === 50 ? (
           <FilteredAdvisingStudentList base={base} token={token} />
-        ) : selected && selected.id === 110 && ['advisor', 'coordinator'].includes(role) ? (
+        ) : selected && role === 'advisor' && selected.id === 110 ? (
           <SubmittedGraduationPlansPage base={base} token={token} user={user} />
+        ) : selected && role === 'coordinator' && selected.id === 61 ? (
+          <MandatoryCoursesHubPage key={`${active}-${removalSelection?.requestId || ''}`} base={base} token={token} initialTab={requestsTab || 'candidates'} removalSelection={removalSelection} />
+        ) : selected && ['advisor', 'coordinator'].includes(role) && selected.id === 60 ? (
+          <BachelorProjectPage base={base} token={token} role={role} />
+        ) : selected && ['coordinator', 'advisor', 'advising-student'].includes(role) && selected.id === 'extra-hours-request-history' ? (
+          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} />
         ) : selected && role === 'coordinator' && selected.id === 111 ? (
           <GraduationPlansPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 109 ? (
           <ExitExamRequestsPage base={base} token={token} />
-        ) : selected && ['coordinator', 'advisor', 'advising-student'].includes(role) && selected.id === 'extra-hours-request-history' ? (
-          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} />
-        ) : selected && ['advisor', 'advising-student'].includes(role) && selected.id === 84 ? (
-          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} />
         ) : selected && role === 'coordinator' && selected.id === 84 ? (
           <ExtraHoursPage base={base} token={token} />
-        ) : selected && role === 'coordinator' && selected.id === 65 ? (
-          <RemovalRequestsPage key={removalSelection?.requestId || 'all'} base={base} token={token} initialSelection={removalSelection} />
+        ) : selected && ['advisor', 'advising-student'].includes(role) && selected.id === 84 ? (
+          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} />
         ) : selected && role === 'coordinator' && selected.id === 122 ? (
           <PendingWorkPage base={base} token={token} />
         ) : selected && selected.id === 6 ? (
@@ -804,12 +810,10 @@ return (
           selected.id === 66 &&
           ['advisor', 'coordinator', 'administrator'].includes(role) ? (
           <AdvisingSummaryPage base={base} token={token} />
-        ) : selected &&
-          selected.id === 60 &&
-          ['advisor', 'coordinator'].includes(role) ? (
-          <BachelorProjectPage base={base} token={token} role={role} />
         ) : selected && role === 'coordinator' && selected.id === 28 ? (
-          <ScheduleTemplatesPage base={base} token={token} ResultPanel={ResultPanel} />
+          <ScheduleTemplatesPage base={base} token={token} />
+        ) : selected && role === 'coordinator' && selected.id === 30 ? (
+          <div className="action-stack"><AssignGroupForm base={base} token={token} ResultPanel={ResultPanel} /></div>
         ) : selected ? (
           <FeatureView
             item={selected}
@@ -871,6 +875,7 @@ function FeatureView({ item, user, token, base }) {
             base={base}
             token={token}
             ResultPanel={ResultPanel}
+            showTitle={false}
           />
         </div>
       </section>

@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { useEffect, useRef, useState } from 'react';
 import './advisor-workspace.css';
 import { RemovalBasisSelect, StudentRemovalFacts, removalReasons } from './RemovalEligibility.jsx';
@@ -96,16 +97,8 @@ export default function AdvisingStudentList({ base, token }) {
         </div>
       </div>
 
-      <section className="student-picker" style={{ marginTop: 20 }}>
-        <label className="student-search">
-          <span aria-hidden="true">⌕</span>
-          <input
-            aria-label="Search students"
-            placeholder="Search by student ID, full name or GUC email"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-        </label>
+      <section className="student-picker sb-host" style={{ marginTop: 20 }}>
+        <SearchBar value={search} onChange={setSearch} ariaLabel="Search students" placeholder="Search by student ID, full name or GUC email" />
         <div className="picker-head" style={{ marginTop: 14 }}>
           <p>
             {loading

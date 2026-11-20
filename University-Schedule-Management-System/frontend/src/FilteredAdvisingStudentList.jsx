@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './filtered-advising-student-list.css';
@@ -244,20 +245,9 @@ export default function FilteredAdvisingStudentList({ base, token }) {
 
     </div></div>
 
-    <section className="student-picker advising-student-filter-card" style={{ marginTop: 20 }}>
-      <div className="advising-request-search-row">
-          <input
-            type="search"
-            aria-label="Search students"
-            placeholder="Search by student ID, full name or GUC email"
-            value={filters.search}
-            onChange={setFilter('search')}
-          />
-        <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
-          Filters <span aria-hidden="true" className={filtersOpen ? 'advising-filter-chevron is-open' : 'advising-filter-chevron'} />
-        </button>
-      </div>
-      {filtersOpen && <div className="field-grid advising-request-filters">
+    <section className="student-picker advising-student-filter-card sb-host" style={{ marginTop: 20 }}>
+      <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search students" placeholder="Search by student ID, full name or GUC email" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>
+      <div className="field-grid advising-request-filters">
           <div className="advising-advisor-filter"><div className="advising-advisor-heading"><label htmlFor="advising-advisor">Advisor</label>
         {filterOptions.currentAdvisorId && (
           <label className="advising-mine-toggle">
@@ -292,7 +282,8 @@ export default function FilteredAdvisingStudentList({ base, token }) {
         <div className="advising-filter-actions">
           <ClearButton type="button" className="quiet-button" onClear={clearFilters} disabled={loading}>Clear</ClearButton>
         </div>
-      </div>}
+      </div>
+      </SearchBar>
       <div className="picker-head" style={{ marginTop: 14 }}><p>{loading ? 'Loading...' : `${students.length} student${students.length === 1 ? '' : 's'}`}</p></div>
     </section>
 

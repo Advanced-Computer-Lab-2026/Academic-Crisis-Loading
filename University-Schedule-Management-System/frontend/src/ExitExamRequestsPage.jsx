@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { useEffect, useRef, useState } from 'react';
 
 // Req 109, ONE page: the exit-exam requests (search by student ID, course code, advisor name or GUC
@@ -295,20 +296,13 @@ export default function ExitExamRequestsPage({ base, token }) {
       </div>
 
       <form
-        className="gp-form"
+        className="gp-form sb-host"
         onSubmit={(event) => {
           event.preventDefault();
           run();
         }}
       >
-        <label className="form-field rr-search-field">
-          <span>Search</span>
-          <input
-            value={filters.q}
-            onChange={setFilter('q')}
-            placeholder="Student ID, course code, advisor name or GUC email — e.g. 64-12345, CSEN 401, Reda"
-          />
-        </label>
+        <SearchBar value={filters.q} onChange={v => setFilter('q')({ target: { value: v } })} onSubmit={() => run()} ariaLabel="Search exit-exam requests" placeholder="Student ID, course code, advisor name or GUC email" activeCount={filters.status ? 1 : 0}>
         <label className="form-field">
           <span>Status</span>
           <select value={filters.status} onChange={setFilter('status')}>
@@ -328,6 +322,7 @@ export default function ExitExamRequestsPage({ base, token }) {
             Reset
           </button>
         </div>
+        </SearchBar>
       </form>
 
       {error && (

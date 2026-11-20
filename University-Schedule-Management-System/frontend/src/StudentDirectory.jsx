@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import StudentDetailsDialog from './StudentDetailsDialog.jsx';
@@ -53,20 +54,11 @@ export default function StudentDirectory({base,token}){
 
  return <section className="advisor-workflow student-directory-page">
   <div className="feature-view-head student-directory-header"><div><div className="breadcrumb">University services <span>›</span> Student directory</div><div className="student-directory-title-row"><h1>Student directory</h1><p className="student-directory-count" role="status" aria-live="polite">{loading?'Loading students…':error?'Students unavailable':`${students.length} student${students.length===1?'':'s'}`}</p></div></div></div>
-  <section className="student-picker student-directory-filters" style={{marginTop:20}}>
-   <label className="student-search"><span aria-hidden="true">⌕</span><input aria-label="Search students" placeholder="Search by student ID, full name or GUC email" value={filters.q} onChange={e=>set('q',e.target.value)}/></label>
-   <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr)) auto',gap:12,alignItems:'end'}}>
-    {primaryDropdowns.map(renderDropdown)}
-    <button type="button" className="quiet-button" aria-expanded={showMore} aria-controls="more-filters-panel" onClick={()=>setShowMore(v=>!v)} style={{margin:0,height:42,padding:'0 16px',whiteSpace:'nowrap',display:'inline-flex',alignItems:'center',gap:8}}>
-     <span>{showMore?'Fewer filters':'More filters'}</span>
-     {moreActive>0&&<span style={{display:'inline-grid',placeItems:'center',minWidth:18,height:18,padding:'0 5px',borderRadius:9,background:'#294fae',color:'#fff',fontSize:'0.625rem',fontWeight:700}}>{moreActive}</span>}
-     <span aria-hidden="true" style={{fontSize:11,transform:showMore?'rotate(180deg)':'none',transition:'transform .15s'}}>▾</span>
-    </button>
-   </div>
-   {showMore&&<div id="more-filters-panel" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:12,marginTop:12,padding:14,border:'1px solid #e5e8ef',borderRadius:10,background:'#fbfcfe'}}>
-    {moreDropdowns.map(renderDropdown)}
-   </div>}
-   <div className="picker-head" style={{marginTop:14}}><ClearButton className="quiet-button" onClear={()=>setFilters(EMPTY)}>Clear</ClearButton></div>
+  <section className="student-picker student-directory-filters sb-host" style={{marginTop:20}}>
+   <SearchBar value={filters.q} onChange={v=>set('q',v)} ariaLabel="Search students" placeholder="Search by student ID, full name or GUC email" activeCount={[...primaryDropdowns,...moreDropdowns].filter(([key])=>filters[key]).length} chips={[...primaryDropdowns,...moreDropdowns].filter(([key])=>filters[key]).map(([key,label])=>{const o=options[key].find(x=>String(x.value??x)===String(filters[key]));const shown=o?(o.label??(['studentType','accountStatus'].includes(key)||o==='none'?cap(o):o)):filters[key];return {key,label:`${label}: ${shown}`,onRemove:()=>set(key,'')};})}>
+    {[...primaryDropdowns,...moreDropdowns].map(renderDropdown)}
+    <ClearButton className="secondary-button" disabled={!Object.values(filters).some(Boolean)} onClear={()=>setFilters(EMPTY)}>Clear</ClearButton>
+   </SearchBar>
   </section>
   <div className="advisor-workflow-grid student-directory-grid">
    <section className="student-picker student-directory-list-card">{error?<div className="notice error-notice"><span className="notice-icon">!</span><div>{error}</div></div>:students.length?<div className="student-list" style={{alignContent:'start'}}>{students.map(s=><button key={s.id} className={`student-row ${selected?.id===s.id?'selected':''}`} onClick={()=>choose(s)}><span className="student-avatar">{(s.fullName||'?').split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase()}</span><span className="student-row-info"><b>{s.fullName}</b><small>{s.studentId} · {s.major} · Sem {s.currentSemester}</small></span><span className="assignment-indicator">{s.workflowStatus}</span></button>)}</div>:<div className="workflow-state">{loading?'Loading students…':'No students match these filters.'}</div>}</section>

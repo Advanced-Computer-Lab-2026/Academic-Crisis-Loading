@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { useEffect, useRef, useState } from 'react';
 
 export default function AdvisingSummaryPage({ base, token }) {
@@ -56,14 +57,7 @@ export default function AdvisingSummaryPage({ base, token }) {
         </div>
       )}
 
-      <form className="action-card advising-summary-search" onSubmit={event => { event.preventDefault(); load(search); }}>
-        <label className="form-field">
-          <span>Search</span>
-          <input type="search" placeholder="Student ID, full name or GUC email" value={search}
-            onChange={event => { setSearch(event.target.value); setSelected(null); }} />
-        </label>
-        <button type="submit" className="action-submit" disabled={loading}>Search</button>
-      </form>
+      <SearchBar value={search} onChange={value => { setSearch(value); setSelected(null); }} onSubmit={value => load(value)} ariaLabel="Search advising students" placeholder="Student ID, full name or GUC email" />
 
       <article className="action-card" style={{ marginTop: 18 }}>
         <div className="result-heading">

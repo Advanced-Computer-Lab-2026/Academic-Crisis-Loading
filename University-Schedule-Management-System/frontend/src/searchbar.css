@@ -1,0 +1,166 @@
+/* =====================================================================
+   searchbar.css — the single look of every search bar in the app.
+   Loaded LAST (main.jsx) so it wins over the per-page search styles.
+   Sections: 1) <SearchBar> component  2) pages that host it (no card)
+             3) legacy search boxes not yet on the component (centered, no card)
+   Colours come from the theme tokens (theme.css) so light/dark both work.
+   ===================================================================== */
+
+/* ---------- 1) <SearchBar> ---------- */
+.sb { position: relative; z-index: 20; width: 100%; max-width: 640px; margin: 0 auto 20px; }
+.sb-bar {
+  display: flex; align-items: center; gap: 6px; min-height: 54px; padding: 0 8px 0 6px;
+  border: 1px solid var(--md-outline-v, #dce4f1); border-radius: 999px;
+  background: var(--t-card, #fff); color: var(--md-outline, #7184a5);
+  box-shadow: 0 4px 18px rgb(var(--t-shadow, 28 24 48) / 0.08);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.sb-bar:focus-within { border-color: var(--md-primary, #3155ad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-primary, #3155ad) 14%, transparent), 0 4px 18px rgb(var(--t-shadow, 28 24 48) / 0.08); }
+.sb-bar.is-disabled { opacity: .6; }
+.sb-bar button { margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.sb-bar button:disabled { cursor: default; opacity: .6; }
+.sb-search-icon, .sb-filter-btn, .sb-clear-btn { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; }
+.sb-search-icon { color: var(--md-outline, #7184a5); }
+.sb-search-icon:not(:disabled):hover { background: var(--t-inset, #eef2fa); color: var(--md-primary, #3155ad); }
+.sb-input {
+  flex: 1; min-width: 0; height: 52px; padding: 0 4px; border: 0; outline: 0; box-shadow: none;
+  background: transparent; color: var(--md-on-surface, #26354e); font: inherit; font-size: .9375rem;
+  -webkit-appearance: none; appearance: none;
+}
+.sb-input::placeholder { color: var(--md-outline, #8996aa); }
+.sb-input::-webkit-search-cancel-button, .sb-input::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+.sb-filter-btn { color: var(--md-primary, #3155ad); }
+.sb-filter-btn:not(:disabled):hover, .sb-filter-btn.is-open { background: var(--md-primary-c, #edf2ff); }
+.sb-badge {
+  position: absolute; top: -3px; right: -3px; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 8px; background: var(--md-primary, #3155ad); color: var(--md-on-primary, #fff); font-size: .625rem; font-weight: 700; line-height: 1;
+}
+.sb-divider { flex: none; width: 1px; height: 28px; background: var(--md-outline-v, #dce4f1); }
+.sb-clear-btn { color: var(--md-outline, #7184a5); }
+.sb-clear-btn:not(:disabled):hover { background: var(--t-inset, #eef2fa); color: var(--md-on-surface, #26354e); }
+.sb-bar button:focus-visible { outline: 2px solid var(--md-primary, #3155ad); outline-offset: 1px; }
+
+/* popup under the bar: compact dropdown anchored to the funnel (right edge) */
+.sb-popover {
+  position: absolute; top: calc(100% + 12px); right: 0; left: auto; z-index: 30;
+  width: min(360px, 100%); max-height: min(560px, calc(100vh - 200px)); overflow: auto; padding: 16px 18px 12px;
+  border: 1px solid var(--md-outline-v, #dce4f1); border-radius: 16px;
+  background: var(--t-card, #fff); color: var(--md-on-surface, #26354e);
+  box-shadow: 0 18px 44px rgb(var(--t-shadow, 28 24 48) / 0.16);
+}
+.sb-popover::before { content: ''; position: absolute; top: -7px; right: 17px; width: 12px; height: 12px; transform: rotate(45deg); border-left: 1px solid var(--md-outline-v, #dce4f1); border-top: 1px solid var(--md-outline-v, #dce4f1); background: var(--t-card, #fff); }
+.sb-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.sb-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: 0; padding: 7px 12px; border: 0; border-radius: 999px; background: var(--md-on-surface, #1c2540); color: var(--t-card, #fff); font-family: inherit; font-size: .75rem; font-weight: 600; cursor: pointer; }
+.sb-chip svg { flex: none; width: 13px; height: 13px; }
+.sb-chip:hover { filter: brightness(1.2); }
+.sb-popover-title { margin: 0 0 12px; padding-bottom: 10px; font-size: .9375rem; border-bottom: 1px solid var(--md-outline-v, #e6eaf2); font: 700 1rem/1.3 Manrope, 'DM Sans', sans-serif; color: var(--md-on-surface, #26354e); }
+.sb-filters { display: grid; gap: 12px; }
+/* whatever filter markup a page passes in is forced into one tidy column */
+.sb-filters > *, .sb-filters .field-grid, .sb-filters [class*="filters"], .sb-filters [class*="filter-fields"], .sb-filters [class*="filter-grid"] {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; width: 100%; min-width: 0;
+}
+.sb-filters label, .sb-filters .form-field, .sb-filters .catalogue-field { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.sb-filters label > span:first-child, .sb-filters .form-field > span:first-child { color: var(--md-on-surface-v, #51627e); font-size: .75rem; font-weight: 700; }
+.sb-filters input:not([type="checkbox"]):not([type="radio"]), .sb-filters select, .sb-filters .ss { width: 100%; min-width: 0; box-sizing: border-box; }
+.sb-filters .span-2 { grid-column: auto; }
+.sb-filters select, .sb-filters input:not([type="checkbox"]):not([type="radio"]) { min-height: 38px; font-size: .8125rem; }
+.sb-filters [hidden] { display: none !important; }
+.sb-popover-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--md-outline-v, #e6eaf2); }
+.sb-popover-footer:has(.sb-done-btn:only-child) { justify-content: flex-end; }
+.sb-link-btn { padding: 8px 4px; border: 0; background: none; color: var(--md-primary, #3155ad); font-family: inherit; font-size: .8125rem; font-weight: 700; cursor: pointer; }
+.sb-link-btn:disabled { color: var(--md-outline, #98a3b8); cursor: default; opacity: .6; }
+.sb-done-btn { min-height: 40px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--md-primary, #3155ad); color: var(--md-on-primary, #fff); font-family: inherit; font-size: .8125rem; font-weight: 700; line-height: 1; cursor: pointer; }
+.sb-done-btn:hover { filter: brightness(1.08); }
+
+@media (max-width: 520px) {
+  .sb-bar { min-height: 50px; }
+  .sb-input { height: 48px; font-size: .875rem; }
+  .sb-popover { width: 100%; padding: 14px 14px 10px; }
+}
+
+/* ---------- 2) pages that host the bar: no card behind it ---------- */
+.sb-host,
+.student-picker.sb-host, .action-card.sb-host, .catalogue-toolbar.sb-host, .account-management-toolbar.sb-host, .eh-filter-card.sb-host {
+  padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important;
+  display: block; overflow: visible;
+}
+.sb-host > .sb { margin-bottom: 14px; }
+.sb-host > .picker-head, .sb-host > .catalogue-count { justify-content: center; text-align: center; }
+.catalogue-toolbar.sb-host + .catalogue-count, .catalogue-count { text-align: center; }
+.sb-host .picker-head { margin-top: 0 !important; justify-content: center; }
+.sb-host .picker-head p { text-align: center; }
+
+/* ---------- 3) student pickers with a results dropdown (they keep their own behaviour) ----------
+   Same look as <SearchBar> without the filter icon: one pill, centered, no card, no visible label. */
+.history-search, .draft-preferences-card .draft-preferences-search, .submitted-preferences-search, .submitted-preferences-searchable {
+  display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: none; margin: 0 auto 20px; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important;
+}
+.history-search-field, .draft-student-search-field, .submitted-student-search-field, .submitted-preferences-searchable .submitted-student-search-field,
+.history-search .form-field, .mandatory-courses-page .mandatory-search-card .mandatory-student-picker, .schedule-student-picker-field, .advisor-advisee-search {
+  position: relative; display: block; flex: none; width: 100%; max-width: 640px; margin: 0 auto;
+}
+.history-search .action-submit, .draft-preferences-card .draft-preferences-search>.action-submit, .submitted-preferences-searchable>.action-submit, .submitted-preferences-search>.action-submit,
+.mandatory-search-card .transcript-search-form>.action-submit { width: auto; min-width: 0; min-height: 46px; margin: 0; padding: 0 28px; border-radius: 999px; }
+.mandatory-courses-page .mandatory-search-card .transcript-search-form { grid-template-columns: minmax(0, 1fr); justify-items: center; margin-top: 0; }
+.mandatory-courses-page .mandatory-search-card, .transcript-search-card:not(.transcript-staff-browser) { padding-left: 0 !important; padding-right: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+
+/* the pill itself */
+.history-search-input, .draft-student-search-input, .submitted-student-search-input, .mandatory-courses-page .mandatory-student-searchbox, .transcript-student-search {
+  display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 0 8px 0 20px; border: 1px solid var(--md-outline-v, #dce4f1); border-radius: 999px;
+  background: var(--t-card, #fff); color: var(--md-outline, #7184a5); box-shadow: 0 4px 18px rgb(var(--t-shadow, 28 24 48) / 0.08);
+}
+.history-search-input:focus-within, .draft-student-search-input:focus-within, .submitted-student-search-input:focus-within, .mandatory-courses-page .mandatory-student-searchbox:focus-within, .transcript-student-search:focus-within {
+  border-color: var(--md-primary, #3155ad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-primary, #3155ad) 14%, transparent), 0 4px 18px rgb(var(--t-shadow, 28 24 48) / 0.08);
+}
+.history-search-input input, .draft-student-search-input input, .submitted-student-search-input input, .mandatory-courses-page .mandatory-student-searchbox > input, .transcript-student-search input {
+  height: 52px; padding: 0 4px; font-size: .9375rem; color: var(--md-on-surface, #26354e);
+}
+.advisor-advisee-search input, .schedule-page .schedule-student-search input {
+  min-height: 54px; height: 54px; padding-right: 20px; border-radius: 999px !important; border: 1px solid var(--md-outline-v, #dce4f1); background: var(--t-card, #fff);
+  font-size: .9375rem; box-shadow: 0 4px 18px rgb(var(--t-shadow, 28 24 48) / 0.08);
+}
+.advisor-advisee-search input { padding-left: 22px; }
+.schedule-page .schedule-student-search input { padding-left: 44px; }
+.schedule-student-search-icon { left: 18px; }
+
+/* labels become screen-reader only (the placeholder says what to type) */
+.history-search-field > label, .draft-student-search-field > label, .submitted-student-search-field > label, .schedule-student-picker-field > label,
+.advisor-advisee-search > label, .mandatory-student-picker label[for="mandatory-student-search"], .transcript-search-label {
+  position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Student weekly schedule picker: no card, bar centered, button under it */
+.schedule-page .schedule-student-picker, .schedule-student-picker {
+  display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important;
+}
+.schedule-page .schedule-student-picker .schedule-view-button { width: auto; min-height: 46px; padding: 0 28px; border-radius: 999px; }
+.schedule-student-results { max-width: 100%; }
+
+/* spacing when the bar directly follows a notice / heading */
+.sb { margin-top: 4px; }
+
+/* hub pages (tab search) */
+.hub-bar { justify-content: center; }
+.hub-bar .hub-search { flex: 1 1 100%; max-width: 640px; min-height: 54px; padding: 0 22px; border-radius: 999px; background: var(--t-card, #fff); box-shadow: 0 4px 18px rgb(var(--t-shadow, 28 24 48) / 0.08); }
+.hub-bar .hub-tabs { flex: 1 1 100%; justify-content: center; }
+/* Centered search + short scrolling results list + details card that opens on hover */
+.ssl-search{width:min(100%,720px);margin:22px auto 0}
+.ssl-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;margin-top:18px}
+.ssl-layout.has-panel{grid-template-columns:minmax(340px,1fr) minmax(0,1.35fr)}
+.ssl-layout.has-panel .ssl-extra{display:none}
+.ssl-results{min-width:0}
+.ssl-scroll{max-height:min(360px,50vh);overflow-y:auto}
+.ssl-scroll thead th{position:sticky;top:0;z-index:1;background:var(--md-surface-c,#fff)}
+.ssl-tr{cursor:pointer;transition:background .15s}
+.ssl-tr:hover td{background:var(--md-surface-ch,#f1f4fa)}
+.ssl-tr[aria-selected="true"] td{background:var(--md-primary-c,#eaf0ff)}
+.ssl-name{all:unset;cursor:pointer;display:block;font-weight:600;color:inherit}
+.ssl-name:focus-visible{outline:2px solid var(--md-primary,#6785d2);outline-offset:2px;border-radius:4px}
+.ssl-tr td small{display:block;margin-top:2px}
+.ssl-panel{position:sticky;top:12px;max-height:calc(100vh - 100px);overflow:auto;padding:18px;display:grid;gap:14px;background:var(--md-surface-c,#fff);border:1px solid var(--md-outline-v,#e2e7f0);border-radius:var(--md-radius-card,14px)}
+.ssl-panel-head{display:flex;align-items:flex-start;gap:12px}
+.ssl-panel-head h2{margin:0;font-size:1.05rem}
+.ssl-panel-head p{margin:2px 0 0;color:var(--md-on-surface-v,#5d687b);font-size:.75rem}
+.ssl-close{all:unset;cursor:pointer;margin-left:auto;flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--md-on-surface-v,#5d687b)}
+.ssl-close:hover,.ssl-close:focus-visible{background:var(--md-surface-ch,#f1f4fa)}
+@media(max-width:1000px){.ssl-layout.has-panel{grid-template-columns:minmax(0,1fr)}.ssl-layout.has-panel .ssl-extra{display:table-cell}.ssl-panel{position:static;max-height:none}}

@@ -17,7 +17,7 @@ const FIELDS = ['term', 'academicYear', 'studyGroup'];
 const LABELS = {term: 'Term', academicYear: 'Academic year', studyGroup: 'Study group'};
 const sameMajor = (a, b) => String(a ?? '').trim().toUpperCase() === String(b ?? '').trim().toUpperCase();
 
-export default function AssignGroupForm({base, token, ResultPanel}) {
+export default function AssignGroupForm({base, token, ResultPanel, showTitle = true}) {
   const root = base.replace(/\/$/, '');
   const id = useId();
   const [students, setStudents] = useState([]);
@@ -179,6 +179,8 @@ export default function AssignGroupForm({base, token, ResultPanel}) {
   };
 
   return (
+    <>
+    {showTitle && <div className="feature-view-head"><div><h1>Assign / reassign normal student</h1></div></div>}
     <article className="action-card assign-group-form">
       {success && <LoginSuccessToast key={successVersion} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss student assignment notification"/>}
       {confirmation && <AccountStatusConfirmation
@@ -222,5 +224,6 @@ export default function AssignGroupForm({base, token, ResultPanel}) {
       </form>
       <ResultPanel result={result} onPrint={null}/>
     </article>
+    </>
   );
 }

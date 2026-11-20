@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 // Req 122: the Coordinator's pending-work dashboard (read-only).
@@ -13,7 +14,6 @@ const VIEWS = [
 ];
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-const typeLabel = (key) => (key === 'advising' ? 'Advising' : key === 'normal' ? 'Normal' : '—');
 
 function friendlyError(status, message) {
   if (status === 401) return 'Your session has expired. Please sign in again.';
@@ -241,7 +241,6 @@ export default function PendingWorkPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Pending-work dashboard</div>
           <h1>Pending-work dashboard</h1>
-
         </div>
         <span className="status-chip">Available</span>
       </div>
@@ -301,20 +300,14 @@ export default function PendingWorkPage({ base, token }) {
             </div>
           </div>
 
-          <div className="pw-tabs" role="tablist">
-            {VIEWS.map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {(view === 'students' || view === 'requests') && (
-            <div className="gp-form pw-filters">
-              <label className="form-field rr-search-field">
-                <span>Search</span>
-                <input value={filters.q} onChange={setFilter('q')} placeholder="Student name, ID, email or advisor" />
-              </label>
+          <div className="gp-form pw-filters sb-host">
+            <SearchBar
+              value={filters.q}
+              onChange={(value) => setFilter('q')({ target: { value } })}
+              ariaLabel="Search pending work"
+              placeholder="Student name, ID, email or advisor"
+              activeCount={Object.entries(filters).filter(([key, value]) => key !== 'q' && value).length}
+            >
               <label className="form-field">
                 <span>Student type</span>
                 <select value={filters.studentType} onChange={setFilter('studentType')}>
@@ -346,34 +339,38 @@ export default function PendingWorkPage({ base, token }) {
                   ))}
                 </select>
               </label>
-              {view === 'students' && (
-                <>
-                  <label className="form-field">
-                    <span>Workflow status</span>
-                    <select value={filters.status} onChange={setFilter('status')}>
-                      <option value="">All statuses</option>
-                      {data.statuses.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="pw-check">
-                    <input type="checkbox" checked={filters.blockedOnly} onChange={setFilter('blockedOnly')} /> Blocked only
-                  </label>
-                  <label className="pw-check">
-                    <input type="checkbox" checked={filters.withRequests} onChange={setFilter('withRequests')} /> With requests only
-                  </label>
-                </>
-              )}
+              <label className="form-field">
+                <span>Workflow status</span>
+                <select value={filters.status} onChange={setFilter('status')}>
+                  <option value="">All statuses</option>
+                  {data.statuses.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="pw-check">
+                <input type="checkbox" checked={filters.blockedOnly} onChange={setFilter('blockedOnly')} /> Blocked only
+              </label>
+              <label className="pw-check">
+                <input type="checkbox" checked={filters.withRequests} onChange={setFilter('withRequests')} /> With requests only
+              </label>
               <div className="gp-actions">
                 <button type="button" className="secondary-button" onClick={() => setFilters(EMPTY)}>
                   Reset
                 </button>
               </div>
-            </div>
-          )}
+            </SearchBar>
+          </div>
+
+          <div className="pw-tabs" role="tablist">
+            {VIEWS.map(([key, label]) => (
+              <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
 
           {view === 'students' &&
             (students.length ? (
@@ -404,7 +401,7 @@ export default function PendingWorkPage({ base, token }) {
                             {s.name || '—'}
                             <small>{s.studentId || '—'}</small>
                           </td>
-                          <td>{typeLabel(s.studentType)}</td>
+                          <td>{s.studentType === 'advising' ? 'Advising' : s.studentType === 'normal' ? 'Normal' : '—'}</td>
                           <td>
                             {s.advisor?.name || '—'}
                             <small>{s.advisor?.email || ''}</small>
