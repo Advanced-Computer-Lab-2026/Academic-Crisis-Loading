@@ -45,6 +45,7 @@ const css = `
 .dash-stat b{font-size:1.25rem;color:var(--on)}
 .dash-stat small{grid-column:2;color:var(--on);opacity:.75;font-size:.72rem;line-height:1.2}
 .dash-card{padding:16px;display:grid;gap:12px}
+.overview-hero{border-radius:var(--md-radius-card,15px)}.overview-hero h1{margin:8px 0 6px;overflow-wrap:anywhere;font:700 1.625rem/1.35 Manrope,sans-serif;color:inherit}
 .dash-bars{display:grid;gap:8px}
 .dash-bar{display:grid;grid-template-columns:130px 1fr 40px;align-items:center;gap:10px;font-size:.85rem;color:var(--md-on-surface-v)}
 .dash-bar i{display:block;height:10px;border-radius:6px;background:color-mix(in srgb,var(--ac) 45%,var(--md-surface));min-width:3px}
@@ -175,9 +176,14 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
 
   return (
     <section className="overview-page dash" aria-labelledby="overview-title">
-      <header className="overview-heading">
-        <div className="eyebrow">{accountType.toUpperCase()}</div>
-        <h1 id="overview-title">Welcome, {name}</h1>
+      <header className="profile-hero overview-hero">
+        <span className="profile-hero-avatar" aria-hidden="true">{name.split(/\s+/).filter(w => !/^(dr|eng|prof)\.?$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'}</span>
+        <div className="profile-hero-identity">
+          <span className="overview-profile-kicker">MY ACCOUNT</span>
+          <h1 id="overview-title">Welcome, {name}</h1>
+          <div className="profile-hero-badges"><span className="profile-role-badge">{accountType}</span></div>
+        </div>
+        <button type="button" className="overview-profile-link" onClick={() => onNavigate('profile')}>Go to profile</button>
       </header>
       <style>{css}</style>
 
