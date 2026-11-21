@@ -1,7 +1,7 @@
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './AdvisingScheduleBuilder.css';
 import './advising-slot-change-requests.css';
 import './course-catalogues.css';
@@ -285,7 +285,7 @@ function prefLines(p) {
 function PreferencesPanel({ preferences, hasSubmitted }) {
   const lines = prefLines(preferences);
   return (
-    <details className="assigned-advisor-card asb-prefs">
+    <details className="assigned-advisor-card asb-prefs" open>
       <summary>
         <b>Scheduling preferences</b>
         <span className="asb-summary-end">
@@ -822,6 +822,128 @@ function ReviewTab({ ctx, draft, tick }) {
   );
 }
 
+// Wraps a collapsible panel we do not control and opens it once, as soon as it renders.
+// The person can still collapse it afterwards (it only ever opens a closed panel once).
+function OpenByDefault({ children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return undefined;
+    let done = false;
+    const openIt = () => {
+      if (done) return;
+      const details = root.querySelector('details:not([open])');
+      if (details) { details.open = true; done = true; return; }
+      const toggle = root.querySelector('[aria-expanded="false"]');
+      if (toggle) { toggle.click(); done = true; }
+    };
+    openIt();
+    const observer = new MutationObserver(openIt);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={ref} className="asb-pair-item">{children}</div>;
+}
+
+// Lays out two collapsible cards side by side and keeps them in step: opening or closing
+// one with its arrow opens or closes the other. Works with <details> cards and with
+// button cards that use aria-expanded.
+function PairedPanels({ children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return undefined;
+    let syncing = false;
+    const getToggle = (item) => {
+      const details = item.querySelector('details');
+      if (details) return { el: details, isDetails: true };
+      const button = item.querySelector('[aria-expanded]');
+      return button ? { el: button, isDetails: false } : null;
+    };
+    const isOpen = (t) => (t.isDetails ? t.el.open : t.el.getAttribute('aria-expanded') === 'true');
+    const setOpen = (t, value) => {
+      if (isOpen(t) === value) return;
+      if (t.isDetails) { t.el.open = value; return; }
+      syncing = true;
+      t.el.click();
+      syncing = false;
+    };
+    const onClick = (e) => {
+      if (syncing) return;
+      const items = [...root.children];
+      const source = items.find((item) => item.contains(e.target));
+      const t = source && getToggle(source);
+      if (!t) return;
+      const header = t.isDetails ? t.el.querySelector(':scope > summary') : t.el;
+      if (!header?.contains(e.target)) return;
+      // read the new state after the click has been handled
+      window.setTimeout(() => {
+        const open = isOpen(t);
+        items.forEach((item) => {
+          if (item === source) return;
+          const other = getToggle(item);
+          if (other) setOpen(other, open);
+        });
+      }, 0);
+    };
+    root.addEventListener('click', onClick);
+    return () => root.removeEventListener('click', onClick);
+  }, []);
+  return <div ref={ref} className="asb-pair">{children}</div>;
+}
+
+// Inline so global select rules (fixed width, ellipsis) cannot cut the term text short.
+const TERM_SELECT_SIZE = { width: 280, minWidth: 280, maxWidth: '100%', textOverflow: 'clip' };
+
+// ---------- Student list row ----------
+// One row of the student list: who they are (ID, major, status) plus a term picker that opens
+// the student straight on the chosen term.
+function StudentRow({ s, terms, loadTerms, onOpen }) {
+  useEffect(() => { loadTerms(s); }, [s, loadTerms]);
+  const status = statusOf(s);
+  const phase = status ? phaseOf(status) : 'none';
+  return (
+    <div className="asb-srow">
+      <button type="button" className="asb-srow-main" onClick={() => onOpen(s)}>
+        <span className="student-avatar">{initials(s.fullName)}</span>
+        <span className="asb-srow-info">
+          <b>{s.fullName}</b>
+          <span className="asb-student-meta">
+            <span>{s.studentId || s.studentEmail || '-'}</span>
+            <span>{s.major || 'Undeclared'}</span>
+          </span>
+        </span>
+      </button>
+      <div className="asb-srow-side">
+        <span className={`asb-status is-${phase}`}>{status || 'No schedule'}</span>
+        <label className="form-field asb-srow-term">
+          <select
+            aria-label={`Open a term for ${s.fullName}`}
+            style={TERM_SELECT_SIZE}
+            value=""
+            disabled={!terms}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (!v) return;
+              if (v === '__new__') { onOpen(s, undefined, terms.length > 0); return; }
+              const [academicYear, term] = v.split('|');
+              onOpen(s, { academicYear, term });
+            }}
+          >
+            <option value="" disabled>{terms ? 'Choose a term...' : 'Loading terms...'}</option>
+            {(terms || []).map((d) => (
+              <option key={d.id} value={`${d.academicYear}|${d.term}`}>
+                {d.term} {d.academicYear} ({d.status})
+              </option>
+            ))}
+            {terms && <option value="__new__">{terms.length ? 'New schedule for another term...' : 'Create first schedule...'}</option>}
+          </select>
+        </label>
+      </div>
+    </div>
+  );
+}
+
 // ---------- Page ----------
 export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenRemovalRequest }) {
   const viewerId = user?.id || user?._id || '';
@@ -841,6 +963,8 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
   const [student, setStudent] = useState(null);
   const [draft, setDraft] = useState(null);
   const [drafts, setDrafts] = useState([]);
+  const [termCache, setTermCache] = useState({}); // student id -> that student's schedules, for the list's term pickers
+  const termRequested = useRef(new Set());
   const [prefs, setPrefs] = useState({ preferences: null, hasSubmitted: false });
   const [noDraft, setNoDraft] = useState(false);
   const [creating, setCreating] = useState(false); // creating a schedule for another term
@@ -876,6 +1000,18 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
   }, [api]);
 
   useEffect(() => { loadStudents(); }, [loadStudents]);
+
+  // Loads a student's schedules once so the row's term picker can offer them.
+  const loadTerms = useCallback(async (s) => {
+    if (termRequested.current.has(s.id)) return;
+    termRequested.current.add(s.id);
+    try {
+      const list = await api('GET', `${API}/students/${enc(s.id)}/drafts`);
+      setTermCache((c) => ({ ...c, [s.id]: list.drafts || [] }));
+    } catch {
+      setTermCache((c) => ({ ...c, [s.id]: [] }));
+    }
+  }, [api]);
 
   const prefixOptions = useMemo(() => uniqueSorted(students.map(prefixOf)), [students]);
   const majorOptions = useMemo(() => uniqueSorted(students.map((s) => String(s.major || '').trim())), [students]);
@@ -926,7 +1062,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
     }
   }, [loadStudents]);
 
-  async function openStudent(s, termDraft) {
+  async function openStudent(s, termDraft, startNew = false) {
     setStudent(s);
     setDraft(null);
     setNoDraft(false);
@@ -955,6 +1091,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
       setNotice({ type: 'error', text: e.message });
     } finally {
       setLoading(false);
+      if (startNew) setCreating(true);
     }
   }
 
@@ -1059,14 +1196,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
             ) : (
               <div className="student-list">
                 {filtered.length ? filtered.map((s) => (
-                  <button key={s.id} type="button" className="student-row" onClick={() => openStudent(s)}>
-                    <span className="student-avatar">{initials(s.fullName)}</span>
-                    <span className="student-row-info">
-                      <b>{s.fullName}</b>
-                      <small>{s.studentId || s.studentEmail}</small>
-                      <small>{s.major || '-'} / {s.scheduleStatus || s.workflowStatus || '-'}</small>
-                    </span>
-                  </button>
+                  <StudentRow key={s.id} s={s} terms={termCache[s.id]} loadTerms={loadTerms} onOpen={openStudent} />
                 )) : (
                   <div className="workflow-state">{listLoading ? 'Loading students...' : 'No students match your search or filters.'}</div>
                 )}
@@ -1076,16 +1206,37 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
         </>
       ) : (
         <>
+          <div className="asb-backbar">
+            <button
+              type="button"
+              className="secondary-button asb-back"
+              disabled={busy}
+              onClick={() => askConfirmation('Are you sure you want to go back to the student list?', () => {
+                setStudent(null); setDraft(null); setNotice(null);
+                termRequested.current = new Set(); setTermCache({});
+                loadStudents(true);
+              })}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+              Back to students
+            </button>
+          </div>
+
           <section className="asb-student">
             <span className="student-avatar">{initials(student.fullName)}</span>
-            <div>
+            <div className="asb-student-info">
               <b>{student.fullName}</b>
-              <small>{student.studentId || student.studentEmail} · {student.major || '-'}</small>
+              <span className="asb-student-meta">
+                <span>{student.studentId || '-'}</span>
+                <span>{student.major || 'Undeclared'}</span>
+                {student.studentEmail && <span>{student.studentEmail}</span>}
+              </span>
             </div>
             {draft && (
               <label className="form-field asb-term-switch">
                 <span>Term</span>
                 <select
+                  style={TERM_SELECT_SIZE}
                   value={creating ? '__new__' : `${draft.academicYear}|${draft.term}`}
                   onChange={(e) => {
                     if (e.target.value === '__new__') {
@@ -1107,13 +1258,9 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
                 </select>
               </label>
             )}
-            <button type="button" className="secondary-button" disabled={busy} onClick={() => askConfirmation('Are you sure you want to change the selected student?', () => { setStudent(null); setDraft(null); setNotice(null); loadStudents(true); })}>
-              Change student
-            </button>
           </section>
 
           <Notice notice={notice} onDismiss={() => setNotice(null)} />
-          <StudentRemovalRequestsPanel key={student.id} api={api} student={student} role={String(user?.role || '').replace('_', '-')} tick={tick} onOpenRequest={onOpenRemovalRequest} />
           {loading && <div className="wallet-loading"><span className="transcript-spinner" />Loading schedule...</div>}
 
           {!loading && (noDraft || creating) && (
@@ -1187,7 +1334,14 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
                 </div>
               )}
 
-              <PreferencesPanel preferences={prefs.preferences} hasSubmitted={prefs.hasSubmitted} />
+              <PairedPanels>
+                <OpenByDefault>
+                  <StudentRemovalRequestsPanel key={student.id} api={api} student={student} role={String(user?.role || '').replace('_', '-')} tick={tick} onOpenRequest={onOpenRemovalRequest} />
+                </OpenByDefault>
+                <div className="asb-pair-item">
+                  <PreferencesPanel preferences={prefs.preferences} hasSubmitted={prefs.hasSubmitted} />
+                </div>
+              </PairedPanels>
               <CreditMeter hours={draft.creditHours} />
 
               <div className="asb-tabs" role="tablist">
