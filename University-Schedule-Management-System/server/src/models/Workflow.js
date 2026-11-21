@@ -33,6 +33,9 @@ const workflowSchema = new mongoose.Schema(
     toStatus: { type: String, enum: ALL_STATUSES, required: true },
     blockingStep: { type: String, default: null },
     performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    scheduleVersion: { type: Number, min: 1, default: null },
+    scheduleActivityKey: { type: mongoose.Schema.Types.ObjectId, default: null },
+    scheduleStaffSnapshot: { name: String, email: String, role: String },
         reason: { type: String, trim: true, default: null }, // e.g. why a schedule was reopened
   },
   { timestamps: true }

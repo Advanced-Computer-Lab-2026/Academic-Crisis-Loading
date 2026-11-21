@@ -227,6 +227,24 @@ describe('Requirement 102: refund a paid charge / cancel a deferred charge', () 
     assert.equal(wallet.transactions.length, 1);
   });
 
+  it('notifies every active coordinator, including the cancelling coordinator, after a deferred charge is cancelled', async () => {
+    const otherCoordinator = REC('8');
+    let recipients = [];
+    mock.method(User, 'find', filter => ({ select() { return this; }, lean: async () =>
+      [STAFF, otherCoordinator].filter(id => !filter._id.$nin.includes(id)).map(_id => ({ _id }))
+    }));
+    mock.method(Notification, 'insertMany', async docs => { recipients = docs; return docs; });
+    const result = await reverse(REC('b'), { reason: 'Request cancelled by advisor' });
+    assert.equal(result.status, 200);
+    assert.deepEqual(recipients.map(item => item.recipient), [STAFF, otherCoordinator]);
+    assert.ok(recipients.every(item => item.title === 'Deferred charge cancelled'));
+    assert.ok(recipients.every(item => item.type === 'financial-reversal-request'));
+    assert.ok(recipients.every(item => /deferred-charge cancellation/.test(item.message)));
+    const repeat = await reverse(REC('b'), { reason: 'Request cancelled by advisor' });
+    assert.equal(repeat.status, 409);
+    assert.equal(recipients.length, 2);
+  });
+
   it('refuses requests that are not cancelled, not eligible, or already paid via installment', async () => {
     records[REC('a')].requestCancelledAt = null;
     assert.match((await reverse(REC('a'), { reason: 'Student cancelled' })).body.message, /not been cancelled/);

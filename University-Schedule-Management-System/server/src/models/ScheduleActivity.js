@@ -10,6 +10,7 @@ const scheduleActivitySchema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     studentId: { type: String, required: true, trim: true, index: true },
+    studentName: { type: String, trim: true, default: null },
     action: { type: String, enum: ACTIVITY_ACTIONS, required: true, index: true },
     scheduleVersion: { type: Number, required: true, min: 1 },
     staff: { type: Schema.Types.ObjectId, ref: 'User', default: null },
@@ -18,7 +19,8 @@ const scheduleActivitySchema = new Schema(
     staffRole: { type: String, trim: true, default: null },
     performedAt: { type: Date, required: true, default: Date.now, index: true },
     reopeningReason: { type: String, trim: true, default: null },
-    workflow: { type: Schema.Types.ObjectId, ref: 'Workflow', default: null } // the workflow log entry this came from
+    workflow: { type: Schema.Types.ObjectId, ref: 'Workflow', default: null }, // the workflow log entry this came from
+    activityKey: { type: Schema.Types.ObjectId, default: null }
   },
   { timestamps: true }
 );
@@ -28,6 +30,7 @@ scheduleActivitySchema.index(
   { workflow: 1 },
   { unique: true, partialFilterExpression: { workflow: { $type: 'objectId' } } }
 );
+scheduleActivitySchema.index({ activityKey: 1 }, { unique: true, partialFilterExpression: { activityKey: { $type: 'objectId' } } });
 
 export const ScheduleActivity =
   mongoose.models.ScheduleActivity || mongoose.model('ScheduleActivity', scheduleActivitySchema);

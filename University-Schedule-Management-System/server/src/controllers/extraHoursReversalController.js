@@ -22,7 +22,7 @@ export async function reverseRecord(req, res, next) {
     const record = await reverseCharge({ recordId: req.params.id, reason: value.reason, staff: req.staff });
     const dto = toFinanceDto(record, { detailed: true });
 
-    // Notify coordinators (except the one who just did it) that a financial reversal happened.
+    // Notify every active coordinator of a deferred-charge cancellation, including the coordinator who performed it.
     const kind = dto.reversal?.type === 'refund' ? 'refund' : 'deferred-charge cancellation';
     const amount = Number.isFinite(record?.amountPiasters) ? ` of EGP ${(record.amountPiasters / 100).toFixed(2)}` : '';
     const actorId = req.staff?._id || req.staff?.id || req.user?._id || req.user?.id;
@@ -34,10 +34,10 @@ export async function reverseRecord(req, res, next) {
     await notifyCoordinators(
       {
         type: NT.FINANCIAL_REVERSAL,
-        title: 'Financial reversal processed',
+        title: dto.reversal?.type === 'refund' ? 'Financial reversal processed' : 'Deferred charge cancelled',
         message: `${req.staff?.name || 'Staff'} processed an extra-hours ${kind}${amount} for student ${studentLabel}.`
       },
-      { excludeIds: actorId ? [String(actorId)] : [] }
+      { excludeIds: dto.reversal?.type === 'refund' && actorId ? [String(actorId)] : [] }
     );
 
     res.json({

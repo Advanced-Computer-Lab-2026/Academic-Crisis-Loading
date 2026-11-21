@@ -1,6 +1,7 @@
 import Joi from 'joi';
 import { ACTIVITY_ACTIONS } from '../models/ScheduleActivity.js';
 import { toCsv } from './csv.js';
+import { cairoDayStart, nextCalendarDay } from './cairoDay.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function parseDay(text) {
@@ -41,8 +42,8 @@ export function buildActivityFilter({ q, studentId, action, dateFrom, dateTo } =
   }
   if (dateFrom || dateTo) {
     filter.performedAt = {};
-    if (dateFrom) filter.performedAt.$gte = parseDay(dateFrom);
-    if (dateTo) filter.performedAt.$lt = new Date(parseDay(dateTo).getTime() + 24 * 60 * 60 * 1000); // whole end day
+    if (dateFrom) filter.performedAt.$gte = cairoDayStart(dateFrom);
+    if (dateTo) filter.performedAt.$lt = cairoDayStart(nextCalendarDay(dateTo));
   }
   return filter;
 }
@@ -53,6 +54,7 @@ export function toActivityDto(a) {
   return {
     id: String(a._id),
     studentId: a.studentId,
+    studentName: a.studentName || null,
     action: a.action,
     scheduleVersion: a.scheduleVersion,
     staffName: a.staffName || null,
@@ -64,7 +66,7 @@ export function toActivityDto(a) {
 }
 
 const COLUMNS = [
-  ['Student ID', 'studentId'], ['Action', 'action'], ['Schedule Version', 'scheduleVersion'],
+  ['Student ID', 'studentId'], ['Student Name', 'studentName'], ['Action', 'action'], ['Schedule Version', 'scheduleVersion'],
   ['Staff Name', 'staffName'], ['Staff GUC Email', 'staffEmail'], ['Staff Role', 'staffRole'],
   ['Date and Time', 'performedAt'], ['Reopening Reason', 'reopeningReason']
 ];

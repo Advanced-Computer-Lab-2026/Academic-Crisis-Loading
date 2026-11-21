@@ -6,6 +6,7 @@ import { Registration } from '../models/Registration.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import AdvisingSlotChangeRequest from '../models/AdvisingSlotChangeRequest.js';
 import { getCurrentWorkflow, recordWorkflowAction } from './workflowController.js';
+import { notifyUser } from '../services/notificationService.js';
 
 const componentTypes = ['lecture', 'tutorial', 'lab'];
 const days = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -56,7 +57,7 @@ function statusResult(workflow, student) {
 }
 
 async function loadSelf(req, res) {
-  const user = await User.findById(req.user.id).select('role studentType workflowStatus scheduleStatus').lean();
+  const user = await User.findById(req.user.id).select('role studentType workflowStatus scheduleStatus assignedAdvisor name fullName studentId').lean();
   if (!user) {
     res.status(404).json({ message: 'Student account not found' });
     return null;
@@ -256,6 +257,13 @@ export async function createScheduleChangeRequest(req, res, next) {
       throw err;
     }
 
+    if (student.assignedAdvisor) {
+      await notifyUser(student.assignedAdvisor, {
+        type: 'slot-change-submitted', title: 'Slot-change request submitted',
+        message: `${student.fullName || student.name || 'An advising student'}${student.studentId ? ` (${student.studentId})` : ''} requested a slot change for ${request.courseCode}.`
+      });
+    }
+
     res.status(201).json({
       message: 'Your schedule change request was submitted. Your assigned slot has not been changed.',
       request: publicRequest(request)
@@ -315,6 +323,13 @@ export async function withdrawScheduleChangeRequest(req, res, next) {
         { runValidators: true }
       );
       throw err;
+    }
+
+    if (student.assignedAdvisor) {
+      await notifyUser(student.assignedAdvisor, {
+        type: 'slot-change-withdrawn', title: 'Slot-change request withdrawn',
+        message: `${student.fullName || student.name || 'An advising student'}${student.studentId ? ` (${student.studentId})` : ''} withdrew a slot-change request${request.courseCode ? ` for ${request.courseCode}` : ''}.`
+      });
     }
 
     res.json({

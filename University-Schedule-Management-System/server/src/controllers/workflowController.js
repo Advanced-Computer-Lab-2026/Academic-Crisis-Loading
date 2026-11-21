@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
 import Workflow, { ALL_STATUSES, DEFAULT_NORMAL_STATUS, DEFAULT_ADVISING_STATUS } from '../models/Workflow.js';
-import { recordScheduleActivity, SCHEDULE_ACTIVITY_ACTIONS } from '../services/scheduleActivityService.js';
 
 /* ---------- workflow calculation (status comes only from logged actions) ---------- */
 
@@ -32,7 +31,7 @@ export const getCurrentWorkflow = async (student) =>
   calculateWorkflow(student, (await latestWorkflowByStudent([student._id])).get(String(student._id)));
 
 // Every status change goes through here so the log is the single source of truth
-export async function recordWorkflowAction({ student, action, toStatus, blockingStep = null, performedBy = null, reason = null }) {
+export async function recordWorkflowAction({ student, action, toStatus, blockingStep = null, performedBy = null, reason = null, scheduleVersion = null, scheduleActivityKey = null, scheduleStaffSnapshot = null }) {
   const { workflowStatus } = await getCurrentWorkflow(student);
   const entry = await Workflow.create({
     student: student._id,
@@ -42,7 +41,10 @@ export async function recordWorkflowAction({ student, action, toStatus, blocking
     toStatus,
     blockingStep,
     performedBy,
-      reason
+    reason,
+    scheduleVersion,
+    scheduleActivityKey,
+    scheduleStaffSnapshot
   });
 
 

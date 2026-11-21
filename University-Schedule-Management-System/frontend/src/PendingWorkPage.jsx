@@ -1,16 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import './pending-work-dashboard.css';
 
 // Req 122: the Coordinator's pending-work dashboard (read-only).
 // Totals, then five views: students, requests awaiting action, and the groups by student type,
 // request type and Advisor. Each group opens to show the actual students and requests.
 // Statuses come from the server (derived from logged workflow actions).
 const VIEWS = [
-  ['students', 'Students'],
-  ['requests', 'Awaiting action'],
+  ['overview', 'Overview'],
+  ['students', 'Find students'],
+  ['requests', 'Requests awaiting action'],
+  ['completedSwaps', 'Completed swaps'],
   ['studentType', 'By student type'],
   ['requestType', 'By request type'],
   ['advisor', 'By advisor']
 ];
+const ADVISING_STAGES = [
+  { status: 'Not Started', label: 'Not started', description: 'A schedule has not been started.' },
+  { status: 'Draft', label: 'Schedule in draft', description: 'The advisor is preparing the schedule.' },
+  { status: 'Ready for Student Review', label: 'Ready for review', description: 'The schedule is ready for the student to review.' },
+  { status: 'Change Request Pending', label: 'Change requested', description: 'A student has requested a slot change.' },
+  { status: 'Pending Approval', label: 'Awaiting approval', description: 'An extra-hours request is awaiting a decision.' },
+  { status: 'Awaiting Payment Choice', label: 'Payment choice needed', description: 'An approved extra-hours charge needs a payment choice.' },
+  { status: 'Deferred to Next Installment', label: 'Payment deferred', description: 'The charge was deferred to an installment.' },
+  { status: 'Ready to Process', label: 'Ready to process', description: 'The recorded workflow status is ready to process.' },
+  { status: 'Processed', label: 'Schedule processed', description: 'The schedule has been processed.' },
+  { status: 'Reopened', label: 'Schedule reopened', description: 'A processed schedule was reopened.' }
+];
+const STATUS_HELP = Object.fromEntries([
+  ...ADVISING_STAGES.map(({ status, description }) => [status, description]),
+  ['Schedule Assigned', 'A normal-student group schedule has been assigned.'],
+  ['Swap Request Open', 'The student is looking for a group swap.'],
+  ['Swap Completed', 'The student completed a group swap.'],
+  ['Swap Withdrawn', 'The student withdrew their group swap request.'],
+  ['Swap Expired', 'The group swap request expired.']
+]);
+
+const VIEW_DESCRIPTIONS = {
+  students: ['Find a student', 'See each student’s latest recorded stage, assigned advisor, and outstanding requests.'],
+  requests: ['Requests awaiting action', 'Review each open request and who is expected to act next.'],
+  completedSwaps: ['Completed group swaps', 'See the two students and groups involved in each completed swap.'],
+  studentType: ['Students by type', 'Compare normal and advising students, then expand a group to see its students.'],
+  requestType: ['Requests by type', 'Expand a request type to see the individual requests awaiting action.'],
+  advisor: ['Students by advisor', 'Expand an advisor to see their students and outstanding requests.']
+};
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 const typeLabel = (key) => (key === 'advising' ? 'Advising' : key === 'normal' ? 'Normal' : '—');
@@ -161,7 +193,7 @@ export default function PendingWorkPage({ base, token }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState('students');
+  const [view, setView] = useState('overview');
   const [filters, setFilters] = useState(EMPTY);
   const latest = useRef(0);
 
@@ -234,6 +266,12 @@ export default function PendingWorkPage({ base, token }) {
 
   const t = data?.totals;
   const requestTypes = data?.groups.requestType || [];
+  const openSwaps = data?.requests.filter((r) => r.type === 'group-swap').length || 0;
+  const stageCounts = ADVISING_STAGES.map((stage) => ({ ...stage, count: (data?.students || []).filter((student) =>
+    student.studentType === 'advising' && student.workflow.status === stage.status).length }));
+  const coordinatorRequests = data?.requests.filter((r) => r.awaitingFrom === 'Coordinator').length || 0;
+  const showRequests = (requestType = '') => { setFilters({ ...EMPTY, requestType }); setView('requests'); };
+  const showStage = (status) => { setFilters({ ...EMPTY, studentType: 'advising', status }); setView('students'); };
 
   return (
     <section className="feature-view gp-page pw-page">
@@ -241,9 +279,8 @@ export default function PendingWorkPage({ base, token }) {
         <div>
           <div className="breadcrumb">University services › Pending-work dashboard</div>
           <h1>Pending-work dashboard</h1>
-
+          <p className="pw-intro">See where students are in their workflow and what needs attention next.</p>
         </div>
-        <span className="status-chip">Available</span>
       </div>
 
       <div className="pw-toolbar">
@@ -271,43 +308,44 @@ export default function PendingWorkPage({ base, token }) {
 
       {data && (
         <>
-          <div className="pw-stats">
-            <div>
-              <span>Students</span>
-              <b>{t.students}</b>
-              <small>
-                {t.advising} advising · {t.normal} normal
-              </small>
-            </div>
-            <div>
-              <span>Open</span>
-              <b>{t.open}</b>
-              <small>work still in progress</small>
-            </div>
-            <div>
-              <span>Completed</span>
-              <b>{t.completed}</b>
-              <small>nothing pending</small>
-            </div>
-            <div>
-              <span>Blocked</span>
-              <b>{t.blocked}</b>
-              <small>have a blocking step</small>
-            </div>
-            <div>
-              <span>Awaiting action</span>
-              <b>{t.awaitingRequests}</b>
-              <small>{t.studentsWithRequests} students</small>
-            </div>
-          </div>
-
-          <div className="pw-tabs" role="tablist">
+          <nav className="pw-tabs" aria-label="Dashboard views">
             {VIEWS.map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
+              <button key={key} type="button" aria-pressed={view === key} className={view === key ? 'active' : ''} onClick={() => { setFilters(EMPTY); setView(key); }}>
                 {label}
               </button>
             ))}
-          </div>
+          </nav>
+
+          {view === 'overview' && (
+            <div className="pw-overview">
+              <section className="pw-overview-section" aria-labelledby="pw-attention-title">
+                <div className="pw-section-heading"><div><span className="pw-eyebrow">START HERE</span><h2 id="pw-attention-title">What needs attention?</h2><p>Open a list to see the students, details, and who is expected to act.</p></div></div>
+                <div className="pw-quick-grid">
+                  <button type="button" className="pw-quick-card pw-quick-primary" onClick={() => showRequests()}><span className="pw-card-icon" aria-hidden="true">↗</span><span><b>{t.awaitingRequests}</b><strong>Requests awaiting action</strong><small>Across {t.studentsWithRequests} students · {coordinatorRequests} waiting for a coordinator</small></span><span className="pw-card-link">View requests →</span></button>
+                  <button type="button" className="pw-quick-card" onClick={() => showRequests('group-swap')}><span className="pw-card-icon" aria-hidden="true">⇄</span><span><b>{openSwaps}</b><strong>Open group swaps</strong><small>Normal students looking for a match</small></span><span className="pw-card-link">View open swaps →</span></button>
+                  <button type="button" className="pw-quick-card" onClick={() => setView('completedSwaps')}><span className="pw-card-icon" aria-hidden="true">✓</span><span><b>{data.completedSwaps?.length || 0}</b><strong>Completed group swaps</strong><small>See the students and groups involved</small></span><span className="pw-card-link">View completed swaps →</span></button>
+                  <button type="button" className="pw-quick-card" onClick={() => { setFilters(EMPTY); setView('students'); }}><span className="pw-card-icon" aria-hidden="true">◎</span><span><b>{t.students}</b><strong>Students</strong><small>{t.advising} advising · {t.normal} normal</small></span><span className="pw-card-link">Find a student →</span></button>
+                </div>
+              </section>
+
+              <section className="pw-overview-section" aria-labelledby="pw-stages-title">
+                <div className="pw-section-heading"><div><span className="pw-eyebrow">ADVISING STUDENTS</span><h2 id="pw-stages-title">Where are students now?</h2><p>Select a stage to see the students currently shown in it.</p></div><span className="pw-total-label">{t.advising} advising students</span></div>
+                <div className="pw-stage-grid">{stageCounts.map((stage) => (
+                  <button type="button" className="pw-stage-card" key={stage.status} onClick={() => showStage(stage.status)} aria-label={`${stage.label}: ${stage.count} students. View students.`}>
+                    <span className="pw-stage-top"><strong>{stage.label}</strong><b>{stage.count}</b></span><small>{stage.description}</small><span className="pw-stage-link">View students →</span>
+                  </button>
+                ))}</div>
+                <p className="pw-stage-note">Each student has one latest displayed status. Their other open requests are listed separately and may still need attention.</p>
+              </section>
+
+              <section className="pw-overview-section pw-explore" aria-labelledby="pw-explore-title">
+                <div><span className="pw-eyebrow">EXPLORE</span><h2 id="pw-explore-title">Browse your way</h2><p>Group students or requests to see patterns and workloads.</p></div>
+                <div className="pw-explore-links"><button type="button" onClick={() => setView('studentType')}>By student type <span>→</span></button><button type="button" onClick={() => setView('requestType')}>By request type <span>→</span></button><button type="button" onClick={() => setView('advisor')}>By advisor <span>→</span></button></div>
+              </section>
+            </div>
+          )}
+
+          {view !== 'overview' && <div className="pw-view-heading"><div><h2>{VIEW_DESCRIPTIONS[view]?.[0]}</h2><p>{VIEW_DESCRIPTIONS[view]?.[1]}</p></div><button type="button" className="pw-back-link" onClick={() => setView('overview')}>← Back to overview</button></div>}
 
           {(view === 'students' || view === 'requests') && (
             <div className="gp-form pw-filters">
@@ -379,7 +417,7 @@ export default function PendingWorkPage({ base, token }) {
             (students.length ? (
               <>
                 <div className="gp-summary">
-                  <b>Students</b>
+                  <b>{filters.status ? `Students: ${filters.status}` : 'Students'}</b>
                   <span>
                     {students.length} of {data.students.length}
                   </span>
@@ -411,6 +449,7 @@ export default function PendingWorkPage({ base, token }) {
                           </td>
                           <td>
                             <span className={`pill pw-${s.workflow.state}`}>{s.workflow.status}</span>
+                            {STATUS_HELP[s.workflow.status] && <small className="pw-status-explanation">{STATUS_HELP[s.workflow.status]}</small>}
                           </td>
                           <td>{s.workflow.blockingStep || '—'}</td>
                           <td>
@@ -435,7 +474,7 @@ export default function PendingWorkPage({ base, token }) {
                 </div>
               </>
             ) : (
-              <div className="gp-empty">No students match these filters.</div>
+              <div className="gp-empty">No students match these filters. Try another stage or reset the filters.</div>
             ))}
 
           {view === 'requests' &&
@@ -452,8 +491,29 @@ export default function PendingWorkPage({ base, token }) {
                 </div>
               </>
             ) : (
-              <div className="gp-empty">Nothing is awaiting action.</div>
+              <div className="gp-empty">No requests match these filters. Try another request type or reset the filters.</div>
             ))}
+
+          {view === 'completedSwaps' && (
+            <div className="data-table-wrap">
+              {data.completedSwaps?.length ? (
+                <table className="data-table gp-table">
+                  <thead><tr><th>Requester</th><th>Swapped with</th><th>Groups</th><th>Term</th><th>Completed</th></tr></thead>
+                  <tbody>{data.completedSwaps.map((swap) => {
+                    const requester = data.students.find((s) => s.id === swap.requester);
+                    const partner = data.students.find((s) => s.id === swap.completedBy);
+                    return <tr key={swap.id}>
+                      <td>{requester?.name || '—'}<small>{requester?.studentId || ''}</small></td>
+                      <td>{partner?.name || '—'}<small>{partner?.studentId || ''}</small></td>
+                      <td>{swap.currentGroup || '—'} ↔ {swap.completedFromGroup || '—'}</td>
+                      <td>{[swap.season, swap.academicYear].filter(Boolean).join(' ') || '—'}</td>
+                      <td>{formatDate(swap.completedAt)}</td>
+                    </tr>;
+                  })}</tbody>
+                </table>
+              ) : <div className="gp-empty">No completed group swaps.</div>}
+            </div>
+          )}
 
           {view === 'studentType' &&
             data.groups.studentType.map((g) => (

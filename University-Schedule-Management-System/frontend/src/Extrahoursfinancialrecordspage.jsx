@@ -151,7 +151,7 @@ export default function ExtraHoursFinancialRecordsPage({base,token}){
    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
    a.href=url;a.download=`extra-hours-financial-records-${today}.csv`;
    document.body.append(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-   notify('success',`Exported ${records.length} record${records.length===1?'':'s'} matching the current filters.`);
+   notify('success','Exported financial records matching the current filters.');
   }catch(e){notify('error',e.message);}
   finally{setExporting(false);}
  }

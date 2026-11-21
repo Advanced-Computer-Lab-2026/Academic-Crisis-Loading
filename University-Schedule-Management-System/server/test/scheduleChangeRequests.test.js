@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import app from '../src/app.js';
 import { User } from '../src/models/User.js';
+import { Notification } from '../src/models/Notification.js';
 import Workflow from '../src/models/Workflow.js';
 import { Term } from '../src/models/Term.js';
 import { Registration } from '../src/models/Registration.js';
@@ -11,6 +12,7 @@ import { CourseOffering } from '../src/models/CourseOffering.js';
 import AdvisingSlotChangeRequest from '../src/models/AdvisingSlotChangeRequest.js';
 
 const studentId = '1'.repeat(24);
+const advisorId = 'a'.repeat(24);
 const termId = '2'.repeat(24);
 const courseId = '3'.repeat(24);
 const requestId = '4'.repeat(24);
@@ -36,6 +38,7 @@ let workflowActions;
 let offering;
 let createdRequest;
 let originalDb;
+let notifications;
 
 async function request(path, { token, body, method = 'POST' } = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -69,8 +72,11 @@ describe('Advising Student schedule change requests', () => {
       _id: studentId,
       role: 'advising_student',
       studentType: 'advising',
+      assignedAdvisor: advisorId, name: 'Example Student', studentId: '64-12345',
       workflowStatus: 'Ready for Student Review'
     };
+    notifications = [];
+    mock.method(Notification, 'create', async value => { notifications.push(value); return value; });
     latestWorkflowStatus = null;
     term = {
       _id: termId,
@@ -199,6 +205,10 @@ describe('Advising Student schedule change requests', () => {
     assert.equal(registrations[0].tutorialGroup, 2);
     assert.equal(workflowActions[0].toStatus, 'Change Request Pending');
     assert.equal(workflowActions[0].action, 'Schedule Change Request Submitted');
+    assert.equal(notifications.length, 1);
+    assert.equal(notifications[0].recipient, advisorId);
+    assert.equal(notifications[0].type, 'slot-change-submitted');
+    assert.match(notifications[0].message, /64-12345.*CSEN 102/);
   });
 
   it('reports the review-ready status and whether a request can be submitted', async () => {
@@ -311,6 +321,10 @@ describe('Advising Student schedule change requests', () => {
     assert.equal(existingRequests[0].status, 'withdrawn');
     assert.equal(workflowActions[0].action, 'Schedule Change Request Withdrawn');
     assert.equal(workflowActions[0].toStatus, 'Ready for Student Review');
+    assert.equal(notifications.length, 1);
+    assert.equal(notifications[0].recipient, advisorId);
+    assert.equal(notifications[0].type, 'slot-change-withdrawn');
+    assert.match(notifications[0].message, /64-12345.*CSEN 102/);
   });
 
   it('does not withdraw requests that are already approved, rejected, or withdrawn', async () => {
@@ -326,6 +340,7 @@ describe('Advising Student schedule change requests', () => {
       assert.equal(response.status, 409);
       assert.match(response.body.message, /only a pending request may be withdrawn/i);
       assert.equal(existingRequests[index].status, status);
+      assert.equal(notifications.length, 0);
     }
   });
 

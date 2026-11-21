@@ -1,6 +1,7 @@
 import Joi from 'joi';
 import { FINANCE_STATUSES, SETTLEMENT_OPTIONS } from '../models/ExtraHoursFinancialRecord.js';
 import { reversalEligibility } from './reversalRules.js';
+import { cairoDayStart, nextCalendarDay } from './cairoDay.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -43,8 +44,8 @@ export function buildFinanceFilter({ q, dateFrom, dateTo, settlementOption, stat
   }
   if (dateFrom || dateTo) {
     filter.date = {};
-    if (dateFrom) filter.date.$gte = parseDay(dateFrom);
-    if (dateTo) filter.date.$lt = new Date(parseDay(dateTo).getTime() + 24 * 60 * 60 * 1000); // whole end day
+    if (dateFrom) filter.date.$gte = cairoDayStart(dateFrom);
+    if (dateTo) filter.date.$lt = cairoDayStart(nextCalendarDay(dateTo));
   }
   if (settlementOption) filter.settlementOption = settlementOption;
   if (status) filter.status = status;

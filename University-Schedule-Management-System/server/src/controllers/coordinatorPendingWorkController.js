@@ -5,6 +5,10 @@ import MandatoryCourseRemovalRequest from '../models/MandatoryCourseRemovalReque
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import ExtraHoursFinancialRecord from '../models/Extrahoursfinancialrecord.js';
 import GraduationPlan from '../models/GraduationPlan.js';
+import { SwapRequest } from '../models/SwapRequest.js';
+import AdvisingSlotChangeRequest from '../models/AdvisingSlotChangeRequest.js';
+import { ScheduleDraft } from '../models/ScheduleDraft.js';
+import { reversalEligibility } from '../utils/reversalRules.js';
 import { calculateWorkflow, latestWorkflowByStudent } from './workflowController.js';
 import { allExtraHoursCoursesSettled, settledCourseIndexes } from '../utils/extraHoursSettlement.js';
 
@@ -19,8 +23,7 @@ import { allExtraHoursCoursesSettled, settledCourseIndexes } from '../utils/extr
 //   extrahoursrequests               decision pending              -> Coordinator
 //                                    approved + awaiting-choice    -> Student (payment choice)
 //   graduationplans                  submitted                     -> Coordinator
-// Group swaps and slot-change requests are not stored as documents, so they are shown from the
-// derived status ("Swap Request Open", "Change Request Pending") and its blocking step.
+// Group swaps and slot-change requests are read from their respective records.
 
 // Statuses that mean nothing is pending for the student. Every other status is open work.
 export const COMPLETED_STATUSES = ['Schedule Assigned', 'Swap Completed', 'Swap Withdrawn', 'Swap Expired', 'Processed'];
@@ -31,8 +34,9 @@ export const REQUEST_TYPES = [
   { key: 'extra-hours', label: 'Extra credit hours', awaitingFrom: 'Coordinator' },
   { key: 'extra-hours-payment', label: 'Extra-hours payment choice', awaitingFrom: 'Student' },
   { key: 'graduation-plan', label: 'Graduation plan', awaitingFrom: 'Coordinator' },
-  { key: 'group-swap', label: 'Group swap', awaitingFrom: null },
-  { key: 'slot-change', label: 'Slot-change request', awaitingFrom: null }
+  { key: 'group-swap', label: 'Group swap', awaitingFrom: 'Student' },
+  { key: 'slot-change', label: 'Slot-change request', awaitingFrom: 'Advisor' },
+  { key: 'financial-reversal', label: 'Financial reversal', awaitingFrom: 'Coordinator' }
 ];
 const TYPE = Object.fromEntries(REQUEST_TYPES.map((t) => [t.key, t]));
 const STUDENT_TYPES = [
@@ -63,14 +67,17 @@ export async function buildDashboard() {
   // ---- students and their derived workflow ---------------------------------------------------
   const studentDocs = (
     await User.find({ $or: [{ role: /student/i }, { studentType: { $in: ['normal', 'advising'] } }] })
-      .select('name fullName email studentId role studentType workflowStatus blockingStep assignedAdvisor advisor updatedAt')
+      .select('name fullName email studentId role studentType studyGroup assignedAdvisor advisor updatedAt')
       .lean()
   ).filter(isStudent);
   const logs = await latestWorkflowByStudent(studentDocs.map((s) => s._id));
 
   const students = studentDocs.map((s) => {
     const studentType = studentTypeOf(s);
-    const wf = calculateWorkflow({ ...s, studentType }, logs.get(String(s._id)));
+    const log = logs.get(String(s._id));
+    const wf = calculateWorkflow({ ...s, studentType, workflowStatus: undefined, blockingStep: undefined }, log);
+    if (!log) wf.workflowStatus = studentType === 'normal' && s.studyGroup ? 'Schedule Assigned' : 'Not Started';
+    wf.lastUpdate = log?.createdAt || null;
     return {
       doc: s,
       id: idOf(s._id),
@@ -90,12 +97,34 @@ export async function buildDashboard() {
   const byId = new Map(students.map((s) => [s.id, s]));
 
   // ---- requests awaiting action ---------------------------------------------------------------
-  const [exits, removals, extraDocs, plans] = await Promise.all([
+  const [exits, removals, extraDocs, plans, swaps, slotChanges, schedules, reversalRecords] = await Promise.all([
     ExitExamRequest.find({ status: pending }).lean(),
     MandatoryCourseRemovalRequest.find({ status: pending }).lean(),
-    ExtraHoursRequest.find({ $or: [{ decision: pending }, { decision: 'approved', settlementStatus: 'awaiting-choice' }] }).lean(),
-    GraduationPlan.find({ status: 'submitted' }).lean()
+    ExtraHoursRequest.find({ $or: [{ decision: pending }, { decision: 'approved' }] }).lean(),
+    GraduationPlan.find({ status: 'submitted' }).lean(),
+    SwapRequest.find({ status: { $in: ['Open', 'Completed'] } }).lean(),
+    AdvisingSlotChangeRequest.find({ status: 'pending' }).lean(),
+    ScheduleDraft.find({}).lean(),
+    ExtraHoursFinancialRecord.find({ requestCancelledAt: { $ne: null }, status: { $in: ['Paid', 'Deferred to Next Installment'] } }).lean()
   ]);
+  // Keep the latest system event as the primary status; outstanding work is also
+  // listed separately so a later event cannot hide another pending request.
+  const setFromEvent = (student, status, at) => {
+    if (!student || !ALL_STATUSES.includes(status)) return;
+    const timestamp = new Date(at || 0).getTime();
+    const current = student.statusAt ?? new Date(logs.get(student.id)?.createdAt || 0).getTime();
+    if (timestamp >= current) {
+      student.workflow.status = status;
+      student.workflow.lastUpdate = at || student.workflow.lastUpdate;
+      student.statusAt = timestamp;
+    }
+  };
+  for (const draft of schedules) {
+    const student = byId.get(idOf(draft.student));
+    if (!student || student.studentType !== 'advising') continue;
+    const at = draft.updatedAt || draft.lastSavedAt || draft.createdAt;
+    setFromEvent(student, draft.status === 'Final Processed' ? 'Processed' : draft.status, at);
+  }
   const waitingForPayment = extraDocs.filter((doc) => doc.decision === 'approved');
   const financialRecords = waitingForPayment.length
     ? await ExtraHoursFinancialRecord.find({
@@ -113,6 +142,21 @@ export async function buildDashboard() {
     if (doc.decision !== 'approved') return true;
     return !allExtraHoursCoursesSettled(doc, recordsByRequest.get(String(doc._id)) || []);
   });
+  for (const d of extraDocs) {
+    const student = byId.get(idOf(d.student));
+    if (!student || student.studentType !== 'advising') continue;
+    if ((d.decision ?? 'pending') === 'pending') {
+      setFromEvent(student, 'Pending Approval', d.submittedAt || d.createdAt);
+    } else if (extras.includes(d)) {
+      setFromEvent(student, 'Awaiting Payment Choice', d.decidedAt || d.updatedAt);
+    } else {
+      for (const record of recordsByRequest.get(String(d._id)) || []) {
+        if (record.status === 'Deferred to Next Installment') {
+          setFromEvent(student, 'Deferred to Next Installment', record.updatedAt || record.date);
+        }
+      }
+    }
+  }
 
   const raw = [];
   const add = (type, doc, summary, since) => raw.push({ type, doc, summary, since: since ?? null });
@@ -134,13 +178,30 @@ export async function buildDashboard() {
     const courses = (d.terms || []).reduce((sum, t) => sum + (t.courses || []).length, 0);
     add('graduation-plan', d, `${(d.terms || []).length} terms, ${courses} courses`, d.submittedAt);
   }
-  // not stored as documents: shown from the derived status and its blocking step
-  for (const s of students) {
-    if (s.workflow.status === 'Swap Request Open') {
-      raw.push({ type: 'group-swap', doc: { _id: null, student: s.doc._id }, summary: s.workflow.blockingStep || 'Swap request open', since: s.workflow.lastUpdate, derived: true });
-    }
-    if (s.workflow.status === 'Change Request Pending') {
-      raw.push({ type: 'slot-change', doc: { _id: null, student: s.doc._id }, summary: s.workflow.blockingStep || 'Change request pending', since: s.workflow.lastUpdate, derived: true });
+  for (const d of slotChanges) {
+    add('slot-change', d, [d.courseCode, d.activityType, d.fromGroupNumber != null ? `group ${d.fromGroupNumber}` : ''].filter(Boolean).join(' · '), d.submittedAt || d.createdAt);
+    setFromEvent(byId.get(idOf(d.student)), 'Change Request Pending', d.submittedAt || d.createdAt);
+  }
+  for (const d of swaps.filter(d => d.status === 'Open')) {
+    add('group-swap', { ...d, student: d.requester }, `Group ${d.currentGroup} → ${(d.desiredGroups || []).join(', ')}`, d.createdAt);
+  }
+  for (const d of reversalRecords) {
+    const eligibility = reversalEligibility(d);
+    if (eligibility.eligible) add('financial-reversal', d, `${eligibility.action === 'refund' ? 'Refund' : 'Cancel deferred charge'} · EGP ${number((d.amountPiasters || 0) / 100)}`, d.requestCancelledAt);
+  }
+  const completedSwaps = swaps.filter(d => d.status === 'Completed').map(d => ({
+    id: idOf(d._id), requester: idOf(d.requester), completedBy: idOf(d.completedBy),
+    currentGroup: d.currentGroup, completedFromGroup: d.completedFromGroup,
+    completedAt: d.completedAt || d.updatedAt || null, season: d.season, academicYear: d.academicYear
+  }));
+  // Swap records provide a reliable status even if the workflow audit write failed.
+  for (const swap of swaps) {
+    const participants = swap.status === 'Completed' ? [swap.requester, swap.completedBy] : [swap.requester];
+    const at = swap.completedAt || swap.updatedAt || swap.createdAt;
+    for (const participant of participants) {
+      const student = byId.get(idOf(participant));
+      if (!student || student.studentType !== 'normal') continue;
+      setFromEvent(student, swap.status === 'Completed' ? 'Swap Completed' : 'Swap Request Open', at);
     }
   }
 
@@ -191,16 +252,21 @@ export async function buildDashboard() {
     pendingOf.get(r.student.id).push({ type: r.type, typeLabel: r.typeLabel, summary: r.summary, awaitingFrom: r.awaitingFrom });
   }
   const rows = students
-    .map((s) => ({
+    .map((s) => {
+      const waiting = pendingOf.get(s.id) || [];
+      const blockers = [...new Set([s.workflow.blockingStep, ...waiting.map(r => r.typeLabel)].filter(Boolean))];
+      const workflow = { ...s.workflow, blockingStep: blockers.length ? blockers.join(', ') : s.workflow.blockingStep,
+        state: waiting.length ? 'open' : COMPLETED_STATUSES.includes(s.workflow.status) ? 'completed' : 'open' };
+      return ({
       id: s.id,
       name: s.name,
       studentId: s.studentId,
       email: s.email,
       studentType: s.studentType,
       advisor: advisorOf(s.advisorId),
-      workflow: s.workflow,
-      pending: pendingOf.get(s.id) || []
-    }))
+      workflow,
+      pending: waiting
+    }); })
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 
   // ---- groups: student type, request type, advisor ----------------------------------------------
@@ -249,7 +315,7 @@ export async function buildDashboard() {
     studentsWithRequests: rows.filter((r) => r.pending.length).length
   };
 
-  return { generatedAt: new Date().toISOString(), totals, statuses: ALL_STATUSES, groups, students: rows, requests };
+  return { generatedAt: new Date().toISOString(), totals, statuses: ALL_STATUSES, groups, students: rows, requests, completedSwaps };
 }
 
 // GET /api/coordinator/pending-work

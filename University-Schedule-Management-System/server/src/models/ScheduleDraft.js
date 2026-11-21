@@ -48,6 +48,9 @@ const historySchema = new Schema(
     byName: String,
     byEmail: String,
     byRole: String,
+    activityKey: { type: Schema.Types.ObjectId, default: undefined },
+    studentId: String,
+    studentName: String,
     reason: String,
     at: { type: Date, default: Date.now }
   },

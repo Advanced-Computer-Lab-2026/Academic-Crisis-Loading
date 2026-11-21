@@ -5,7 +5,8 @@ import { latestWorkflowByStudent, calculateWorkflow } from './workflowController
 import { userFilter, resolveUserId } from '../utils/resolveRef.js';
 
 const Student = StudentModule.default ?? StudentModule.StudentProfile ?? StudentModule.Student;
-const STUDENT_ROLES = ['normal_student', 'advising_student'];
+const STUDENT_ROLES = ['normal_student', 'normal-student', 'advising_student', 'advising-student'];
+const studentTypeOf = student => student.studentType || (/^advising[-_]student$/.test(student.role || '') ? 'advising' : 'normal');
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -128,12 +129,12 @@ export const getAllStudents = async (req, res) => {
         fullName: s.fullName,
         email: s.email,
         studentId: s.studentId,
-        studentType: s.studentType,
+        studentType: studentTypeOf(s),
         major: s.major,
         currentSemester: s.currentSemester,
         studyGroup: s.studyGroup ?? null,
         academicStanding: s.academicStanding ?? null,
-        assignedAdvisor: s.studentType === 'advising' ? s.assignedAdvisor : null,
+        assignedAdvisor: studentTypeOf(s) === 'advising' ? s.assignedAdvisor : null,
         workflowStatus: wf.workflowStatus,
         blockingStep: wf.blockingStep,
         accountStatus: s.isActive === false ? 'inactive' : 'active',
@@ -196,7 +197,7 @@ export const getStudentById = async (req, res) => {
       fullName: student.fullName,
       email: student.email,
       studentId: student.studentId,
-      studentType: student.studentType,
+      studentType: studentTypeOf(student),
       faculty: student.faculty ?? null,
       major: student.major,
       gpa: student.gpa ?? null,
@@ -204,7 +205,7 @@ export const getStudentById = async (req, res) => {
       studyGroup: student.studyGroup ?? null,
       academicStanding: student.academicStanding ?? null,
       enrollmentStatus: student.enrollmentStatus ?? null,
-      assignedAdvisor: student.studentType === 'advising' ? student.assignedAdvisor : null,
+      assignedAdvisor: studentTypeOf(student) === 'advising' ? student.assignedAdvisor : null,
       workflowStatus: wf.workflowStatus,
       blockingStep: wf.blockingStep,
       accountStatus: student.isActive === false ? 'inactive' : 'active',

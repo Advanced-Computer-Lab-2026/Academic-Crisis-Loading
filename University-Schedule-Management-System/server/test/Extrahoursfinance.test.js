@@ -42,7 +42,13 @@ describe('Requirements 98-101 and 127: extra-hours financial records', () => {
     mock.method(User, 'findById', () => ({ select: async () => accounts[idOf('1')] }));
     mock.method(ExtraHoursFinancialRecord, 'find', (filter) => {
       captured = filter;
-      return { sort: () => ({ lean: async () => records }) };
+      const matched = records.filter(row =>
+        (!filter.status || row.status === filter.status) &&
+        (!filter.settlementOption || row.settlementOption === filter.settlementOption) &&
+        (!filter.$or || filter.$or.some(part => Object.entries(part).some(([key, rx]) => rx.test(row[key] || '')))) &&
+        (!filter.date?.$gte || row.date >= filter.date.$gte) &&
+        (!filter.date?.$lt || row.date < filter.date.$lt));
+      return { sort: () => ({ lean: async () => matched }) };
     });
     mock.method(ExtraHoursFinancialRecord, 'findById', (id) => ({ lean: async () => records.find((r) => String(r._id) === id) || null }));
   });
@@ -70,7 +76,7 @@ describe('Requirements 98-101 and 127: extra-hours financial records', () => {
     assert.equal(captured.status, 'Paid');
     assert.equal(captured.settlementOption, 'pay-now');
     assert.equal(captured.$or.length, 4);
-    assert.equal(captured.date.$lt.toISOString(), '2026-11-03T00:00:00.000Z');
+    assert.equal(captured.date.$lt.toISOString(), '2026-11-02T22:00:00.000Z');
   });
   it('rejects bad filters with 400', async () => {
     for (const qs of ['status=Nope', 'dateFrom=2026-13-40', 'dateFrom=2026-11-05&dateTo=2026-11-01', 'bogus=1']) {
@@ -89,9 +95,12 @@ describe('Requirements 98-101 and 127: extra-hours financial records', () => {
     assert.equal(res.status, 200);
     assert.match(res.type, /text\/csv/);
     assert.ok(res.body.includes('Transaction Reference'));
-    assert.ok(res.body.includes('"Laila, ""L"" Mostafa"'), 'quotes and commas are escaped');
-    assert.ok(res.body.includes("'=DEF-2"), 'formula-looking text is neutralised');
+    assert.ok(res.body.includes('Omar Hassan'));
+    assert.ok(!res.body.includes('Laila'), 'export excludes records outside the active filter');
     assert.equal(captured.status, 'Paid');
+    const all = await call('/api/extra-hours-finance/export');
+    assert.ok(all.body.includes('"Laila, ""L"" Mostafa"'), 'quotes and commas are escaped');
+    assert.ok(all.body.includes("'=DEF-2"), 'formula-looking text is neutralised');
   });
   it('helpers: empty query gives empty filter; csv has header', () => {
     assert.deepEqual(buildFinanceFilter({}), {});

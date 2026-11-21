@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import mongoose from 'mongoose';
 import MandatoryCourseRemovalRequest from '../models/MandatoryCourseRemovalRequest.js';
 import { loadRemovalEligibility } from '../services/mandatoryRemovalPolicy.js';
 import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
@@ -217,16 +218,27 @@ async function respond(res, status, draft, student, extra = {}) {
 }
 
 // Moves the draft to a new status and records it everywhere the status is read from.
-async function transition({ student, draft, actor, action, toStatus, reason }) {
+export async function transition({ student, draft, actor, action, toStatus, reason }) {
+  const auditAction = action === 'Schedule Processed' || action === 'Schedule Reopened';
+  if (auditAction && (!student.studentId || !(actor.fullName || actor.name) ||
+      !/^[^@\s]+@guc\.edu\.eg$/i.test(actor.email || '') || !actor.role)) {
+    const error = new Error('A student ID and the staff member’s name, GUC email, and role are required to record schedule history.');
+    error.status = 409;
+    throw error;
+  }
   draft.status = toStatus;
   draft.updatedBy = actor._id;
-  draft.history.push({ action, version: draft.version, reason: reason ?? undefined, ...staffSnapshot(actor) });
-  // Record the workflow step FIRST, exactly as the other controllers do. If the workflow rejects it,
-  // nothing has been saved. A status the workflow does not know is kept on the schedule only.
-  if (isWorkflowStatus(toStatus)) {
-        await recordWorkflowAction({ student, action, toStatus, performedBy: actor._id, reason });
-  }
+  const activityKey = auditAction ? new mongoose.Types.ObjectId() : null;
+  draft.history.push({ action, version: draft.version, reason: reason ?? undefined, ...staffSnapshot(actor),
+    ...(auditAction ? { activityKey, studentId: student.studentId, studentName: student.fullName || student.name || null } : {}) });
+  // The action and its audit snapshot are committed in one schedule document.
+  // The history page can recover a missed activity copy using activityKey.
   await draft.save();
+  if (isWorkflowStatus(toStatus)) {
+        await recordWorkflowAction({ student, action, toStatus, performedBy: actor._id, reason,
+          scheduleVersion: draft.version > 0 ? draft.version : null, scheduleActivityKey: activityKey,
+          scheduleStaffSnapshot: auditAction ? { name: actor.fullName || actor.name, email: actor.email, role: actor.role } : null });
+  }
   await Student.updateOne({ _id: student._id }, { $set: { scheduleStatus: toStatus } });
 }
 
