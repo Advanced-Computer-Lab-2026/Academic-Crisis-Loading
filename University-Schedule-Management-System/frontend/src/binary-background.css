@@ -1,0 +1,316 @@
+/* ===== Sign-in page =====
+   The binary animation fills the WHOLE page (strong on the left, fading to the right).
+   Desktop (>= 900px): headline + bullets on the left, frosted form card on the right.
+   Mobile: the animation is the page background and the form is a frosted card.
+   All colours come from theme tokens, so light and dark both work. */
+
+.login-shell.login-shell {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: stretch;
+  justify-items: stretch;
+  gap: 0;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--md-primary) 18%, var(--t-card)),
+    var(--t-card) 90%);
+}
+
+/* hero layer = animation + (desktop) headline. Always covers the whole page. */
+.login-hero {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.login-hero-content { display: none; }
+
+.binary-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---- Form side ---- */
+.login-panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.login-shell .login-panel .login-box {
+  width: 100%;
+  max-width: 380px;
+  padding: 28px;
+  background-color: color-mix(in srgb, var(--t-card) 88%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.login-box h1 { font-size: 28px; line-height: 36px; }
+.login-box > p { margin-bottom: 20px; font-size: 15px; line-height: 22px; }
+.login-box label { margin-bottom: 14px; font-size: 14px; }
+
+.login-panel-footer { display: none; }
+
+/* ---- Desktop ---- */
+@media (min-width: 900px) {
+  .login-shell.login-shell {
+    grid-template-columns: 0.9fr 1fr;
+  }
+
+  /* fade the animation out behind the form so text stays readable */
+  .binary-bg {
+    opacity: .85;
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 45%, rgba(0,0,0,.2) 70%, rgba(0,0,0,.1) 100%);
+            mask-image: linear-gradient(90deg, #000 0%, #000 45%, rgba(0,0,0,.2) 70%, rgba(0,0,0,.1) 100%);
+  }
+
+  .login-hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+    /* right padding = form column width, so the text uses the full left side */
+    padding: 48px calc(100% * 1 / 1.9 + 16px) 48px clamp(40px, 4vw, 80px);
+  }
+  .login-hero-content {
+    position: relative;
+    z-index: 1;
+    display: block;
+    max-width: 900px;
+    isolation: isolate;
+  }
+  .login-hero-content::before {
+    content: "";
+    position: absolute;
+    inset: -200px -120px -200px -160px;
+    z-index: -1;
+    background: radial-gradient(ellipse closest-side,
+      color-mix(in srgb, var(--md-primary) 13%, var(--t-card)) 70%,
+      transparent 100%);
+  }
+  .login-hero-content h2 {
+    margin: 0 0 20px;
+    font-weight: 700;
+    font-size: clamp(38px, 4.2vw, 72px);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--md-on-surface);
+  }
+  .login-hero-content > p {
+    margin: 0;
+    max-width: 680px;
+    font-size: 21px;
+    line-height: 30px;
+    color: var(--md-on-surface);
+  }
+  .login-hero-content ul { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 14px; }
+  .login-hero-content li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 26px;
+    color: var(--md-on-surface);
+  }
+  .login-hero-content li::before {
+    content: "✓";
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: var(--md-primary);
+    color: var(--md-on-primary);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  /* form side: centered in the right column */
+  .login-panel {
+    grid-column: 2;
+    position: static;
+    place-items: center;
+    box-sizing: border-box;
+    padding: 32px clamp(24px, 3vw, 56px) 72px;
+  }
+  /* no box: the form sits straight on the page, with a soft glow (no edges)
+     behind it so the text stays readable over the digits */
+  .login-shell .login-panel .login-box {
+    position: relative;
+    isolation: isolate;
+    max-width: 520px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+  }
+  .login-shell .login-panel .login-box::before {
+    content: "";
+    position: absolute;
+    inset: -90px -110px;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(closest-side,
+      color-mix(in srgb, var(--t-card) 82%, transparent) 55%,
+      transparent 100%);
+  }
+
+  .login-box h1 { font-size: 40px; line-height: 48px; }
+  .login-box > p { margin-bottom: 28px; font-size: 17px; line-height: 26px; }
+  .login-box label { margin-bottom: 20px; font-size: 15px; }
+  .login-box input:not([type="checkbox"]):not([type="radio"]) {
+    min-height: 54px;
+    font-size: 17px;
+    border-radius: 12px;
+    background-color: color-mix(in srgb, var(--t-card) 55%, transparent);
+  }
+  .login-box button.primary-button { min-height: 56px; font-size: 17px; border-radius: 12px; }
+  .login-box .text-button,
+  .login-box .login-hint,
+  .login-box .login-help { font-size: 14px; line-height: 21px; }
+
+  /* footer: readable pill, centered under the form column */
+  .login-panel-footer {
+    display: block;
+    position: absolute;
+    left: calc(100% * 0.9 / 1.9);
+    right: 0;
+    bottom: 20px;
+    width: max-content;
+    margin-inline: auto;
+    padding: 6px 14px;
+    text-align: center;
+    font: var(--md-font-caption);
+    color: var(--md-outline);
+  }
+}
+
+/* ===== Extras ===== */
+
+/* password show / hide (button sits INSIDE the field) */
+.login-box .password-field { position: relative; display: block; }
+.login-box .password-field input { width: 100%; box-sizing: border-box; padding-right: 44px; }
+.login-box .password-field .password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--md-outline);
+  cursor: pointer;
+}
+.login-box .password-field .password-toggle:hover { color: var(--md-primary); background-color: var(--md-primary-c); }
+.login-box .password-field .password-toggle:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 1px; }
+
+/* caps lock + help line */
+.login-box .login-caps { display: block; margin-top: 6px; font: var(--md-font-caption); color: var(--t-warn); }
+.login-box .login-help {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--md-outline) 25%, transparent);
+  font-size: 13px;
+  line-height: 19px;
+  color: color-mix(in srgb, var(--md-on-surface) 65%, transparent);
+}
+
+/* focus + hover polish */
+.login-box input:focus-visible { outline: none; border-color: var(--md-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-primary) 18%, transparent); }
+.login-box .primary-button { transition: background-color .15s, box-shadow .15s, transform .05s; }
+.login-box .primary-button:hover:not(:disabled) { background-color: color-mix(in srgb, var(--md-primary) 88%, var(--md-on-surface)); }
+.login-box .primary-button:active:not(:disabled) { transform: translateY(1px); }
+.login-box .primary-button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+
+/* browser autofill: keep theme colours instead of light blue */
+.login-box input:-webkit-autofill,
+.login-box input:-webkit-autofill:hover,
+.login-box input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px var(--t-card) inset;
+  -webkit-text-fill-color: var(--md-on-surface);
+  caret-color: var(--md-on-surface);
+  transition: background-color 9999s ease-out;
+}
+
+/* input text: same font, size and weight whether empty, focused or autofilled
+   (stops the text jumping from small to big when the field is clicked) */
+.login-box input:not([type="checkbox"]):not([type="radio"]),
+.login-box input:not([type="checkbox"]):not([type="radio"]):focus,
+.login-box input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+.login-box input:-webkit-autofill,
+.login-box input:-webkit-autofill:hover,
+.login-box input:-webkit-autofill:focus {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+@media (min-width: 900px) {
+  .login-box input:not([type="checkbox"]):not([type="radio"]),
+  .login-box input:not([type="checkbox"]):not([type="radio"]):focus,
+  .login-box input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+  .login-box input:-webkit-autofill,
+  .login-box input:-webkit-autofill:hover,
+  .login-box input:-webkit-autofill:focus { font-size: 17px; }
+}
+
+/* loading spinner on the sign-in button */
+.login-box .primary-button.is-busy { cursor: progress; }
+.login-box .primary-button.is-busy::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: loginSpin .7s linear infinite;
+}
+
+/* motion */
+@keyframes loginSpin { to { transform: rotate(360deg); } }
+@keyframes loginRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes loginShake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+
+.login-box { animation: loginRise .5s ease both; }
+.login-box .error-banner { animation: loginShake .4s ease; }
+.login-hero-content > h2 { animation: loginRise .6s ease both; }
+.login-hero-content > p  { animation: loginRise .6s ease .12s both; }
+.login-hero-content li   { animation: loginRise .6s ease both; }
+.login-hero-content li:nth-child(1) { animation-delay: .24s; }
+.login-hero-content li:nth-child(2) { animation-delay: .36s; }
+.login-hero-content li:nth-child(3) { animation-delay: .48s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .login-box, .login-box .error-banner, .login-hero-content > *, .login-hero-content li { animation: none; }
+  .login-box .primary-button.is-busy::before { animation-duration: 1.6s; }
+}
+
+@media print { .binary-bg { display: none; } }
+/* END OF FILE */

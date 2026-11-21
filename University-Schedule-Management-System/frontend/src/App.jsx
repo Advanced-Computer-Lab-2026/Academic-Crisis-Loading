@@ -55,6 +55,8 @@ import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
 import ExtraHoursPage from './ExtraHoursPage.jsx';
 import BachelorProjectPage from './BachelorProjectPage.jsx';
 
+import BinaryBackground from './BinaryBackground.jsx';
+
 // Clear credentials saved before sign-in became scoped to each browser tab.
 localStorage.removeItem('ussmToken');
 localStorage.removeItem('ussmUser');
@@ -488,6 +490,8 @@ function ActionForm({
 
 export default function App(){
  const [showLoginSuccess,setShowLoginSuccess]=useState(false);
+ const [showPassword,setShowPassword]=useState(false);
+const [capsOn,setCapsOn]=useState(false);
  const [showSignOutConfirmation,setShowSignOutConfirmation]=useState(false);
  const dismissLoginSuccess=useCallback(()=>setShowLoginSuccess(false),[]);
  const [recoveryToast,setRecoveryToast]=useState('');
@@ -577,10 +581,23 @@ export default function App(){
  }
  async function signOut(){setShowLoginSuccess(false);setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
 
- if (!user) return (
-   <div className="login-shell">
-     {recoveryToast && <LoginSuccessToast key={recoveryToast} message={recoveryToast} onDismiss={dismissRecoveryToast} dismissLabel={recovery?'Dismiss OTP notification':'Dismiss password change notification'} />}
-     <div className="login-box">
+if (!user) return (
+  <div className="login-shell">
+<aside className="login-hero">
+  <BinaryBackground />
+  <div className="login-hero-content">
+    <h2>Manage your schedule, advising and registration in one place.</h2>
+    <p>Everything you need to plan your semester, in a single workspace.</p>
+    <ul>
+      <li>Weekly timetable and schedule changes</li>
+      <li>Advising, graduation plans and requests</li>
+      <li>Course registration, swaps and payments</li>
+    </ul>
+  </div>
+</aside>
+    {recoveryToast && <LoginSuccessToast key={recoveryToast} message={recoveryToast} onDismiss={dismissRecoveryToast} dismissLabel={recovery?'Dismiss OTP notification':'Dismiss password change notification'} />}
+    <div className="login-panel">
+    <div className="login-box">
        <div className="logo"><span>US</span><div><b>University Schedule</b><small>Management System</small></div></div>
        {!recovery ? <>
          <div className="login-kicker">UNIVERSITY SERVICES</div>
@@ -588,13 +605,27 @@ export default function App(){
          <p>Sign in to continue to your stakeholder workspace.</p>
          <form onSubmit={signIn}>
            <label>Email address<input ref={signInEmailRef} type="email" autoComplete="username" required placeholder="name@guc.edu.eg" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-           <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
-           <button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
+           <label>Password
+  <span className="password-field">
+    <input type={showPassword?'text':'password'} autoComplete="current-password" required value={password}
+      onChange={e=>setPassword(e.target.value)}
+      onKeyUp={e=>setCapsOn(e.getModifierState('CapsLock'))}
+      onBlur={()=>setCapsOn(false)}/>
+    <button type="button" className="password-toggle" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>
+      {showPassword
+        ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.7 9.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A16.7 16.7 0 0 0 2 12s3.5 7 10 7c1.6 0 3-.4 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+        : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>}
+    </button>
+  </span>
+  {capsOn&&<small className="login-caps">Caps Lock is on</small>}
+</label>
+         <button className={`primary-button${busy?' is-busy':''}`} disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
          </form>
          <button className="text-button" onClick={openRecovery}>Forgot password?</button>
          {authError&&<div className="error-banner" role="alert">{authError}</div>}
          <div className="login-hint">Use the account details provided by your university.</div>
-       </> : <>
+    <div className="login-help">Need help signing in? Contact your university IT support.</div>
+     </> : <>
          <div className="login-kicker">ACCOUNT RECOVERY</div>
          <h1>{resetSent?'Create a new password':'Reset your password'}</h1>
          <p>{resetSent?'Enter the code sent to your email and choose a new password.':'We’ll send a one-time code to your university email.'}</p>
@@ -631,6 +662,8 @@ export default function App(){
            Back to sign in
          </button>
        </>}
+        </div> 
+        <div className="login-panel-footer">© University Schedule Management System</div>
      </div>
    </div>
  );
