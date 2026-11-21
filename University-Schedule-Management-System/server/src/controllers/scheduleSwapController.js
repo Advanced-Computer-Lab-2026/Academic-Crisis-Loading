@@ -151,7 +151,7 @@ export async function submitSwapRequest(req, res, next) {
       schedule: schedule.courses
     });
 
-    await swapEvents.submitted(user._id);
+    await swapEvents.submitted(user._id, doc, termDoc);
 
     res.status(201).json({ message: 'Swap request submitted', request: ownView(doc.toObject(), user._id) });
   } catch (err) {

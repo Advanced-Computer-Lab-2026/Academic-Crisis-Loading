@@ -31,6 +31,7 @@ const entrySchema = new Schema(
     lectureGroup: { type: Number, default: null },
     tutorialGroup: { type: Number, default: null },
     labGroup: { type: Number, default: null },
+    extraHoursRequestId: { type: String, default: null },
     addedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     addedAt: { type: Date, default: Date.now }
   },

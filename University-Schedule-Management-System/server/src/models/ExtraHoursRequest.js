@@ -14,10 +14,13 @@ const schema = new Schema(
     eligibility: Schema.Types.Mixed,
     cost: Schema.Types.Mixed,
     // Keep withdrawal support used by the advisor request workflow.
-    decision: { type: String, enum: ['pending', 'approved', 'rejected', 'withdrawn'], default: 'pending' },
+    decision: { type: String, enum: ['pending', 'approved', 'rejected', 'withdrawn', 'cancelled'], default: 'pending' },
     decidedBy: Schema.Types.ObjectId,
     decidedAt: Date,
     decisionNote: String,
+    cancelledAt: Date,
+    cancelledBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    cancellationReason: String,
     approvalCheck: Schema.Types.Mixed,
     settlementHistory: { type: [new Schema({
       courseIndex: { type: Number, min: 0, required: true },

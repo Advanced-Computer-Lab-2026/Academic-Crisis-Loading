@@ -1,7 +1,11 @@
 import { ExtraHoursFinancialRecord } from '../models/ExtraHoursFinancialRecord.js';
 import { Wallet } from '../models/Wallet.js';
 import { User } from '../models/User.js';
-import { notifyUser } from './notificationService.js';
+import mongoose from 'mongoose';
+import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import { ScheduleDraft } from '../models/ScheduleDraft.js';
+import { phaseOf, releaseEntrySeats, removeRegistration } from './advisingScheduleService.js';
+import { notifyAdvisingStudent } from './notificationService.js';
 import { reversalEligibility, REVERSAL_STATUS } from '../utils/reversalRules.js';
 
 export class ReversalError extends Error {
@@ -15,11 +19,21 @@ const egp = (piasters) => `EGP ${(piasters / 100).toFixed(2)}`;
 
 // Call this from the feature that cancels an approved extra-hours request.
 // It makes that request's financial records eligible for a refund / charge cancellation.
-export async function markRequestCancelled(requestId, at = new Date()) {
+export async function markRequestCancelled(requestId, at = new Date(), studentId = null) {
   return ExtraHoursFinancialRecord.updateMany(
-    { requestId, requestCancelledAt: null },
+    { requestId, requestCancelledAt: null, ...(studentId ? { student: studentId } : {}) },
     { $set: { requestCancelledAt: at } }
   );
+}
+
+// Reconcile cancellations made by another request workflow without trusting a mismatched student.
+export async function reconcileRequestCancellation(record) {
+  if (record.requestCancelledAt || !mongoose.isValidObjectId(record.requestId)) return record;
+  const request = await ExtraHoursRequest.findOne({ _id: record.requestId, student: record.student }).lean();
+  if (!request || !['cancelled', 'canceled', 'withdrawn'].includes(String(request.decision || '').toLowerCase())) return record;
+  const at = request.cancelledAt || request.decidedAt || request.updatedAt || new Date();
+  await markRequestCancelled(record.requestId, at, record.student);
+  return { ...record, requestCancelledAt: at };
 }
 
 // Credits the student's wallet once. Safe to call again: the wallet ledger is checked first,
@@ -61,6 +75,24 @@ export async function creditRefund({ studentId, amountPiasters, requestId, payme
 // Removes the extra hours' schedule additions that were never applied for good.
 // Convention: schedule entries added for an extra-hours request carry `extraHoursRequestId`.
 export async function revokeExtraHours(record) {
+  const drafts = await ScheduleDraft.find({ student: record.student, 'entries.extraHoursRequestId': record.requestId });
+  let draftEntriesRemoved = 0;
+  for (const draft of drafts) {
+    if (phaseOf(draft.status) === 'processed') continue;
+    const codes = new Set((record.courses || []).map(c => String(c.courseCode).replace(/\s+/g, '').toUpperCase()));
+    const entries = draft.entries.filter(e => e.extraHoursRequestId === record.requestId &&
+      codes.has(String(e.courseCode).replace(/\s+/g, '').toUpperCase()) &&
+      (!draft.processedAt || (e.addedAt && new Date(e.addedAt) > new Date(draft.processedAt))));
+    for (const entry of entries) {
+      draft.entries = draft.entries.filter(candidate => String(candidate.course) !== String(entry.course));
+      await draft.save();
+      await releaseEntrySeats(entry);
+      if (!await ScheduleDraft.exists({ student: record.student, 'entries.course': entry.course })) {
+        await removeRegistration(record.student, entry.course);
+      }
+      draftEntriesRemoved += 1;
+    }
+  }
   const user = await User.findById(record.student).select('schedule').lean();
   const courseCodes = new Set((record.courses || []).map((course) => course.courseCode));
   const entries = (user?.schedule || []).filter((entry) =>
@@ -74,12 +106,13 @@ export async function revokeExtraHours(record) {
       { $pull: { schedule: { extraHoursRequestId: record.requestId, courseCode: { $in: [...courseCodes] } } } }
     );
   }
-  return { revokedCourses: (record.courses || []).map((c) => c.courseCode), scheduleEntriesRemoved: entries.length };
+  return { revokedCourses: (record.courses || []).map((c) => c.courseCode), scheduleEntriesRemoved: entries.length + draftEntriesRemoved };
 }
 
 export async function reverseCharge({ recordId, reason, staff }) {
   let record = await ExtraHoursFinancialRecord.findById(recordId).lean();
   if (!record) throw new ReversalError(404, 'Financial record not found');
+  record = await reconcileRequestCancellation(record);
 
   const resuming = Boolean(record.reversal) && record.reversal.completed === false;
   const originalStatus = record.status;
@@ -156,9 +189,9 @@ export async function reverseCharge({ recordId, reason, staff }) {
   const result = finished || (await ExtraHoursFinancialRecord.findById(record._id).lean());
   if (finished) {
     try {
-      await notifyUser(record.student, action === 'refund'
+      await notifyAdvisingStudent(record.student, action === 'refund'
         ? { type: 'refund', title: 'Extra-hours payment refunded', message: `${egp(record.amountPiasters)} was refunded to your wallet for extra-hours request ${record.requestId}. The related extra hours were removed.` }
-        : { type: 'deferred-charge', title: 'Deferred charge cancelled', message: `The ${egp(record.amountPiasters)} deferred charge for extra-hours request ${record.requestId} was removed from your next installment.` });
+        : { type: 'deferred-charge', title: 'Deferred charge cancelled', message: `The ${egp(record.amountPiasters)} deferred charge for extra-hours request ${record.requestId} was cancelled in the extra-hours records.` });
     } catch (err) {
       console.error('Reversal notification failed:', err.message); // never undo a finished reversal for this
     }

@@ -117,12 +117,24 @@ export default function ExtraHoursFinancialRecordsPage({base,token}){
   const refund=details.reversalEligibility?.action==='refund'||details.reversal?.type==='refund';
   const text=resumeReason?'Finish the unfinished reversal for this charge?':refund
    ?`Refund ${money(details.amount)} to the student's wallet and revoke the related extra hours? This cannot be undone.`
-   :`Remove this ${money(details.amount)} deferred charge from the next installment and revoke the related extra hours? This cannot be undone.`;
+   :`Cancel this ${money(details.amount)} deferred charge in the extra-hours records and revoke the related extra hours? This cannot be undone.`;
   if(!confirmed){setToast(null);setConfirmation({text,resumeReason});return;}
   reversingRef.current=true;setReversing(true);
   try{
    const d=await api(base,`/api/extra-hours-finance/${encodeURIComponent(details.id)}/reversal`,token,{method:'POST',body:{reason:(resumeReason||reason).trim()}});
    setDetails(d.record);setReason('');notify('success',d.message||'Reversal completed successfully.');refresh();
+  }catch(e){notify('error',e.message);refresh();}
+  finally{reversingRef.current=false;setReversing(false);}
+ }
+
+ async function cancelRequest(confirmed=false){
+  if(reversingRef.current)return;
+  if(!confirmed){setToast(null);setConfirmation({type:'cancelRequest',text:'Cancel this approved request? Each eligible charge must then be reversed separately.'});return;}
+  reversingRef.current=true;setReversing(true);
+  try{
+   const result=await api(base,`/api/extra-hours-finance/requests/${encodeURIComponent(details.requestId)}/cancel`,token,{method:'POST',body:{reason:reason.trim()}});
+   const updated=await api(base,`/api/extra-hours-finance/${encodeURIComponent(details.id)}`,token);
+   setDetails(updated.record);setReason('');notify('success',result.message);refresh();
   }catch(e){notify('error',e.message);refresh();}
   finally{reversingRef.current=false;setReversing(false);}
  }
@@ -201,18 +213,18 @@ export default function ExtraHoursFinancialRecordsPage({base,token}){
      {details?.courses?.length>0&&<><h3 style={{margin:'6px 0'}}>Courses and itemised cost</h3>
       <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Course</th><th>Hours</th><th>Type</th><th>Price / hour</th><th>Subtotal</th></tr></thead>
        <tbody>{details.courses.map(c=><tr key={c.courseCode}><td>{c.courseCode}</td><td>{c.hours}</td><td>{c.hourType==='repeated'?'Repeated course':'New course'}</td><td>{money(c.pricePerHour)}</td><td>{money(c.subtotal)}</td></tr>)}</tbody></table></div></>}
-     {details&&<ReversalPanel details={details} reason={reason} setReason={setReason} reversing={reversing} onReverse={reverse}/>}
+     {details&&<ReversalPanel details={details} reason={reason} setReason={setReason} reversing={reversing} onReverse={reverse} onCancelRequest={cancelRequest}/>}
      {details?.statusHistory?.length>0&&<><h3 style={{margin:'14px 0 6px'}}>Status history</h3>
       <ol className="result-list">{details.statusHistory.map((h,i)=><li key={i}><b>{h.status}</b> · {when(h.at)}{h.note?` — ${h.note}`:''}</li>)}</ol></>}
      {feedback}
    </FinancialRecordWindow>}
    {!selectedId&&feedback}
-   {confirmation&&<ReversalConfirmation message={confirmation.text} onCancel={()=>setConfirmation(null)} onConfirm={()=>{const action=confirmation;setConfirmation(null);reverse(action.resumeReason,true);}}/>}
+   {confirmation&&<ReversalConfirmation message={confirmation.text} onCancel={()=>setConfirmation(null)} onConfirm={()=>{const action=confirmation;setConfirmation(null);if(action.type==='cancelRequest')cancelRequest(true);else reverse(action.resumeReason,true);}}/>}
  </section>;
 }
 
 // Requirement 102: refund a paid charge / cancel an unpaid deferred charge, and show the reversal history.
-function ReversalPanel({details,reason,setReason,reversing,onReverse}){
+function ReversalPanel({details,reason,setReason,reversing,onReverse,onCancelRequest}){
  const check=details.reversalEligibility||{};
  const rev=details.reversal;
  const refund=check.action==='refund';
@@ -228,10 +240,15 @@ function ReversalPanel({details,reason,setReason,reversing,onReverse}){
    <button type="button" className="secondary-button" style={{marginTop:8}} disabled={reversing} onClick={()=>onReverse(rev.reason)}>{reversing?'Finishing…':'Finish reversal'}</button>
   </div>}
   {!rev&&check.eligible&&<div>
-   <p style={{margin:'0 0 8px'}}>{refund?'The paid amount will be credited to the student\'s wallet (once only).':'The unpaid deferred charge will be removed from the next installment. The wallet is not credited.'} The related extra hours and unapplied schedule additions are revoked.</p>
+   <p style={{margin:'0 0 8px'}}>{refund?'The paid amount will be credited to the student\'s wallet (once only).':'The unpaid deferred charge will be cancelled in the extra-hours records. The wallet is not credited.'} The related extra hours and unapplied schedule additions are revoked.</p>
    <label className="form-field"><span>Reason (required)</span><textarea rows={3} maxLength={500} disabled={reversing} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Why is this charge being reversed?"/></label>
    <button type="button" className="secondary-button" style={{marginTop:8}} disabled={reversing||reason.trim().length<5} onClick={()=>onReverse()}>{reversing?'Working…':refund?'Refund to wallet':'Cancel deferred charge'}</button>
   </div>}
   {!rev&&!check.eligible&&<p style={{margin:0,color:'var(--muted,#667085)'}}>Not available: {check.reason}</p>}
+  {!rev&&!check.eligible&&details.requestDecision==='approved'&&<div style={{marginTop:10}}>
+   <p>Cancel the approved request first, then reverse each eligible charge.</p>
+   <label className="form-field"><span>Cancellation reason (required)</span><textarea rows={3} maxLength={500} disabled={reversing} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+   <button type="button" className="secondary-button" disabled={reversing||reason.trim().length<5} onClick={()=>onCancelRequest()}>Cancel request</button>
+  </div>}
  </div>;
 }

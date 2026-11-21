@@ -5,6 +5,8 @@ import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from
 import * as StudentModule from '../models/Student.js';
 import { Term } from '../models/Term.js';
 import { ScheduleDraft } from '../models/ScheduleDraft.js';
+import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import ExtraHoursFinancialRecord from '../models/Extrahoursfinancialrecord.js';
 import { recordWorkflowAction } from './workflowController.js';
 import { buildPreferencesView } from './scheduleDraftController.js';
 import { findUserByRef, userFilter, termFilter } from '../utils/resolveRef.js';
@@ -604,7 +606,17 @@ export const addCourse = route(
       });
     }
 
+    // Link an addition only when a single settled request in this term names the course.
+    const requests = await ExtraHoursRequest.find({ student: student._id, decision: 'approved',
+      'term.season': draft.term, 'term.academicYear': { $in: [draft.academicYear, String(draft.academicYear).replace('/', '-')] } }).lean();
+    const requestIds = requests.filter(request => (request.courses || []).some(item => norm(item.code) === norm(course.code)))
+      .map(request => String(request._id));
+    const charges = requestIds.length ? await ExtraHoursFinancialRecord.find({ student: student._id, requestId: { $in: requestIds },
+      status: { $in: ['Paid', 'Deferred to Next Installment'] } }).lean() : [];
+    const linkedIds = [...new Set(charges.filter(charge => (charge.courses || []).some(item => norm(item.courseCode) === norm(course.code))).map(charge => charge.requestId))];
+
     draft.entries.push({
+      extraHoursRequestId: linkedIds.length === 1 ? linkedIds[0] : null,
       course: course._id,
       courseCode: course.code,
       courseName: course.name,

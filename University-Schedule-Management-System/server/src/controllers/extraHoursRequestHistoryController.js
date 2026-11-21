@@ -30,7 +30,7 @@ async function access(req, res) {
 
 async function histories(requests) {
   if (!requests.length) return [];
-  const ids = [...new Set(requests.flatMap(request => [request.student, request.advisor, request.decidedBy])
+  const ids = [...new Set(requests.flatMap(request => [request.student, request.advisor, request.decidedBy, request.cancelledBy])
     .filter(Boolean).map(String))];
   const [people, records] = await Promise.all([
     User.find({ _id: { $in: ids } }).select('name fullName studentId').lean(),

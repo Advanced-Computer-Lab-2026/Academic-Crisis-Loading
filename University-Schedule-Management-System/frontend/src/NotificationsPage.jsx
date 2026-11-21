@@ -68,7 +68,7 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
     if (notification.isRead) return notification;
     const data = await request(base, `/api/notifications/${notification.id}/read`, token, {
       method: 'PATCH',
-      body: JSON.stringify({userId: id})
+      body: JSON.stringify({})
     });
     const updated = data.notification || {...notification, isRead: true, readAt: new Date().toISOString()};
     setNotifications((items) => items.map((item) => item.id === notification.id ? updated : item));

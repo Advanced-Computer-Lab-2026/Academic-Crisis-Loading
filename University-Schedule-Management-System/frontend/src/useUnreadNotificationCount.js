@@ -27,7 +27,7 @@ export default function useUnreadNotificationCount({base, token, user}) {
       pending.current = controller;
       const current = ++generation.current;
       try {
-        const query = new URLSearchParams({userId: id, unread: 'true'});
+        const query = new URLSearchParams({unread: 'true'});
         const response = await fetch(`${base.replace(/\/$/, '')}/api/notifications?${query}`, {
           headers: {Authorization: `Bearer ${token}`},
           signal: controller.signal

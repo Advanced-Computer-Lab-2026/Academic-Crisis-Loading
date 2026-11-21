@@ -18,6 +18,7 @@ function matches(row, filter) {
     const actual = at(row, key);
     if (value && typeof value === 'object' && !(value instanceof Date)) {
       if ('$in' in value) return value.$in.map(String).includes(String(actual));
+      if ('$exists' in value) return value.$exists ? actual !== undefined : actual === undefined;
       if ('$lt' in value) return actual != null && new Date(actual) < new Date(value.$lt);
       if ('$not' in value) return !(actual || []).some(item => matches(item, value.$not.$elemMatch));
       if ('$ne' in value) return String(actual) !== String(value.$ne);
@@ -147,6 +148,62 @@ describe('Extra-hours payments cover the semester balance', () => {
     assert.equal((await call('pay-wallet', { expected: 300000 })).status, 200);
     assert.equal(wallets[0].transactions[0].amountPiasters, 300000);
     assert.equal(records[0].transactionReference, 'LEGACY-PAID');
+  });
+
+  const legacyRecord = (overrides = {}) => ({
+    _id: id('7'), student: id('1'), requestId: id('3'), courseIndex: null, semesterPaymentId: null,
+    amountPiasters: 160000, status: 'Awaiting Payment Choice', settlementOption: null, paymentMethod: null,
+    transactionReference: null, deferredChargeReference: null, gatewayCheckoutSessionId: null,
+    paymentGroupReference: null, reversal: null, requestCancelledAt: null, deferredChargePaidAt: null,
+    courses: [{ courseCode: 'CSEN 102', hours: 2, hourType: 'new', pricePerHourPiasters: 80000 }],
+    statusHistory: [{ status: 'Awaiting Payment Choice', note: 'Original request approved' }], ...overrides
+  });
+
+  it('includes an unpaid legacy course record in one semester payment and preserves its history', async () => {
+    records.push(legacyRecord());
+    const result = await call();
+    assert.equal(result.status, 200);
+    assert.equal(wallets[0].transactions.length, 1);
+    assert.equal(wallets[0].transactions[0].amountPiasters, 460000);
+    assert.equal(records.length, 2);
+    const old = records.find(record => record._id === id('7'));
+    assert.equal(old.courseIndex, 0);assert.equal(old.status, 'Paid');
+    assert.equal(old.statusHistory[0].note, 'Original request approved');
+    assert.equal(old.semesterPaymentId, result.body.semesterPaymentId);
+    assert.equal((await call()).body.alreadySettled, true);
+    assert.equal(wallets[0].transactions.length, 1);
+  });
+
+  it('defers multiple legacy course charges together without crediting or debiting the wallet', async () => {
+    records.push(legacyRecord(), legacyRecord({ _id: id('6'), courseIndex: 1, amountPiasters: 300000,
+      courses: [{ courseCode: 'MATH 101', hours: 3, hourType: 'repeated', pricePerHourPiasters: 100000 }] }));
+    const result = await call('next-installment');
+    assert.equal(result.status, 201);
+    assert.equal(wallets[0].transactions.length, 0);
+    assert.equal(wallets[0].balancePiasters, 1000000);
+    assert.equal(records.length, 2);
+    assert.ok(records.every(record => record.status === 'Deferred to Next Installment'));
+    assert.ok(records.every(record => record.semesterPaymentId === result.body.semesterPaymentId));
+    assert.ok(records.every(record => record.statusHistory[0].note === 'Original request approved'));
+  });
+
+  it('preserves and releases a legacy record after an unpaid semester checkout is cancelled', async () => {
+    records.push(legacyRecord());
+    const started = await call('stripe-checkout');assert.equal(started.status, 200);
+    stripeSession.status = 'expired';
+    const cancelled = await call('stripe-cancel', { paymentId: started.body.semesterPaymentId });
+    assert.equal(cancelled.status, 200);assert.equal(records.length, 1);
+    assert.equal(records[0]._id, id('7'));assert.equal(records[0].semesterPaymentId, null);
+    assert.equal(records[0].statusHistory[0].note, 'Original request approved');
+    assert.equal((await call()).status, 200);assert.equal(wallets[0].transactions.length, 1);
+  });
+
+  it('never adopts legacy records with an active checkout or evidence of an earlier wallet payment', async () => {
+    records.push(legacyRecord({ gatewayCheckoutSessionId: 'cs_test_old' }));
+    assert.equal((await call()).status, 409);assert.equal(wallets[0].transactions.length, 0);
+    records[0].gatewayCheckoutSessionId = null;
+    wallets[0].transactions.push({type: 'payment', relatedRequest: id('3'), relatedPayment: 'EH-WALLET-333333333333-0', amountPiasters: 160000});
+    assert.equal((await call()).status, 409);assert.equal(wallets[0].transactions.length, 1);
   });
 
   it('requires the confirmed total and rejects altered approved prices without debiting the wallet', async () => {

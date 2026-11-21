@@ -90,6 +90,43 @@ async function acquire(payment) {
   return locked;
 }
 
+// Preserve pre-existing unpaid records if a semester checkout is cancelled or replaced.
+async function releaseReservations(paymentId) {
+  await Finance.updateMany({ semesterPaymentId: paymentId, status: 'Awaiting Payment Choice', legacyAdopted: true },
+    { $set: { semesterPaymentId: null, legacyAdopted: false, paymentMethod: null, settlementOption: null, gatewayCheckoutSessionId: null } });
+  await Finance.deleteMany({ semesterPaymentId: paymentId, status: 'Awaiting Payment Choice', legacyAdopted: { $ne: true } });
+}
+
+async function adoptUnpaidLegacyRecord(record, item, payment) {
+  const line = record.courses?.[0];
+  if (record.status !== 'Awaiting Payment Choice' || record.semesterPaymentId || record.paymentMethod || record.settlementOption ||
+      record.transactionReference || record.deferredChargeReference || record.gatewayCheckoutSessionId || record.paymentGroupReference ||
+      record.reversal || record.requestCancelledAt || record.deferredChargePaidAt || record.amountPiasters !== item.amountPiasters ||
+      (record.courseIndex != null && record.courseIndex !== item.courseIndex) || record.courses?.length !== 1 ||
+      !line || line.courseCode !== item.code || line.hours !== item.hours || line.hourType !== item.kind ||
+      line.pricePerHourPiasters !== item.pricePerHourPiasters ||
+      (record.statusHistory || []).some(entry => ['Paid', 'Deferred to Next Installment', 'Refunded', 'Cancelled'].includes(entry.status))) return false;
+  const wallet = await Wallet.findOne({ student: payment.student }).lean();
+  const oldRef = `EH-WALLET-${String(item.requestId).slice(-12)}-${item.courseIndex}`;
+  if ((wallet?.transactions || []).some(entry => entry.type === 'payment' &&
+      (entry.relatedPayment === oldRef || (entry.relatedRequest === item.requestId && !entry.relatedPayment)))) return false;
+  try {
+    const claimed = await Finance.findOneAndUpdate({ _id: record._id, student: payment.student, requestId: item.requestId,
+      courseIndex: record.courseIndex ?? null, semesterPaymentId: null, status: 'Awaiting Payment Choice',
+      paymentMethod: null, settlementOption: null, transactionReference: null, deferredChargeReference: null,
+      gatewayCheckoutSessionId: null, paymentGroupReference: null, requestCancelledAt: null, deferredChargePaidAt: null,
+      reversal: null, amountPiasters: item.amountPiasters, 'courses.0.courseCode': item.code,
+      'courses.0.hours': item.hours, 'courses.0.hourType': item.kind, 'courses.0.pricePerHourPiasters': item.pricePerHourPiasters,
+      'courses.1': { $exists: false }, statusHistory: { $not: { $elemMatch: { status: { $in: ['Paid', 'Deferred to Next Installment', 'Refunded', 'Cancelled'] } } } } },
+      { $set: { courseIndex: item.courseIndex, semesterPaymentId: payment._id, legacyAdopted: true, settlementOption: 'pay-now' } },
+      { new: true }).lean();
+    return Boolean(claimed);
+  } catch (error) {
+    if (error.code === 11000) return false;
+    throw error;
+  }
+}
+
 async function reserveCourses(payment, context) {
   // Keep per-course allocation records for existing schedule, refund and history readers;
   // the student pays their combined amount in one wallet debit or card checkout.
@@ -98,9 +135,12 @@ async function reserveCourses(payment, context) {
     const ownPaid = context.records.some(record => same(record.semesterPaymentId, payment._id) &&
       same(record.requestId, item.requestId) && record.courseIndex === item.courseIndex && record.status === 'Paid');
     if ((!live && !ownPaid) || live && live.amountPiasters !== item.amountPiasters) fail(409, 'The semester charges changed. Contact the Coordinator before retrying this payment.');
-    const conflicting = context.records.some(record => same(record.requestId, item.requestId) && !same(record.semesterPaymentId, payment._id) &&
+    const conflicting = context.records.filter(record => same(record.requestId, item.requestId) && !same(record.semesterPaymentId, payment._id) &&
       (record.courseIndex === item.courseIndex || record.courseIndex == null && record.courses?.some(course => course.courseCode === item.code)));
-    if (conflicting) fail(409, 'A previous payment or settlement already exists for a semester course. Complete or cancel that checkout before retrying.');
+    if (conflicting.length) {
+      if (conflicting.length === 1 && await adoptUnpaidLegacyRecord(conflicting[0], item, payment)) continue;
+      fail(409, 'An earlier charge or payment attempt needs reconciliation. Contact the Coordinator before retrying.');
+    }
     try {
       await Finance.create({ student: payment.student, studentId: payment.studentId, studentName: payment.studentName,
         requestId: item.requestId, courseIndex: item.courseIndex, semesterPaymentId: payment._id,
@@ -223,7 +263,7 @@ async function prepare(req, setLocked) {
   const extra = context.allocations.some(item => !payment.allocations.some(row => row.requestId === item.requestId && row.courseIndex === item.courseIndex));
   if (extra) {
     if (payment.gatewayCheckoutSessionId || (await walletPayment(payment)).transaction) fail(409, 'The semester balance changed during checkout. Complete or cancel the existing checkout before retrying.');
-    await Finance.deleteMany({ semesterPaymentId: payment._id, status: 'Awaiting Payment Choice' });
+    await releaseReservations(payment._id);
     await Payment.updateOne({ _id: payment._id, status: 'pending' }, { $set: { status: 'cancelled', leaseUntil: null }, $unset: { activeKey: 1 } });
     return prepare(req, setLocked);
   }
@@ -289,7 +329,7 @@ export const startSemesterCardCheckout = handle(async (req, res, setLocked) => {
     if (session.status === 'open' && session.url) return res.json({ checkoutUrl: session.url, semesterPaymentId: String(payment._id) });
     if (session.status === 'expired') {
       await rememberAttempt(payment, 'Cancelled', 'Semester card checkout expired without a payment.', 'card');
-      await Finance.deleteMany({ semesterPaymentId: payment._id, status: 'Awaiting Payment Choice' });
+      await releaseReservations(payment._id);
       await Payment.updateOne({ _id: payment._id, status: 'pending' }, { $set: { status: 'cancelled' }, $unset: { activeKey: 1 } });
       fail(409, 'The expired card checkout was cleared. Select Pay By Card again to start a new checkout.');
     }
@@ -332,7 +372,7 @@ export const cancelSemesterCardCheckout = handle(async (req, res, setLocked) => 
   if (session.status === 'open') await expireStripeCheckoutSession(session.id);
   // Keep cancelled attempts in history without leaving a charge that blocks a retry.
   await rememberAttempt(payment, 'Cancelled', 'Semester card checkout cancelled without a payment.', 'card');
-  await Finance.deleteMany({ semesterPaymentId: payment._id, status: 'Awaiting Payment Choice' });
+  await releaseReservations(payment._id);
   await Payment.updateOne({ _id: payment._id, status: 'pending' }, { $set: { status: 'cancelled' }, $unset: { activeKey: 1 } });
   res.json({ cancelled: true, message: 'Card checkout cancelled. No payment was taken.' });
 });

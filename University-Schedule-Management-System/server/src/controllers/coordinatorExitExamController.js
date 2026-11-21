@@ -134,6 +134,7 @@ export async function runDetails(id) {
         academicStanding: student.academicStanding ?? null
       },
       reason: doc.reason ?? null,
+      placementEvidence: doc.placementEvidence ?? null,
       check: {
         failedCourses: failed,
         courseIsFailed: failed ? failed.some((c) => norm(c) === norm(doc.course?.code)) : null

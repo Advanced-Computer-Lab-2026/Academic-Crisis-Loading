@@ -9,7 +9,7 @@ import { advisorOrCoordinatorAccess } from '../middleware/advisorAccess.js';
 import { getAdvisorAssignment, assignAdvisor, searchAdvisingStudents } from '../controllers/advisorAssignmentController.js';
 
 import {Registration} from '../models/Registration.js';
-import {flattenPlan,presentPlan,groupPlan,termLimits,canRepeatCourse} from '../services/graduationPlanService.js';
+import {flattenPlan,presentPlan,groupPlan,termLimits,assessExitExamPlacement} from '../services/graduationPlanService.js';
 import Joi from 'joi';
 import mongoose from 'mongoose';
 import {User} from '../models/User.js';
@@ -27,7 +27,7 @@ studentAdvisorRouter.use(protect,async(req,res,next)=>{
  if(advisor?.role!=='advisor'||!advisor.isAdvisingAdvisor||advisor.isActive===false) return res.status(403).json({message:'Active advising advisor required'});
  const ref=userFilter(req.params.studentId);
  if(!ref) return res.status(400).json({message:'Invalid student reference'});
- const student=await User.findOne({...ref,assignedAdvisor:advisor._id,role:'advising_student'}).select('-password -resetOtp -resetOtpExpires').lean();
+ const student=await User.findOne({...ref,assignedAdvisor:advisor._id,role:{$in:['advising_student','advising-student']}}).select('-password -resetOtp -resetOtpExpires').lean();
  if(!student) return res.status(404).json({message:'Assigned advising student not found'});
  student.standardCreditHours ??= 34;
  req.advisorId=advisor._id;req.advisorName=advisor.fullName||advisor.name;req.student=student;next();
@@ -105,14 +105,20 @@ studentAdvisorRouter.post('/requests',wrap(async(req,res)=>{
  await notifyCoordinators({type:NT.MANDATORY_REMOVAL,title:'Mandatory course removal request',message:`${byAdvisor(req)} submitted a mandatory-course removal request for student ${who(s)}, course ${course.code}.`});
  return res.status(201).json({request:{...removal.toObject(),type:'mandatory-removal'}});
  }else{
- if(!ctx.remaining.some(c=>codeKey(c.code||c.courseCode)===codeKey(course.code))||new Set(ctx.failed.map(r=>codeKey(r.course.code))).size!==1||codeKey(ctx.failed[0].course.code)!==codeKey(course.code))return reject('Exit exam requires exactly one remaining failed course');
+ if(!/\p{L}/u.test(value.reason))return reject('Explain why the failed course cannot be placed in the upcoming terms.');
+ const failedCourses=[...new Map(ctx.failed.map(row=>[codeKey(row.course.code),row.course])).values()];
+ if(failedCourses.length!==1){
+  const names=failedCourses.map(item=>item.code).join(', ');
+  return reject(failedCourses.length ? `Exit exam requires exactly one remaining failed course. The student currently has ${failedCourses.length}: ${names}.` : 'Exit exam requires exactly one remaining failed course; none are currently recorded.');
+ }
+ if(!ctx.remaining.some(c=>codeKey(c.code||c.courseCode)===codeKey(course.code))||codeKey(failedCourses[0].code)!==codeKey(course.code))return reject(`The selected course is not the remaining failed course. Select ${failedCourses[0].code}.`);
  const approved=await ExtraHoursRecord.find({student:s._id,decision:'approved'}).lean();
  const legacy=await AdvisorRequest.find({student:s._id,type:'extra-hours',status:{$in:['approved','paid']}}).lean();
- let canPlace;
- try{canPlace=canRepeatCourse(course.code,ctx.remaining,ctx.completed,ctx.courses,ctx.terms,termLimits(s,ctx.terms,approved,legacy),{fullPlan:true});
+ let assessment;
+ try{assessment=assessExitExamPlacement(course.code,ctx.remaining,ctx.completed,ctx.courses,ctx.terms,termLimits(s,ctx.terms,approved,legacy));
  }catch(e){return reject(e.message);}
- if(canPlace)return reject('Course can be repeated in an upcoming term');
- const request=await ExitExamRequest.create({...scope(req),course:{code:course.code,creditHours:course.creditHours},reason:value.reason,submittedAt:new Date()});
+ if(!assessment.eligible)return reject(assessment.reason);
+ const request=await ExitExamRequest.create({...scope(req),course:{code:course.code,name:course.name,creditHours:course.creditHours},reason:value.reason,placementEvidence:assessment.evidence,submittedAt:new Date()});
  await notifyCoordinators({type:NT.EXIT_EXAM,title:'Exit-exam request',message:`${byAdvisor(req)} submitted an exit-exam request for student ${who(s)}, course ${course.code}.`});
  return res.status(201).json({request:{...request.toObject(),type:'exit-exam',courseCode:course.code}});
  }

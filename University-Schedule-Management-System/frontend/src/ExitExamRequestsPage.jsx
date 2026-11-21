@@ -116,6 +116,8 @@ function Details({ state, onClose, onDecide }) {
           <dl>
             <Row name="Submitted">{formatDateTime(d.submittedAt)}</Row>
             <Row name="Advisor’s explanation">{d.reason}</Row>
+            {d.placementEvidence && <Row name="Placement assessment">{d.placementEvidence.explanation}</Row>}
+            {d.placementEvidence?.terms?.length > 0 && <Row name="Terms checked">{d.placementEvidence.terms.map(term => [term.season, term.academicYear].filter(Boolean).join(' ')).join(', ')}</Row>}
           </dl>
 
           <h4>Student</h4>

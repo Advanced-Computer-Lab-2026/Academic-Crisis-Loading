@@ -315,7 +315,7 @@ test('plans enforce coverage, seasons, prerequisites, limits and exit exception'
  assert.throws(()=>check([...valid,valid[0]]));check([valid[0]],[3,3],['B']);
  assert.throws(()=>check([],[3,3],['A','B']));
 });
-import {flattenPlan,groupPlan,presentPlan,termLimits,canRepeatCourse} from '../src/services/graduationPlanService.js';
+import {flattenPlan,groupPlan,presentPlan,termLimits,canRepeatCourse,assessExitExamPlacement} from '../src/services/graduationPlanService.js';
 import {GraduationPlan,ExitExamRequest} from '../src/models/AdvisorRequest.js';
 const terms=[{_id:'w',season:'Winter',academicYear:'2026-2027'},{_id:'s',season:'Spring',academicYear:'2026-2027'},{_id:'u',season:'Summer',academicYear:'2026-2027'}];
 const courses=[{code:'A',creditHours:4,prerequisites:[],offeringSeasons:['Winter']},{code:'B',creditHours:4,prerequisites:['A'],offeringSeasons:['Spring']}];
@@ -396,4 +396,20 @@ test('exit exam placement detects unavailable seasons and respects missing metad
  const failed={code:'X',creditHours:4,prerequisites:[],offeringSeasons:['Fall']};
  assert.equal(canRepeatCourse('X',[failed],[],[failed],terms,[34,34,34],{fullPlan:true}),false);
  assert.throws(()=>canRepeatCourse('X',[failed],[],[{...failed,offeringSeasons:[]}],terms,[34,34,34],{fullPlan:true}),/data must be complete/);
+});
+
+test('exit-exam evidence requires the exit exam to resolve the blocked plan',()=>{
+ const x={code:'X',creditHours:4,prerequisites:[],offeringSeasons:['Fall']};
+ const y={code:'Y',creditHours:4,prerequisites:[],offeringSeasons:['Spring']};
+ const assessment=assessExitExamPlacement('X',[x,y],[],[x,y],terms,[4,4,4]);
+ assert.equal(assessment.eligible,true);assert.equal(assessment.evidence.type,'not-offered');
+ assert.equal(assessment.evidence.terms.length,3);
+ const bothBlocked={...y,offeringSeasons:['Fall']};
+ assert.match(assessExitExamPlacement('X',[x,bothBlocked],[],[x,bothBlocked],terms,[4,4,4]).reason,/Other remaining courses/);
+ const repeatable={...x,offeringSeasons:['Winter']};
+ assert.match(assessExitExamPlacement('X',[repeatable,y],[],[repeatable,y],terms,[4,4,4]).reason,/can be repeated/);
+ const onlyWinter={...y,offeringSeasons:['Winter']};
+ const competition=assessExitExamPlacement('X',[repeatable,onlyWinter],[],[repeatable,onlyWinter],terms,[4,4,4]);
+ assert.equal(competition.eligible,true);assert.equal(competition.evidence.type,'no-valid-placement');
+ assert.throws(()=>assessExitExamPlacement('X',[{...x,offeringSeasons:[]}],[],[{...x,offeringSeasons:[]}],terms,[4,4,4]),/data must be complete/);
 });

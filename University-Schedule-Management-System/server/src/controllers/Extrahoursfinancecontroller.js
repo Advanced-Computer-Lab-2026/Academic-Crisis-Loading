@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { reconcileRequestCancellation } from '../services/reversalService.js';
+import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import { ExtraHoursFinancialRecord } from '../models/ExtraHoursFinancialRecord.js';
 import { validateFinanceQuery, buildFinanceFilter, toFinanceDto, toFinanceCsv } from '../utils/financeFilters.js';
 
@@ -30,9 +32,12 @@ export async function listRecords(req, res, next) {
 export async function getRecord(req, res, next) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid record id' });
-    const record = await ExtraHoursFinancialRecord.findById(req.params.id).lean();
+    let record = await ExtraHoursFinancialRecord.findById(req.params.id).lean();
     if (!record) return res.status(404).json({ message: 'Financial record not found' });
-    res.json({ record: toFinanceDto(record, { detailed: true }) });
+    record = await reconcileRequestCancellation(record);
+    const request = mongoose.isValidObjectId(record.requestId)
+      ? await ExtraHoursRequest.findOne({ _id: record.requestId, student: record.student }).lean() : null;
+    res.json({ record: { ...toFinanceDto(record, { detailed: true }), requestDecision: request?.decision || null } });
   } catch (err) {
     next(err);
   }

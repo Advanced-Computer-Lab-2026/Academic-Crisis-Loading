@@ -7,12 +7,18 @@ import { Wallet } from '../src/models/Wallet.js';
 import { Notification } from '../src/models/Notification.js';
 import { ExtraHoursFinancialRecord as Record } from '../src/models/ExtraHoursFinancialRecord.js';
 import { reversalEligibility } from '../src/utils/reversalRules.js';
+import ExtraHoursRequest from '../src/models/ExtraHoursRequest.js';
+import ExtraHoursSemesterPayment from '../src/models/ExtraHoursSemesterPayment.js';
+import { ScheduleDraft } from '../src/models/ScheduleDraft.js';
+import { CourseOffering } from '../src/models/CourseOffering.js';
+import { Registration } from '../src/models/Registration.js';
+import { reconcileRequestCancellation } from '../src/services/reversalService.js';
 
 const secret = process.env.JWT_SECRET || 'supersecretkey123';
 const STAFF = '1'.repeat(24);
 const STUDENT = '2'.repeat(24);
 const REC = (c) => c.repeat(24);
-let server, baseUrl, records, wallet, user, account, notified, failWalletWrite;
+let server, baseUrl, records, wallet, user, account, notified, failWalletWrite, drafts, removedRegistrations;
 
 const baseRecord = (over) => ({
   _id: REC('a'), student: STUDENT, studentId: '64-10001', requestId: 'R-1', amountPiasters: 300000, status: 'Paid',
@@ -62,10 +68,16 @@ describe('Requirement 102: refund a paid charge / cancel a deferred charge', () 
     account = { _id: STAFF, role: 'coordinator', isActive: true, fullName: 'Dr. Sara Nabil Farouk', email: 'sara.nabil@guc.edu.eg' };
     notified = []; failWalletWrite = false;
 
+    drafts = []; removedRegistrations = [];
+    mock.method(ScheduleDraft, 'find', async () => drafts);
+    mock.method(ScheduleDraft, 'exists', async query => drafts.some(draft => draft.entries.some(entry => String(entry.course) === String(query['entries.course']))));
+    mock.method(CourseOffering, 'findById', () => ({ lean: async () => null }));
+    mock.method(Registration, 'deleteOne', async query => { removedRegistrations.push(query); });
     mock.method(User, 'findById', () => ({
       select: (fields) => (fields === 'schedule' ? { lean: async () => user } : Promise.resolve(account))
     }));
     mock.method(User, 'find', () => ({ select() { return this; }, lean: async () => [] }));
+    mock.method(User, 'findOne', () => ({ select() { return this; }, lean: async () => ({ _id: STUDENT }) }));
     mock.method(User, 'updateOne', async (_f, update) => {
       const removed = update.$pull.schedule;
       user.schedule = user.schedule.filter(entry => !(entry.extraHoursRequestId === removed.extraHoursRequestId && removed.courseCode.$in.includes(entry.courseCode)));
@@ -93,11 +105,32 @@ describe('Requirement 102: refund a paid charge / cancel a deferred charge', () 
 
   it('rules: only cancelled requests with a Paid or unpaid Deferred record qualify', () => {
     assert.equal(reversalEligibility(baseRecord()).action, 'refund');
+    assert.match(reversalEligibility(baseRecord({ transactionReference: null })).reason, /payment reference/);
     assert.equal(reversalEligibility(baseRecord({ status: 'Deferred to Next Installment' })).action, 'cancel');
     assert.match(reversalEligibility(baseRecord({ requestCancelledAt: null })).reason, /not been cancelled/);
     assert.match(reversalEligibility(baseRecord({ status: 'Failed' })).reason, /cannot be refunded/);
     assert.match(reversalEligibility(baseRecord({ status: 'Deferred to Next Installment', deferredChargePaidAt: new Date() })).reason, /already been paid/);
     assert.match(reversalEligibility(baseRecord({ reversal: { type: 'refund' } })).reason, /already been reversed/);
+  });
+
+  it('reconciles a real cancelled request for all its financial records, scoped to its student', async () => {
+    const requestId = '3'.repeat(24);
+    const cancelledAt = new Date('2026-11-04');
+    let filter, update;
+    mock.method(ExtraHoursRequest, 'findOne', (query) => { filter = query; return { lean: async () => ({ decision: 'withdrawn', updatedAt: cancelledAt }) }; });
+    mock.method(Record, 'updateMany', async (query, changes) => { update = { query, changes }; });
+    const result = await reconcileRequestCancellation(baseRecord({ requestId, requestCancelledAt: null }));
+    assert.equal(filter.student, STUDENT);
+    assert.equal(filter._id, requestId);
+    assert.equal(result.requestCancelledAt, cancelledAt);
+    assert.equal(update.query.requestId, requestId);
+    assert.equal(update.changes.$set.requestCancelledAt, cancelledAt);
+  });
+
+  it('does not make an active request eligible', async () => {
+    mock.method(ExtraHoursRequest, 'findOne', () => ({ lean: async () => ({ decision: 'approved' }) }));
+    const result = await reconcileRequestCancellation(baseRecord({ requestId: '3'.repeat(24), requestCancelledAt: null }));
+    assert.equal(result.requestCancelledAt, null);
   });
 
   it('requires a coordinator/administrator and a reason', async () => {
@@ -106,6 +139,35 @@ describe('Requirement 102: refund a paid charge / cancel a deferred charge', () 
     assert.equal((await reverse(REC('a'), { reason: 'no' })).status, 400);
     account.role = 'advisor';
     assert.equal((await reverse(REC('a'), { reason: 'Request cancelled' })).status, 403);
+  });
+
+  it('cancels a settled approved request and flags every charge for reversal', async () => {
+    const requestId = '3'.repeat(24);
+    let request = { _id: requestId, student: STUDENT, decision: 'approved', cost: { items: [{ code: 'CSEN 301' }] } };
+    const paid = baseRecord({ requestId, courseIndex: 0 });
+    let flag;
+    mock.method(ExtraHoursRequest, 'findById', () => ({ lean: async () => structuredClone(request) }));
+    mock.method(ExtraHoursRequest, 'findOneAndUpdate', (_filter, update) => ({ lean: async () => { Object.assign(request, update.$set); return structuredClone(request); } }));
+    mock.method(Record, 'find', () => ({ lean: async () => [paid] }));
+    mock.method(Record, 'updateMany', (filter, update) => { flag = { filter, update }; return Promise.resolve({ modifiedCount: 1 }); });
+    mock.method(ExtraHoursSemesterPayment, 'exists', async () => false);
+    const response = await fetch(`${baseUrl}/api/extra-hours-finance/requests/${requestId}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt.sign({ id: STAFF }, secret)}` }, body: JSON.stringify({ reason: 'Student cancelled request' }) });
+    assert.equal(response.status, 200);
+    assert.equal(request.decision, 'cancelled');
+    assert.equal(request.cancellationReason, 'Student cancelled request');
+    assert.equal(flag.filter.requestId, requestId);
+    assert.ok(flag.update.$set.requestCancelledAt);
+  });
+
+  it('does not cancel a request while its payment is in progress', async () => {
+    const requestId = '3'.repeat(24);
+    const request = { _id: requestId, student: STUDENT, decision: 'approved', cost: { items: [{ code: 'CSEN 301' }] } };
+    mock.method(ExtraHoursRequest, 'findById', () => ({ lean: async () => request }));
+    mock.method(Record, 'find', () => ({ lean: async () => [baseRecord({ requestId, courseIndex: 0 })] }));
+    mock.method(ExtraHoursSemesterPayment, 'exists', async () => true);
+    const response = await fetch(`${baseUrl}/api/extra-hours-finance/requests/${requestId}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt.sign({ id: STAFF }, secret)}` }, body: JSON.stringify({ reason: 'Student cancelled request' }) });
+    assert.equal(response.status, 409);
+    assert.equal(request.decision, 'approved');
   });
 
   it('refunds a paid charge to the wallet, revokes the hours and keeps the history', async () => {
@@ -125,6 +187,21 @@ describe('Requirement 102: refund a paid charge / cancel a deferred charge', () 
     assert.equal(user.schedule.length, 1);
     assert.equal(notified.length, 1);
     assert.equal(records[REC('a')].statusHistory.at(-1).status, 'Refunded');
+  });
+
+  it('removes linked unapplied draft additions while preserving processed entries', async () => {
+    const entry = { course: 'course1', offering: 'offering1', courseCode: 'CSEN 301', extraHoursRequestId: 'R-1' };
+    const draft = { student: STUDENT, status: 'Draft', entries: [{ ...entry }], save: async () => {} };
+    const processed = { student: STUDENT, status: 'Processed', entries: [{ ...entry }], save: async () => {} };
+    const reopened = { student: STUDENT, status: 'Draft', processedAt: new Date('2026-11-10'), entries: [{ ...entry, addedAt: new Date('2026-11-09') }], save: async () => {} };
+    drafts = [draft, processed, reopened];
+    const result = await reverse(REC('a'), { reason: 'Student cancelled the request' });
+    assert.equal(result.status, 200);
+    assert.equal(draft.entries.length, 0);
+    assert.equal(processed.entries.length, 1);
+    assert.equal(reopened.entries.length, 1);
+    assert.equal(removedRegistrations.length, 0);
+    assert.equal(result.body.record.reversal.scheduleEntriesRemoved, 2);
   });
 
   it('never refunds twice', async () => {

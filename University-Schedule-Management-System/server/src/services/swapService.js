@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Registration } from '../models/Registration.js';
+import { User } from '../models/User.js';
 import { Term } from '../models/Term.js';
 import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js';
 import { SwapRequest } from '../models/SwapRequest.js';
@@ -405,8 +406,38 @@ async function tell(userId, title, message) {
   }
 }
 
+// Notify only students who could see this exact request in the open-swap list.
+export async function matchingOpenSwapRecipients(request, termDoc, candidates, loadSchedule = loadProcessedSchedule, resolveTerm = getSwapTerm) {
+  const matches = [];
+  for (const student of candidates) {
+    const role = String(student.role || '').replace(/_/g, '-');
+    if (String(student._id) === String(request.requester) || student.isActive === false || role !== 'normal-student' || student.studentType === 'advising') continue;
+    if (String(student.major || '').trim().toUpperCase() !== String(request.major || '').trim().toUpperCase() || Number(student.currentSemester) !== Number(request.semester)) continue;
+    try {
+      const candidateTerm = await resolveTerm(student);
+      if (String(candidateTerm._id) !== String(termDoc._id)) continue;
+      const schedule = await loadSchedule(student, termDoc);
+      if (schedule.ok && schedule.courseKey === request.courseKey && request.desiredGroups.includes(schedule.sectionKey)) matches.push(student._id);
+    } catch (error) {
+      if (!(error instanceof SwapError)) console.error('Could not check swap recipient:', error.message);
+    }
+  }
+  return matches;
+}
+
+export async function notifyOpenSwap(request, termDoc, { loadSchedule = loadProcessedSchedule, resolveTerm = getSwapTerm } = {}) {
+  const candidates = await User.find({ role: { $in: ['normal-student', 'normal_student'] }, isActive: { $ne: false }, _id: { $ne: request.requester } }).lean();
+  for (const id of await matchingOpenSwapRecipients(request, termDoc, candidates, loadSchedule, resolveTerm)) {
+    await tell(id, 'A schedule swap is available', 'A compatible group-based schedule swap is open. View open swaps to review it.');
+  }
+}
+
 export const swapEvents = {
-  submitted: (userId, groups) => logWorkflow(userId, 'Swap Request Submitted', 'Swap Request Open', userId),
+  async submitted(userId, request, termDoc) {
+    await logWorkflow(userId, 'Swap Request Submitted', 'Swap Request Open', userId);
+    await tell(userId, 'Your schedule swap is open', 'Your group-based schedule swap request is open.');
+    try { await notifyOpenSwap(request, termDoc); } catch (error) { console.error('Open swap notification failed:', error.message); }
+  },
   withdrawn: (userId) => logWorkflow(userId, 'Swap Request Withdrawn', 'Swap Withdrawn', userId),
   async completed(requesterId, viewerId, requesterNewGroup, viewerNewGroup) {
     await logWorkflow(requesterId, 'Swap Completed', 'Swap Completed', viewerId);

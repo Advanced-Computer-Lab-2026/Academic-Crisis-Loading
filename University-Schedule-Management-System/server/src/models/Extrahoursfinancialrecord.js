@@ -69,6 +69,7 @@ const financialRecordSchema = new Schema(
     courseIndex: { type: Number, min: 0, default: null },
     semesterPaymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'ExtraHoursSemesterPayment', default: null, index: true },
     paymentGroupReference: { type: String, trim: true, default: null },
+    legacyAdopted: { type: Boolean, default: false },
     gatewayCheckoutSessionId: { type: String, trim: true, default: null },
     amountPiasters: piasters(1),
     settlementOption: { type: String, enum: [...SETTLEMENT_OPTIONS, null], default: null },

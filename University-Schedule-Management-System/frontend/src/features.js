@@ -18,9 +18,9 @@ const templateFields=(where)=>[
 export const commonFeatures=[
  feature(4,'My profile',[action('GET','/api/auth/profile','Load the authenticated profile, including the fields returned for this account role.')]),
  feature(5,'Notifications',[
-  action('GET','/api/notifications','List your notifications. Set unread to true to show unread items only.',[q('userId','User ID',{defaultUserId:true}),q('unread','Unread only',{type:'select',options:['','true','false']})]),
-  action('PATCH','/api/notifications/:id/read','Mark one notification as read.',[p('id','Notification ID'),b('userId','User ID','text',{defaultUserId:true})]),
-  action('PATCH','/api/notifications/read-all','Mark all your notifications as read.',[b('userId','User ID','text',{defaultUserId:true})])
+  action('GET','/api/notifications','List your notifications. Set unread to true to show unread items only.',[q('unread','Unread only',{type:'select',options:['','true','false']})]),
+  action('PATCH','/api/notifications/:id/read','Mark one notification as read.',[p('id','Notification ID')]),
+  action('PATCH','/api/notifications/read-all','Mark all your notifications as read.',[])
  ])
 ];
 

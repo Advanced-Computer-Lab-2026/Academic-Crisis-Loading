@@ -11,6 +11,9 @@ export function reversalEligibility(record) {
   else {
     return { eligible: false, action: null, reason: `A record with status "${record.status}" cannot be refunded or cancelled.` };
   }
+  if (action === 'refund' && !record.transactionReference) {
+    return { eligible: false, action, reason: 'The paid charge has no payment reference and needs reconciliation.' };
+  }
   if (!record.requestCancelledAt) {
     return { eligible: false, action, reason: 'The related extra-hours request has not been cancelled.' };
   }

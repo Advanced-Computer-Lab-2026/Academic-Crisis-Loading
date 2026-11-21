@@ -63,9 +63,9 @@ describe('Completed whole-schedule swaps', () => {
       _id: `${user._id.slice(0, 1)}${course._id.slice(0, 1)}`.padEnd(24, 'a'),
       student: user._id,
       course: course._id,
-      lectureGroup: 3,
-      tutorialGroup: 3,
-      labGroup: 3
+      lectureGroup: Number(user.studyGroup),
+      tutorialGroup: Number(user.studyGroup),
+      labGroup: Number(user.studyGroup)
     })));
     templates = ['1', '3'].map((studyGroup) => ({
       academicYear: '2026-2027',
@@ -104,7 +104,7 @@ describe('Completed whole-schedule swaps', () => {
         startTime: '08:30',
         endTime: '10:00',
         room: `G${groupNumber}-${type}`,
-        assignedCount: groupNumber === '3' ? 2 : 0,
+        assignedCount: 1,
         maxCapacity: 10
       })))
     }));
@@ -113,8 +113,8 @@ describe('Completed whole-schedule swaps', () => {
       status: 'Open',
       requester: requesterId,
       term: termId,
-      currentGroup: '3',
-      desiredGroups: ['1'],
+      currentGroup: 'L3 G3',
+      desiredGroups: ['L1 G1'],
       courseKey: 'CSEN501|CSEN502',
       major: 'DMET',
       semester: 5
@@ -147,7 +147,7 @@ describe('Completed whole-schedule swaps', () => {
                 sort: () => cursor,
                 toArray: async () => offerings.filter((offering) =>
                   filter.course.$in.some((id) => idOf(id) === idOf(offering.course)) &&
-                  filter.term === offering.term &&
+                  (!filter.term || filter.term === offering.term) &&
                   filter.status === offering.status
                 )
               };
@@ -193,7 +193,7 @@ describe('Completed whole-schedule swaps', () => {
       }
       return { modifiedCount: operations.length };
     });
-    mock.method(Term, 'findOne', () => ({ sort: () => ({ lean: async () => term }) }));
+    mock.method(Term, 'findOne', () => ({ sort: () => ({ lean: async () => term }), lean: async () => term }));
     mock.method(SwapRequest, 'find', () => ({ lean: async () => [] }));
     mock.method(SwapRequest, 'findById', () => ({ lean: async () => request }));
     mock.method(SwapRequest, 'exists', () => ({ session: async () => false }));
@@ -213,7 +213,7 @@ describe('Completed whole-schedule swaps', () => {
   it('applies each destination group’s lecture, tutorial, and lab assignments and updates seat counts', async () => {
     const result = await invoke();
 
-    assert.equal(result.status, 200);
+    assert.equal(result.status, 200, JSON.stringify(result.body));
     const dinaRegistrations = registrations.filter((registration) => registration.student === requesterId);
     assert.ok(dinaRegistrations.every((registration) =>
       registration.lectureGroup === 1 &&

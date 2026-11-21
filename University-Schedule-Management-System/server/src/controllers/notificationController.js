@@ -1,6 +1,5 @@
 import Joi from 'joi';
 import { Notification } from '../models/Notification.js';
-import { resolveUserId } from '../utils/resolveRef.js';
 
 const notificationIdSchema = Joi.string().hex().length(24).required();
 
@@ -16,11 +15,10 @@ function publicNotification(n) {
   };
 }
 
-// GET /api/notifications?userId=...&unread=true
+// GET /api/notifications?unread=true
 export async function getMyNotifications(req, res, next) {
   try {
-    const userId = await resolveUserId(req.query.userId);
-    if (!userId) return res.status(400).json({ message: 'A valid userId is required' });
+    const userId = req.notificationUserId;
 
     const onlyUnread = req.query.unread === 'true';
     const filter = { recipient: userId };
@@ -39,11 +37,10 @@ export async function getMyNotifications(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// PATCH /api/notifications/:id/read   body: { userId }
+// PATCH /api/notifications/:id/read
 export async function markAsRead(req, res, next) {
   try {
-    const userId = await resolveUserId(req.body?.userId);
-    if (!userId) return res.status(400).json({ message: 'A valid userId is required' });
+    const userId = req.notificationUserId;
 
     const { error: idError } = notificationIdSchema.validate(req.params.id);
     if (idError) return res.status(400).json({ message: 'Invalid notification id' });
@@ -60,11 +57,10 @@ export async function markAsRead(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// PATCH /api/notifications/read-all   body: { userId }
+// PATCH /api/notifications/read-all
 export async function markAllAsRead(req, res, next) {
   try {
-    const userId = await resolveUserId(req.body?.userId);
-    if (!userId) return res.status(400).json({ message: 'A valid userId is required' });
+    const userId = req.notificationUserId;
 
     const result = await Notification.updateMany(
       { recipient: userId, isRead: false },

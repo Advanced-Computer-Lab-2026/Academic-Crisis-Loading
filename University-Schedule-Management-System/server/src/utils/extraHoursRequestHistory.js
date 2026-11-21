@@ -14,20 +14,22 @@ const person = (users, id, snapshot = {}) => ({
 
 export function buildExtraHoursRequestHistory(request, records, users = new Map()) {
   const decision = request.decision || 'pending';
-  const approved = decision === 'approved';
+  const approved = decision === 'approved' || (decision === 'cancelled' && Boolean(request.decidedAt));
   const items = request.cost?.items?.length ? request.cost.items : request.courses || [];
   const events = [{
     kind: 'submission', status: 'Submitted', at: request.submittedAt || request.createdAt || null,
     actor: person(users, request.advisor, request.advisorInfo).name, note: request.reason || null, courses: []
   }];
   const coordinator = person(users, request.decidedBy);
-  if (['approved', 'rejected'].includes(decision)) {
-    events.push({ kind: 'decision', status: decision === 'approved' ? 'Approved' : 'Rejected',
+  if (['approved', 'rejected', 'cancelled'].includes(decision)) {
+    events.push({ kind: 'decision', status: decision === 'rejected' ? 'Rejected' : 'Approved',
       at: request.decidedAt || null, actor: coordinator.name, note: request.decisionNote || null, courses: [] });
   } else if (decision === 'withdrawn') {
     events.push({ kind: 'withdrawal', status: 'Withdrawn', at: request.updatedAt || null,
       actor: person(users, request.advisor, request.advisorInfo).name, note: null, courses: [] });
   }
+  if (decision === 'cancelled') events.push({ kind: 'cancellation', status: 'Cancelled', at: request.cancelledAt || request.updatedAt || null,
+    actor: person(users, request.cancelledBy).name, note: request.cancellationReason || null, courses: [] });
   if (approved) events.push({ kind: 'settlement', status: 'Awaiting Payment Choice', at: request.decidedAt || null,
     actor: null, note: 'The Coordinator approved this request for payment selection.', courses: [] });
 
@@ -86,8 +88,8 @@ export function buildExtraHoursRequestHistory(request, records, users = new Map(
     id: String(request._id), term: request.term || null,
     student: person(users, request.student, request.studentInfo), advisor: person(users, request.advisor, request.advisorInfo),
     decision: { status: decision, at: request.decidedAt || null,
-      coordinator: ['approved', 'rejected'].includes(decision) ? coordinator.name : null,
-      note: ['approved', 'rejected'].includes(decision) ? request.decisionNote || null : null },
+      coordinator: ['approved', 'rejected', 'cancelled'].includes(decision) ? coordinator.name : null,
+      note: ['approved', 'rejected', 'cancelled'].includes(decision) ? request.decisionNote || null : null },
     submittedAt: request.submittedAt || request.createdAt || null,
     amount: request.cost?.total ?? null, currency: request.cost?.currency || 'EGP',
     currentStatuses, courses, financialRecords, history: events
