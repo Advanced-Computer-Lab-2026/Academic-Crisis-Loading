@@ -330,7 +330,7 @@
 }
 .asb-why summary::-webkit-details-marker { display: none; }
 .asb-why[open] .asb-chevron { transform: rotate(-135deg); margin-top: 3px; }
-.asb-why-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; max-height: 360px; overflow: auto; }
+.asb-why-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; max-height: 280px; overflow: auto; }
 .asb-why-list li { font-size: 0.9rem; line-height: 1.5; }
 .asb-why-list .muted { display: block; }
 
@@ -591,4 +591,270 @@
 @media (max-width: 640px) {
   .asb-filters .form-field { flex: 1 1 100%; }
   .asb-filters .asb-filters-clear { flex: 1 1 100%; }
+}
+
+/* =====================================================================
+   STUDENT LIST: filled rows with prominent ID + status, term picker as the action
+   ===================================================================== */
+.asb-page .student-list { gap: 12px; }
+.asb-srow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--asb-line);
+  border-radius: 10px;
+  background: rgba(100, 116, 139, 0.07);
+  transition: background-color .15s, border-color .15s;
+}
+.asb-srow:hover,
+.asb-srow:focus-within { background: var(--asb-soft); border-color: rgba(124, 140, 255, 0.55); }
+
+.asb-srow-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.asb-srow-info { flex: 1 1 auto; min-width: 0; display: grid; gap: 6px; }
+.asb-srow-info b { font-size: 0.875rem; font-weight: 700; color: inherit; }
+.asb-srow-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.asb-id {
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(124, 140, 255, 0.45);
+  background: rgba(124, 140, 255, 0.16);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+.asb-major {
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--asb-line);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: inherit;
+  opacity: .85;
+}
+
+.asb-status {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--asb-status, var(--asb-line));
+  background: color-mix(in srgb, var(--asb-status, #94a3b8) 18%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: inherit;
+  white-space: nowrap;
+}
+.asb-status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--asb-status, #94a3b8);
+}
+.asb-status.is-draft { --asb-status: #e0a21b; }
+.asb-status.is-ready { --asb-status: #4f8cff; }
+.asb-status.is-processed { --asb-status: #2fb176; }
+.asb-status.is-none { --asb-status: #94a3b8; }
+
+.asb-sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 760px) {
+  .asb-srow { flex-wrap: wrap; }
+  .asb-srow-main { flex: 1 1 100%; flex-wrap: wrap; }
+  .asb-srow-term { flex: 1 1 100%; }
+}
+
+/* =====================================================================
+   BACK BUTTON: sits above, separate from the student details
+   ===================================================================== */
+.asb-backbar { margin-top: 22px; display: flex; }
+.asb-page .asb-back {
+  height: var(--asb-btn-h-sm);
+  min-height: var(--asb-btn-h-sm);
+  padding: 0 14px 0 10px;
+  gap: 4px;
+  font-size: 0.6875rem;
+  border-radius: 999px;
+}
+.asb-page .asb-back svg { transition: transform .15s; }
+.asb-page .asb-back:hover:not(:disabled) svg { transform: translateX(-2px); }
+.asb-backbar + .asb-student { margin-top: 12px; }
+
+/* =====================================================================
+   ONE RADIUS for every button and tag (rectangular, slightly softened)
+   ===================================================================== */
+.asb-page { --asb-radius: 6px; }
+.asb-page :is(.action-submit, .secondary-button, .quiet-button, .asb-back, .asb-small),
+.asb-page :is(.asb-tag, .assignment-indicator, .asb-status, .asb-id, .asb-major) {
+  border-radius: var(--asb-radius);
+}
+
+/* removal requests + scheduling preferences side by side */
+.asb-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+  margin-top: 12px;
+}
+.asb-page .asb-pair-item { min-width: 0; }
+.asb-page .asb-pair-item > *,
+.asb-page .asb-pair .assigned-advisor-card { margin-top: 0; }
+@media (max-width: 900px) { .asb-pair { grid-template-columns: minmax(0, 1fr); } }
+
+
+/* student card: ID, major and email chips */
+.asb-student-info { display: grid; gap: 8px; }
+.asb-student-info b { font-size: 1rem; }
+.asb-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--asb-line);
+  border-radius: var(--asb-radius);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: inherit;
+  opacity: .9;
+  overflow-wrap: anywhere;
+}
+
+/* removal requests + preferences: both cards stretch to the same height */
+.asb-pair { align-items: stretch; }
+.asb-page .asb-pair-item { display: flex; flex-direction: column; }
+.asb-page .asb-pair-item > * { flex: 1 1 auto; }
+
+
+
+/* student card: details sit next to the name as small dot-separated text */
+.asb-student-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.asb-student-info b { font-size: 1rem; }
+.asb-student-meta { display: inline-flex; flex-wrap: wrap; align-items: baseline; font-size: 0.6875rem; font-weight: 500; opacity: .75; }
+.asb-student-meta > span { overflow-wrap: anywhere; }
+.asb-student-meta > span + span::before { content: '\2022'; margin: 0 8px; opacity: .6; }
+
+/* "Term" label sits beside the dropdown, so the student card is shorter */
+.asb-student { align-items: center; }
+.asb-student .asb-term-switch {
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
+  align-self: center;
+  gap: 10px;
+  margin: 0;
+}
+.asb-student .asb-term-switch > span { margin: 0; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.asb-student .asb-term-switch select { width: 240px; }
+@media (max-width: 650px) {
+  .asb-student .asb-term-switch { flex: 1 1 100%; }
+  .asb-student .asb-term-switch select { flex: 1 1 auto; width: auto; }
+}
+
+/* student list rows use the same "name  •  details" format as the student card */
+.asb-srow { padding: 12px 18px; }
+.asb-srow-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.asb-srow-info b { font-size: 1rem; }
+.asb-student-meta { opacity: 1; }
+.asb-student-meta > span:not(.asb-dotstatus) { opacity: .75; }
+.asb-dotstatus { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.asb-dotstatus .asb-dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; flex: none; }
+.asb-dotstatus.is-draft .asb-dot { background: #e0a21b; }
+.asb-dotstatus.is-ready .asb-dot { background: #4f8cff; }
+.asb-dotstatus.is-processed .asb-dot { background: #2fb176; }
+
+/* Term pickers: the list's picker uses the same select styling as the student card's
+   (its label carries .form-field), just wider so the whole term can be read. */
+.asb-srow-side { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; }
+.asb-srow-term { flex: 0 0 auto; margin: 0; }
+.asb-srow-term select {
+  box-sizing: border-box;
+  width: 320px;
+  max-width: 100%;
+  height: var(--asb-btn-h);
+  min-height: var(--asb-btn-h);
+  padding: 0 12px;
+  font-size: 0.75rem;
+  text-overflow: clip;
+  cursor: pointer;
+}
+.asb-srow-term select:disabled { cursor: progress; opacity: .7; }
+.asb-student .asb-term-switch select { width: 320px; max-width: 100%; text-overflow: clip; }
+@media (max-width: 900px) {
+  .asb-srow-side { flex: 1 1 100%; }
+  .asb-srow-term { flex: 1 1 auto; }
+  .asb-srow-term select { width: 100%; }
+}
+
+/* status next to the term picker: no box, just a (slightly bigger) dot and the text */
+.asb-page .asb-status {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  gap: 8px;
+}
+.asb-page .asb-status::before { width: 11px; height: 11px; }
+
+/* Term dropdowns: wide enough to read the whole term. !important + high specificity so a
+   global select rule (fixed width / ellipsis) cannot win. */
+html body .asb-page .asb-student label.asb-term-switch select,
+html body .asb-page .asb-srow label.asb-srow-term select {
+  width: 280px !important;
+  min-width: 280px !important;
+  max-width: 100% !important;
+  text-overflow: clip !important;
+}
+html body .asb-page .asb-student label.asb-term-switch { flex: 0 0 auto !important; width: auto !important; max-width: 100%; }
+@media (max-width: 900px) {
+  html body .asb-page .asb-student label.asb-term-switch select,
+  html body .asb-page .asb-srow label.asb-srow-term select { width: 100% !important; min-width: 0 !important; }
+}
+
+/* The app replaces every <select> with its own dropdown (div.ss > input[role=combobox]) and hides
+   the native select, so the visible width has to be set on that wrapper. */
+html body .asb-page .asb-term-switch .ss,
+html body .asb-page .asb-srow-term .ss {
+  flex: 0 0 280px !important;
+  width: 280px !important;
+  min-width: 280px !important;
+  max-width: 100% !important;
+}
+html body .asb-page .asb-term-switch .ss input,
+html body .asb-page .asb-srow-term .ss input {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  text-overflow: clip !important;
+}
+@media (max-width: 900px) {
+  html body .asb-page .asb-term-switch .ss,
+  html body .asb-page .asb-srow-term .ss { flex: 1 1 auto !important; width: 100% !important; min-width: 0 !important; }
 }

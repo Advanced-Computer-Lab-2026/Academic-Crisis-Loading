@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 async function getData(url, token) {
@@ -232,10 +233,12 @@ function StaffTranscriptBrowser({ base, token, user }) {
         <span className="status-chip">Academic records</span>
       </div>
 
+      <div className="ssl-search gp-form sb-host">
+        <SearchBar value={search} onChange={setSearch} ariaLabel="Search students" placeholder="Search by student name, GUC email or ID" />
+      </div>
+
       <section className="transcript-search-card transcript-staff-browser">
         <div className="transcript-staff-search-head"><div><h2>Student transcripts</h2><p>Search for a student, expand their record, then choose an academic year.</p></div><span>{filteredStudents.length} {filteredStudents.length === 1 ? 'student' : 'students'}</span></div>
-        <label className="transcript-search-label" htmlFor="transcript-student-search">Search students</label>
-        <div className="transcript-student-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg><input id="transcript-student-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by student name, GUC email or ID" /></div>
         {studentsError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{studentsError}</div></div>}
         <div className="transcript-student-list">
           {studentsLoading ? <div className="transcript-student-state"><span className="transcript-spinner" />Loading students…</div>

@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import StudentDetailsDialog from './StudentDetailsDialog.jsx';
@@ -99,15 +100,9 @@ const studentIdPattern=/^\d{2}-\d{5}$/;
   {confirmation&&<AccountStatusConfirmation message={confirmation.method==='PATCH'?'Are you sure you want to reassign this advisor?':'Are you sure you want to assign this advisor?'} dismissLabel="Close advisor assignment confirmation"
    onCancel={()=>setConfirmation(null)} onConfirm={()=>{const target=confirmation;setConfirmation(null);saveAssignment(target);}}/>}
   {!embedded&&<div className="feature-view-head student-directory-header"><div><div className="breadcrumb">University services <span>›</span> Advisor assignments</div><div className="student-directory-title-row"><h1>Advisor assignments</h1><p className="student-directory-count" role="status" aria-live="polite">{studentCount}</p></div></div></div>}
+  <div className="ssl-search gp-form sb-host"><SearchBar value={search} onChange={setSearch} ariaLabel="Search advising students" placeholder="Search by name, email, or student ID" /></div>
   <div className="advisor-workflow-grid student-directory-grid student-assign-grid">
    <section className="student-picker student-assign-list-card"><div className="picker-head"><div><h2>Advising students</h2></div><button className="quiet-button" onClick={loadStudents} disabled={listLoading||saving}>Refresh list</button></div>
-    <label className="student-search" style={{display:'inline-flex', gap:'8px', width:'100%'}}>
-      <div style={{position:'relative', flex:1, display:'flex', alignItems:'center'}}>
-        <span aria-hidden="true" style={{position:'absolute', left:'12px'}}>⌕</span>
-        <input aria-label="Search advising students" placeholder="Search by name, email, or student ID" value={search} onChange={event=>setSearch(event.target.value)} style={{paddingLeft:'30px'}}/>
-      </div>
-    </label>
-
     {listLoading?<div className="workflow-state">Loading advising students…</div>:listError?<div className="notice error-notice"><span className="notice-icon">!</span><div>{listError}</div></div>:filtered.length?<div className="student-list">{filtered.map(student=><button key={student.id} disabled={saving} className={`student-row ${selected?.id===student.id?'selected':''}`} onClick={()=>{if(studentIdPattern.test(student.studentId||'')&&student.studentId.toUpperCase()!==(student.studentId||'').toUpperCase()){setDetailError('Invalid entry: student ID must be in XX-XXXXX format.');return;}chooseStudent(student);}}><span className="student-avatar">{(student.name||'?').split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span><span className="student-row-info"><b>{student.name||'Student'}</b><small>{student.studentId||student.email}</small></span><span className={`assignment-indicator ${student.assignedAdvisor?'assigned':''}`}>{student.assignedAdvisor?'Assigned':'Unassigned'}</span><small style={{marginLeft:'auto',color:'#8892a4',fontSize:'0.625rem'}}>{student.lastUpdate?new Date(student.lastUpdate).toLocaleString():''}</small></button>)}</div>:<div className="workflow-state">{search?'No students match your search.':'No advising students are available.'}</div>}
    </section>
    <section className="student-detail-panel student-record-panel">{!selected?<div className="detail-placeholder"><span className="placeholder-icon">◎</span><h2>Select a student</h2><p>Student details and advisor assignment will appear here.</p></div>:<>

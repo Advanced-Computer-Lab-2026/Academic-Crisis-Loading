@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
 // Req 111 + 112 + 113, ONE page:
@@ -333,20 +334,13 @@ export default function GraduationPlansPage({ base, token }) {
       </div>
 
       <form
-        className="gp-form"
+        className="gp-form sb-host"
         onSubmit={(event) => {
           event.preventDefault();
           run();
         }}
       >
-        <label className="form-field rr-search-field">
-          <span>Search</span>
-          <input
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="Student ID, advisor name or GUC email — e.g. 64-20456, Reda, or name@guc.edu.eg"
-          />
-        </label>
+        <SearchBar value={text} onChange={setText} onSubmit={() => run()} ariaLabel="Search graduation plans" placeholder="Student ID, advisor name or GUC email" activeCount={Object.entries(filters).filter(([key, value]) => value).length}>
         <label className="form-field">
           <span>Status</span>
           <select value={filters.status} onChange={setFilter('status')}>
@@ -385,6 +379,7 @@ export default function GraduationPlansPage({ base, token }) {
             Reset
           </button>
         </div>
+        </SearchBar>
       </form>
 
       {notice && (

@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import {useCallback, useEffect, useId, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -172,22 +173,16 @@ export default function ExtraHoursFinancialRecordsPage({base,token}){
 
   </div></div>
 
-  <section className="financial-records-filter-card" aria-label="Search and filter financial records">
-   <form className="financial-records-search-line" onSubmit={event=>{event.preventDefault();refresh();}}>
-   <label className="student-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
-    <input type="search" aria-label="Search financial records" placeholder="Search by student ID, request ID, transaction reference or deferred-charge reference" value={filters.q} onChange={e=>set('q',e.target.value)}/>
-   </label>
-   <button type="submit" className="action-submit">Search</button>
-   <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen} aria-controls="financial-records-filters" onClick={()=>setFiltersOpen(open=>!open)}>
-    {filtersOpen?'Hide filters':'Show filters'}<span className={`advising-filter-chevron${filtersOpen?' is-open':''}`} aria-hidden="true"/></button>
-   </form>
-   <div className="financial-records-filter-fields" id="financial-records-filters" role="group" aria-label="Filter financial records" hidden={!filtersOpen}>
+  <section className="financial-records-filter-card sb-host" aria-label="Search and filter financial records">
+   <SearchBar value={filters.q} onChange={v=>set('q',v)} onSubmit={()=>refresh()} ariaLabel="Search financial records" placeholder="Search by student ID, request ID, transaction reference or deferred-charge reference" activeCount={Object.entries(filters).filter(([k,v])=>k!=='q'&&v).length}>
+   <div className="financial-records-filter-fields" id="financial-records-filters" role="group" aria-label="Filter financial records">
     <label className="catalogue-field"><span>From date</span><input type="date" value={filters.dateFrom} max={filters.dateTo||undefined} onChange={e=>set('dateFrom',e.target.value)}/></label>
     <label className="catalogue-field"><span>To date</span><input type="date" value={filters.dateTo} min={filters.dateFrom||undefined} onChange={e=>set('dateTo',e.target.value)}/></label>
     <label className="catalogue-field"><span>Settlement option</span><select data-native-select value={filters.settlementOption} onChange={e=>set('settlementOption',e.target.value)}><option value="">All options</option>{OPTIONS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
     <label className="catalogue-field"><span>Status</span><select data-native-select value={filters.status} onChange={e=>set('status',e.target.value)}><option value="">All statuses</option>{STATUSES.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
     <ClearButton className="secondary-button catalogue-clear" disabled={!Object.values(filters).some(Boolean)} onClear={()=>{forceSearch.current=true;setFilters({...EMPTY});}}>Clear</ClearButton>
    </div>
+   </SearchBar>
   </section>
 
   <div className="financial-records-results-header"><div><h2>Transactions</h2><p role="status">{loading?'Searching financial records…':`${records.length} record${records.length===1?'':'s'} · total ${money(total)}`}</p></div>

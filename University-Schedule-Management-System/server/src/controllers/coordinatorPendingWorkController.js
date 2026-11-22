@@ -13,9 +13,9 @@ import { calculateWorkflow, latestWorkflowByStudent } from './workflowController
 import { allExtraHoursCoursesSettled, settledCourseIndexes } from '../utils/extraHoursSettlement.js';
 
 // Req 122: the Coordinator's PENDING-WORK DASHBOARD.   GET /api/coordinator/pending-work
-// For EVERY student: workflow status, blocking step and the requests awaiting action, grouped by
-// student type, request type and Advisor. READ-ONLY: the status is derived from the latest logged
-// workflow action (calculateWorkflow), so nobody can overwrite it by hand.
+// For EVERY student: workflow status, workflow stage, blocking step and the requests awaiting
+// action, grouped by student type, request type and Advisor. READ-ONLY: the status is derived from
+// the latest logged workflow action (calculateWorkflow), so nobody can overwrite it by hand.
 //
 // Requests awaiting action:
 //   exitexamrequests                 pending                       -> Coordinator
@@ -28,6 +28,38 @@ import { allExtraHoursCoursesSettled, settledCourseIndexes } from '../utils/extr
 // Statuses that mean nothing is pending for the student. Every other status is open work.
 export const COMPLETED_STATUSES = ['Schedule Assigned', 'Swap Completed', 'Swap Withdrawn', 'Swap Expired', 'Processed'];
 
+// Workflow stages: the named steps of the advising flow (plus the normal-student swap flow).
+// Every workflow status belongs to exactly one stage; an unknown status falls into "Other".
+export const STAGES = [
+  { key: 'draft', label: 'Draft' },
+  { key: 'review', label: 'Review' },
+  { key: 'change-request', label: 'Change request' },
+  { key: 'approval', label: 'Approval' },
+  { key: 'settlement', label: 'Settlement' },
+  { key: 'processing', label: 'Processing' },
+  { key: 'swap', label: 'Group swap' },
+  { key: 'assigned', label: 'Schedule assigned' },
+  { key: 'other', label: 'Other' }
+];
+const STAGE_OF = {
+  'Not Started': 'draft',
+  Draft: 'draft',
+  Reopened: 'draft',
+  'Ready for Student Review': 'review',
+  'Change Request Pending': 'change-request',
+  'Pending Approval': 'approval',
+  'Awaiting Payment Choice': 'settlement',
+  'Deferred to Next Installment': 'settlement',
+  'Ready to Process': 'processing',
+  Processed: 'processing',
+  'Swap Request Open': 'swap',
+  'Swap Completed': 'swap',
+  'Swap Withdrawn': 'swap',
+  'Swap Expired': 'swap',
+  'Schedule Assigned': 'assigned'
+};
+const stageOf = (status) => STAGE_OF[status] ?? 'other';
+
 export const REQUEST_TYPES = [
   { key: 'exit-exam', label: 'Exit-exam request', awaitingFrom: 'Coordinator' },
   { key: 'mandatory-course-removal', label: 'Mandatory-course removal', awaitingFrom: 'Coordinator' },
@@ -39,9 +71,10 @@ export const REQUEST_TYPES = [
   { key: 'financial-reversal', label: 'Financial reversal', awaitingFrom: 'Coordinator' }
 ];
 const TYPE = Object.fromEntries(REQUEST_TYPES.map((t) => [t.key, t]));
+// the stages each kind of student moves through, in order (the page shows every one, even when empty)
 const STUDENT_TYPES = [
-  { key: 'advising', label: 'Advising students' },
-  { key: 'normal', label: 'Normal students' }
+  { key: 'advising', label: 'Advising students', stages: ['draft', 'review', 'change-request', 'approval', 'settlement', 'processing'] },
+  { key: 'normal', label: 'Normal students', stages: ['swap', 'assigned'] }
 ];
 
 const HEX24 = /^[a-f\d]{24}$/i;
@@ -88,6 +121,7 @@ export async function buildDashboard() {
       advisorId: idOf(s.assignedAdvisor || s.advisor),
       workflow: {
         status: wf.workflowStatus,
+        stage: stageOf(wf.workflowStatus),
         blockingStep: wf.blockingStep ?? null,
         lastUpdate: wf.lastUpdate ?? null,
         state: COMPLETED_STATUSES.includes(wf.workflowStatus) ? 'completed' : 'open'
@@ -278,7 +312,11 @@ export async function buildDashboard() {
     awaitingRequests: theirRequests.length,
     byStatus: [...counts(members.map((m) => m.workflow.status))]
       .map(([status, count]) => ({ status, count }))
-      .sort((a, b) => statusOrder(a.status) - statusOrder(b.status))
+      .sort((a, b) => statusOrder(a.status) - statusOrder(b.status)),
+    // same shape as byStatus (the "status" field holds the stage label) so one chip component renders both
+    byStage: STAGES.map((st) => ({ status: st.label, count: members.filter((m) => m.workflow.stage === st.key).length })).filter(
+      (st) => st.count
+    )
   });
   const typeCounts = (list) =>
     REQUEST_TYPES.map((t) => ({ key: t.key, label: t.label, count: list.filter((r) => r.type === t.key).length })).filter((t) => t.count);
@@ -287,6 +325,7 @@ export async function buildDashboard() {
     studentType: STUDENT_TYPES.map((t) => ({
       key: t.key,
       label: t.label,
+      stages: t.stages,
       ...summarize(rows.filter((r) => r.studentType === t.key), requests.filter((r) => r.student.studentType === t.key))
     })),
     requestType: REQUEST_TYPES.map((t) => {

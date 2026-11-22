@@ -5,7 +5,7 @@ export default function workspaceFeatures(role) {
   const titles = new Set();
   return (dashboards[role] || [])
     .filter(item =>
-      !(role === 'coordinator' && [14, 85, 86, 103, 112].includes(item.id)) &&
+      !(role === 'coordinator' && [14, 85, 86, 103, 110, 112].includes(item.id)) &&
       !(role === 'administrator' && [17, 18, 20, 21, 22, 25, 26, 27].includes(item.id)) &&
       !(role === 'advisor' && item.id === 62) &&
       !(['advising-student', 'advisor', 'coordinator'].includes(role) && item.id === 56) &&

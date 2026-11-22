@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './style.css';
 import './typography.css';
 import './theme.css';
+import './searchbar.css';
 import './theme.js';
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
 

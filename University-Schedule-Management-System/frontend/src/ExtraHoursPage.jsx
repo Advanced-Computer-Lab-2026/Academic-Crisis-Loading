@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ClearButton from './ClearButton.jsx';
@@ -408,16 +409,9 @@ export default function ExtraHoursPage({ base, token }) {
         <span className="status-chip">Available</span>
       </div>
 
-      <form className="gp-form rr-filter-card eh-filter-card" onSubmit={event => { event.preventDefault(); run(); }}>
-        <div className="rr-search-line">
-          <label className="form-field rr-search-field"><span>Search by student ID</span>
-            <input value={filters.studentId} onChange={setFilter('studentId')} placeholder="e.g. 61-10007" inputMode="numeric" /></label>
-          <button type="submit" className="action-submit rr-search-button">Search</button>
-          <button type="button" className="quiet-button advising-filter-toggle rr-filters-toggle" aria-expanded={filtersOpen}
-            aria-controls="extra-hours-request-filters" onClick={() => setFiltersOpen(open => !open)}>
-            {filtersOpen ? 'Hide filters' : 'Show filters'}<span className={'advising-filter-chevron' + (filtersOpen ? ' is-open' : '')} aria-hidden="true" /></button>
-        </div>
-        {filtersOpen && <div className="rr-filter-fields eh-filter-fields" id="extra-hours-request-filters">
+      <form className="gp-form rr-filter-card eh-filter-card sb-host" onSubmit={event => { event.preventDefault(); run(); }}>
+        <SearchBar value={filters.studentId} onChange={v => setFilter('studentId')({ target: { value: v } })} onSubmit={() => run()} ariaLabel="Search by student ID" placeholder="Search by student ID, e.g. 61-10007" inputProps={{ inputMode: 'numeric' }} activeCount={Object.entries(filters).filter(([key, value]) => key !== 'studentId' && value).length}>
+        <div className="rr-filter-fields eh-filter-fields" id="extra-hours-request-filters">
           <label className="form-field"><span>Requesting advisor</span><select data-native-select value={filters.advisor} onChange={setFilter('advisor')}>
             <option value="">All advisors</option>{options.advisors.map(advisor => <option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}
           </select></label>
@@ -432,7 +426,8 @@ export default function ExtraHoursPage({ base, token }) {
             <option value="">Any status</option>{options.settlementStatuses.map(value => <option key={value} value={value}>{label(STATUS_LABELS, value)}</option>)}
           </select></label>
           <div className="rr-filter-actions"><ClearButton className="secondary-button rr-clear-button" disabled={!Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton></div>
-        </div>}
+        </div>
+        </SearchBar>
       </form>
 
       {busy && (

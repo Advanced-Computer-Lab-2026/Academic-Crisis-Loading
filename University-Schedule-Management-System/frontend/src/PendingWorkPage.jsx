@@ -4,7 +4,7 @@ import './pending-work-dashboard.css';
 // Req 122: the Coordinator's pending-work dashboard (read-only).
 // Totals, then five views: students, requests awaiting action, and the groups by student type,
 // request type and Advisor. Each group opens to show the actual students and requests.
-// Statuses come from the server (derived from logged workflow actions).
+// Statuses and stages come from the server (derived from logged workflow actions).
 const VIEWS = [
   ['overview', 'Overview'],
   ['students', 'Find students'],
@@ -45,13 +45,14 @@ const VIEW_DESCRIPTIONS = {
 };
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-const typeLabel = (key) => (key === 'advising' ? 'Advising' : key === 'normal' ? 'Normal' : '—');
 
 function friendlyError(status, message) {
   if (status === 401) return 'Your session has expired. Please sign in again.';
   if (status === 403) return 'Only coordinators can view the pending-work dashboard.';
   return message || 'Please try again.';
 }
+
+const stageLabel = (stages, key) => stages.find((s) => s.key === key)?.label ?? '—';
 
 function StatusChips({ items }) {
   if (!items?.length) return <span className="muted">—</span>;
@@ -83,68 +84,108 @@ function Group({ title, subtitle, stats, children, defaultOpen = false }) {
   );
 }
 
-// Students of a group, split by workflow status (in workflow order), each with its open/completed state.
-function StudentsByStatus({ students, statuses }) {
-  if (!students.length) return <p className="muted pw-empty">No students in this group.</p>;
+function PendingList({ pending }) {
+  if (!pending.length) return '—';
+  return (
+    <ul className="pw-list">
+      {pending.map((p, i) => (
+        <li key={`${p.type}-${i}`}>
+          <b>{p.typeLabel}</b>
+          {p.summary ? <small>{p.summary}</small> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// The table used inside one status block.
+function StatusTable({ list }) {
+  return (
+    <table className="data-table gp-table">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Advisor</th>
+          <th>Blocking step</th>
+          <th>Requests awaiting action</th>
+          <th>Last update</th>
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((s) => (
+          <tr key={s.id}>
+            <td>
+              {s.name || '—'}
+              <small>{s.studentId || '—'}</small>
+            </td>
+            <td>{s.advisor?.name || '—'}</td>
+            <td>{s.workflow.blockingStep || '—'}</td>
+            <td>
+              <PendingList pending={s.pending} />
+            </td>
+            <td>{formatDate(s.workflow.lastUpdate)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+// Students of a group, split first by workflow STAGE and then by workflow status inside each stage.
+// stageKeys (optional) are stages that are always shown, even when nobody is in them, so the
+// Coordinator can see at a glance that e.g. nobody is in Approval. Within a stage, open statuses
+// come first (in workflow order); completed statuses come last and start collapsed.
+function StudentsByStatus({ students, statuses, stages, stageKeys = [] }) {
   const order = (s) => {
     const i = statuses.indexOf(s);
     return i === -1 ? statuses.length : i;
   };
-  const byStatus = new Map();
-  students.forEach((s) => {
-    if (!byStatus.has(s.workflow.status)) byStatus.set(s.workflow.status, []);
-    byStatus.get(s.workflow.status).push(s);
-  });
-  return [...byStatus.entries()]
-    .sort((a, b) => order(a[0]) - order(b[0]))
-    .map(([status, list]) => (
-      <div className="pw-status-block" key={status}>
-        <h4>
-          <span className={`pill pw-${list[0].workflow.state}`}>{status}</span>
-          <em>
-            {list[0].workflow.state === 'completed' ? 'Completed' : 'Open'} · {list.length}
-          </em>
-        </h4>
-        <table className="data-table gp-table">
-          <thead>
-            <tr>
-              <th>Student</th>
-              <th>Advisor</th>
-              <th>Blocking step</th>
-              <th>Requests awaiting action</th>
-              <th>Last update</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((s) => (
-              <tr key={s.id}>
-                <td>
-                  {s.name || '—'}
-                  <small>{s.studentId || '—'}</small>
-                </td>
-                <td>{s.advisor?.name || '—'}</td>
-                <td>{s.workflow.blockingStep || '—'}</td>
-                <td>
-                  {s.pending.length ? (
-                    <ul className="pw-list">
-                      {s.pending.map((p, i) => (
-                        <li key={`${p.type}-${i}`}>
-                          <b>{p.typeLabel}</b>
-                          {p.summary ? <small>{p.summary}</small> : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    '—'
-                  )}
-                </td>
-                <td>{formatDate(s.workflow.lastUpdate)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+  const isDone = (list) => list[0].workflow.state === 'completed';
+  const present = new Set(students.map((s) => s.workflow.stage));
+  const keys = stages.map((s) => s.key).filter((key) => stageKeys.includes(key) || present.has(key));
+  if (!keys.length) return <p className="muted pw-empty">No students in this group.</p>;
+
+  return keys.map((key) => {
+    const inStage = students.filter((s) => s.workflow.stage === key);
+    const byStatus = new Map();
+    inStage.forEach((s) => {
+      if (!byStatus.has(s.workflow.status)) byStatus.set(s.workflow.status, []);
+      byStatus.get(s.workflow.status).push(s);
+    });
+    return (
+      <div className="pw-stage" key={key}>
+        <h3 className="pw-sub">
+          {stageLabel(stages, key)} <em>· {inStage.length} student{inStage.length === 1 ? '' : 's'}</em>
+        </h3>
+        {!inStage.length && <p className="muted pw-empty">No students in this stage.</p>}
+        {[...byStatus.entries()]
+          .sort((a, b) => Number(isDone(a[1])) - Number(isDone(b[1])) || order(a[0]) - order(b[0]))
+          .map(([status, list]) => {
+            const done = isDone(list);
+            return (
+              <div className="pw-status-block" key={status}>
+                <h4>
+                  <span className={`pill pw-${list[0].workflow.state}`}>{status}</span>
+                  <em>
+                    {done ? 'Completed' : 'Open'} · {list.length}
+                  </em>
+                </h4>
+                {done ? (
+                  <details>
+                    <summary>
+                      Show {list.length} student{list.length === 1 ? '' : 's'}
+                    </summary>
+                    <StatusTable list={list} />
+                  </details>
+                ) : (
+                  <StatusTable list={list} />
+                )}
+              </div>
+            );
+          })}
       </div>
-    ));
+    );
+  });
 }
 
 function RequestsTable({ requests, showType = true }) {
@@ -187,7 +228,16 @@ function RequestsTable({ requests, showType = true }) {
   );
 }
 
-const EMPTY = { q: '', studentType: '', status: '', advisor: '', requestType: '', blockedOnly: false, withRequests: false };
+const EMPTY = {
+  q: '',
+  studentType: '',
+  stage: '',
+  status: '',
+  advisor: '',
+  requestType: '',
+  blockedOnly: false,
+  withRequests: false
+};
 
 export default function PendingWorkPage({ base, token }) {
   const [data, setData] = useState(null);
@@ -243,6 +293,7 @@ export default function PendingWorkPage({ base, token }) {
     return data.students.filter((s) => {
       if (q && ![s.name, s.studentId, s.email, s.advisor?.name].some((v) => String(v ?? '').toLowerCase().includes(q))) return false;
       if (filters.studentType && s.studentType !== filters.studentType) return false;
+      if (filters.stage && s.workflow.stage !== filters.stage) return false;
       if (filters.status && s.workflow.status !== filters.status) return false;
       if (filters.advisor === 'none' ? s.advisor : filters.advisor && s.advisor?.id !== filters.advisor) return false;
       if (filters.blockedOnly && !s.workflow.blockingStep) return false;
@@ -384,34 +435,49 @@ export default function PendingWorkPage({ base, token }) {
                   ))}
                 </select>
               </label>
-              {view === 'students' && (
-                <>
-                  <label className="form-field">
-                    <span>Workflow status</span>
-                    <select value={filters.status} onChange={setFilter('status')}>
-                      <option value="">All statuses</option>
-                      {data.statuses.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="pw-check">
-                    <input type="checkbox" checked={filters.blockedOnly} onChange={setFilter('blockedOnly')} /> Blocked only
-                  </label>
-                  <label className="pw-check">
-                    <input type="checkbox" checked={filters.withRequests} onChange={setFilter('withRequests')} /> With requests only
-                  </label>
-                </>
-              )}
+              <label className="form-field">
+                <span>Stage</span>
+                <select value={filters.stage} onChange={setFilter('stage')}>
+                  <option value="">All stages</option>
+                  {stages.map((s) => (
+                    <option key={s.key} value={s.key}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="form-field">
+                <span>Workflow status</span>
+                <select value={filters.status} onChange={setFilter('status')}>
+                  <option value="">All statuses</option>
+                  {data.statuses.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="pw-check">
+                <input type="checkbox" checked={filters.blockedOnly} onChange={setFilter('blockedOnly')} /> Blocked only
+              </label>
+              <label className="pw-check">
+                <input type="checkbox" checked={filters.withRequests} onChange={setFilter('withRequests')} /> With requests only
+              </label>
               <div className="gp-actions">
                 <button type="button" className="secondary-button" onClick={() => setFilters(EMPTY)}>
                   Reset
                 </button>
               </div>
-            </div>
-          )}
+</div>
+)}
+
+          <div className="pw-tabs" role="tablist">
+            {VIEWS.map(([key, label]) => (
+              <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
 
           {view === 'students' &&
             (students.length ? (
@@ -429,6 +495,7 @@ export default function PendingWorkPage({ base, token }) {
                         <th>Student</th>
                         <th>Type</th>
                         <th>Advisor</th>
+                        <th>Stage</th>
                         <th>Workflow status</th>
                         <th>Blocking step</th>
                         <th>Requests awaiting action</th>
@@ -442,29 +509,19 @@ export default function PendingWorkPage({ base, token }) {
                             {s.name || '—'}
                             <small>{s.studentId || '—'}</small>
                           </td>
-                          <td>{typeLabel(s.studentType)}</td>
+                          <td>{s.studentType === 'advising' ? 'Advising' : s.studentType === 'normal' ? 'Normal' : '—'}</td>
                           <td>
                             {s.advisor?.name || '—'}
                             <small>{s.advisor?.email || ''}</small>
                           </td>
+                          <td>{stageLabel(stages, s.workflow.stage)}</td>
                           <td>
                             <span className={`pill pw-${s.workflow.state}`}>{s.workflow.status}</span>
                             {STATUS_HELP[s.workflow.status] && <small className="pw-status-explanation">{STATUS_HELP[s.workflow.status]}</small>}
                           </td>
                           <td>{s.workflow.blockingStep || '—'}</td>
                           <td>
-                            {s.pending.length ? (
-                              <ul className="pw-list">
-                                {s.pending.map((p, i) => (
-                                  <li key={`${p.type}-${i}`}>
-                                    <b>{p.typeLabel}</b>
-                                    {p.summary ? <small>{p.summary}</small> : null}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              '—'
-                            )}
+                            <PendingList pending={s.pending} />
                           </td>
                           <td>{formatDate(s.workflow.lastUpdate)}</td>
                         </tr>
@@ -522,9 +579,9 @@ export default function PendingWorkPage({ base, token }) {
                 defaultOpen
                 title={g.label}
                 subtitle={`${g.students} students · ${g.open} open · ${g.completed} completed · ${g.blocked} blocked`}
-                stats={<StatusChips items={g.byStatus} />}
+                stats={<StatusChips items={g.byStage} />}
               >
-                <StudentsByStatus students={data.students.filter((s) => s.studentType === g.key)} statuses={data.statuses} />
+                <StudentsByStatus students={data.students.filter((s) => s.studentType === g.key)} statuses={data.statuses} stages={stages} stageKeys={g.stages} />
               </Group>
             ))}
 
@@ -554,7 +611,7 @@ export default function PendingWorkPage({ base, token }) {
                   <h4 className="pw-sub">Requests awaiting action</h4>
                   <RequestsTable requests={data.requests.filter((r) => (r.advisor?.id ?? null) === key)} />
                   <h4 className="pw-sub">Students</h4>
-                  <StudentsByStatus students={data.students.filter((s) => (s.advisor?.id ?? null) === key)} statuses={data.statuses} />
+                  <StudentsByStatus students={data.students.filter((s) => (s.advisor?.id ?? null) === key)} statuses={data.statuses} stages={stages} />
                 </Group>
               );
             })}

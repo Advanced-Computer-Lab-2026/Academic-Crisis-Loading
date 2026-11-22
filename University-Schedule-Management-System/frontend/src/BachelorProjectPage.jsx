@@ -1,3 +1,4 @@
+import SearchBar from './SearchBar.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import ErrorToast from './ErrorToast.jsx';
@@ -85,12 +86,12 @@ export default function BachelorProjectPage({ base, token, role }) {
     {addErrorToast && <ErrorToast key={addErrorToast} message={addErrorToast} onDismiss={() => setAddErrorToast('')} dismissLabel="Dismiss bachelor project error" />}
     <div className="feature-view-head"><div><div className="breadcrumb">University services › Add bachelor project</div><h1>Add bachelor project</h1></div><span className="status-chip">Available</span></div>
 
+    <div className="ssl-search gp-form sb-host">
+      <SearchBar value={search} onChange={setSearch} onSubmit={value => load(value)} disabled={false} ariaLabel="Search eligible students" placeholder="Search by student name, GUC email or ID" />
+    </div>
+
     <article className="action-card bachelor-project-browser">
       <div className="transcript-staff-search-head"><div><h2>Eligible students</h2><p>Search by student name, ID, or GUC email, then choose a term for the bachelor project.</p></div><span>{students.length} {students.length === 1 ? 'student' : 'students'}</span></div>
-      <form className="bachelor-project-search" onSubmit={event => { event.preventDefault(); load(search); }}>
-        <label className="transcript-student-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span className="sr-only">Search eligible students</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by student name, GUC email or ID" /></label>
-        <button type="submit" className="action-submit" disabled={loading}>Search</button>
-      </form>
 
       {error && !student && <div className="notice error-notice bachelor-page-notice" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
       {loading && !students.length ? <div className="workflow-state">Loading eligible students…</div> : null}

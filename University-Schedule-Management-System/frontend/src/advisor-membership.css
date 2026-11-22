@@ -48,3 +48,11 @@
   .advisor-membership-buttons button { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .advisor-membership-spinner { animation-duration: 2s; } }
+/* Advisor list rows: status badge + inline Add / Remove */
+.advisor-membership-page .ssl-layout .ssl-extra { display: table-cell; }
+.advisor-membership-page .gp-table td { vertical-align: middle; }
+.advisor-membership-page .gp-table .advisor-membership-buttons { justify-content: flex-start; }
+.advisor-membership-page .gp-table .advisor-membership-buttons button { min-height: 32px; padding: 6px 14px; }
+.advisor-membership-page .ssl-scroll { max-height: none; }
+.advisor-membership-page .gp-table tbody tr[aria-busy="true"] { opacity: .65; }
+@media (max-width: 700px) { .advisor-membership-page .ssl-extra { display: none !important; } }

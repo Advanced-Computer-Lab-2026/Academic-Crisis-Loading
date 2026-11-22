@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import WeeklyTimetable from './WeeklyTimetable.jsx';
-import {downloadTimetablePdf, enableTimetablePrinting} from './scheduleExport.js';
+import { downloadTimetablePdf, enableTimetablePrinting } from './scheduleExport.js';
 import CalendarSyncPanel from './CalendarSyncPanel.jsx';
+import SearchBar from './SearchBar.jsx';
 
 // Req 49 - Normal student / Advising student:
 // "download or print my processed schedule"
@@ -15,7 +16,9 @@ export default function ProcessedSchedulePage({
   token,
   user,
   mode = 'processed',
-  allowStudentSelection = false
+  allowStudentSelection = false,
+  fixedStudent = '',
+  embedded = false
 }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -36,7 +39,7 @@ export default function ProcessedSchedulePage({
 
   // Staff pick the student from a list read from the database.
   useEffect(() => {
-    if (!allowStudentSelection) return undefined;
+    if (!allowStudentSelection || fixedStudent) return undefined;
     let cancelled = false;
     async function loadStudents() {
       setStudentsLoading(true);
@@ -56,7 +59,7 @@ export default function ProcessedSchedulePage({
     }
     loadStudents();
     return () => { cancelled = true; };
-  }, [allowStudentSelection, base, token]);
+  }, [allowStudentSelection, fixedStudent, base, token]);
 
   const filteredStudents = useMemo(() => {
     const query = studentQuery.trim().toLowerCase();
@@ -122,7 +125,7 @@ export default function ProcessedSchedulePage({
   const [reload, setReload] = useState(0);
 
   // The API accepts a student ID (61-10007), an email, or a Mongo id.
-  const ref = allowStudentSelection
+  const ref = fixedStudent ? fixedStudent : allowStudentSelection
     ? studentRef
     : user?.studentId || user?.email || user?.id || '';
   const studentName = data?.studentName || user?.name || user?.fullName || 'Student';
@@ -307,110 +310,139 @@ export default function ProcessedSchedulePage({
 
   return (
     <section className="schedule-page">
-      <div className="feature-view-head">
-        <div>
-          <div className="breadcrumb">University services › {pageTitle}</div>
-          <h1>{pageTitle}</h1>
-
+      {!embedded && (
+        <div className="feature-view-head">
+          <div>
+            <div className="breadcrumb">University services › {pageTitle}</div>
+            <h1>{pageTitle}</h1>
+          </div>
+          <span className="status-chip">Schedule</span>
         </div>
-        <span className="status-chip">Schedule</span>
-      </div>
+      )}
 
       {mode === 'weekly' && !allowStudentSelection && (
         <CalendarSyncPanel base={base} token={token} />
       )}
 
-      {allowStudentSelection && (
+      {allowStudentSelection && !fixedStudent && (
         <form
           className="schedule-student-picker"
           onSubmit={submitStudentPicker}
         >
-          <div className="schedule-student-picker-field"
+          <div
+            className="schedule-student-picker-field"
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) setStudentPickerOpen(false);
-            }}>
+            }}
+          >
             <label htmlFor={`${studentPickerId}-search`}>Find a student</label>
-            <div className={`schedule-student-search${studentPickerError ? ' has-error' : ''}`}>
-              <svg className="schedule-student-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                <circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/>
-              </svg>
-              <input
-                id={`${studentPickerId}-search`}
-                type="search"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-haspopup="listbox"
-                aria-expanded={studentPickerOpen}
-                aria-controls={`${studentPickerId}-options`}
-                aria-activedescendant={studentPickerOpen && activeStudentIndex >= 0 && activeStudentIndex < filteredStudents.length ? `${studentPickerId}-option-${activeStudentIndex}` : undefined}
-                aria-invalid={Boolean(studentPickerError) || undefined}
-                aria-describedby={studentPickerError ? `${studentPickerId}-error` : undefined}
-                placeholder="Search by student ID, name or email"
-                autoComplete="off"
-                value={studentQuery}
-                onFocus={() => {
+            <SearchBar
+              id={`${studentPickerId}-search`}
+              value={studentQuery}
+              onChange={(val) => {
+                setStudentQuery(val);
+                setStudentSelection('');
+                setStudentRef('');
+                setStudentPickerError('');
+                setShowAllStudents(false);
+                setActiveStudentIndex(0);
+                setStudentPickerOpen(true);
+                setData(null);
+                setError('');
+                setLoading(false);
+              }}
+              placeholder="Search…"
+              activeCount={studentSelection ? 1 : 0}
+              inputProps={{
+                role: 'combobox',
+                'aria-autocomplete': 'list',
+                'aria-haspopup': 'listbox',
+                'aria-expanded': studentPickerOpen,
+                'aria-controls': `${studentPickerId}-options`,
+                'aria-activedescendant':
+                  studentPickerOpen && activeStudentIndex >= 0 && activeStudentIndex < filteredStudents.length
+                    ? `${studentPickerId}-option-${activeStudentIndex}`
+                    : undefined,
+                'aria-invalid': Boolean(studentPickerError) || undefined,
+                'aria-describedby': studentPickerError ? `${studentPickerId}-error` : undefined,
+                autoComplete: 'off',
+                onFocus: () => {
                   setStudentPickerOpen(true);
                   if (studentSelection) setShowAllStudents(true);
-                }}
-                onClick={() => setStudentPickerOpen(true)}
-                onKeyDown={handleStudentPickerKeyDown}
-                onChange={(event) => {
-                  setStudentQuery(event.target.value);
-                  setStudentSelection('');
-                  setStudentRef('');
-                  setStudentPickerError('');
-                  setShowAllStudents(false);
-                  setActiveStudentIndex(0);
-                  setStudentPickerOpen(true);
-                  setData(null);
-                  setError('');
-                  setLoading(false);
-                }}
-                disabled={studentsLoading || !students.length}
-              />
-              <button type="button" className="schedule-student-picker-toggle"
-                aria-label={studentPickerOpen ? 'Close student results' : 'Open student results'}
-                aria-expanded={studentPickerOpen}
-                disabled={studentsLoading || !students.length}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  const opening = !studentPickerOpen;
-                  setStudentPickerOpen(opening);
-                  setShowAllStudents(opening);
-                  setActiveStudentIndex(-1);
-                }}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
-              </button>
-            </div>
+                },
+                onClick: () => setStudentPickerOpen(true),
+                onKeyDown: handleStudentPickerKeyDown,
+                disabled: studentsLoading || !students.length
+              }}
+            >
+              <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="quiet-button"
+                  disabled={studentsLoading || !students.length}
+                  onClick={() => {
+                    const opening = !studentPickerOpen;
+                    setStudentPickerOpen(opening);
+                    setShowAllStudents(opening);
+                    setActiveStudentIndex(-1);
+                  }}
+                >
+                  {studentPickerOpen ? 'Close student list' : 'Browse all students'}
+                </button>
+                <button
+                  type="button"
+                  className="quiet-button"
+                  onClick={() => {
+                    setStudentQuery('');
+                    setStudentSelection('');
+                    setStudentRef('');
+                    setStudentPickerError('');
+                    setShowAllStudents(false);
+                    setActiveStudentIndex(-1);
+                    setData(null);
+                    setError('');
+                  }}
+                >
+                  Clear filters
+                </button>
+              </div>
+            </SearchBar>
             {studentPickerError && <small id={`${studentPickerId}-error`} className="schedule-picker-field-error" role="alert">{studentPickerError}</small>}
             {!studentsLoading && studentsError && <small className="schedule-picker-field-error" role="alert">{studentsError}</small>}
             {!studentsLoading && !studentsError && !students.length && <small className="schedule-picker-hint">No students were found.</small>}
-            {studentPickerOpen && <div className="schedule-student-results" id={`${studentPickerId}-options`} role="listbox" aria-label="Students">
-              {studentsLoading ? <div className="schedule-student-results-state">Loading students…</div>
-                : studentsError ? <div className="schedule-student-results-state error">{studentsError}</div>
-                : !filteredStudents.length ? <div className="schedule-student-results-state">No students match that search.</div>
-                : filteredStudents.map((student, index) => (
-                  <div
-                    role="option"
-                    id={`${studentPickerId}-option-${index}`}
-                    aria-selected={studentSelection === student.studentId}
-                    className={`schedule-student-option${activeStudentIndex === index ? ' active' : ''}`}
-                    key={student.id || student.studentId}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onMouseEnter={() => setActiveStudentIndex(index)}
-                    onClick={() => chooseStudent(student)}
-                  >
-                    <span className="schedule-student-option-avatar" aria-hidden="true">
-                      {(student.fullName || student.name || student.studentId).split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
-                    </span>
-                    <span className="schedule-student-option-copy">
-                      <b>{student.fullName || student.name || 'Student'}</b>
-                      <small>{student.studentId} · {student.email}</small>
-                    </span>
-                    {studentSelection === student.studentId && <span className="schedule-student-option-selected">Selected</span>}
-                  </div>
-                ))}
-            </div>}
+            {studentPickerOpen && (
+              <div className="schedule-student-results" id={`${studentPickerId}-options`} role="listbox" aria-label="Students">
+                {studentsLoading ? (
+                  <div className="schedule-student-results-state">Loading students…</div>
+                ) : studentsError ? (
+                  <div className="schedule-student-results-state error">{studentsError}</div>
+                ) : !filteredStudents.length ? (
+                  <div className="schedule-student-results-state">No students match that search.</div>
+                ) : (
+                  filteredStudents.map((student, index) => (
+                    <div
+                      role="option"
+                      id={`${studentPickerId}-option-${index}`}
+                      aria-selected={studentSelection === student.studentId}
+                      className={`schedule-student-option${activeStudentIndex === index ? ' active' : ''}`}
+                      key={student.id || student.studentId}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() => setActiveStudentIndex(index)}
+                      onClick={() => chooseStudent(student)}
+                    >
+                      <span className="schedule-student-option-avatar" aria-hidden="true">
+                        {(student.fullName || student.name || student.studentId).split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
+                      </span>
+                      <span className="schedule-student-option-copy">
+                        <b>{student.fullName || student.name || 'Student'}</b>
+                        <small>{student.studentId} · {student.email}</small>
+                      </span>
+                      {studentSelection === student.studentId && <span className="schedule-student-option-selected">Selected</span>}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
           <button type="submit" className="action-submit schedule-view-button" disabled={studentsLoading || !students.length}>
             View schedule
@@ -474,7 +506,6 @@ export default function ProcessedSchedulePage({
             <div>
               <div className="transcript-kicker">UNIVERSITY SCHEDULE</div>
               <h2>Weekly Schedule</h2>
-
             </div>
             <div className="transcript-year-badge">
               <span>STATUS</span>
