@@ -1,5 +1,6 @@
 import './weekly-schedule.css';
 import {layoutTimetableSessions} from './timetableLayout.js';
+import {useLayoutEffect, useRef, useState} from 'react';
 
 const QUARTER_HOUR = 15;
 
@@ -13,7 +14,9 @@ function formatClock(minutes) {
   return `${String(hours).padStart(2, '0')}:00`;
 }
 
-export default function WeeklyTimetable({ week, showChangeRequests, onRequestChange, onSessionClick, showTimeHint = true, label = 'Weekly timetable' }) {
+export default function WeeklyTimetable({ week, showChangeRequests, onRequestChange, onSessionClick, showTimeHint = true, label = 'Weekly timetable', fitEntries = false }) {
+  const timetableRef = useRef(null);
+  const [requiredSlotHeight, setRequiredSlotHeight] = useState(10);
   const days = Array.isArray(week) ? week : [];
   const sessions = [];
   const untimedSessions = [];
@@ -36,6 +39,36 @@ export default function WeeklyTimetable({ week, showChangeRequests, onRequestCha
   const timelineEnd = Math.max(timelineStart + 60, Math.ceil(latest / 60) * 60);
   const slotCount = Math.ceil((timelineEnd - timelineStart) / QUARTER_HOUR);
 
+  useLayoutEffect(() => {
+    const container = timetableRef.current;
+    if (!fitEntries || !container) return undefined;
+    let frame = 0;
+    let active = true;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!active) return;
+        let minimum = 10;
+        container.querySelectorAll('.weekly-timetable-session').forEach(entry => {
+          const style = getComputedStyle(entry);
+          const contentHeight = Array.from(entry.children).reduce((total, child) => total + child.getBoundingClientRect().height, 0);
+          const gaps = Math.max(0, entry.children.length - 1) * (parseFloat(style.rowGap) || 0);
+          const spacing = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth', 'marginTop', 'marginBottom']
+            .reduce((total, key) => total + (parseFloat(style[key]) || 0), 0);
+          minimum = Math.max(minimum, (contentHeight + gaps + spacing + 2) / Number(entry.dataset.slotDuration || 1));
+        });
+        const rounded = Math.ceil(minimum * 10) / 10;
+        setRequiredSlotHeight(previous => previous === rounded ? previous : rounded);
+      });
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(container);
+    window.addEventListener('resize', measure);
+    document.fonts?.ready.then(measure);
+    return () => { active = false; cancelAnimationFrame(frame); observer?.disconnect(); window.removeEventListener('resize', measure); };
+  }, [fitEntries, week]);
+
   if (!days.length) return <p className="muted schedule-empty">The weekly schedule is unavailable.</p>;
 
   return <>
@@ -45,10 +78,10 @@ export default function WeeklyTimetable({ week, showChangeRequests, onRequestCha
         <span data-type="lecture">Lecture</span><span data-type="tutorial">Tutorial</span><span data-type="lab">Lab</span>
       </div>
     </div>
-    <div className="weekly-timetable-scroll" role="region" tabIndex={0} aria-label={`${label}; scroll horizontally to view all days`}>
+    <div ref={timetableRef} className="weekly-timetable-scroll" role="region" tabIndex={0} aria-label={`${label}; scroll horizontally to view all days`}>
       <div
         className="weekly-timetable-grid"
-        style={{'--weekly-day-count': days.length, '--weekly-slot-count': slotCount}}
+        style={{'--weekly-day-count': days.length, '--weekly-slot-count': slotCount, '--weekly-fit-slot': `calc(${100 / slotCount}dvh - ${360 / slotCount}px)`, '--weekly-required-slot': `${requiredSlotHeight}px`}}
       >
         <div className="weekly-timetable-corner">Time</div>
         {days.map((day, dayIndex) => (
@@ -85,7 +118,9 @@ export default function WeeklyTimetable({ week, showChangeRequests, onRequestCha
           return <article
             className={`weekly-timetable-session${laneCount > 1 ? ' weekly-timetable-session-concurrent' : ''}${interactive ? ' is-interactive' : ''}`}
             data-type={type}
+            data-slot-duration={duration}
             aria-label={`${session.courseCode || 'Course'} ${session.courseName || ''}, ${type}, ${day}, ${session.startTime} to ${session.endTime}, group ${session.groupNumber || 'not specified'}, room ${session.room || 'not specified'}`}
+            title={`${session.courseCode || 'Course'} ${session.courseName || ''} · ${type} · ${day} ${session.startTime}–${session.endTime}${session.groupNumber ? ` · Group ${session.groupNumber}` : ''}${session.room ? ` · ${session.room}` : ''}`}
             role={interactive ? 'button' : undefined}
             tabIndex={interactive ? 0 : undefined}
             aria-haspopup={interactive ? 'dialog' : undefined}

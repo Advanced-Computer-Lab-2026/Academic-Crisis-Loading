@@ -1,0 +1,10 @@
+/* Add data-window to a container and data-open to its trigger. */
+[data-window]:not(.zoom-window--active) { display: none !important; }
+.zoom-window-layer { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.zoom-window-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / .42); }
+.zoom-window--active { position: relative; z-index: 1; box-sizing: border-box; width: min(680px, 100%); max-height: calc(100dvh - 40px); overflow: auto; border: 1px solid var(--md-outline-v, #ddd); border-radius: 18px; background: var(--t-card, #fff); color: var(--md-on-surface, #201936); box-shadow: 0 22px 65px rgb(0 0 0 / .24); transform-origin: center; }
+.zoom-window--active:focus { outline: none; }
+@media (max-width: 600px) {
+  .zoom-window-layer { padding: 10px; }
+  .zoom-window--active { max-height: calc(100dvh - 20px); }
+}

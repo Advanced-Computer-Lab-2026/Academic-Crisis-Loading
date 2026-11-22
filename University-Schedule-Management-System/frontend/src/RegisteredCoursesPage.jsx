@@ -98,7 +98,7 @@ function CourseScheduleDialog({ course, base, token, onClose }) {
   );
 }
 
-export default function RegisteredCoursesPage({ base, token, itemId }) {
+export default function RegisteredCoursesPage({ base, token, itemId, role }) {
   const [courses, setCourses] = useState([]);
   const [totalCreditHours, setTotalCreditHours] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -126,6 +126,39 @@ export default function RegisteredCoursesPage({ base, token, itemId }) {
   }, [base, token]);
 
   const detailsView = itemId === 33;
+
+  if (role === 'normal-student') {
+    const colors = ['var(--violet-600)', 'var(--violet-400)', 'var(--violet-200)', 'var(--violet-800)', 'var(--violet-300)', 'var(--violet-500)'];
+    let previous = 0;
+    const slices = courses.map((course, index) => {
+      const start = previous;
+      previous += totalCreditHours ? Number(course.creditHours || 0) / totalCreditHours * 100 : 0;
+      return `${colors[index % colors.length]} ${start}% ${previous}%`;
+    });
+    return <section className="registered-courses-page normal-courses-page">
+      <header className="normal-courses-heading">
+        <h1>My registered courses</h1>
+      </header>
+      {error && <div className="notice error-notice registered-courses-error" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
+      {loading ? <div className="registered-courses-loading" role="status"><span className="transcript-spinner" />Loading your courses…</div> : !error && <div className="normal-courses-layout">
+        <section className="normal-courses-main" aria-labelledby="normal-courses-title">
+          <div className="normal-courses-list-heading"><h2 id="normal-courses-title">Courses</h2><span>{courses.length} {courses.length === 1 ? 'course' : 'courses'}</span></div>
+          {courses.length ? <div className="normal-courses-list">{courses.map(course => <article className="normal-course-card" key={course.id || course.code}>
+            <div className="normal-course-code">{course.code}</div>
+            <div className="normal-course-name"><h3>{course.name}</h3><span>{course.code}</span></div>
+            <div className="normal-course-hours"><strong>{course.creditHours}</strong><span>{course.creditHours === 1 ? 'credit' : 'credits'}</span></div>
+            <button type="button" className="secondary-button normal-course-action" aria-haspopup="dialog" aria-label={`View schedule for ${course.name}`} onClick={() => setSelectedCourse(course)}>View schedule <span aria-hidden="true">↗</span></button>
+          </article>)}</div> : <p className="registered-courses-empty">You have no registered courses.</p>}
+        </section>
+        <aside className="normal-credit-card" aria-label="Credit load">
+          <div className="normal-credit-heading"><h2>Credit load</h2><span>Total credit hours</span></div>
+          <div className="normal-credit-chart" style={{ background: slices.length && totalCreditHours ? `conic-gradient(${slices.join(', ')})` : 'var(--md-primary-c)' }}><div><strong>{totalCreditHours}</strong><span>credit hours</span></div></div>
+          <ul>{courses.map((course, index) => <li key={course.id || course.code}><span className="normal-credit-dot" style={{ background: colors[index % colors.length] }} /><span>{course.code}</span><b>{course.creditHours} h</b></li>)}</ul>
+        </aside>
+      </div>}
+      {selectedCourse && <CourseScheduleDialog key={selectedCourse.code} course={selectedCourse} base={base} token={token} onClose={() => setSelectedCourse(null)} />}
+    </section>;
+  }
 
   return (
     <section className="registered-courses-page">

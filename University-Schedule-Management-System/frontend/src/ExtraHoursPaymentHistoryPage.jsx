@@ -1,4 +1,5 @@
 import ClearButton from './ClearButton.jsx';
+import SearchBar from './SearchBar.jsx';
 import { useEffect, useState } from 'react';
 import './advising-slot-change-requests.css';
 import './course-catalogues.css';
@@ -28,7 +29,6 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -94,13 +94,8 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
           <div className="payment-history-filter-card">
             <div className="payment-history-list-header">
               <h2>Payment records</h2>
-              <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen}
-                aria-controls="payment-history-filters" onClick={() => setFiltersOpen(open => !open)}>
-                {filtersOpen ? 'Hide filters' : 'Show filters'}
-                <span className={`advising-filter-chevron${filtersOpen ? ' is-open' : ''}`} aria-hidden="true" />
-              </button>
             </div>
-            <div className="payment-history-filter-fields" id="payment-history-filters" role="group" aria-label="Filter payment records" hidden={!filtersOpen}>
+            <SearchBar filtersOnly activeCount={status ? 1 : 0} filterTitle="Filter payment records">
               <label className="catalogue-field">
                 <span>Payment status</span>
                 <select data-native-select value={status} onChange={event => setStatus(event.target.value)}>
@@ -109,7 +104,7 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
                 </select>
               </label>
               <ClearButton className="secondary-button catalogue-clear" disabled={!status} onClear={() => setStatus('')}>Clear</ClearButton>
-            </div>
+            </SearchBar>
           </div>
           <p className="payment-history-result-count" role="status">Showing {visible.length} of {records.length} records</p>
           {visible.length ? (

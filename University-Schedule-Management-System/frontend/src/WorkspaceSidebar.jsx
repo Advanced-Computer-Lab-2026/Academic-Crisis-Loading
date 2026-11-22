@@ -30,15 +30,25 @@ let lastGroupKey = '';
 
 // Sidebar structure: plain items first, then the dropdown groups (a group with one page is shown as a plain item).
 export function buildNav(features, role) {
-  const visible = features.filter(item => !hidden(item, role));
+  const visible = features.filter(item => !hidden(item, role)).map(item => role === 'normal-student' && String(item.id) === '33' ? { ...item, title: 'My registered courses' } : item);
   const find = id => visible.find(f => String(f.id) === id);
   const claimed = new Set();
   const groups = [];
   for (const g of GROUPS) {
     if (g.roles && !g.roles.includes(role)) continue;
     if (g.anchor && !g.anchor.some(find)) continue;
+    if (role === 'normal-student' && g.key === 'schedule') {
+      const schedule = find('31');
+      if (schedule) {
+        claimed.add('31');
+        claimed.add('34');
+        groups.push({ ...g, items: [{ ...schedule, title: 'Scheduling' }] });
+      }
+      continue;
+    }
     const share = g.share || [];
     const items = g.ids
+      .filter(id => !(role === 'normal-student' && g.key === 'schedule' && id === '33'))
       .filter(id => share.includes(id) || !claimed.has(id))
       .map(find).filter(Boolean)
       .map(f => (g.titles?.[f.id] ? { ...f, title: g.titles[f.id] } : f));
@@ -174,7 +184,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
 
   return (
     <aside
-      className={`sidebar workspace-sidebar${expanded ? '' : ' is-collapsed'}`}
+      className={`sidebar workspace-sidebar${role === 'normal-student' ? ' normal-student-sidebar' : ''}${expanded ? '' : ' is-collapsed'}`}
       onPointerEnter={event => {
         if (event.pointerType !== 'touch') setHovered(true);
       }}
@@ -199,13 +209,14 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
       </div>
 
       <div className="sidebar-search" role="search">
-        <span className="nav-icon" aria-hidden="true"><NavIcon name="search" /></span>
+        {role === 'normal-student' && <span className="nav-icon" aria-hidden="true"><NavIcon name="search" /></span>}
         <input type="text" value={query} placeholder="Search menu" aria-label="Search menu" autoComplete="off"
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => {
             if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); }
             else if (e.key === 'Enter' && results[0]) openResult(results[0]);
           }} />
+        {role !== 'normal-student' && <button type="button" className="sidebar-search-button" aria-label="Search menu" onClick={() => { if (results[0]) openResult(results[0]); }}><NavIcon name="search" /></button>}
       </div>
 
       <nav id="workspace-navigation" aria-label="Workspace">
@@ -261,7 +272,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d={collapsed ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="sidebar-label">{collapsed ? 'Keep expanded' : 'Collapse sidebar'}</span>
+          {!collapsed && <span className="sidebar-label">{role === 'normal-student' ? 'Collapse' : 'Collapse sidebar'}</span>}
         </button>
       </div>
     </aside>

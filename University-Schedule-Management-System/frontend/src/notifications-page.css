@@ -1,0 +1,10 @@
+.notifications-page .feature-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.notifications-page .notifications-back {
+  margin-left: auto;
+}

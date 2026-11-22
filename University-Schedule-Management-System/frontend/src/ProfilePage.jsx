@@ -112,6 +112,7 @@ function preparedProfile(profile) {
   if (isStudentProfile(prepared) && !prepared.scheduleStatus) {
     prepared.scheduleStatus = prepared.workflowStatus || (isAdvisingStudentProfile(prepared) ? 'Not Started' : 'Schedule Assigned');
   }
+  if (normalizeRole(prepared.role) === 'normal-student' && !prepared.studyGroup) prepared.studyGroup = 'Not assigned';
 
   return prepared;
 }
@@ -155,9 +156,11 @@ export default function ProfilePage({base, token, user}) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const loadProfile = useCallback(async () => {
-    setLoading(true);
+  const loadProfile = useCallback(async (background = false) => {
+    if (background) setRefreshing(true);
+    else setLoading(true);
     setError('');
     try {
       const response = await fetch(`${base.replace(/\/$/, '')}/api/auth/profile`, {
@@ -167,10 +170,11 @@ export default function ProfilePage({base, token, user}) {
       if (!response.ok) throw Error(data.message || data.error || 'We couldn’t load your profile.');
       setProfile(data);
     } catch (err) {
-      setProfile(null);
+      if (!background) setProfile(null);
       setError(err.message || 'We couldn’t load your profile.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [base, token]);
 
@@ -184,10 +188,10 @@ export default function ProfilePage({base, token, user}) {
   const profileRole = roleNames[normalizeRole(display.role || user?.role)] || 'University account';
   const statusField = fields.find(field => field.key === 'isActive');
   const isNormalStudent = normalizeRole(display.role || user?.role) === 'normal-student';
-  const sections = PROFILE_GROUPS.map(group => ({
+  const sections = PROFILE_GROUPS.filter(group => !isNormalStudent || group.id !== 'additional').map(group => ({
     ...group,
     ...(group.id === 'advising' && isNormalStudent ? {title: 'Scheduling', description: 'Your schedule information.'} : {}),
-    fields: fields.filter(field => field.key !== 'isActive' && (group.keys ? group.keys.includes(field.key) : !GROUPED_KEYS.has(field.key)))
+    fields: fields.filter(field => field.key !== 'isActive' && ((isNormalStudent && group.id === 'advising' && field.key === 'studyGroup') || (group.keys ? group.keys.includes(field.key) : !GROUPED_KEYS.has(field.key))))
   })).filter(group => group.fields.length);
 
   return (
@@ -203,7 +207,7 @@ export default function ProfilePage({base, token, user}) {
           <span className="transcript-spinner" />
           Loading your profile…
         </div>
-      ) : error ? (
+      ) : error && !profile ? (
         <div className="notice error-notice profile-error-card" role="alert">
           <span className="notice-icon">!</span>
           <div>
@@ -219,19 +223,19 @@ export default function ProfilePage({base, token, user}) {
           <header className="profile-hero">
             <span className="profile-hero-avatar" aria-hidden="true">{initials(name)}</span>
             <div className="profile-hero-identity">
-              <span className="overview-profile-kicker">MY ACCOUNT</span>
+              {!isNormalStudent && <span className="overview-profile-kicker">MY ACCOUNT</span>}
               <h2>{name}</h2>
               <div className="profile-hero-badges">
                 <span className="profile-role-badge">{profileRole}</span>
                 {statusField && <span className={`profile-status-badge ${statusField.value === 'Active' ? 'active' : 'inactive'}`}>{statusField.value}</span>}
               </div>
             </div>
-            <button type="button" className="profile-refresh" onClick={() => setReload((value) => value + 1)}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.5 7a7.5 7.5 0 0 1 12.4-2L20 8M4 16l2.1 3A7.5 7.5 0 0 0 18.5 17"/></svg>
-              Refresh
+            <button type="button" className="profile-refresh" disabled={refreshing} aria-label={refreshing ? 'Refreshing profile' : 'Refresh profile'} title={refreshing ? 'Refreshing profile' : 'Refresh profile'} onClick={() => loadProfile(true)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 1-2.3-5.65L20 7"/><path d="M20 3v4h-4"/></svg>
             </button>
           </header>
           <div className="profile-sections">
+            {error && <p className="notice error-notice" role="alert">{error}</p>}
             {sections.map(group => (
               <section className="profile-details-section" key={group.id} aria-labelledby={`profile-section-${group.id}`}>
                 <header className="profile-section-heading">

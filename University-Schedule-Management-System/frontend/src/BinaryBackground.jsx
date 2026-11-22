@@ -22,11 +22,11 @@ export default function BinaryBackground() {
     const ctx = canvas.getContext('2d');
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let width = 0, height = 0, span = 0, cells = [], rowSpeeds = [];
-    let color = '#6A47C6', maxAlpha = 0.6, raf = 0, last = 0;
+    let color = getComputedStyle(document.documentElement).getPropertyValue('--violet-600').trim(), maxAlpha = 0.6, raf = 0, last = 0;
 
     const readTheme = () => {
       const root = document.documentElement;
-      color = getComputedStyle(root).getPropertyValue('--md-primary').trim() || '#6A47C6';
+      color = getComputedStyle(root).getPropertyValue('--md-primary').trim();
       maxAlpha = root.dataset.theme === 'dark' ? 0.55 : 0.5;
     };
 

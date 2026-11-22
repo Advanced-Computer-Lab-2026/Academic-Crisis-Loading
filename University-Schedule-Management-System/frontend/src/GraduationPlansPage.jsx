@@ -1,4 +1,5 @@
 import SearchBar from './SearchBar.jsx';
+import ClearButton from './ClearButton.jsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
 // Req 111 + 112 + 113, ONE page:
@@ -257,6 +258,12 @@ export default function GraduationPlansPage({ base, token }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => run(text, filters), 250);
+    return () => { window.clearTimeout(timer); latest.current++; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, filters]);
+
   // Opening a plan loads its exit exam and the completion check.
   // `keep` is a message to keep showing after the reload (for example "already decided").
   async function loadDetail(id, keep = '') {
@@ -372,12 +379,7 @@ export default function GraduationPlansPage({ base, token }) {
           <input type="date" value={filters.submittedTo} onChange={setFilter('submittedTo')} />
         </label>
         <div className="gp-actions">
-          <button type="submit" className="action-submit" disabled={busy}>
-            Apply
-          </button>
-          <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
-            Reset
-          </button>
+          <ClearButton className="secondary-button" disabled={busy} onClear={reset}>Clear</ClearButton>
         </div>
         </SearchBar>
       </form>

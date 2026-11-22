@@ -1,5 +1,7 @@
 
 import { useEffect, useRef, useState } from 'react';
+import SearchBar from './SearchBar.jsx';
+import ClearButton from './ClearButton.jsx';
 import './schedule-activity-history.css';
 
 // Requirements 123-126 (Coordinator / Administrator).
@@ -211,21 +213,17 @@ export default function ScheduleActivityHistory({
         </h3>
       )}
 
-      {/* Search input - current design */}
-      <label className="student-search">
-        <span aria-hidden="true">⌕</span>
-
-        <input
-          aria-label="Search schedule activity"
+      <SearchBar
+          ariaLabel="Search schedule activity"
           placeholder={
             studentId
               ? 'Search by staff name or GUC email'
               : 'Search by student ID, staff name or GUC email'
           }
           value={filters.q}
-          onChange={(e) => set('q', e.target.value)}
-        />
-      </label>
+          onChange={value => set('q', value)}
+          activeCount={['action', 'dateFrom', 'dateTo'].filter(key => filters[key]).length}
+        >
 
       {/* Filters */}
       <div
@@ -270,7 +268,9 @@ export default function ScheduleActivityHistory({
             onChange={(e) => set('dateTo', e.target.value)}
           />
         </label>
+        <ClearButton className="secondary-button catalogue-clear" disabled={!hasFilters} onClear={() => setFilters(EMPTY)}>Clear</ClearButton>
       </div>
+      </SearchBar>
 
       {/* Header and actions */}
       <div
@@ -301,15 +301,6 @@ export default function ScheduleActivityHistory({
             onClick={() => setReloadKey((k) => k + 1)}
           >
             Refresh
-          </button>
-
-          <button
-            type="button"
-            className="quiet-button"
-            disabled={!hasFilters}
-            onClick={() => setFilters(EMPTY)}
-          >
-            Clear
           </button>
 
           <button

@@ -347,6 +347,12 @@
 .profile-refresh { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 9px 13px; border: 1px solid #ffffff40; border-radius: 8px; background: #ffffff0c; color: #fff; font-size: 0.75rem; font-weight: 600; }
 .profile-refresh:hover { background: #ffffff20; border-color: #ffffff70; }
 .profile-refresh:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.profile-refresh { min-height: 44px; padding: 10px 18px; border-radius: 10px; cursor: pointer; transition: background .16s ease, border-color .16s ease, transform .16s ease; }
+.profile-refresh:not(:disabled):active { transform: translateY(1px); }
+.profile-refresh:disabled { opacity: .7; cursor: wait; }
+.profile-refresh:disabled svg { animation: profile-refresh-spin 1s linear infinite; }
+@keyframes profile-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .profile-refresh:disabled svg { animation: none; } }
 .profile-sections { padding: 0 28px; }
 .profile-details-section { padding: 21px 0; border-bottom: 1px solid #edf0f5; }
 .profile-details-section:last-child { border-bottom: 0; }

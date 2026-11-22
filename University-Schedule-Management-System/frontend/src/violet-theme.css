@@ -1,0 +1,46 @@
+/* Semantic color overrides; layout and typography are defined by the components. */
+.login-shell { background: linear-gradient(135deg, var(--violet-50), var(--color-white)); }
+:root[data-theme="dark"] .login-shell { background: var(--t-page); }
+.login-box form .primary-button { background: var(--violet-gradient); color: var(--color-white); }
+:root[data-theme="dark"] .login-box form .primary-button { background: var(--violet-gradient); color: var(--color-white); }
+.primary-button:hover:not(:disabled), .action-submit:hover:not(:disabled) { background-color: var(--violet-700); color: var(--color-white); }
+:root[data-theme="dark"] .primary-button:hover:not(:disabled), :root[data-theme="dark"] .action-submit:hover:not(:disabled) { background-color: var(--violet-300); color: var(--color-text); }
+.primary-button:disabled, .action-submit:disabled { background-color: var(--violet-300); color: var(--color-text); }
+.secondary-button, .logout-button, .small-button { background-color: var(--t-card); border-color: var(--md-outline-v); color: var(--md-on-surface); }
+:root[data-theme="dark"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) { background-color: var(--t-inset); border-color: var(--md-outline-v); color: var(--md-on-surface); }
+.workspace-sidebar, .sidebar { background-color: var(--violet-900); border-color: var(--md-outline-v); }
+:root[data-theme="dark"] .workspace-sidebar, :root[data-theme="dark"] .sidebar { background-color: var(--md-surface-c); }
+.workspace-sidebar .sidebar-title, .workspace-sidebar .side-link, .workspace-sidebar .sidebar-empty, .workspace-sidebar .scheduling-chevron { color: color-mix(in srgb, var(--color-white) 80%, transparent); }
+.workspace-sidebar .side-link .nav-icon { color: inherit; }
+.workspace-sidebar .side-link:hover, .workspace-sidebar .side-link.chosen { background-color: #6B46C7; color: var(--color-white); }
+.workspace-sidebar .side-link.chosen .scheduling-chevron, .workspace-sidebar .side-link:hover .scheduling-chevron { color: var(--color-white); }
+.workspace-sidebar .sidebar-toggle { background-color: transparent; color: var(--color-white); border-color: color-mix(in srgb, var(--color-white) 25%, transparent); }
+.workspace-sidebar .sidebar-toggle:hover { background-color: #5636A3; color: var(--color-white); }
+.profile-hero, .overview-profile-banner { background-image: var(--violet-gradient); color: var(--color-white); }
+.schedule-banner { background-image: var(--violet-gradient); color: var(--color-white); }
+.schedule-banner .transcript-kicker, .schedule-banner .transcript-year-badge, .schedule-banner .transcript-year-badge span, .schedule-banner .transcript-year-badge b { color: var(--color-white); }
+:root[data-theme="dark"] .profile-hero, :root[data-theme="dark"] .overview-profile-banner { background-image: var(--violet-gradient); color: var(--color-white); }
+.primary-button:not(:disabled), .action-submit:not(:disabled), .sb-bar .sb-search-icon:not(:disabled) { background-image: var(--violet-gradient); color: var(--color-white); }
+.primary-button:hover:not(:disabled), .action-submit:hover:not(:disabled), .sb-bar .sb-search-icon:hover:not(:disabled) { filter: brightness(.9); color: var(--color-white); }
+:root[data-theme="dark"] .primary-button:hover:not(:disabled), :root[data-theme="dark"] .action-submit:hover:not(:disabled) { color: var(--color-white); }
+.profile-hero .profile-hero-avatar, .profile-hero .profile-role-badge, .profile-hero .overview-profile-kicker, .profile-hero .profile-refresh, .profile-hero .overview-profile-link { color: var(--color-white); }
+.profile-hero .profile-refresh { width: 40px; height: 40px; min-height: 40px; padding: 0; border: 0; background: transparent; }
+.profile-hero .profile-refresh:hover:not(:disabled) { background: color-mix(in srgb, var(--color-white) 14%, transparent); }
+.notification-item { background-color: var(--t-card); }
+.notification-item.unread { border-left-color: var(--md-primary); background-color: var(--md-primary-c); background-image: radial-gradient(circle, var(--md-primary) 0 3px, transparent 4px); background-repeat: no-repeat; background-size: 8px 8px; background-position: right 12px top 12px; }
+.weekly-timetable-session { background-color: var(--status-blue-bg); color: var(--status-blue-text); border-color: var(--status-blue-bar); }
+.weekly-timetable-session .weekly-session-time { color: var(--status-blue-text); }
+.weekly-timetable-session[data-type="tutorial"] { background-color: var(--status-green-bg); color: var(--status-green-text); border-color: var(--status-green-bar); }
+.weekly-timetable-session[data-type="tutorial"] .weekly-session-time { color: var(--status-green-text); }
+.weekly-timetable-session[data-type="lab"] { background-color: var(--status-amber-bg); color: var(--status-amber-text); border-color: var(--status-amber-bar); }
+.weekly-timetable-session[data-type="lab"] .weekly-session-time { color: var(--status-amber-text); }
+.weekly-timetable-legend [data-type="lecture"]::before { background: var(--status-blue-bar); }
+.weekly-timetable-legend [data-type="tutorial"]::before { background: var(--status-green-bar); }
+.weekly-timetable-legend [data-type="lab"]::before { background: var(--status-amber-bar); }
+.asb-page .assignment-indicator.assigned { background-color: var(--status-green-bg); color: var(--status-green-text); }
+.asb-page .asb-tag.is-missing { background-color: var(--status-red-bg); color: var(--status-red-text); }
+.asb-page .asb-warn { color: var(--status-amber-text); }
+.pw-page .pw-quick-card:nth-child(1) { background-color: var(--status-violet-bg); color: var(--status-violet-text); }
+.pw-page .pw-quick-card:nth-child(2) { background-color: var(--status-green-bg); color: var(--status-green-text); }
+.pw-page .pw-quick-card:nth-child(3) { background-color: var(--status-amber-bg); color: var(--status-amber-text); }
+.pw-page .pw-quick-card:nth-child(4) { background-color: var(--status-blue-bg); color: var(--status-blue-text); }

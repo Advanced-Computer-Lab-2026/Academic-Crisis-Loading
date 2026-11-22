@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import SearchBar from './SearchBar.jsx';
+import ClearButton from './ClearButton.jsx';
 import './pending-work-dashboard.css';
 
 // Req 122: the Coordinator's pending-work dashboard (read-only).
@@ -399,11 +401,8 @@ export default function PendingWorkPage({ base, token }) {
           {view !== 'overview' && <div className="pw-view-heading"><div><h2>{VIEW_DESCRIPTIONS[view]?.[0]}</h2><p>{VIEW_DESCRIPTIONS[view]?.[1]}</p></div><button type="button" className="pw-back-link" onClick={() => setView('overview')}>← Back to overview</button></div>}
 
           {(view === 'students' || view === 'requests') && (
-            <div className="gp-form pw-filters">
-              <label className="form-field rr-search-field">
-                <span>Search</span>
-                <input value={filters.q} onChange={setFilter('q')} placeholder="Student name, ID, email or advisor" />
-              </label>
+            <div className="gp-form pw-filters sb-host">
+              <SearchBar value={filters.q} onChange={value => setFilters(current => ({ ...current, q: value }))} placeholder="Student name, ID, email or advisor" ariaLabel="Search pending work" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'q' && value).length}>
               <label className="form-field">
                 <span>Student type</span>
                 <select value={filters.studentType} onChange={setFilter('studentType')}>
@@ -464,10 +463,9 @@ export default function PendingWorkPage({ base, token }) {
                 <input type="checkbox" checked={filters.withRequests} onChange={setFilter('withRequests')} /> With requests only
               </label>
               <div className="gp-actions">
-                <button type="button" className="secondary-button" onClick={() => setFilters(EMPTY)}>
-                  Reset
-                </button>
+                <ClearButton className="secondary-button" onClear={() => setFilters(EMPTY)}>Clear</ClearButton>
               </div>
+              </SearchBar>
 </div>
 )}
 

@@ -5,7 +5,10 @@ import './style.css';
 import './typography.css';
 import './theme.css';
 import './searchbar.css';
+import './violet-theme.css';
+import './zoom-window.css';
 import './theme.js';
+import './zoom-window.js';
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
 
 // Searchable dropdowns: upgrades every single <select> in the app (type to filter).
@@ -15,12 +18,12 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
 .ss{position:relative;width:100%;min-width:0}
 .ss input{width:100%;cursor:pointer;text-overflow:ellipsis;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23758097' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
 .ss input:disabled{opacity:.6;cursor:not-allowed}
-.ss-list{position:fixed;z-index:9999;overflow:auto;box-sizing:border-box;padding:4px;background:#fff;border:1px solid #dbe1eb;border-radius:8px;box-shadow:0 8px 24px #1f315024;font-size:0.75rem}
-.ss-opt{padding:8px 10px;border-radius:6px;color:#26354e;cursor:pointer}
-.ss-opt.active{background:#edf2ff;color:#2549a5}
+.ss-list{position:fixed;z-index:9999;overflow:auto;box-sizing:border-box;padding:4px;background:var(--t-card);border:1px solid var(--md-outline-v);border-radius:8px;box-shadow:0 8px 24px rgb(var(--t-shadow) / .14);font-size:0.75rem}
+.ss-opt{padding:8px 10px;border-radius:6px;color:var(--md-on-surface);cursor:pointer}
+.ss-opt.active{background:var(--md-primary-c);color:var(--md-on-primary-c)}
 .ss-opt.sel{font-weight:700}
-.ss-opt.dis{color:#a0a8b6;cursor:not-allowed}
-.ss-none{padding:8px 10px;color:#8892a4}`;
+.ss-opt.dis{color:var(--md-outline);cursor:not-allowed}
+.ss-none{padding:8px 10px;color:var(--md-outline)}`;
   document.head.appendChild(css);
 
   const COPY = ['paddingTop', 'paddingBottom', 'paddingLeft', 'fontSize', 'fontFamily', 'fontWeight', 'lineHeight', 'minHeight', 'color', 'backgroundColor',
@@ -107,7 +110,7 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
     };
     function destroy() { close(); wrap.remove(); enhanced.delete(select); }
 
-    input.addEventListener('focus', () => { input.style.borderColor = '#6785d2'; input.style.boxShadow = '0 0 0 3px #4669b51a'; open(); input.select(); });
+    input.addEventListener('focus', () => { input.style.borderColor = 'var(--md-primary)'; input.style.boxShadow = '0 0 0 3px color-mix(in srgb, var(--md-primary) 20%, transparent)'; open(); input.select(); });
     input.addEventListener('blur', () => { input.style.borderColor = borderColor; input.style.boxShadow = ''; close(); });
     // Capture before focus opens the list, so the first click keeps it open.
     input.addEventListener('mousedown', () => { wasOpenOnMouseDown = Boolean(list); });

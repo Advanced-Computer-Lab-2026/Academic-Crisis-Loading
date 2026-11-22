@@ -1,4 +1,5 @@
 import ClearButton from './ClearButton.jsx';
+import SearchBar from './SearchBar.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ErrorToast from './ErrorToast.jsx';
@@ -103,7 +104,6 @@ export default function ExtraHoursRequestHistoryPage({ base, token, role }) {
   const [selectedId, setSelectedId] = useState(null);
   const [status, setStatus] = useState('');
   const [decision, setDecision] = useState('');
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
   const [withdrawing, setWithdrawing] = useState(null);
   const [toast, setToast] = useState(null);
@@ -147,14 +147,12 @@ export default function ExtraHoursRequestHistoryPage({ base, token, role }) {
     {loading ? <p className="wallet-loading" role="status">Loading extra-hours requests…</p> : error ? <div className="ehr-empty"><b>Could not load request history</b><p>Please try again to reload your requests.</p><button type="button" className="quiet-button" onClick={() => setReload(value => value + 1)}>Try again</button></div> : <>
       <div className="ehr-filter-card">
         <div className="ehr-filter-heading"><h2>Extra-hours requests</h2>
-          <button type="button" className="quiet-button advising-filter-toggle" aria-expanded={filtersOpen} aria-controls="ehr-history-filters" onClick={() => setFiltersOpen(open => !open)}>
-            {filtersOpen ? 'Hide filters' : 'Show filters'}<span className={`advising-filter-chevron${filtersOpen ? ' is-open' : ''}`} aria-hidden="true" /></button>
         </div>
-        <div className="ehr-filters" id="ehr-history-filters" role="group" aria-label="Filter request history" hidden={!filtersOpen}>
+        <SearchBar filtersOnly activeCount={Number(Boolean(status)) + Number(Boolean(decision))} filterTitle="Filter request history">
           <label className="catalogue-field"><span>Coordinator decision</span><select data-native-select value={decision} onChange={event => { setDecision(event.target.value); setSelectedId(null); }}><option value="">All decisions</option>{Object.entries(DECISIONS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
           <label className="catalogue-field"><span>Payment status</span><select data-native-select value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }}><option value="">All statuses</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
           <ClearButton className="secondary-button catalogue-clear" disabled={!status && !decision} onClear={clearFilters}>Clear</ClearButton>
-        </div>
+        </SearchBar>
       </div><p className="ehr-count" role="status">Showing {visible.length} of {requests.length} requests</p>
       {!visible.length && <div className="ehr-empty"><b>{requests.length ? 'No requests match these filters' : 'No extra-hours requests yet'}</b><p>Your accessible requests and their history will appear here.</p>
         {requests.length > 0 && <ClearButton type="button" className="quiet-button" onClear={clearFilters}>Clear</ClearButton>}</div>}

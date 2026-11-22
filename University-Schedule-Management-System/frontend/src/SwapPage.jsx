@@ -6,8 +6,7 @@ import ErrorToast from './ErrorToast.jsx';
 import './schedule-swap.css';
 
 const TABS = [
-  {id: 'groups', label: 'Eligible groups'},
-  {id: 'request', label: 'Request a swap'},
+  {id: 'groups', label: 'Find a group'},
   {id: 'open', label: 'Open requests'},
   {id: 'mine', label: 'My requests'},
 ];
@@ -72,7 +71,7 @@ function ScheduleDropdown({title, courses, label}) {
   </section>;
 }
 
-function GroupScheduleDialog({group, onClose, canChoose, busy, onChoose}) {
+function GroupScheduleDialog({group, onClose, canChoose, busy, onChoose, selected}) {
   const dialogRef = useRef(null);
   const titleId = useId();
 
@@ -117,7 +116,7 @@ function GroupScheduleDialog({group, onClose, canChoose, busy, onChoose}) {
       <SwapTimetable courses={group.courses} label={`Group ${group.groupNumber} weekly timetable`} />
     </div>
     {canChoose && <footer className="swap-schedule-actions">
-      <button type="button" className="swap-btn swap-btn-primary" disabled={busy} onClick={() => onChoose(group.groupNumber)}>Choose this group</button>
+      <button type="button" className="swap-btn swap-btn-primary" disabled={busy} onClick={() => onChoose(group.groupNumber)}>{selected ? 'Remove this group' : 'Choose this group'}</button>
     </footer>}
   </dialog>;
 }
@@ -127,7 +126,7 @@ const Note = ({kind = 'error', children}) => (
   <div className={`swap-note swap-note-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div>
 );
 
-export default function SwapPage({base, token, user}) {
+export default function SwapPage({base, token, user, embedded = false}) {
   const [tab, setTab] = useState('groups');
   const [workflow, setWorkflow] = useState('');
   const [schedule, setSchedule] = useState(null); // my-schedule payload
@@ -172,7 +171,8 @@ export default function SwapPage({base, token, user}) {
   useEffect(() => { load(); }, [load]);
 
   const activeRequest = mine.find((r) => r.role === 'requester' && r.status === 'Open') || null;
-  const canChooseGroup = groupNumber => !activeRequest && schedule?.eligibleGroups?.some(value => String(value) === String(groupNumber));
+  const hasOpenRequest = Boolean(activeRequest || schedule?.activeRequestId);
+  const canChooseGroup = groupNumber => !hasOpenRequest && schedule?.eligibleGroups?.some(value => String(value) === String(groupNumber));
 
   async function run(key, work, okText) {
     if (busyRef.current) return;
@@ -183,6 +183,7 @@ export default function SwapPage({base, token, user}) {
       await work();
       setPicked([]);
       await load();
+      if (key === 'submit') setTab('mine');
       setFlash({kind: 'success', text: okText});
     } catch (err) {
       setFlash({kind: 'error', text: err.message});
@@ -242,36 +243,54 @@ export default function SwapPage({base, token, user}) {
 
   function chooseGroup(group) {
     const value = String(group);
+    const removing = picked.includes(value);
     ask(
-      `Are you sure you want to choose group ${value} as your desired group${picked.some(item => item !== value) ? ' and replace your current selection' : ''}?`,
+      removing ? `Are you sure you want to remove group ${value} from your desired groups?` : `Are you sure you want to add group ${value} to your desired groups?`,
       () => {
-        setPicked([value]);
+        setPicked(current => removing ? current.filter(item => item !== value) : [...new Set([...current, value])]);
         setViewingGroup(null);
-        setTab('request');
-        setFlash({kind: 'success', text: `Group ${value} selected successfully.`});
+        setFlash({kind: 'success', text: `Group ${value} ${removing ? 'removed from' : 'added to'} your desired groups.`});
       }
     );
   }
 
+  const eligibleGroups = (schedule?.eligibleGroups || []).map(group => {
+    const details = groups.list.find(item => String(item.groupNumber) === String(group));
+    const summary = schedule?.eligibleGroupDetails?.find(item => String(item.groupNumber) === String(group));
+    return details || summary || {groupNumber: group};
+  });
+
+  function selectAllGroups() {
+    ask('Are you sure you want to select all eligible groups?', () => {
+      setPicked(eligibleGroups.map(group => String(group.groupNumber)));
+      setFlash({kind: 'success', text: 'All eligible groups selected.'});
+    });
+  }
+
+  function clearSelection() {
+    ask('Are you sure you want to clear your selected groups?', () => {
+      setPicked([]);
+      setFlash({kind: 'success', text: 'Selected groups cleared.'});
+    });
+  }
+
   return (
     <section className="swap-page">
-      <div className="feature-view-head">
-        <div>
-          <div className="breadcrumb">University services <span>›</span> Schedule swap</div>
-          <h1>Schedule swap</h1>
+      {!embedded && <div className="feature-view-head"><div><div className="breadcrumb">University services <span>›</span> Schedule swap</div><h1>Schedule swap</h1></div></div>}
 
-        </div>
-        <div className="swap-head-side">
-          {workflow && <div className="swap-workflow"><span>Workflow status</span><b>{workflow}</b></div>}
-        </div>
-      </div>
+      {(workflow || schedule?.swapDeadline) && <section className="swap-workflow-banner" aria-label="Swap workflow status">
+        {workflow && <div className="swap-workflow-summary"><span className="swap-workflow-icon" aria-hidden="true">{workflow.toLowerCase().includes('complete') ? '✓' : 'i'}</span><div><span>Workflow status</span><b>{workflow}</b></div></div>}
+        {schedule?.swapDeadline && <span className="swap-deadline">Swap deadline: {fmtDate(schedule.swapDeadline)}</span>}
+      </section>}
 
       <div className="swap-tabs" role="tablist">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id}
             className={`swap-tab ${tab === t.id ? 'is-active' : ''}`} onClick={() => setTab(t.id)}>
             {t.label}
-            {t.id === 'open' && open.requests.length > 0 && <i className="swap-count">{open.requests.length}</i>}
+            {t.id === 'groups' && !loading && <i className="swap-count">{schedule ? eligibleGroups.length : groups.list.length}</i>}
+            {t.id === 'open' && <i className="swap-count">{open.requests.length}</i>}
+            {t.id === 'mine' && <i className="swap-count">{mine.length}</i>}
           </button>
         ))}
       </div>
@@ -281,116 +300,50 @@ export default function SwapPage({base, token, user}) {
       {busy && <div className="swap-action-progress" role="status">{busy === 'submit' ? 'Submitting swap request…' : busy.startsWith('w') ? 'Withdrawing swap request…' : 'Completing schedule swap…'}</div>}
       {loading && !schedule && !mine.length && <div className="swap-empty">Loading…</div>}
 
-      {/* ---------------- tab 1: request ---------------- */}
-      {tab === 'request' && (
-        <div className="swap-panel">
-          {scheduleError && <Note>{scheduleError}</Note>}
-          {schedule && (
-            <>
-              <div className="swap-facts">
-                <div><span>Current group</span><b>{schedule.currentGroup}</b></div>
-                <div><span>Term</span><b>{schedule.term} {schedule.academicYear}</b></div>
-                <div><span>Swap deadline</span><b>{fmtDate(schedule.swapDeadline)}</b></div>
-              </div>
-              {activeRequest ? (
-                <div className="swap-card">
-                  <h2>You have an open request</h2>
-                  <div className="swap-open-request-row">
-                    <p>You asked to move from group <b>{activeRequest.currentGroup}</b> to
-                      {' '}<b>{(activeRequest.desiredGroups || []).join(', ')}</b>. You can have only one open request at a time.</p>
-                    <button type="button" className="swap-btn swap-btn-danger" disabled={Boolean(busy) || loading}
-                      onClick={() => withdraw(activeRequest.id)}>Withdraw this request</button>
-                  </div>
-                </div>
-              ) : (
-                <div className="swap-card">
-                  <h2>Choose your desired groups</h2>
-                  {schedule.eligibleGroups?.length ? (
-                    <>
-
-                      <div className="swap-choices">
-                        {schedule.eligibleGroups.map((g) => (
-                          <label key={g} className={`swap-choice ${picked.includes(String(g)) ? 'is-picked' : ''}`}>
-                            <input type="checkbox" checked={picked.includes(String(g))} disabled={Boolean(busy) || loading} onChange={() => toggle(g)} /> Group {g}
-                          </label>
-                        ))}
-                      </div>
-                      <button type="button" className="swap-btn swap-btn-primary" disabled={!picked.length || Boolean(busy) || loading} onClick={submit}>
-                        Submit swap request{picked.length ? ` (${picked.length})` : ''}
-                      </button>
-                    </>
-                  ) : (
-                    <p className="swap-muted">No other group has exactly your subjects, so there is nobody to swap with.</p>
-                  )}
-                </div>
-              )}
-
-              <div className="swap-card">
-                <header>
-                  <div>
-                    <h2>Your current schedule</h2>
-                    <p className="swap-muted">Group {schedule.currentGroup}</p>
-                  </div>
-                  <button type="button" className="swap-btn" aria-haspopup="dialog" aria-label="View your current schedule"
-                    onClick={() => setViewingGroup({groupNumber: schedule.currentGroup, courses: schedule.courses, term: schedule.term, academicYear: schedule.academicYear, isCurrent: true})}>
-                    View schedule <span aria-hidden="true">↗</span>
-                  </button>
-                </header>
-              </div>
-
-              {!activeRequest && [...picked].sort((x, y) => Number(x) - Number(y)).map((g) => {
-                const info = groups.list.find((x) => String(x.groupNumber) === String(g));
-                return (
-                  <div key={g} className="swap-card">
-                    <header>
-                      <div>
-                        <h2>Group {g} schedule</h2>
-                        <p className="swap-muted">
-                          {info ? [info.major, info.semester ? `Semester ${info.semester}` : ''].filter(Boolean).join(' · ') : 'This is how your week would look in this group.'}
-                        </p>
-                      </div>
-                      <div className="swap-group-actions">
-                        <button type="button" className="swap-btn" aria-haspopup="dialog" aria-label={`View schedule for selected group ${g}`} disabled={!info}
-                          onClick={() => setViewingGroup(info)}>View schedule <span aria-hidden="true">↗</span></button>
-                        <button type="button" className="swap-btn" disabled={Boolean(busy) || loading} aria-label={`Remove group ${g}`} onClick={() => toggle(g)}>Remove</button>
-                      </div>
-                    </header>
-                    {!info && <p className="swap-muted">{groups.error || 'The schedule of this group is not available right now.'}</p>}
-                  </div>
-                );
-              })}
-            </>
-          )}
-        </div>
-      )}
-
       {/* ---------------- tab: eligible destination groups ---------------- */}
       {tab === 'groups' && (
-        <div className="swap-panel">
-
+        <div className="swap-panel swap-find-panel">
+          {scheduleError && <Note>{scheduleError}</Note>}
           {groups.error && <Note>{groups.error}</Note>}
-          {!groups.error && !groups.list.length && <div className="swap-empty">{groups.message || 'No eligible groups to swap to.'}</div>}
-          {groups.list.map((g) => {
-            const canPick = canChooseGroup(g.groupNumber);
-            return (
-              <article key={g.groupNumber} className="swap-card">
-                <header>
-                  <div>
-                    <h2>Group {g.groupNumber}</h2>
-                    <p className="swap-muted">{[g.major, g.semester ? `Semester ${g.semester}` : ''].filter(Boolean).join(' · ')}</p>
-                  </div>
-                  <div className="swap-group-actions">
-                    <button type="button" className="swap-btn" aria-haspopup="dialog" aria-label={`View schedule for group ${g.groupNumber}`}
-                      onClick={() => setViewingGroup(g)}>View schedule <span aria-hidden="true">↗</span></button>
-                    {canPick && (
-                      <button type="button" className="swap-btn swap-btn-primary" disabled={Boolean(busy) || loading}
-                        onClick={() => chooseGroup(g.groupNumber)}>Choose this group</button>
-                    )}
-                  </div>
-                </header>
-              </article>
-            );
-          })}
+          {schedule && <>
+            <div className="swap-current-banner">
+              <span className="swap-current-group" aria-hidden="true">{schedule.currentGroup}</span>
+              <div><small>You are in</small><h2>Group {schedule.currentGroup}</h2></div>
+              <button type="button" className="swap-btn swap-current-view" aria-haspopup="dialog" onClick={() => setViewingGroup({groupNumber: schedule.currentGroup, courses: schedule.courses, term: schedule.term, academicYear: schedule.academicYear, isCurrent: true})}>View my schedule <span aria-hidden="true">↗</span></button>
+            </div>
+
+            {hasOpenRequest ? <div className="swap-card swap-existing-request">
+              <h2>You have an open request</h2>
+              <div className="swap-open-request-row"><p>{activeRequest ? <>You asked to move from group <b>{activeRequest.currentGroup}</b> to <b>{(activeRequest.desiredGroups || []).join(', ')}</b>. </> : null}You can have only one open request at a time.</p>
+                {activeRequest ? <button type="button" className="swap-btn swap-btn-danger" disabled={Boolean(busy) || loading} onClick={() => withdraw(activeRequest.id)}>Withdraw this request</button> : <button type="button" className="swap-btn" onClick={() => setTab('mine')}>View my requests</button>}</div>
+            </div> : null}
+
+            <div className="swap-find-heading"><div><h2>Groups you can move to</h2><p>Choose one or more eligible groups.</p></div>
+              {!hasOpenRequest && eligibleGroups.length > 1 && <button type="button" className="swap-select-all" disabled={Boolean(busy) || loading || picked.length === eligibleGroups.length} onClick={selectAllGroups}>Select all</button>}
+            </div>
+            {!loading && !eligibleGroups.length && <div className="swap-empty">{groups.message || 'No other group has exactly your subjects, so there is nobody to swap with.'}</div>}
+            <div className="swap-group-grid">{eligibleGroups.map(g => {
+              const value = String(g.groupNumber);
+              const selected = picked.includes(value);
+              const detailsAvailable = groups.list.some(item => String(item.groupNumber) === value);
+              return <article key={value} className={`swap-group-card${selected ? ' is-selected' : ''}`}>
+                <label className="swap-group-select">
+                  <span className="swap-group-badge" aria-hidden="true">{value}</span>
+                  <span className="swap-group-copy"><b>Group {value}</b><small>{[g.major, g.semester ? `Semester ${g.semester}` : ''].filter(Boolean).join(' · ')}</small></span>
+                  <input type="checkbox" checked={selected} disabled={hasOpenRequest || Boolean(busy) || loading} onChange={() => toggle(value)} aria-label={`Select group ${value}`} />
+                </label>
+                <div className="swap-group-card-footer"><button type="button" className="swap-btn" aria-haspopup="dialog" disabled={!detailsAvailable} onClick={() => setViewingGroup(g)}>View schedule <span aria-hidden="true">↗</span></button><span>{selected ? 'Selected' : hasOpenRequest ? '' : 'Select group'}</span></div>
+              </article>;
+            })}</div>
+            {!hasOpenRequest && eligibleGroups.length > 0 && <div className="swap-selection-bar">
+              <div className="swap-selection-summary"><span>Your swap</span><b>{schedule.currentGroup}</b><span aria-hidden="true">→</span>{picked.length ? picked.map(group => <b key={group} className="is-selected">{group}</b>) : <span>No groups selected</span>}</div>
+              <div className="swap-selection-actions"><button type="button" className="swap-select-all" disabled={!picked.length || Boolean(busy) || loading} onClick={clearSelection}>Clear</button><button type="button" className="swap-btn swap-btn-primary" disabled={!picked.length || Boolean(busy) || loading} onClick={submit}>Submit swap request</button></div>
+            </div>}
+          </>}
+          {!schedule && groups.list.length > 0 && <div className="swap-group-grid">{groups.list.map(group => <article key={group.groupNumber} className="swap-group-card">
+            <div className="swap-group-select"><span className="swap-group-badge" aria-hidden="true">{group.groupNumber}</span><span className="swap-group-copy"><b>Group {group.groupNumber}</b><small>{[group.major, group.semester ? `Semester ${group.semester}` : ''].filter(Boolean).join(' · ')}</small></span></div>
+            <div className="swap-group-card-footer"><button type="button" className="swap-btn" aria-haspopup="dialog" onClick={() => setViewingGroup(group)}>View schedule <span aria-hidden="true">↗</span></button></div>
+          </article>)}</div>}
         </div>
       )}
 
@@ -398,7 +351,11 @@ export default function SwapPage({base, token, user}) {
       {tab === 'open' && (
         <div className="swap-panel">
           {openError && <Note>{openError}</Note>}
-          {!openError && !open.requests.length && <div className="swap-empty">{open.message || 'There are no open swap requests you can complete.'}</div>}
+          {!loading && !openError && !open.requests.length && <div className="swap-open-empty" role="status">
+            <span className="swap-open-empty-icon" aria-hidden="true"><svg width="48" height="48" viewBox="0 0 48 48" fill="none"><rect x="8" y="7" width="17" height="19" rx="5" fill="currentColor"/><rect x="25" y="15" width="17" height="19" rx="5" fill="currentColor" opacity=".4"/><path d="M17 38h18m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
+            <h2>There are no open swap requests you can complete</h2>
+            <p>When an eligible student requests {schedule?.currentGroup ? `group ${schedule.currentGroup}` : 'your group'}, their request will appear here.</p>
+          </div>}
           {open.requests.map((r) => (
             <article key={r.id} className="swap-card">
               <header>
@@ -450,7 +407,7 @@ export default function SwapPage({base, token, user}) {
       )}
       {viewingGroup && <GroupScheduleDialog key={viewingGroup.groupNumber} group={viewingGroup}
         canChoose={!viewingGroup.isCurrent && canChooseGroup(viewingGroup.groupNumber)} busy={Boolean(busy) || loading}
-        onChoose={chooseGroup} onClose={() => setViewingGroup(null)} />}
+        selected={picked.includes(String(viewingGroup.groupNumber))} onChoose={chooseGroup} onClose={() => setViewingGroup(null)} />}
       {confirmation && <AccountStatusConfirmation
         message={confirmation.message}
         onConfirm={confirmAction}

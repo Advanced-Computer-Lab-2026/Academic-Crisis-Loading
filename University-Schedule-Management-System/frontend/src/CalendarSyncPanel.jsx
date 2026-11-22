@@ -143,7 +143,6 @@ export default function CalendarSyncPanel({ base, token }) {
         <div className="calendar-sync-header">
           <div>
             <h3>Calendar sync</h3>
-            <p>Keep your weekly timetable aligned with your personal calendar.</p>
           </div>
         </div>
 
@@ -164,9 +163,7 @@ export default function CalendarSyncPanel({ base, token }) {
                       <small>{isConnected ? 'Connected and ready' : 'Not connected'}</small>
                     </div>
                   </div>
-                  <span className={`calendar-provider-badge ${isConnected ? 'connected' : 'idle'}`}>
-                    {isConnected ? 'Connected' : 'Available'}
-                  </span>
+                  {isConnected && <span className="calendar-provider-badge connected">Connected</span>}
                 </div>
                 <div className="calendar-provider-actions">
                   <button

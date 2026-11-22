@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Zoom window interaction check</title>
+  <link rel="stylesheet" href="../src/zoom-window.css">
+  <script>
+    // Keep this deterministic under headless virtual time and record animation geometry.
+    window.zoomFrames = [];
+    Element.prototype.animate = function (frames) {
+      window.zoomFrames.push({element: this, frames});
+      return {finished: Promise.resolve(), cancel() {}};
+    };
+  </script>
+  <script defer src="../src/zoom-window.js"></script>
+</head>
+<body>
+  <button id="first" data-open="one">Open one</button>
+  <button id="second" data-open="two">Open two</button>
+  <section id="one" data-window="one" hidden><h2>First window</h2><button data-close>Close</button></section>
+  <section id="two" data-window="two" hidden><h2>Second window</h2><button data-close>Close</button></section>
+  <pre id="result">RUNNING</pre>
+  <script>
+    window.addEventListener('DOMContentLoaded', async () => {
+      const result = document.querySelector('#result');
+      const first = document.querySelector('#first');
+      const second = document.querySelector('#second');
+      const one = document.querySelector('#one');
+      const two = document.querySelector('#two');
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const assert = (condition, message) => { if (!condition) throw Error(message); };
+      try {
+        first.focus();
+        first.click();
+        second.click();
+        assert(!one.hidden && two.hidden, 'Only the first window should open');
+        assert(one.getAttribute('role') === 'dialog' && one.getAttribute('aria-modal') === 'true', 'Dialog semantics missing');
+        assert(document.documentElement.style.overflow === 'hidden', 'Page scroll was not locked');
+        await wait(500);
+        assert(one.contains(document.activeElement), 'Focus did not enter the window');
+        const firstAnimation = window.zoomFrames.find(item => item.element === one).frames[0];
+        const opening = firstAnimation.transform;
+        const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reducedMotion) assert(firstAnimation.opacity === 0 && !opening, 'Reduced motion should use a fade');
+        const tab = new KeyboardEvent('keydown', {key: 'Tab', bubbles: true, cancelable: true});
+        one.querySelector('[data-close]').dispatchEvent(tab);
+        assert(tab.defaultPrevented, 'Focus was not contained in the window');
+        first.style.marginLeft = '100px';
+        one.querySelector('[data-close]').click();
+        const closing = window.zoomFrames.filter(item => item.element === one).at(-1).frames.at(-1).transform;
+        if (!reducedMotion) assert(opening && closing && opening !== closing, 'Close did not remeasure the moved opener');
+        await wait(450);
+        assert(one.hidden && document.activeElement === first, 'Close did not hide the window and restore focus');
+        assert(document.documentElement.style.overflow !== 'hidden', 'Page scroll was not restored');
+        second.click();
+        await wait(500);
+        assert(!two.hidden && two.contains(document.activeElement), 'Second window did not open');
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        await wait(450);
+        assert(two.hidden && document.activeElement === second, 'Escape did not close and restore focus');
+        first.click();
+        await wait(500);
+        document.querySelector('.zoom-window-backdrop').click();
+        await wait(450);
+        assert(one.hidden && document.activeElement === first, 'Backdrop did not close the window');
+        first.click();
+        await wait(500);
+        const startTouch = new Event('touchstart', {bubbles: true});
+        Object.defineProperty(startTouch, 'touches', {value: [{clientX: 30, clientY: 30}]});
+        one.querySelector('[data-close]').dispatchEvent(startTouch);
+        const endTouch = new Event('touchend', {bubbles: true});
+        Object.defineProperty(endTouch, 'changedTouches', {value: [{clientX: 35, clientY: 140}]});
+        one.querySelector('[data-close]').dispatchEvent(endTouch);
+        await wait(450);
+        assert(one.hidden && document.activeElement === first, 'Swipe did not close the window');
+        first.click();
+        await wait(500);
+        first.style.display = 'none';
+        one.querySelector('[data-close]').click();
+        const fallback = window.zoomFrames.filter(item => item.element === one).at(-1).frames.at(-1);
+        if (!reducedMotion) assert(fallback.transform === 'scale(.92)' && fallback.opacity === 0, 'Missing opener did not use a fade fallback');
+        await wait(450);
+        assert(one.hidden, 'Fallback close did not hide the window');
+        first.style.display = '';
+        result.textContent = reducedMotion ? 'PASS (reduced motion)' : 'PASS (standard motion)';
+      } catch (error) { result.textContent = `FAIL: ${error.message}`; }
+    });
+  </script>
+</body>
+</html>

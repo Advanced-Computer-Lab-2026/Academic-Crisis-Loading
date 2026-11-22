@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
+import ClearButton from './ClearButton.jsx';
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
 
 // Advisor / Coordinator / Administrator: "Student weekly schedule".
@@ -178,7 +179,7 @@ export default function StudentScheduleListPage({ base, token, user }) {
             </select>
           </label>
           <div className="gp-actions">
-            <button type="button" className="secondary-button" onClick={() => setFilters(EMPTY)}>Reset</button>
+            <ClearButton className="secondary-button" onClear={() => setFilters(EMPTY)}>Clear</ClearButton>
           </div>
         </SearchBar>
       </div>

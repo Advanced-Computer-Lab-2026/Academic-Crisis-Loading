@@ -31,8 +31,7 @@ const css = `
 .dash h2{margin:0;font-size:1.05rem;color:var(--md-on-surface)}
 .dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
 .dash-stat,.dash-card{background:var(--md-surface-c);border:1px solid var(--md-outline-v);border-radius:var(--md-radius-card)}
-.dash{--c0-bg:#dbeafe;--c0-on:#1e3a8a;--c0-ac:#3b82f6;--c1-bg:#d5f1e1;--c1-on:#14532d;--c1-ac:#22a06b;--c2-bg:#fdf0c6;--c2-on:#5b4509;--c2-ac:#e0a800;--c3-bg:#fde0d6;--c3-on:#7c2d12;--c3-ac:#ef7a5a;--c4-bg:#ecdffa;--c4-on:#4a1d7a;--c4-ac:#9b5de5}
-:root[data-theme="dark"] .dash{--c0-bg:#1e3a5f;--c0-on:#cfe3ff;--c0-ac:#6aa7ff;--c1-bg:#1d4a35;--c1-on:#c8f0da;--c1-ac:#4cc08a;--c2-bg:#4d3f12;--c2-on:#f7e6a5;--c2-ac:#f0c53d;--c3-bg:#55302a;--c3-on:#ffd9cf;--c3-ac:#ff9d80;--c4-bg:#41295c;--c4-on:#ecd9ff;--c4-ac:#c08cff}
+.dash{--c0-bg:var(--status-blue-bg);--c0-on:var(--status-blue-text);--c0-ac:var(--status-blue-bar);--c1-bg:var(--status-green-bg);--c1-on:var(--status-green-text);--c1-ac:var(--status-green-bar);--c2-bg:var(--status-amber-bg);--c2-on:var(--status-amber-text);--c2-ac:var(--status-amber-bar);--c3-bg:var(--status-red-bg);--c3-on:var(--status-red-text);--c3-ac:var(--status-red-bar);--c4-bg:var(--status-violet-bg);--c4-on:var(--status-violet-text);--c4-ac:var(--status-violet-bar)}
 .a0{--ac:var(--c0-ac);--acc:var(--c0-bg);--on:var(--c0-on)}
 .a1{--ac:var(--c1-ac);--acc:var(--c1-bg);--on:var(--c1-on)}
 .a2{--ac:var(--c2-ac);--acc:var(--c2-bg);--on:var(--c2-on)}
@@ -51,12 +50,19 @@ const css = `
 .dash-bar i{display:block;height:10px;border-radius:6px;background:color-mix(in srgb,var(--ac) 45%,var(--md-surface));min-width:3px}
 .dash-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .dash-shortcut{all:unset;box-sizing:border-box;cursor:pointer;padding:16px;border-radius:var(--md-radius-card);background:var(--acc);color:var(--on);font-weight:600;display:flex;align-items:center;gap:12px;transition:transform .15s,box-shadow .15s}
+.dash-shortcut.a0,.dash-shortcut.a1,.dash-shortcut.a2{--acc:var(--violet-200);--on:var(--violet-800);--ac:var(--violet-600)}
+:root[data-theme="dark"] .dash-shortcut.a0,:root[data-theme="dark"] .dash-shortcut.a1,:root[data-theme="dark"] .dash-shortcut.a2{--acc:var(--md-primary-c);--on:var(--md-on-primary-c);--ac:var(--md-primary)}
 .dash-shortcut .dash-ico{width:44px;height:44px}
 .dash-shortcut em{margin-left:auto;font-style:normal;color:var(--on);opacity:.7}
 .dash-shortcut:hover,.dash-shortcut:focus-visible{transform:translateY(-2px);box-shadow:0 6px 16px color-mix(in srgb,var(--ac) 28%,transparent)}
 .dash-notes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .dash-note{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--md-surface-ch);border-left:3px solid transparent;transition:background .15s}
-.dash-note.unread{border-left-color:var(--c2-ac)}
+.dash-note.unread{border-left-color:var(--md-primary);background:var(--md-primary-c)}
+.dash-note.is-read{background:var(--t-card);border:1px solid var(--md-outline-v);gap:6px}
+.dash-note.is-read:hover,.dash-note.is-read:focus-visible{background:var(--t-inset)}
+.dash-note-read-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dash-note-read-head .dash-note-type{font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.dash-note-read-head time{font-size:.7rem;color:var(--md-on-surface-v)}
 .dash-note:hover,.dash-note:focus-visible{background:var(--c0-bg)}
 .dash-note b{color:var(--md-on-surface)}
 .dash-note span,.dash-note small{color:var(--md-on-surface-v)}
@@ -64,12 +70,27 @@ const css = `
 .dash-card h2 svg{color:var(--c0-ac)}
 .dash-note small,.dash-empty{color:var(--md-on-surface-v)}
 .dash-link{all:unset;cursor:pointer;color:var(--c0-ac);font-weight:600;justify-self:start}
+.dash-swap-chart{gap:16px}
+.dash-swap-chart p{margin:0;color:var(--md-on-surface-v);font-size:.875rem}
+.dash-swap-track{display:flex;overflow:hidden;height:18px;border-radius:999px;background:var(--md-surface-ch)}
+.dash-swap-segment{height:100%;min-width:0}
+.dash-swap-legend{display:flex;flex-wrap:wrap;gap:12px 22px;margin:0;padding:0;list-style:none;color:var(--md-on-surface);font-size:.8125rem}
+.dash-swap-legend li{display:flex;align-items:center;gap:7px}
+.dash-swap-dot{width:11px;height:11px;border-radius:3px}
 `;
+
+const SWAP_OUTCOMES = [
+  { key: 'Completed', color: 'var(--status-green-bar)' },
+  { key: 'Withdrawn', color: 'var(--status-red-bar)' },
+  { key: 'Expired', color: 'var(--status-amber-bar)' },
+  { key: 'Open', color: 'var(--violet-300)' }
+];
 
 const fmtTime = value => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); };
 
 export default function OverviewPage({ user, role, features, onNavigate, base, token }) {
   const [stats, setStats] = useState([]);
+  const [swapRequests, setSwapRequests] = useState(null);
   const [notes, setNotes] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -104,10 +125,12 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
       const d = {};
       keys.forEach((k, i) => { d[k] = results[i].status === 'fulfilled' ? results[i].value : null; });
       const items = list(d.notifications, 'notifications');
-      setNotes(items ? items.slice(0, 5) : []);
+      setNotes(items ? items.slice(0, 3) : []);
       const unread = d.notifications ? (Number.isSafeInteger(d.notifications.unreadCount) ? d.notifications.unreadCount : count(items, n => !n.isRead)) : null;
       const out = [];
       if (role === 'normal-student') {
+        const mine = list(d.mine, 'requests');
+        setSwapRequests(mine ? mine.filter(request => request.role === 'requester') : false);
         out.push({ label: 'Open swap requests', value: list(d.open, 'requests')?.length ?? null, chart: true });
         out.push({ label: 'My swap requests', value: list(d.mine, 'requests')?.length ?? null, chart: true });
       }
@@ -189,11 +212,20 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
 
       <section aria-labelledby="dash-stats-title" className="dash">
         <h2 id="dash-stats-title">Statistics</h2>
-        <div className="dash-stats">
+        {role !== 'normal-student' && <div className="dash-stats">
           {stats.length === 0 && <p className="dash-empty">Loading…</p>}
           {stats.map((s, i) => <div className={`dash-stat dash-card a${i % 5}`} key={s.label}><span className="dash-ico"><Icon title={s.label}/></span><span>{s.label}</span><b>{s.value ?? '—'}</b>{s.note ? <small>{s.note}</small> : null}</div>)}
-        </div>
-        {chartRows.length > 1 && (
+        </div>}
+        {role === 'normal-student' ? <div className="dash-card dash-swap-chart">
+          <h2>Swap requests</h2>
+          {swapRequests === null ? <p role="status">Loading swap requests…</p> : swapRequests === false ? <p>Swap requests are unavailable.</p> : <>
+            <p>{swapRequests.length ? `Your ${swapRequests.length} ${swapRequests.length === 1 ? 'request' : 'requests'} by status` : 'You have no swap requests yet.'}</p>
+            <div className="dash-swap-track" role="img" aria-label={SWAP_OUTCOMES.map(({key}) => `${key}: ${swapRequests.filter(request => request.status === key).length}`).join(', ')}>
+              {SWAP_OUTCOMES.map(({key, color}) => { const count = swapRequests.filter(request => request.status === key).length; return count > 0 ? <span key={key} className="dash-swap-segment" style={{background: color, width: `${count / swapRequests.length * 100}%`}} /> : null; })}
+            </div>
+            <ul className="dash-swap-legend">{SWAP_OUTCOMES.map(({key, color}) => <li key={key}><span className="dash-swap-dot" style={{background: color}} aria-hidden="true" />{key} {swapRequests.filter(request => request.status === key).length}</li>)}</ul>
+          </>}
+        </div> : chartRows.length > 1 && (
           <div className="dash-card dash-bars" role="img" aria-label="Bar chart of the statistics above">
             {chartRows.map((s, i) => (
               <div className={`dash-bar a${i % 5}`} key={s.label}><span>{s.label}</span><i style={{ width: `${(Number(s.value) / max) * 100}%` }} /><b>{s.value}</b></div>
@@ -215,8 +247,9 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
           <ul className="dash-notes" ref={notesRef}>
             {notes.map(n => (
               <li key={n.id}>
-                <button type="button" className={`dash-note${n.isRead ? '' : ' unread'}`} aria-haspopup="dialog" aria-label={`View notification: ${n.title || 'Notification'}`} onClick={() => { setNoteError(''); setSelectedId(n.id); }}>
-                  <b>{n.title}</b><span>{n.message}</span><small>{fmtTime(n.createdAt)}</small>
+                <button type="button" className={`dash-note${n.isRead ? ' is-read' : ' unread'}`} aria-haspopup="dialog" aria-label={`View notification: ${n.title || 'Notification'}`} onClick={() => { setNoteError(''); setSelectedId(n.id); }}>
+                  {n.isRead && <span className="dash-note-read-head"><span className="dash-note-type">{(n.type || 'general').replace(/[_-]+/g, ' ')}</span><time dateTime={n.createdAt}>{fmtTime(n.createdAt)}</time></span>}
+                  <b>{n.title}</b><span>{n.message}</span><small>{n.isRead ? 'Read · View notification' : fmtTime(n.createdAt)}</small>
                 </button>
               </li>
             ))}

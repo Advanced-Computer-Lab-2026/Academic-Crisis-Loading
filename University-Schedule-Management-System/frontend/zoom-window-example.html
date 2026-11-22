@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zoom window example</title>
+  <link rel="stylesheet" href="./src/zoom-window.css">
+  <script defer src="./src/zoom-window.js"></script>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; margin: 32px; }
+    button { padding: 10px 16px; border: 1px solid #6b46c7; border-radius: 10px; cursor: pointer; }
+    [data-window] { padding: 24px; }
+  </style>
+</head>
+<body>
+  <h1>Two zoom windows</h1>
+  <button type="button" data-open="schedule-example">Open schedule</button>
+  <button type="button" data-open="settings-example">Open settings</button>
+
+  <section id="schedule-example" data-window="schedule-example" aria-labelledby="schedule-example-title" hidden>
+    <h2 id="schedule-example-title">Schedule</h2>
+    <p>Your schedule content goes here.</p>
+    <button type="button" data-close>Close</button>
+  </section>
+
+  <section id="settings-example" data-window="settings-example" aria-labelledby="settings-example-title" hidden>
+    <h2 id="settings-example-title">Settings</h2>
+    <label>Display name <input type="text" value="Student"></label>
+    <button type="button" data-close>Done</button>
+  </section>
+</body>
+</html>

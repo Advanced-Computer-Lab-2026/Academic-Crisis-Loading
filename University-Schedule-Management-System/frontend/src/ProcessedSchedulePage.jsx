@@ -3,6 +3,7 @@ import WeeklyTimetable from './WeeklyTimetable.jsx';
 import { downloadTimetablePdf, enableTimetablePrinting } from './scheduleExport.js';
 import CalendarSyncPanel from './CalendarSyncPanel.jsx';
 import SearchBar from './SearchBar.jsx';
+import ClearButton from './ClearButton.jsx';
 
 // Req 49 - Normal student / Advising student:
 // "download or print my processed schedule"
@@ -18,7 +19,8 @@ export default function ProcessedSchedulePage({
   mode = 'processed',
   allowStudentSelection = false,
   fixedStudent = '',
-  embedded = false
+  embedded = false,
+  compactStudentView = false
 }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -201,6 +203,7 @@ export default function ProcessedSchedulePage({
   const readyText = data?.scheduleKind === 'review-ready-draft'
     ? 'Your draft is ready for review'
     : 'Your schedule is ready';
+  const hideReadySummary = compactStudentView || (mode === 'weekly' && !allowStudentSelection);
 
   function handlePrint() {
     if (studentTimetableExport) {
@@ -320,10 +323,6 @@ export default function ProcessedSchedulePage({
         </div>
       )}
 
-      {mode === 'weekly' && !allowStudentSelection && (
-        <CalendarSyncPanel base={base} token={token} />
-      )}
-
       {allowStudentSelection && !fixedStudent && (
         <form
           className="schedule-student-picker"
@@ -337,7 +336,6 @@ export default function ProcessedSchedulePage({
           >
             <label htmlFor={`${studentPickerId}-search`}>Find a student</label>
             <SearchBar
-              id={`${studentPickerId}-search`}
               value={studentQuery}
               onChange={(val) => {
                 setStudentQuery(val);
@@ -352,8 +350,8 @@ export default function ProcessedSchedulePage({
                 setLoading(false);
               }}
               placeholder="Search…"
-              activeCount={studentSelection ? 1 : 0}
               inputProps={{
+                id: `${studentPickerId}-search`,
                 role: 'combobox',
                 'aria-autocomplete': 'list',
                 'aria-haspopup': 'listbox',
@@ -374,7 +372,7 @@ export default function ProcessedSchedulePage({
                 onKeyDown: handleStudentPickerKeyDown,
                 disabled: studentsLoading || !students.length
               }}
-            >
+            />
               <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
                 <button
                   type="button"
@@ -389,10 +387,9 @@ export default function ProcessedSchedulePage({
                 >
                   {studentPickerOpen ? 'Close student list' : 'Browse all students'}
                 </button>
-                <button
-                  type="button"
+                <ClearButton
                   className="quiet-button"
-                  onClick={() => {
+                  onClear={() => {
                     setStudentQuery('');
                     setStudentSelection('');
                     setStudentRef('');
@@ -403,10 +400,9 @@ export default function ProcessedSchedulePage({
                     setError('');
                   }}
                 >
-                  Clear filters
-                </button>
+                  Clear
+                </ClearButton>
               </div>
-            </SearchBar>
             {studentPickerError && <small id={`${studentPickerId}-error`} className="schedule-picker-field-error" role="alert">{studentPickerError}</small>}
             {!studentsLoading && studentsError && <small className="schedule-picker-field-error" role="alert">{studentsError}</small>}
             {!studentsLoading && !studentsError && !students.length && <small className="schedule-picker-hint">No students were found.</small>}
@@ -477,11 +473,11 @@ export default function ProcessedSchedulePage({
 
       {!loading && available && (
         <article className="schedule-document">
-          <div className="schedule-toolbar">
-            <div>
+          <div className={`schedule-toolbar${hideReadySummary ? ' schedule-toolbar-compact' : ''}`}>
+            {!hideReadySummary && <div>
               <b>{hasSessions ? readyText : 'No sessions yet'}</b>
               <small>{scheduleSummary}</small>
-            </div>
+            </div>}
             <div className="schedule-actions">
               <button
                 type="button"
@@ -489,6 +485,7 @@ export default function ProcessedSchedulePage({
                 onClick={handleDownload}
                 disabled={!canExport || downloading}
               >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16" /></svg>
                 {downloading ? 'Creating PDF…' : 'Download PDF'}
               </button>
               <button
@@ -497,6 +494,7 @@ export default function ProcessedSchedulePage({
                 onClick={handlePrint}
                 disabled={!canExport}
               >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" /><path d="M17 11h.01" /></svg>
                 Print
               </button>
             </div>
@@ -513,7 +511,7 @@ export default function ProcessedSchedulePage({
             </div>
           </header>
 
-          <section className="schedule-student">
+          {!hideReadySummary && <section className="schedule-student">
             <div>
               <span>STUDENT</span>
               <b>{studentName}</b>
@@ -530,12 +528,13 @@ export default function ProcessedSchedulePage({
               <span>DAYS OFF</span>
               <b>{data.daysOff?.length ? data.daysOff.join(', ') : 'None'}</b>
             </div>
-          </section>
+          </section>}
 
           {hasSessions ? (
-            <div ref={timetableRef} className="schedule-timetable">
+            <div ref={timetableRef} className={`schedule-timetable${compactStudentView ? ' schedule-timetable--fit' : ''}`}>
               <WeeklyTimetable
                 week={data.week}
+                fitEntries={compactStudentView}
               />
             </div>
           ) : (
@@ -549,6 +548,9 @@ export default function ProcessedSchedulePage({
             <span>Printed {new Date().toLocaleDateString()}</span>
           </footer>
         </article>
+      )}
+      {mode === 'weekly' && !allowStudentSelection && (
+        <CalendarSyncPanel base={base} token={token} />
       )}
     </section>
   );

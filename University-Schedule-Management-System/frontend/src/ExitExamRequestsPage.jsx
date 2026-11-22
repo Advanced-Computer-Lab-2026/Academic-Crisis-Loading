@@ -1,4 +1,5 @@
 import SearchBar from './SearchBar.jsx';
+import ClearButton from './ClearButton.jsx';
 import { useEffect, useRef, useState } from 'react';
 
 // Req 109, ONE page: the exit-exam requests (search by student ID, course code, advisor name or GUC
@@ -235,6 +236,12 @@ export default function ExitExamRequestsPage({ base, token }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => run(filters), 250);
+    return () => { window.clearTimeout(timer); latest.current++; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters]);
+
   // `keep` is a message to keep showing after the reload (for example "already decided").
   async function loadDetail(id, keep = '') {
     const ticket = ++latestDetail.current;
@@ -317,12 +324,7 @@ export default function ExitExamRequestsPage({ base, token }) {
           </select>
         </label>
         <div className="gp-actions">
-          <button type="submit" className="action-submit" disabled={busy}>
-            Apply
-          </button>
-          <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
-            Reset
-          </button>
+          <ClearButton className="secondary-button" disabled={busy} onClear={reset}>Clear</ClearButton>
         </div>
         </SearchBar>
       </form>

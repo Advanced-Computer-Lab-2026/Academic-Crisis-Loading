@@ -81,6 +81,32 @@
 .registered-schedule-loading .transcript-spinner { margin: 0; }
 .registered-schedule-error { padding: 18px; border: 1px solid #f1d6d6; border-radius: 10px; background: #fff8f8; color: #a03939; font-size: .8rem; }
 .registered-schedule-error p { margin: 0 0 16px; }
+
+/* Normal-student course overview */
+.normal-courses-page .normal-courses-heading { margin-bottom: 26px; padding-bottom: 22px; border-bottom: 1px solid var(--md-outline-v, #ddd6ed); }
+.normal-courses-heading h1 { margin: 10px 0 6px; color: var(--md-on-surface, #201936); font-size: clamp(1.65rem, 3vw, 2.3rem); }
+.normal-courses-heading p { margin: 0; color: var(--md-on-surface-v, #6f6886); font-size: .875rem; }
+.normal-courses-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 24px; align-items: start; }
+.normal-courses-list-heading, .normal-credit-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.normal-courses-list-heading h2, .normal-credit-heading h2 { margin: 0; color: var(--md-on-surface, #201936); font-size: 1rem; }
+.normal-courses-list-heading > span { padding: 6px 11px; border-radius: 999px; background: var(--md-primary-c, #e9e2fa); color: var(--md-primary, #6543c3); font-size: .75rem; font-weight: 700; }
+.normal-courses-list { display: grid; gap: 12px; }
+.normal-course-card { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto auto; align-items: center; gap: 16px; min-width: 0; padding: 18px; border: 1px solid var(--md-outline-v, #ddd6ed); border-radius: 14px; background: var(--t-card, #fff); }
+.normal-course-code { display: grid; place-items: center; min-height: 58px; padding: 6px; overflow-wrap: anywhere; border-radius: 10px; background: var(--md-primary-c, #e9e2fa); color: var(--md-primary, #6543c3); font-size: .72rem; font-weight: 800; text-align: center; }
+.normal-course-name h3 { margin: 0 0 6px; color: var(--md-on-surface, #201936); font-size: .9rem; }
+.normal-course-name > span, .normal-credit-heading > span { color: var(--md-on-surface-v, #706987); font-size: .72rem; }
+.normal-course-hours { display: grid; gap: 3px; text-align: center; color: var(--md-primary, #6543c3); }
+.normal-course-hours strong { font-size: 1.2rem; line-height: 1; }.normal-course-hours span { font-size: .68rem; }
+.normal-course-action { white-space: nowrap; }
+.normal-credit-card { padding: 20px; border: 1px solid var(--md-outline-v, #ddd6ed); border-radius: 14px; background: var(--t-card, #fff); }
+.normal-credit-chart { display: grid; place-items: center; width: 150px; height: 150px; margin: 20px auto; border-radius: 50%; }
+.normal-credit-chart > div { display: grid; place-content: center; width: 112px; height: 112px; border-radius: 50%; background: var(--t-card, #fff); color: var(--md-on-surface, #201936); text-align: center; }
+.normal-credit-chart strong { font-size: 2rem; line-height: 1; }.normal-credit-chart span { margin-top: 5px; color: var(--md-on-surface-v, #706987); font-size: .68rem; }
+.normal-credit-card ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.normal-credit-card li { display: flex; align-items: center; gap: 8px; color: var(--md-on-surface, #201936); font-size: .72rem; }.normal-credit-card li b { margin-left: auto; }
+.normal-credit-dot { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+@media (max-width: 800px) { .normal-courses-layout { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .normal-course-card { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; padding: 14px; } .normal-course-action { grid-column: 2 / -1; justify-self: start; } }
 @media (max-width: 900px) {
   .registered-schedule-sessions { grid-template-columns: 1fr; gap: 16px; }
   .registered-session { padding: 20px; }

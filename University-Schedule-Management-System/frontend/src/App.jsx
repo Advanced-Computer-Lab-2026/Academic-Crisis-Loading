@@ -50,6 +50,7 @@ import AdvisingScheduleBuilderPage from './AdvisingScheduleBuilderPage.jsx';
 import SubmittedGraduationPlansPage from './SubmittedGraduationPlansPage.jsx';
 import StudentSlotChangePage from './StudentSlotChangePage.jsx';
 import MandatoryCoursesHubPage from './MandatoryCoursesHubPage.jsx';
+import TabHub from './TabHub.jsx';
 import GraduationPlansPage from './GraduationPlansPage.jsx';
 import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
 import ExtraHoursPage from './ExtraHoursPage.jsx';
@@ -687,7 +688,7 @@ return (
     </header>
 
     <div className="page-layout">
-      <WorkspaceSidebar features={features} active={workspaceActive} onNavigate={navigateFeature} role={role} />
+      <WorkspaceSidebar features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : workspaceActive} onNavigate={navigateFeature} role={role} />
 
       <main className="workspace">
         {active === 'home' ? (
@@ -704,6 +705,7 @@ return (
             token={token}
             user={user}
             onUnreadCountChange={updateUnreadCount}
+            onBackToDashboard={() => navigateFeature('home')}
           />
         ) : selected && role === 'administrator' && selected.id === 10 ? (
           <AccountManagementPage key={token} base={base} token={token} />
@@ -733,6 +735,15 @@ return (
           role === 'advising-student' &&
           selected.id === 57 ? (
           <SchedulingPreferencesPage base={base} token={token} />
+        ) : selected && role === 'normal-student' && [31, 34].includes(selected.id) ? (
+          <TabHub key={selected.id} title="Scheduling" initialTab={selected.id === 34 ? 'swap' : 'schedule'} help={<ol>
+            <li><b>My Schedule:</b> View, print, or download your timetable. Scroll down to sync your calendar.</li>
+            <li><b>Schedule Swap:</b> Request or complete a swap; track it under My requests.</li>
+            <li>After a swap, check your updated timetable in <b>My Schedule</b>.</li>
+          </ol>} tabs={[
+            ['schedule', 'My Schedule', () => <ProcessedSchedulePage base={base} token={token} user={user} mode="weekly" allowStudentSelection={false} embedded compactStudentView />],
+            ['swap', 'Schedule Swap', () => <SwapPage key={token} base={base} token={token} user={user} embedded />]
+          ]} />
         ) : selected && selected.id === 34 ? (
           <SwapPage key={token} base={base} token={token} user={user} />
         ) : selected && role === 'advising-student' && selected.id === 119 ? (
@@ -790,7 +801,7 @@ return (
         ) : selected &&
           [32, 33].includes(selected.id) &&
           ['normal-student', 'advising-student'].includes(role) ? (
-          <RegisteredCoursesPage base={base} token={token} itemId={selected.id} />
+          <RegisteredCoursesPage base={base} token={token} itemId={selected.id} role={role} />
         ) : selected &&
           selected.id === 54 &&
           ['advising-student', 'advisor', 'coordinator'].includes(role) ? (

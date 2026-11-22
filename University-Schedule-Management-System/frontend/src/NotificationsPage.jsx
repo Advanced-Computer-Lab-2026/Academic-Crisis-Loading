@@ -2,6 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import NotificationDetailsDialog from './NotificationDetailsDialog.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
+import './notifications-page.css';
 
 function userRef(user) {
   return user?.id || user?._id || user?.studentId || user?.email || '';
@@ -28,7 +29,7 @@ async function request(base, path, token, options = {}) {
   return data;
 }
 
-export default function NotificationsPage({base, token, user, onUnreadCountChange}) {
+export default function NotificationsPage({base, token, user, onUnreadCountChange, onBackToDashboard}) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [filter, setFilter] = useState('all');
@@ -165,6 +166,7 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
           <h1>Notifications</h1>
 
         </div>
+        <button type="button" className="secondary-button notifications-back" onClick={onBackToDashboard}>Back to dashboard</button>
       </div>
 
       <div className="notification-controls" ref={filtersRef} role="group" aria-label="Filter notifications and manage read status">

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
+import ClearButton from './ClearButton.jsx';
 
 const EMPTY = { search: '', status: '', advisorId: '', fromDate: '', toDate: '' };
 const fmtDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
@@ -15,8 +16,10 @@ export default function GraduationPlansPage({ base, token, user }) {
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const requestId = useRef(0);
 
   async function load(f = filters) {
+    const request = ++requestId.current;
     try {
       setLoading(true);
       setError('');
@@ -29,20 +32,22 @@ export default function GraduationPlansPage({ base, token, user }) {
       if (!type.includes('application/json')) throw new Error('The server returned a non-JSON response. Check the API route and backend connection.');
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Request failed');
+      if (request !== requestId.current) return;
       setPlans(data.plans || []);
       if (data.advisors) setAdvisors(data.advisors);
       setSelectedId(null);
     } catch (err) {
-      setError(err.message);
+      if (request === requestId.current) setError(err.message);
     } finally {
-      setLoading(false);
+      if (request === requestId.current) setLoading(false);
     }
   }
 
   useEffect(() => {
-    load(EMPTY);
+    const timer = window.setTimeout(() => load(filters), 250);
+    return () => { window.clearTimeout(timer); requestId.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [filters, API, token, isCoordinator]);
 
   const setFilter = (key) => (e) => setFilters((old) => ({ ...old, [key]: e.target.value }));
   const activeFilterCount = useMemo(
@@ -102,17 +107,7 @@ export default function GraduationPlansPage({ base, token, user }) {
             <input type="date" value={filters.toDate} onChange={setFilter('toDate')} />
           </label>
         </div>
-        <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', marginTop: 10 }}>
-          <button type="button" className="action-submit" onClick={() => load()} disabled={loading}>Apply</button>
-          <button
-            type="button"
-            className="quiet-button"
-            disabled={loading}
-            onClick={() => { setFilters(EMPTY); load(EMPTY); }}
-          >
-            Clear filters
-          </button>
-        </div>
+        <div className="sb-popover-footer"><ClearButton className="secondary-button" disabled={!Object.values(filters).some(Boolean)} onClear={() => setFilters(EMPTY)}>Clear</ClearButton></div>
       </SearchBar>
 
       <article className="action-card" style={{ marginTop: 18 }}>

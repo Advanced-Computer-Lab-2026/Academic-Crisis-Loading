@@ -1,4 +1,5 @@
 import SearchBar from './SearchBar.jsx';
+import ClearButton from './ClearButton.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeRole, roleNames } from './features.js';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
@@ -102,7 +103,7 @@ export default function AccountManagementPage({ base, token }) {
           <option value="inactive">Inactive</option>
         </select>
       </label>
-      <button type="button" className="secondary-button" disabled={!status} onClick={() => setStatus('')}>Clear filter</button>
+      <ClearButton className="secondary-button" disabled={!status} onClear={() => setStatus('')}>Clear</ClearButton>
     </SearchBar>
 
     <section className="account-management-card" aria-label="User accounts">

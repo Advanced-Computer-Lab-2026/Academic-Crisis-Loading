@@ -24,6 +24,9 @@
 .schedule-page .schedule-student-search input:focus { outline: 0; border-color: #5478c9; background: #fff; box-shadow: 0 0 0 3px #5478c91c; }
 .schedule-page .schedule-student-search input[aria-invalid="true"] { border-color: #cf6b76; }
 .schedule-student-search-icon { position: absolute; left: 14px; z-index: 1; color: #8190a8; pointer-events: none; }
+.schedule-toolbar.schedule-toolbar-compact { justify-content: flex-end; }
+.schedule-toolbar.schedule-toolbar-compact > .schedule-actions { display: flex; }
+.schedule-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .schedule-student-picker-toggle {
   position: absolute;
   right: 7px;
@@ -89,6 +92,21 @@
   position: relative;
   isolation: isolate;
   background: #fff;
+}
+@media screen {
+  .schedule-timetable--fit:not(.schedule-export-surface) .weekly-timetable-heading { justify-content: flex-end; }
+  .schedule-timetable--fit:not(.schedule-export-surface) .weekly-timetable-heading > div:first-child { display: none; }
+  .schedule-timetable--fit:not(.schedule-export-surface) .weekly-timetable-grid { --weekly-slot-height: max(18px, var(--weekly-required-slot, 10px)); }
+  .schedule-timetable--fit:not(.schedule-export-surface) .weekly-timetable-session { gap: 1px; padding: 3px 5px; }
+  .schedule-timetable--fit:not(.schedule-export-surface) .weekly-timetable-session > * { flex-shrink: 0; }
+  .schedule-timetable--fit:not(.schedule-export-surface) .weekly-session-course,
+  .schedule-timetable--fit:not(.schedule-export-surface) .weekly-session-meta { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .schedule-timetable--fit:not(.schedule-export-surface) .weekly-session-name { display: block; overflow: visible; overflow-wrap: anywhere; -webkit-line-clamp: unset; }
+}
+@media screen and (min-width: 900px) and (min-height: 600px) {
+  .schedule-timetable--fit:not(.schedule-export-surface) .weekly-timetable-grid {
+    --weekly-slot-height: max(var(--weekly-required-slot, 10px), clamp(10px, var(--weekly-fit-slot), 18px));
+  }
 }
 .weekly-timetable-corner, .weekly-timetable-day-heading { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; padding: 8px 10px; border-bottom: 1px solid #dfe6f1; background: #f5f7fb; color: #61728d; font-size: .65625rem; }
 .weekly-timetable-corner { left: 0; z-index: 7; grid-column: 1; grid-row: 1; justify-content: flex-end; color: #8a96a9; font-size: .5625rem; font-weight: 700; text-transform: uppercase; }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import SearchBar from './SearchBar.jsx';
 
 // One page that holds several related pages as tabs, with a search bar to jump to the one you want.
 // tabs: [{ key, label, keywords?, render }]
@@ -28,8 +29,7 @@ export default function WorkspaceHubPage({ title, tabs }) {
         </div>
       </div>
       <div className="hub-bar">
-        <input className="hub-search" type="search" value={query} placeholder={`Search ${title.toLowerCase()}…`} aria-label={`Search ${title}`}
-          onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && shown[0]) open(shown[0]); }} />
+        <SearchBar value={query} onChange={setQuery} placeholder={`Search ${title.toLowerCase()}…`} ariaLabel={`Search ${title}`} onSubmit={() => { if (shown[0]) open(shown[0]); }} />
         <div className="hub-tabs" role="tablist">
           {shown.length === 0 && <span className="hub-empty">Nothing matches “{query}”.</span>}
           {shown.map(t => (
