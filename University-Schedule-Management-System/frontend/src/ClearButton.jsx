@@ -64,7 +64,7 @@ function ClearConfirmation({ onConfirm, onCancel }) {
   );
 }
 
-export default function ClearButton({ onClear, children, ...props }) {
+export default function ClearButton({ onClear, children, className = '', ...props }) {
   const requiresConfirmation = useContext(ConfirmClearContext);
   const [confirming, setConfirming] = useState(false);
   const [cleared, setCleared] = useState(false);
@@ -75,7 +75,7 @@ export default function ClearButton({ onClear, children, ...props }) {
   }
 
   return <>
-    <button {...props} type="button" onClick={() => requiresConfirmation ? setConfirming(true) : clearNow()}>{children || 'Clear'}</button>
+    <button {...props} className={`clear-action ${className}`} type="button" onClick={() => requiresConfirmation ? setConfirming(true) : clearNow()}>{children || 'Clear'}</button>
     {confirming && <ClearConfirmation
       onCancel={() => setConfirming(false)}
       onConfirm={() => { setConfirming(false); clearNow(); }}

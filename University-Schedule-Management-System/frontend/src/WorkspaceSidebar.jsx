@@ -146,6 +146,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
   // Accordion: moving to another page closes whatever was opened by hand, so only the active page's group stays open.
   useEffect(() => { setOpenKey(undefined); }, [active]);
   const expanded = !collapsed || hovered || keyboardFocus;
+  const compactSearch = role === 'normal-student' || role === 'administrator';
   const nav = buildNav(features, role);
 
   function featureLink(item, icon, extraClass = '', groupKey = '', hint = '') {
@@ -184,7 +185,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
 
   return (
     <aside
-      className={`sidebar workspace-sidebar${role === 'normal-student' ? ' normal-student-sidebar' : ''}${expanded ? '' : ' is-collapsed'}`}
+      className={`sidebar workspace-sidebar${compactSearch ? ' compact-search-sidebar' : ''}${expanded ? '' : ' is-collapsed'}`}
       onPointerEnter={event => {
         if (event.pointerType !== 'touch') setHovered(true);
       }}
@@ -209,14 +210,14 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
       </div>
 
       <div className="sidebar-search" role="search">
-        {role === 'normal-student' && <span className="nav-icon" aria-hidden="true"><NavIcon name="search" /></span>}
+        {compactSearch && <span className="nav-icon" aria-hidden="true"><NavIcon name="search" /></span>}
         <input type="text" value={query} placeholder="Search menu" aria-label="Search menu" autoComplete="off"
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => {
             if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); }
             else if (e.key === 'Enter' && results[0]) openResult(results[0]);
           }} />
-        {role !== 'normal-student' && <button type="button" className="sidebar-search-button" aria-label="Search menu" onClick={() => { if (results[0]) openResult(results[0]); }}><NavIcon name="search" /></button>}
+        {!compactSearch && <button type="button" className="sidebar-search-button" aria-label="Search menu" onClick={() => { if (results[0]) openResult(results[0]); }}><NavIcon name="search" /></button>}
       </div>
 
       <nav id="workspace-navigation" aria-label="Workspace">
@@ -272,7 +273,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d={collapsed ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          {!collapsed && <span className="sidebar-label">{role === 'normal-student' ? 'Collapse' : 'Collapse sidebar'}</span>}
+          {!collapsed && <span className="sidebar-label">{compactSearch ? 'Collapse' : 'Collapse sidebar'}</span>}
         </button>
       </div>
     </aside>

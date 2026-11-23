@@ -4,7 +4,7 @@ import './tab-hub.css';
 
 // Shared layout for pages that merge several services into one page, one tab each.
 // tabs: [[key, label, render()], ...]
-export default function TabHub({ title, tabs, initialTab, help }) {
+export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb = false }) {
   const [tab, setTab] = useState(tabs.some(t => t[0] === initialTab) ? initialTab : tabs[0][0]);
   const [helpOpen, setHelpOpen] = useState(false);
   const helpId = useId();
@@ -13,7 +13,7 @@ export default function TabHub({ title, tabs, initialTab, help }) {
     <section className="schedule-page">
       <div className="feature-view-head">
         <div>
-          <div className="breadcrumb">University services › {title}</div>
+          {!hideBreadcrumb && <div className="breadcrumb">University services › {title}</div>}
           <h1>{title}</h1>
         </div>
         {help && <div className="tab-hub-help" onKeyDown={event => { if (event.key === 'Escape') { setHelpOpen(false); event.currentTarget.querySelector('button')?.focus(); } }}>

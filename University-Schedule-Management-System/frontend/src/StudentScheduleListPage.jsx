@@ -50,7 +50,7 @@ const studentName = (s) => s.fullName || s.name || s.email || s.studentId || 'St
 const typeLabel = (v) => (v === 'advising' ? 'Advising' : v === 'normal' ? 'Normal' : '—');
 const tone = (status) => (/approv|complet|process|ready|assigned|accepted/i.test(status) ? 'ok' : /reject|block|expire|withdraw/i.test(status) ? 'bad' : /pend|draft|open|progress|request|not started/i.test(status) ? 'wait' : '');
 
-export default function StudentScheduleListPage({ base, token, user }) {
+export default function StudentScheduleListPage({ base, token, user, embedded = false }) {
   const root = String(base || '').replace(/\/$/, '');
   const headers = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : {}), [token]);
 
@@ -144,13 +144,13 @@ export default function StudentScheduleListPage({ base, token, user }) {
   return (
     <section className="schedule-page">
       <style>{css}</style>
-      <div className="feature-view-head">
+      {!embedded && <div className="feature-view-head">
         <div>
           <div className="breadcrumb">University services › Student weekly schedule</div>
           <h1>Student weekly schedule</h1>
         </div>
         <span className="status-chip">Schedule</span>
-      </div>
+      </div>}
 
       <div className="ssl-search gp-form sb-host">
         <SearchBar value={filters.q} onChange={(value) => setFilters((old) => ({ ...old, q: value }))} ariaLabel="Search students"

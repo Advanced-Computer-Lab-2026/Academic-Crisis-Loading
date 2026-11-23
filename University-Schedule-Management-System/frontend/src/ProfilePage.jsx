@@ -188,7 +188,8 @@ export default function ProfilePage({base, token, user}) {
   const profileRole = roleNames[normalizeRole(display.role || user?.role)] || 'University account';
   const statusField = fields.find(field => field.key === 'isActive');
   const isNormalStudent = normalizeRole(display.role || user?.role) === 'normal-student';
-  const sections = PROFILE_GROUPS.filter(group => !isNormalStudent || group.id !== 'additional').map(group => ({
+  const isAdministrator = normalizeRole(display.role || user?.role) === 'administrator';
+  const sections = PROFILE_GROUPS.filter(group => !(isNormalStudent || isAdministrator) || group.id !== 'additional').map(group => ({
     ...group,
     ...(group.id === 'advising' && isNormalStudent ? {title: 'Scheduling', description: 'Your schedule information.'} : {}),
     fields: fields.filter(field => field.key !== 'isActive' && ((isNormalStudent && group.id === 'advising' && field.key === 'studyGroup') || (group.keys ? group.keys.includes(field.key) : !GROUPED_KEYS.has(field.key))))
@@ -223,7 +224,7 @@ export default function ProfilePage({base, token, user}) {
           <header className="profile-hero">
             <span className="profile-hero-avatar" aria-hidden="true">{initials(name)}</span>
             <div className="profile-hero-identity">
-              {!isNormalStudent && <span className="overview-profile-kicker">MY ACCOUNT</span>}
+              {!isNormalStudent && !isAdministrator && <span className="overview-profile-kicker">MY ACCOUNT</span>}
               <h2>{name}</h2>
               <div className="profile-hero-badges">
                 <span className="profile-role-badge">{profileRole}</span>

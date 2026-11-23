@@ -1,13 +1,13 @@
 import ScheduleActivityHistory from './ScheduleActivityHistory.jsx';
 
 // Requirement 123: the global history page (all advising students).
-export default function ScheduleActivityHistoryPage({base,token}){
+export default function ScheduleActivityHistoryPage({base,token,embedded = false}){
  return <section className="advisor-workflow">
-  <div className="feature-view-head"><div>
+  {!embedded && <div className="feature-view-head"><div>
    <div className="breadcrumb">University services <span>›</span> Schedule activity history</div>
    <h1>Schedule activity history</h1>
 
-  </div></div>
+  </div></div>}
   <div style={{marginTop:20}}><ScheduleActivityHistory base={base} token={token}/></div>
  </section>;
 }

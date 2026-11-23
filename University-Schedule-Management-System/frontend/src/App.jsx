@@ -28,6 +28,7 @@ import SwapPage from './SwapPage.jsx';
 import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
 import CourseOfferingsPage from './CourseOfferingsPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
+import AdministratorStudentDirectory from './AdministratorStudentDirectory.jsx';
 import ScheduleTemplatesPage from './ScheduleTemplatesPage.jsx';
 import AssignGroupForm from './AssignGroupForm.jsx';
 import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
@@ -670,7 +671,7 @@ if (!user) return (
  );
 
 return (
-  <div className="app-shell">
+  <div className="app-shell" data-workspace-role={role}>
     <ClearActionProvider role={role}>
     {showLoginSuccess && <LoginSuccessToast onDismiss={dismissLoginSuccess} />}
     {showSignOutConfirmation && <SignOutConfirmation onCancel={()=>setShowSignOutConfirmation(false)} onConfirm={()=>{setShowSignOutConfirmation(false);signOut();}} />}
@@ -735,6 +736,12 @@ return (
           role === 'advising-student' &&
           selected.id === 57 ? (
           <SchedulingPreferencesPage base={base} token={token} />
+        ) : selected && role === 'administrator' && [6, 31, 123].includes(selected.id) ? (
+          <TabHub key={selected.id} title="Student directory" hideBreadcrumb initialTab={{6: 'students', 31: 'schedules', 123: 'activity'}[selected.id]} help={<span className="tab-hub-help-text">Find students, view schedules, or check schedule activity history.</span>} tabs={[
+            ['students', 'All students', () => <AdministratorStudentDirectory base={base} token={token} user={user} embedded />],
+            ['schedules', "Students' Schedules", () => <StudentScheduleListPage base={base} token={token} user={user} embedded />],
+            ['activity', 'Schedule Activity history', () => <ScheduleActivityHistoryPage base={base} token={token} embedded />]
+          ]} />
         ) : selected && role === 'normal-student' && [31, 34].includes(selected.id) ? (
           <TabHub key={selected.id} title="Scheduling" initialTab={selected.id === 34 ? 'swap' : 'schedule'} help={<ol>
             <li><b>My Schedule:</b> View, print, or download your timetable. Scroll down to sync your calendar.</li>

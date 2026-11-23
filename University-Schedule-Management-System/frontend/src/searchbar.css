@@ -200,8 +200,8 @@
 .sidebar-search { padding: 0 0 0 12px; gap: 0; overflow: hidden; }
 .sidebar-search-button { flex: none; display: grid; place-items: center; align-self: stretch; width: 38px; padding: 9px; border: 0; background: var(--md-primary, #3155ad); color: var(--md-on-primary, #fff); cursor: pointer; }
 .sidebar-search-button svg { width: 18px; height: 18px; }
-.normal-student-sidebar .sidebar-search { gap: 9px; padding: 0 12px; }
-.normal-student-sidebar.is-collapsed .sidebar-search { padding: 0; }
+.compact-search-sidebar .sidebar-search { gap: 9px; padding: 0 12px; }
+.compact-search-sidebar.is-collapsed .sidebar-search { padding: 0; }
 .ssl-panel-head{display:flex;align-items:flex-start;gap:12px}
 .ssl-panel-head h2{margin:0;font-size:1.05rem}
 .ssl-panel-head p{margin:2px 0 0;color:var(--md-on-surface-v,#5d687b);font-size:.75rem}
