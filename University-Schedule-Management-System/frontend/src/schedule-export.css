@@ -1,5 +1,9 @@
 .schedule-export-staging { position: fixed; top: 0; left: -100000px; pointer-events: none; }
 .schedule-export-surface { display: flow-root; box-sizing: border-box; margin: 0; padding: 0; background: #fff; color: #35445c; }
+.schedule-export-surface.schedule-document { max-width: none; padding: 0 25px 17px; border-radius: 0; box-shadow: none; }
+.schedule-export-surface .schedule-toolbar { display: none !important; }
+.schedule-export-surface .schedule-print-student-details { display: grid; }
+.schedule-export-surface .schedule-timetable { overflow: visible; }
 .schedule-export-surface .weekly-timetable-heading { flex-direction: row; align-items: center; margin: 0 0 14px; }
 .schedule-export-surface .weekly-timetable-scroll { max-height: none; overflow: visible; border: 1px solid #e1e7f0; border-radius: 12px; }
 .schedule-export-surface .weekly-timetable-grid { --weekly-slot-height: 18px; grid-template-columns: 66px repeat(var(--weekly-day-count), minmax(126px, 1fr)); min-width: 0; }

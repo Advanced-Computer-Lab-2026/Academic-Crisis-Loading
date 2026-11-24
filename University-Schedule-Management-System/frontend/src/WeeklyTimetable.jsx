@@ -14,7 +14,7 @@ function formatClock(minutes) {
   return `${String(hours).padStart(2, '0')}:00`;
 }
 
-export default function WeeklyTimetable({ week, showChangeRequests, onRequestChange, onSessionClick, showTimeHint = true, label = 'Weekly timetable', fitEntries = false }) {
+export default function WeeklyTimetable({ week, showChangeRequests, onRequestChange, onSessionClick, showTimeHint = true, showHeading = true, label = 'Weekly timetable', fitEntries = false }) {
   const timetableRef = useRef(null);
   const [requiredSlotHeight, setRequiredSlotHeight] = useState(10);
   const days = Array.isArray(week) ? week : [];
@@ -72,12 +72,12 @@ export default function WeeklyTimetable({ week, showChangeRequests, onRequestCha
   if (!days.length) return <p className="muted schedule-empty">The weekly schedule is unavailable.</p>;
 
   return <>
-    <div className="weekly-timetable-heading">
+    {showHeading && <div className="weekly-timetable-heading">
       <div><h3>Weekly timetable</h3>{showTimeHint && <span>Times are shown in 24-hour format.</span>}</div>
       <div className="weekly-timetable-legend" aria-label="Session types">
         <span data-type="lecture">Lecture</span><span data-type="tutorial">Tutorial</span><span data-type="lab">Lab</span>
       </div>
-    </div>
+    </div>}
     <div ref={timetableRef} className="weekly-timetable-scroll" role="region" tabIndex={0} aria-label={`${label}; scroll horizontally to view all days`}>
       <div
         className="weekly-timetable-grid"

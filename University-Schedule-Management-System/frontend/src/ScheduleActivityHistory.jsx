@@ -1,7 +1,7 @@
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
-import ClearButton from './ClearButton.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './schedule-activity-history.css';
 
 // Requirements 123-126 (Coordinator / Administrator).
@@ -95,7 +95,8 @@ export default function ScheduleActivityHistory({
   base,
   token,
   studentId = '',
-  compact = false
+  compact = false,
+  directoryMode = false
 }) {
   const [filters, setFilters] = useState(EMPTY);
   const [entries, setEntries] = useState([]);
@@ -104,7 +105,8 @@ export default function ScheduleActivityHistory({
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [selectedStudentId, setSelectedStudentId] = useState('');
+  const dismissExportToast = useCallback(() => setExportMsg(null), []);
 
   const version = useRef(0);
 
@@ -156,7 +158,7 @@ export default function ScheduleActivityHistory({
       clearTimeout(timer);
       version.current++;
     };
-  }, [query, base, token, filters.q, reloadKey]);
+  }, [query, base, token]);
 
   async function exportCsv() {
     setExporting(true);
@@ -201,10 +203,28 @@ export default function ScheduleActivityHistory({
   }
 
   const hasFilters = Object.values(filters).some(Boolean);
+  const studentsWithHistory = [...entries.reduce((groups, entry) => {
+    const key = String(entry.studentId || entry.studentName || 'unknown');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+    return groups;
+  }, new Map())]
+    .map(([id, history]) => {
+      const orderedHistory = [...history].sort((a, b) => new Date(b.performedAt || 0) - new Date(a.performedAt || 0));
+      return {id, history: orderedHistory, latest: orderedHistory[0]};
+    })
+    .sort((a, b) => String(a.latest.studentName || '').localeCompare(String(b.latest.studentName || '')));
+  const selectedStudentHistory = studentsWithHistory.find(group => group.id === selectedStudentId);
+
+  useEffect(() => {
+    if (selectedStudentId && !studentsWithHistory.some(group => group.id === selectedStudentId)) {
+      setSelectedStudentId('');
+    }
+  }, [selectedStudentId, entries]);
 
   return (
     <section
-      className="student-picker schedule-activity-history"
+      className="student-picker sb-host schedule-activity-history"
       style={compact ? { marginTop: 16 } : undefined}
     >
       {compact && (
@@ -214,25 +234,23 @@ export default function ScheduleActivityHistory({
       )}
 
       <SearchBar
-          ariaLabel="Search schedule activity"
-          placeholder={
-            studentId
-              ? 'Search by staff name or GUC email'
-              : 'Search by student ID, staff name or GUC email'
-          }
-          value={filters.q}
-          onChange={value => set('q', value)}
-          activeCount={['action', 'dateFrom', 'dateTo'].filter(key => filters[key]).length}
-        >
+        className="schedule-history-search"
+        ariaLabel="Search schedule activity"
+        placeholder={
+          studentId
+            ? 'Search by staff name or GUC email'
+            : 'Search by student ID, staff name or GUC email'
+        }
+        value={filters.q}
+        onChange={value => set('q', value)}
+        activeCount={['action', 'dateFrom', 'dateTo'].filter(key => filters[key]).length}
+        onClearFilters={() => setFilters(EMPTY)}
+        filterIconOnly
+      >
 
       {/* Filters */}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns:
-            'repeat(auto-fit,minmax(150px,1fr))',
-          gap: 12
-        }}
+        className="schedule-history-filter-grid"
       >
         <label className="form-field">
           <span>Action</span>
@@ -268,12 +286,11 @@ export default function ScheduleActivityHistory({
             onChange={(e) => set('dateTo', e.target.value)}
           />
         </label>
-        <ClearButton className="secondary-button catalogue-clear" disabled={!hasFilters} onClear={() => setFilters(EMPTY)}>Clear</ClearButton>
       </div>
       </SearchBar>
 
       {/* Header and actions */}
-      <div
+      {!directoryMode && <div
         className="picker-head"
         style={{ marginTop: 14 }}
       >
@@ -297,14 +314,6 @@ export default function ScheduleActivityHistory({
         >
           <button
             type="button"
-            className="quiet-button"
-            onClick={() => setReloadKey((k) => k + 1)}
-          >
-            Refresh
-          </button>
-
-          <button
-            type="button"
             className="secondary-button"
             disabled={
               exporting || loading || !entries.length
@@ -314,22 +323,16 @@ export default function ScheduleActivityHistory({
             {exporting ? 'Exporting…' : 'Export CSV'}
           </button>
         </span>
-      </div>
+      </div>}
 
       {/* CSV export message */}
-      {exportMsg && (
+      {exportMsg && !exportMsg.ok && (
         <div
-          className={`notice ${
-            exportMsg.ok
-              ? 'success-notice'
-              : 'error-notice'
-          }`}
-          role="status"
+          className="notice error-notice"
+          role="alert"
           style={{ marginTop: 10 }}
         >
-          <span className="notice-icon">
-            {exportMsg.ok ? '✓' : '!'}
-          </span>
+          <span className="notice-icon">!</span>
 
           <div>{exportMsg.text}</div>
         </div>
@@ -344,6 +347,87 @@ export default function ScheduleActivityHistory({
         >
           <span className="notice-icon">!</span>
           <div>{error}</div>
+        </div>
+      ) : directoryMode && studentsWithHistory.length ? (
+        <div className={`schedule-history-directory-layout${selectedStudentHistory ? ' has-detail' : ''}`}>
+          <section className="schedule-history-directory-list" aria-label="Students with schedule activity">
+            <div className="schedule-history-directory-list-head">
+              <h2>{studentsWithHistory.length} {studentsWithHistory.length === 1 ? 'student' : 'students'}</h2>
+              <button
+                type="button"
+                className="schedule-history-export-button"
+                disabled={exporting || loading || !entries.length}
+                onClick={exportCsv}
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg>
+                {exporting ? 'Exporting…' : 'Export CSV'}
+              </button>
+            </div>
+            <div className="schedule-history-directory-rows">
+              {studentsWithHistory.map(({id, history, latest}) => (
+                <button
+                  type="button"
+                  key={id}
+                  className={`schedule-history-directory-row${selectedStudentId === id ? ' is-selected' : ''}`}
+                  onClick={() => setSelectedStudentId(id)}
+                  aria-pressed={selectedStudentId === id}
+                  aria-label={`View all activity history for ${latest.studentName || 'student'}`}
+                >
+                  <span className="schedule-history-directory-person">
+                    <span className="schedule-history-directory-avatar" aria-hidden="true">
+                      {(latest.studentName || '?').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}
+                    </span>
+                    <span className="schedule-history-directory-copy">
+                      <strong>{latest.studentName || 'Name unavailable'}</strong>
+                      <small>{latest.studentId || 'Student ID unavailable'} · {history.length} {history.length === 1 ? 'activity' : 'activities'}</small>
+                    </span>
+                  </span>
+                  <span className={`schedule-activity-badge ${latest.action === 'Reopened' ? 'is-reopened' : 'is-processed'}`}>{latest.action}</span>
+                  <span className="schedule-history-directory-date">Latest activity · {when(latest.performedAt)}</span>
+                  <span className="schedule-history-directory-cta">View all activity history <span aria-hidden="true">›</span></span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="schedule-history-directory-detail" aria-label="Student activity history" aria-hidden={!selectedStudentHistory}>
+            {selectedStudentHistory && <>
+              <header className="schedule-history-detail-head">
+                <span className="schedule-history-directory-avatar large" aria-hidden="true">
+                  {(selectedStudentHistory.latest.studentName || '?').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}
+                </span>
+                <div>
+                  <span className="schedule-history-detail-kicker">STUDENT ACTIVITY HISTORY</span>
+                  <h2>{selectedStudentHistory.latest.studentName || 'Name unavailable'}</h2>
+                  <p>{selectedStudentHistory.latest.studentId || 'Student ID unavailable'} · {selectedStudentHistory.history.length} {selectedStudentHistory.history.length === 1 ? 'activity' : 'activities'}</p>
+                </div>
+                <button type="button" className="schedule-history-detail-close" aria-label="Close student activity history" onClick={() => setSelectedStudentId('')}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                </button>
+              </header>
+              <p className="schedule-history-timeline-intro">A complete, newest-first timeline of schedule changes for this student.</p>
+              <ol className="schedule-history-timeline">
+                {selectedStudentHistory.history.map((entry, index) => (
+                  <li className="schedule-history-timeline-item" key={entry.id || `${entry.performedAt}-${index}`}>
+                    <span className={`schedule-history-timeline-marker ${entry.action === 'Reopened' ? 'is-reopened' : 'is-processed'}`} aria-hidden="true" />
+                    <article className="schedule-history-timeline-card">
+                      <div className="schedule-history-timeline-topline">
+                        <span className={`schedule-activity-badge ${entry.action === 'Reopened' ? 'is-reopened' : 'is-processed'}`}>{entry.action}</span>
+                        <time dateTime={entry.performedAt || undefined}>{when(entry.performedAt)}</time>
+                      </div>
+                      <h3>Schedule version {entry.scheduleVersion}</h3>
+                      <dl>
+                        <div><dt>Changed by</dt><dd>{entry.staffName || 'Not recorded'}</dd></div>
+                        <div><dt>Staff email</dt><dd>{entry.staffEmail || 'Not recorded'}</dd></div>
+                        <div><dt>Role</dt><dd>{entry.staffRole || 'Not recorded'}</dd></div>
+                        {entry.action === 'Reopened' && <div className="schedule-history-timeline-reason"><dt>Reopening reason</dt><dd>{entry.reopeningReason || 'Not recorded'}</dd></div>}
+                      </dl>
+                    </article>
+                  </li>
+                ))}
+              </ol>
+            </>}
+          </section>
         </div>
       ) : entries.length ? (
         <div
@@ -458,6 +542,7 @@ export default function ScheduleActivityHistory({
             : 'No schedules have been processed or reopened yet.'}
         </div>
       )}
+      {exportMsg?.ok && <LoginSuccessToast message={exportMsg.text} onDismiss={dismissExportToast} dismissLabel="Dismiss export confirmation" />}
     </section>
   );
 }

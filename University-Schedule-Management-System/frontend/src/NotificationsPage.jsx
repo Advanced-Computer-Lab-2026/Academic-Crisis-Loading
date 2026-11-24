@@ -163,10 +163,21 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
       <div className="feature-view-head">
         <div>
           <div className="breadcrumb">University services <span>&rsaquo;</span> Notifications</div>
-          <h1>Notifications</h1>
-
+          <div className="notifications-title-row">
+            <button
+              type="button"
+              className="notifications-back"
+              onClick={onBackToDashboard}
+              aria-label="Back to dashboard"
+              title="Back to dashboard"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h1>Notifications</h1>
+          </div>
         </div>
-        <button type="button" className="secondary-button notifications-back" onClick={onBackToDashboard}>Back to dashboard</button>
       </div>
 
       <div className="notification-controls" ref={filtersRef} role="group" aria-label="Filter notifications and manage read status">

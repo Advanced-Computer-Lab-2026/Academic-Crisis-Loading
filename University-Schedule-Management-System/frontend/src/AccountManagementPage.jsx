@@ -5,15 +5,19 @@ import { normalizeRole, roleNames } from './features.js';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './account-management.css';
+import PageTitleBack from './PageTitleBack.jsx';
 
 const userKey = user => user.id || user._id || user.email;
 const accountActive = user => typeof user.isActive === 'boolean' ? user.isActive
   : user.accountStatus === 'active' ? true : user.accountStatus === 'inactive' ? false : null;
+const initials = user => String(user.fullName || user.name || user.email || '?').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 
-export default function AccountManagementPage({ base, token }) {
+export default function AccountManagementPage({ base, token, onBackToDashboard }) {
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [role, setRole] = useState('');
+  const [sort, setSort] = useState('name');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [feedback, setFeedback] = useState(null);
@@ -58,9 +62,14 @@ export default function AccountManagementPage({ base, token }) {
     const query = search.trim().toLowerCase();
     return users.filter(user => (!query || [user.fullName, user.name, user.email, user.studentId, user.id]
       .some(value => String(value || '').toLowerCase().includes(query)))
-      && (!status || accountActive(user) === (status === 'active')));
-  }, [users, search, status]);
-
+      && (!status || accountActive(user) === (status === 'active'))
+      && (!role || normalizeRole(user.role) === role))
+      .sort((a, b) => {
+        const left = sort === 'email' ? a.email || '' : a.fullName || a.name || a.email || '';
+        const right = sort === 'email' ? b.email || '' : b.fullName || b.name || b.email || '';
+        return String(left).localeCompare(String(right), undefined, {numeric: true, sensitivity: 'base'});
+      });
+  }, [users, search, status, role, sort]);
   async function updateStatus(user, isActive) {
     const id = userKey(user);
     if (!id || pendingIds.current.has(id) || accountActive(user) === null || accountActive(user) === isActive) return;
@@ -89,13 +98,13 @@ export default function AccountManagementPage({ base, token }) {
   }
 
   return <section className="feature-view account-management-page">
-    <div className="feature-view-head"><div><h1>Activate/deactivate account</h1></div></div>
+    <div className="feature-view-head"><div><PageTitleBack onBack={onBackToDashboard}><h1>Accounts' Management</h1></PageTitleBack></div></div>
     {feedback?.ok && <LoginSuccessToast key={feedback.message} message={feedback.message} onDismiss={dismissSuccess} dismissLabel="Dismiss account notification" />}
     {confirmation && <AccountStatusConfirmation isActive={confirmation.isActive}
       onCancel={() => setConfirmation(null)}
       onConfirm={() => { setConfirmation(null); updateStatus(confirmation.user, confirmation.isActive); }} />}
 
-    <SearchBar value={search} onChange={setSearch} ariaLabel="Search accounts" placeholder="Search by email, full name or student ID" activeCount={status ? 1 : 0}>
+    <SearchBar value={search} onChange={setSearch} ariaLabel="Search accounts" placeholder="Search by student ID, full name or GUC email" activeCount={(status ? 1 : 0) + (role ? 1 : 0)} filterIconOnly>
       <label className="form-field"><span>Account status</span>
         <select data-native-select value={status} onChange={event => setStatus(event.target.value)}>
           <option value="">All accounts</option>
@@ -103,38 +112,47 @@ export default function AccountManagementPage({ base, token }) {
           <option value="inactive">Inactive</option>
         </select>
       </label>
-      <ClearButton className="secondary-button" disabled={!status} onClear={() => setStatus('')}>Clear</ClearButton>
+      <label className="form-field"><span>Role</span>
+        <select data-native-select value={role} onChange={event => setRole(event.target.value)}>
+          <option value="">All roles</option>
+          {Object.entries(roleNames).sort(([, a], [, b]) => a.localeCompare(b)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <ClearButton className="secondary-button" disabled={!status && !role} onClear={() => { setStatus(''); setRole(''); }}>Clear</ClearButton>
     </SearchBar>
 
-    <section className="account-management-card" aria-label="User accounts">
-      <div className="account-management-count" role="status" aria-live="polite">{loading ? 'Loading accounts…' : loadError ? 'Accounts unavailable' : `${filtered.length} user${filtered.length === 1 ? '' : 's'}`}</div>
-      {feedback && !feedback.ok && <div className="notice error-notice" role="alert">{feedback.message}</div>}
-
-      {loadError ? <div className="account-management-empty" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>
-        : <div className="account-management-table-wrap" tabIndex="0" role="region" aria-label="User accounts table" aria-busy={loading}>
-          <table className="account-management-table">
-            <thead><tr><th scope="col">Full name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-            <tbody>
-              {!loading && filtered.map(user => {
-                const id = userKey(user);
-                const active = accountActive(user);
-                const busy = Boolean(pending[id]);
-                const name = user.fullName || user.name || user.email || 'User';
-                return <tr key={id} aria-busy={busy}>
-                  <td><div className="account-management-identity"><b className="account-management-name">{name}</b>{user.studentId && <span className="account-management-student-id">{user.studentId}</span>}</div></td>
-                  <td>{user.email || '—'}</td>
-                  <td><span className="account-management-role">{roleNames[normalizeRole(user.role)] || user.role || '—'}</span></td>
-                  <td><span className={`account-management-badge ${active === null ? 'is-unknown' : active ? 'is-active' : 'is-inactive'}`}><span aria-hidden="true"/>{active === null ? 'Unavailable' : active ? 'Active' : 'Inactive'}</span></td>
-                  <td><div className="account-management-actions">
-                    <button type="button" className="account-activate" disabled={busy || active !== false || !id} aria-label={`Activate ${name}`} onClick={() => setConfirmation({ user, isActive: true })}>Activate</button>
-                    <button type="button" className="account-deactivate" disabled={busy || active !== true || !id} aria-label={`Deactivate ${name}`} onClick={() => setConfirmation({ user, isActive: false })}>Deactivate</button>
-                  </div></td>
-                </tr>;
-              })}
-              {(loading || !filtered.length) && <tr><td colSpan="5" className="account-management-empty">{loading ? 'Loading accounts…' : users.length ? 'No accounts match your search or status filter.' : 'No accounts available.'}</td></tr>}
-            </tbody>
-          </table>
-        </div>}
-    </section>
+    {feedback && !feedback.ok && <div className="notice error-notice account-management-error" role="alert">{feedback.message}</div>}
+    <div className="account-management-layout">
+      <section className="account-management-list-card" aria-label="User accounts">
+        <div className="account-management-list-head">
+          <h2 role="status" aria-live="polite">{loading ? 'Loading accounts…' : loadError ? 'Accounts unavailable' : `${filtered.length} ${filtered.length === 1 ? 'account' : 'accounts'}`}</h2>
+          <label className="account-management-sort"><span className="account-management-sr">Sort accounts</span><select data-native-select value={sort} onChange={event => setSort(event.target.value)}><option value="name">Sort: Name</option><option value="email">Sort: Email</option></select></label>
+        </div>
+        {loadError ? <div className="account-management-empty" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>
+          : loading ? <p className="account-management-empty" role="status">Loading accounts…</p>
+            : !filtered.length ? <p className="account-management-empty">{users.length ? 'No accounts match your search or status filter.' : 'No accounts available.'}</p>
+              : <div className="account-management-list-table">
+                <div className="account-management-columns" aria-hidden="true"><span>Full name</span><span>Email</span><span>Role</span><span>Account status</span><span>Actions</span></div>
+                <div className="account-management-rows">
+                  {filtered.map(user => {
+                    const id = String(userKey(user));
+                    const active = accountActive(user);
+                    const name = user.fullName || user.name || user.email || 'User';
+                    const busy = Boolean(pending[id]);
+                    return <div key={id} className="account-management-row" aria-busy={busy}>
+                      <span className="account-management-person"><span className="account-management-avatar" aria-hidden="true">{initials(user)}</span><span className="account-management-person-copy"><b>{name}</b>{user.studentId && <small>{user.studentId}</small>}</span></span>
+                      <span className="account-management-cell">{user.email || '—'}</span>
+                      <span className="account-management-cell"><span className="account-management-role">{roleNames[normalizeRole(user.role)] || user.role || '—'}</span></span>
+                      <span className={`account-management-badge ${active === null ? 'is-unknown' : active ? 'is-active' : 'is-inactive'}`}><span aria-hidden="true"/>{active === null ? 'Unavailable' : active ? 'Active' : 'Inactive'}</span>
+                      <span className="account-management-actions">
+                        <button type="button" className="account-activate" disabled={busy || active !== false || !id} aria-label={`Activate ${name}`} onClick={() => setConfirmation({user, isActive: true})}>Activate</button>
+                        <button type="button" className="account-deactivate" disabled={busy || active !== true || !id} aria-label={`Deactivate ${name}`} onClick={() => setConfirmation({user, isActive: false})}>Deactivate</button>
+                      </span>
+                    </div>;
+                  })}
+                </div>
+              </div>}
+      </section>
+    </div>
   </section>;
 }

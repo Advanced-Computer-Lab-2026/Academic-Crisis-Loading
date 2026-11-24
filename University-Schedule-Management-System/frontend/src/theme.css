@@ -30,6 +30,9 @@
   --status-amber-bg: #FDF0CF; --status-amber-text: #7A5200; --status-amber-bar: #E0A91A;
   --status-red-bg: #FDE3DC; --status-red-text: #9B2A12; --status-red-bar: #E5533A;
   --status-violet-bg: var(--violet-100); --status-violet-text: var(--violet-800); --status-violet-bar: var(--violet-500);
+  --status-teal-bg: #D3F7F1; --status-teal-text: #135C57; --status-teal-bar: #1BAA9D;
+  --status-orange-bg: #FFE8D0; --status-orange-text: #8A3D12; --status-orange-bar: #F07918;
+  --status-expired-bg: #F9A6A0; --status-expired-text: #8E1F1A;
   --md-primary: var(--violet-600);
   --md-on-primary: #FFFFFF;
   --md-primary-c: var(--violet-100);
@@ -73,6 +76,9 @@
   --status-amber-bg: #403013; --status-amber-text: #F9DEA1;
   --status-red-bg: #47231F; --status-red-text: #FFC8BB;
   --status-violet-bg: #342452; --status-violet-text: var(--violet-100);
+  --status-teal-bg: #123C3A; --status-teal-text: #9AE7DE; --status-teal-bar: #50CABB;
+  --status-orange-bg: #4A2A16; --status-orange-text: #FFD1A3; --status-orange-bar: #F59B4B;
+  --status-expired-bg: #6F2522; --status-expired-text: #FFD1CC;
   --md-primary: #9A7BEA;
   --md-on-primary: #1F1A33;
   --md-primary-c: var(--status-violet-bg);

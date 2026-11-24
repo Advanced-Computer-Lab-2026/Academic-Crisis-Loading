@@ -20,13 +20,15 @@ export default function ProcessedSchedulePage({
   allowStudentSelection = false,
   fixedStudent = '',
   embedded = false,
-  compactStudentView = false
+  compactStudentView = false,
+  hideScheduleSummary = false
 }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
   const timetableRef = useRef(null);
+  const scheduleDocumentRef = useRef(null);
   const [studentRef, setStudentRef] = useState('');
   const [studentQuery, setStudentQuery] = useState('');
   const [studentSelection, setStudentSelection] = useState('');
@@ -182,9 +184,9 @@ export default function ProcessedSchedulePage({
   const canExport = hasSessions && available;
   const studentTimetableExport = !allowStudentSelection && ['normal-student', 'advising-student'].includes(String(user?.role || '').toLowerCase().replace(/_/g, '-'));
   useEffect(() => {
-    if (!studentTimetableExport || !canExport) return;
-    return enableTimetablePrinting(() => timetableRef.current);
-  }, [studentTimetableExport, canExport]);
+    if (!canExport) return;
+    return enableTimetablePrinting(() => scheduleDocumentRef.current);
+  }, [canExport]);
   const scheduleSummary = !hasSessions
     ? 'There is nothing to print or download yet.'
     : data?.scheduleKind === 'review-ready-draft'
@@ -203,109 +205,20 @@ export default function ProcessedSchedulePage({
   const readyText = data?.scheduleKind === 'review-ready-draft'
     ? 'Your draft is ready for review'
     : 'Your schedule is ready';
-  const hideReadySummary = compactStudentView || (mode === 'weekly' && !allowStudentSelection);
+  const hideReadySummary = hideScheduleSummary || compactStudentView || (mode === 'weekly' && !allowStudentSelection);
 
   function handlePrint() {
-    if (studentTimetableExport) {
-      window.print();
-      return;
-    }
-    // Print the timetable in landscape, then remove the rule again so the
-    // transcript page etc. keep printing in portrait.
-    const style = document.createElement('style');
-    style.id = 'schedule-print-page';
-    style.textContent = '@page{size:landscape;margin:12mm}';
-    document.head.appendChild(style);
-    const cleanup = () => {
-      style.remove();
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
     window.print();
   }
 
   async function handleDownload() {
     setDownloading(true);
     try {
-      if (studentTimetableExport) {
-        const fileId = String(data?.studentCode || ref).replace(/[^\w-]+/g, '_');
-        await downloadTimetablePdf(timetableRef.current, `schedule-${fileId}.pdf`);
-        return;
-      }
-      // Loaded only when needed so the PDF library does not slow down the rest of the app
-      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
-        import('jspdf'),
-        import('jspdf-autotable')
-      ]);
-
-      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-      const pageWidth = doc.internal.pageSize.getWidth();
-
-      // Header band
-      doc.setFillColor(32, 59, 131);
-      doc.rect(0, 0, pageWidth, 26, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(18);
-      doc.text('Weekly Schedule', 14, 13);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      doc.text('University Schedule Management - Lectures, tutorials and labs', 14, 20);
-
-      // Student details
-      doc.setTextColor(40, 50, 70);
-      doc.setFontSize(10);
-      const details = [
-        `Student: ${studentName}`,
-        `Student ID: ${studentCode}`,
-        `Email: ${studentEmail || '-'}`,
-        `Status: ${data?.status || '-'}`,
-        `Days off: ${data?.daysOff?.length ? data.daysOff.join(', ') : 'None'}`
-      ];
-      doc.text(details.slice(0, 3).join('     '), 14, 35);
-      doc.text(details.slice(3).join('     '), 14, 41);
-
-      // Timetable (one row per session, day-off rows included)
-      const body = [];
-      (data?.week || []).forEach((d) => {
-        if (d.sessions.length === 0) {
-          body.push([d.day, { content: 'Day off', colSpan: 5, styles: { fontStyle: 'italic', textColor: [130, 140, 160] } }]);
-        } else {
-          d.sessions.forEach((x, i) => {
-            body.push([
-              i === 0 ? d.day : '',
-              `${x.startTime} - ${x.endTime}`,
-              `${x.courseCode || ''} ${x.courseName || ''}`.trim(),
-              String(x.type || '').replace(/^./, (c) => c.toUpperCase()),
-              x.groupNumber ?? '',
-              x.room || '-'
-            ]);
-          });
-        }
-      });
-
-      autoTable(doc, {
-        startY: 47,
-        head: [['Day', 'Time', 'Course', 'Type', 'Group', 'Room']],
-        body,
-        theme: 'grid',
-        headStyles: { fillColor: [53, 89, 173], textColor: 255 },
-        styles: { fontSize: 9, cellPadding: 2.5 },
-        didDrawPage: () => {
-          doc.setFontSize(8);
-          doc.setTextColor(150);
-          doc.text(
-            `Generated ${new Date().toLocaleDateString()}`,
-            14,
-            doc.internal.pageSize.getHeight() - 8
-          );
-        }
-      });
-
       const fileId = String(data?.studentCode || ref).replace(/[^\w-]+/g, '_');
-      doc.save(`schedule-${fileId}.pdf`);
+      await downloadTimetablePdf(scheduleDocumentRef.current, `schedule-${fileId}.pdf`);
     } catch (err) {
-      setError('We couldn’t create the PDF. Please try again.');
+      console.error('Schedule PDF download failed:', err);
+      setError(`We couldn’t create the PDF. ${err?.message || 'Please try again.'}`);
     } finally {
       setDownloading(false);
     }
@@ -472,7 +385,7 @@ export default function ProcessedSchedulePage({
       )}
 
       {!loading && available && (
-        <article className="schedule-document">
+        <article ref={scheduleDocumentRef} className="schedule-document">
           <div className={`schedule-toolbar${hideReadySummary ? ' schedule-toolbar-compact' : ''}`}>
             {!hideReadySummary && <div>
               <b>{hasSessions ? readyText : 'No sessions yet'}</b>
@@ -530,11 +443,19 @@ export default function ProcessedSchedulePage({
             </div>
           </section>}
 
+          {hideScheduleSummary && <section className="schedule-student schedule-print-student-details" aria-label="Student details for print">
+            <div><span>STUDENT</span><b>{studentName}</b></div>
+            <div><span>STUDENT ID</span><b>{studentCode}</b></div>
+            <div><span>EMAIL</span><b>{studentEmail || '—'}</b></div>
+            <div><span>DAYS OFF</span><b>{data.daysOff?.length ? data.daysOff.join(', ') : 'None'}</b></div>
+          </section>}
+
           {hasSessions ? (
             <div ref={timetableRef} className={`schedule-timetable${compactStudentView ? ' schedule-timetable--fit' : ''}`}>
               <WeeklyTimetable
                 week={data.week}
                 fitEntries={compactStudentView}
+                showHeading={!hideScheduleSummary}
               />
             </div>
           ) : (

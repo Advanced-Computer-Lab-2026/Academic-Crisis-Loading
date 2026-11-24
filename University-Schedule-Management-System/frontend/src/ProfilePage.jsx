@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useState} from 'react';
 import {normalizeRole, roleNames} from './features.js';
+import PageTitleBack from './PageTitleBack.jsx';
 import './workspace-feedback.css';
 
 const PROFILE_GROUPS = [
@@ -151,7 +152,7 @@ function initials(name) {
   return (name || '?').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 }
 
-export default function ProfilePage({base, token, user}) {
+export default function ProfilePage({base, token, user, onBackToDashboard}) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -199,7 +200,7 @@ export default function ProfilePage({base, token, user}) {
     <section className="profile-page" aria-labelledby="full-profile-title">
       <header className="overview-heading">
         <div className="eyebrow">YOUR ACCOUNT</div>
-        <h1 id="full-profile-title">My profile</h1>
+        <PageTitleBack onBack={onBackToDashboard}><h1 id="full-profile-title">My profile</h1></PageTitleBack>
 
       </header>
 

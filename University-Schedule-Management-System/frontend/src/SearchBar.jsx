@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import ClearButton from './ClearButton.jsx';
+import ClearButton, { useClearFeedback } from './ClearButton.jsx';
 // Styles live in searchbar.css, imported last from main.jsx so they override the old per-page search styles.
 
 /*
@@ -41,6 +41,7 @@ export default function SearchBar({
   className = '',
   inputProps = {},
   filtersOnly = false,
+  filterIconOnly = false,
 }) {
   const hasFilters = children !== undefined && children !== null && children !== false;
   const [open, setOpen] = useState(false);
@@ -48,6 +49,7 @@ export default function SearchBar({
   const inputRef = useRef(null);
   const toggleRef = useRef(null);
   const panelId = useId();
+  const notifyCleared = useClearFeedback();
 
   // Close the popup on outside click / Escape. Clicks inside the app's enhanced <select>
   // list (".ss-list", appended to <body> by main.jsx) count as inside.
@@ -90,26 +92,26 @@ export default function SearchBar({
         onKeyDown={event => { if (event.key === 'Enter' && onSubmit) { event.preventDefault(); submit(); } }}
         {...inputProps}
       />
-      {value !== '' && <button type="button" className="sb-clear-btn" aria-label="Clear search" disabled={disabled} onClick={() => { onChange && onChange(''); inputRef.current?.focus(); }}><CloseIcon /></button>}
+      {value !== '' && <button type="button" className="sb-clear-btn" aria-label="Clear search" disabled={disabled} onClick={() => { onChange && onChange(''); notifyCleared('Search cleared'); inputRef.current?.focus(); }}><CloseIcon /></button>}
       <button type="button" className="sb-search-icon" aria-label="Search" disabled={disabled} onClick={() => { submit(); inputRef.current?.focus(); }}><SearchIcon /></button>
     </div>}
       {hasFilters && <button
         ref={toggleRef}
         type="button"
-        className={`sb-filter-btn${open ? ' is-open' : ''}${activeCount > 0 ? ' has-active' : ''}`}
+        className={`sb-filter-btn${filterIconOnly ? ' is-icon-only' : ''}${open ? ' is-open' : ''}${activeCount > 0 ? ' has-active' : ''}`}
         aria-label={activeCount > 0 ? `Filters, ${activeCount} active` : 'Filters'}
         aria-expanded={open}
         aria-controls={panelId}
         disabled={disabled}
         onClick={() => setOpen(current => !current)}
       >
-        Filters <svg className={`sb-chevron${open ? ' is-open' : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        {filterIconOnly ? <FilterIcon /> : <>Filters <svg className={`sb-chevron${open ? ' is-open' : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></>}
         {activeCount > 0 && <span className="sb-badge" aria-hidden="true">{activeCount}</span>}
       </button>}
     </div>
 
     {hasFilters && open && <div className="sb-popover" id={panelId} role="group" aria-label={filterTitle}>
-      {chips.length > 0 && <div className="sb-chips">{chips.map(chip => <button type="button" key={chip.key} className="sb-chip" onClick={chip.onRemove} aria-label={`Remove filter ${chip.label}`}>{chip.label}<CloseIcon /></button>)}</div>}
+      {chips.length > 0 && <div className="sb-chips">{chips.map(chip => <button type="button" key={chip.key} className="sb-chip" onClick={() => { chip.onRemove(); notifyCleared('Filter cleared'); }} aria-label={`Remove filter ${chip.label}`}>{chip.label}<CloseIcon /></button>)}</div>}
       <div className="sb-filters">{children}</div>
       {onClearFilters && <div className="sb-popover-footer"><ClearButton className="secondary-button" disabled={activeCount === 0} onClear={onClearFilters}>Clear</ClearButton></div>}
     </div>}

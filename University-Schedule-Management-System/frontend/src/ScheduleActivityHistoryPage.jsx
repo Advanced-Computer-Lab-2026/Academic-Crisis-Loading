@@ -8,6 +8,6 @@ export default function ScheduleActivityHistoryPage({base,token,embedded = false
    <h1>Schedule activity history</h1>
 
   </div></div>}
-  <div style={{marginTop:20}}><ScheduleActivityHistory base={base} token={token}/></div>
+  <div style={{marginTop:20}}><ScheduleActivityHistory base={base} token={token} directoryMode={embedded}/></div>
  </section>;
 }

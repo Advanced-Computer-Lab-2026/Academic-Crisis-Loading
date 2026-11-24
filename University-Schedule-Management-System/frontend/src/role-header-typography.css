@@ -1,0 +1,17 @@
+.app-shell[data-workspace-role="normal-student"] .workspace h1,
+.app-shell[data-workspace-role="administrator"] .workspace h1 {
+  font-size: 1.6875rem;
+  line-height: 1.35;
+}
+
+.app-shell[data-workspace-role="normal-student"] .workspace :is(th, .admin-directory-columns, .ssl-directory-columns),
+.app-shell[data-workspace-role="administrator"] .workspace :is(th, .admin-directory-columns, .ssl-directory-columns) {
+  font-size: .72rem;
+}
+
+@media (max-width: 520px) {
+  .app-shell[data-workspace-role="normal-student"] .workspace h1,
+  .app-shell[data-workspace-role="administrator"] .workspace h1 {
+    font-size: 1.4375rem;
+  }
+}

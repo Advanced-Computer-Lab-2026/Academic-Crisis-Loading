@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
 import './advisingschedulebuilder.css';
 import './tab-hub.css';
+import PageTitleBack from './PageTitleBack.jsx';
 
 // Shared layout for pages that merge several services into one page, one tab each.
 // tabs: [[key, label, render()], ...]
-export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb = false }) {
+export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb = false, onBackToDashboard }) {
   const [tab, setTab] = useState(tabs.some(t => t[0] === initialTab) ? initialTab : tabs[0][0]);
   const [helpOpen, setHelpOpen] = useState(false);
   const helpId = useId();
@@ -14,7 +15,7 @@ export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb =
       <div className="feature-view-head">
         <div>
           {!hideBreadcrumb && <div className="breadcrumb">University services › {title}</div>}
-          <h1>{title}</h1>
+          {onBackToDashboard ? <PageTitleBack onBack={onBackToDashboard}><h1>{title}</h1></PageTitleBack> : <h1>{title}</h1>}
         </div>
         {help && <div className="tab-hub-help" onKeyDown={event => { if (event.key === 'Escape') { setHelpOpen(false); event.currentTarget.querySelector('button')?.focus(); } }}>
           <button type="button" className="tab-hub-help-button" aria-label="How to use this page" aria-expanded={helpOpen} aria-controls={helpId} onClick={() => setHelpOpen(open => !open)}>

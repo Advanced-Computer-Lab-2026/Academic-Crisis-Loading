@@ -10,7 +10,7 @@ const SHORTCUTS = {
   'advising-student': [/slot/i, /schedule/i, /wallet/i],
   advisor: [/advising student list|advisee/i, /schedule/i, /graduation|request/i],
   coordinator: [/pending-work/i, /student/i, /graduation/i],
-  administrator: [/account/i, /student/i, /advisor/i]
+  administrator: [/account/i, /student/i, /course|catalogue/i]
 };
 
 function Icon({ title }) {
@@ -189,6 +189,15 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
     const pool = features.filter(f => String(f.id) !== '4' && !['unavailable', 'indirect'].includes(f.status));
     const picked = [];
     (SHORTCUTS[role] || []).forEach(re => { const hit = pool.find(f => re.test(f.title) && !picked.includes(f)); if (hit) picked.push(hit); });
+    if (role === 'administrator') {
+      const courses = pool.find(f => String(f.id) === '19' || /course catalogue/i.test(f.title));
+      if (courses) {
+        const index = picked.findIndex(f => /course|catalogue/i.test(f.title));
+        const shortcut = { ...courses, title: 'Courses & Terms' };
+        if (index >= 0) picked[index] = shortcut;
+        else picked.push(shortcut);
+      }
+    }
     pool.forEach(f => { if (picked.length < 3 && !picked.includes(f)) picked.push(f); });
     return picked.slice(0, 3);
   }, [features, role]);

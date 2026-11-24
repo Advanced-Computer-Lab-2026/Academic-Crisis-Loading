@@ -1,0 +1,6 @@
+.page-title-back-row{display:flex;align-items:center;gap:12px;min-width:0}
+.page-title-back-button{display:inline-grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--text-primary,var(--md-on-surface,#1d1b27));cursor:pointer}
+.page-title-back-button:hover{background:color-mix(in srgb,var(--md-primary,#6844c5) 8%,transparent)}
+.page-title-back-button:focus-visible{outline:2px solid var(--md-primary,#6844c5);outline-offset:2px}
+.page-title-back-button svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.page-title-back-row h1{margin-block:0}

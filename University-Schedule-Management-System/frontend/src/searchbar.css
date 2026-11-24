@@ -167,6 +167,7 @@
 .sb-bar .sb-search-icon { width: 56px; height: auto; align-self: stretch; border-radius: 0; background: var(--md-primary, #3155ad); color: var(--md-on-primary, #fff); }
 .sb-bar .sb-search-icon:not(:disabled):hover { background: var(--md-primary, #3155ad); color: var(--md-on-primary, #fff); filter: brightness(1.1); }
 .sb-filter-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: auto; height: auto; min-width: 110px; padding: 0 18px; border: 1px solid var(--md-primary, #3155ad); border-radius: 10px; background: transparent; color: var(--md-primary, #3155ad); font: inherit; font-weight: 700; cursor: pointer; }
+.sb-filter-btn.is-icon-only { width: 56px; min-width: 56px; padding: 0; }
 .sb-filter-btn.is-open, .sb-filter-btn:hover { background: var(--md-primary-c, #edf2ff); }
 .sb-popover { position: static; width: 100%; max-height: none; overflow: visible; margin-top: 16px; padding: 16px 0 0; border: 0; border-top: 1px solid var(--md-outline-v, #dce4f1); border-radius: 0; box-shadow: none; background: transparent; }
 .sb-popover::before { display: none; }

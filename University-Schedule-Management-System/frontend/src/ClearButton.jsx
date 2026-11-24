@@ -1,14 +1,28 @@
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './workspace-feedback.css';
 
-const ConfirmClearContext = createContext(true);
+const ConfirmClearContext = createContext({ requiresConfirmation: true, notifyCleared: () => {} });
 
 export function ClearActionProvider({ children }) {
-  return <ConfirmClearContext.Provider value>
+  const [notice, setNotice] = useState(null);
+  const noticeId = useRef(0);
+  const notifyCleared = useCallback(message => {
+    noticeId.current += 1;
+    setNotice({ id: noticeId.current, message });
+  }, []);
+  const dismissNotice = useCallback(() => setNotice(null), []);
+  const value = { requiresConfirmation: true, notifyCleared };
+
+  return <ConfirmClearContext.Provider value={value}>
     {children}
+    {notice && <LoginSuccessToast key={notice.id} message={notice.message} dismissLabel="Dismiss clear confirmation" onDismiss={dismissNotice} />}
   </ConfirmClearContext.Provider>;
+}
+
+export function useClearFeedback() {
+  return useContext(ConfirmClearContext).notifyCleared;
 }
 
 function ClearConfirmation({ onConfirm, onCancel }) {
@@ -65,13 +79,12 @@ function ClearConfirmation({ onConfirm, onCancel }) {
 }
 
 export default function ClearButton({ onClear, children, className = '', ...props }) {
-  const requiresConfirmation = useContext(ConfirmClearContext);
+  const { requiresConfirmation, notifyCleared } = useContext(ConfirmClearContext);
   const [confirming, setConfirming] = useState(false);
-  const [cleared, setCleared] = useState(false);
 
   function clearNow() {
     onClear();
-    setCleared(true);
+    notifyCleared('Filters cleared');
   }
 
   return <>
@@ -80,6 +93,5 @@ export default function ClearButton({ onClear, children, className = '', ...prop
       onCancel={() => setConfirming(false)}
       onConfirm={() => { setConfirming(false); clearNow(); }}
     />}
-    {cleared && <LoginSuccessToast message="Filters cleared" dismissLabel="Dismiss clear confirmation" onDismiss={() => setCleared(false)} />}
   </>;
 }

@@ -54,6 +54,7 @@ import MandatoryCoursesHubPage from './MandatoryCoursesHubPage.jsx';
 import TabHub from './TabHub.jsx';
 import GraduationPlansPage from './GraduationPlansPage.jsx';
 import ExitExamRequestsPage from './ExitExamRequestsPage.jsx';
+import './role-header-typography.css';
 import ExtraHoursPage from './ExtraHoursPage.jsx';
 import BachelorProjectPage from './BachelorProjectPage.jsx';
 
@@ -699,6 +700,7 @@ return (
             user={user}
             token={token}
             base={base}
+            onBackToDashboard={() => navigateFeature('home')}
           />
         ) : selected && selected.id === 5 ? (
           <NotificationsPage
@@ -709,7 +711,7 @@ return (
             onBackToDashboard={() => navigateFeature('home')}
           />
         ) : selected && role === 'administrator' && selected.id === 10 ? (
-          <AccountManagementPage key={token} base={base} token={token} />
+          <AccountManagementPage key={token} base={base} token={token} onBackToDashboard={() => navigateFeature('home')} />
         ) : selected && role === 'administrator' && selected.id === 16 ? (
           <AcademicTermsPage key={token} base={base} token={token}/>
         ) : selected && role === 'coordinator' && selected.id === 11 ? (
@@ -737,13 +739,13 @@ return (
           selected.id === 57 ? (
           <SchedulingPreferencesPage base={base} token={token} />
         ) : selected && role === 'administrator' && [6, 31, 123].includes(selected.id) ? (
-          <TabHub key={selected.id} title="Student directory" hideBreadcrumb initialTab={{6: 'students', 31: 'schedules', 123: 'activity'}[selected.id]} help={<span className="tab-hub-help-text">Find students, view schedules, or check schedule activity history.</span>} tabs={[
+          <TabHub key={selected.id} title="Student directory" hideBreadcrumb onBackToDashboard={() => navigateFeature('home')} initialTab={{6: 'students', 31: 'schedules', 123: 'activity'}[selected.id]} help={<span className="tab-hub-help-text">Find students, view schedules, or check schedule activity history.</span>} tabs={[
             ['students', 'All students', () => <AdministratorStudentDirectory base={base} token={token} user={user} embedded />],
             ['schedules', "Students' Schedules", () => <StudentScheduleListPage base={base} token={token} user={user} embedded />],
             ['activity', 'Schedule Activity history', () => <ScheduleActivityHistoryPage base={base} token={token} embedded />]
           ]} />
         ) : selected && role === 'normal-student' && [31, 34].includes(selected.id) ? (
-          <TabHub key={selected.id} title="Scheduling" initialTab={selected.id === 34 ? 'swap' : 'schedule'} help={<ol>
+          <TabHub key={selected.id} title="Scheduling" onBackToDashboard={() => navigateFeature('home')} initialTab={selected.id === 34 ? 'swap' : 'schedule'} help={<ol>
             <li><b>My Schedule:</b> View, print, or download your timetable. Scroll down to sync your calendar.</li>
             <li><b>Schedule Swap:</b> Request or complete a swap; track it under My requests.</li>
             <li>After a swap, check your updated timetable in <b>My Schedule</b>.</li>
@@ -798,7 +800,7 @@ return (
         ) : selected && role === 'coordinator' && selected.id === 122 ? (
           <PendingWorkPage base={base} token={token} />
         ) : selected && selected.id === 6 ? (
-          <StudentDirectory base={base} token={token} />
+          <StudentDirectory base={base} token={token} onBackToDashboard={() => navigateFeature('home')} />
         ) : selected && selected.id === 49 ? (
           <ProcessedSchedulePage base={base} token={token} user={user} />
         ) : selected &&
@@ -808,7 +810,7 @@ return (
         ) : selected &&
           [32, 33].includes(selected.id) &&
           ['normal-student', 'advising-student'].includes(role) ? (
-          <RegisteredCoursesPage base={base} token={token} itemId={selected.id} role={role} />
+          <RegisteredCoursesPage base={base} token={token} itemId={selected.id} role={role} onBackToDashboard={() => navigateFeature('home')} />
         ) : selected &&
           selected.id === 54 &&
           ['advising-student', 'advisor', 'coordinator'].includes(role) ? (
@@ -844,7 +846,7 @@ return (
         ) : selected &&
           selected.id === 98 &&
           ['coordinator', 'administrator'].includes(role) ? (
-          <ExtraHoursFinancialRecordsPage base={base} token={token} />
+          <ExtraHoursFinancialRecordsPage base={base} token={token} onBackToDashboard={() => navigateFeature('home')} />
         ) : selected &&
           selected.id === 63 &&
           ['advisor', 'coordinator'].includes(role) ? (

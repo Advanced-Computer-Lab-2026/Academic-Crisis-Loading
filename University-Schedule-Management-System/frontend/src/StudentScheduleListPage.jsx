@@ -2,34 +2,46 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
+import {scheduleStatusTone} from './scheduleStatus.js';
 
 // Advisor / Coordinator / Administrator: "Student weekly schedule".
-// Centered search bar with a filter popup, then a results table. Clicking a student opens that
-// student's weekly schedule in a card on the right; nothing is shown there until a student is chosen.
-// The card reuses ProcessedSchedulePage (embedded), so Download PDF and Print work exactly as they do there.
+// Clicking a student replaces the results list with that student's schedule; close returns to the list.
+// The schedule reuses ProcessedSchedulePage (embedded), including its Download PDF and Print actions.
 
 const css = `
-.ssl-search{width:min(100%,720px);margin:22px auto 0}
+.ssl-search{width:100%;margin:4px 0 14px}
 .ssl-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;margin-top:18px}
-.ssl-layout.has-panel{grid-template-columns:minmax(340px,1fr) minmax(0,1.35fr)}
-.ssl-layout.has-panel .ssl-extra{display:none}
+.ssl-layout.has-panel{grid-template-columns:minmax(0,1fr)}
+.ssl-layout.has-panel .ssl-results{display:none}
 .ssl-results{min-width:0}
-.ssl-scroll{max-height:min(360px,50vh);overflow-y:auto}
-.ssl-scroll thead th{position:sticky;top:0;z-index:1;background:var(--md-surface-c,#fff)}
-.ssl-tr{cursor:pointer;transition:background .15s}
-.ssl-tr:hover td{background:var(--md-surface-ch,#f1f4fa)}
-.ssl-tr[aria-selected="true"] td{background:var(--md-primary-c,#eaf0ff)}
-.ssl-tr:focus-visible{outline:2px solid var(--md-primary,#6785d2);outline-offset:-2px}
-.ssl-name{all:unset;cursor:pointer;display:block;font-weight:600;color:inherit}
-.ssl-name:focus-visible{outline:2px solid var(--md-primary,#6785d2);outline-offset:2px;border-radius:4px}
-.ssl-tr td small{display:block;margin-top:2px}
+.ssl-directory{display:flex;flex-direction:column;min-width:0;border:1px solid var(--md-outline-v);border-radius:16px;background:var(--t-card);overflow:hidden}
+.ssl-directory-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 8px}
+.ssl-directory-head h2{margin:0;font-size:.95rem}
+.ssl-directory-head select{max-width:150px;min-height:38px;padding:6px 10px;border:1px solid var(--md-outline-v);border-radius:9px;background:var(--t-card);color:var(--md-on-surface);font:inherit;font-size:.7rem}
+.ssl-directory-scroll{max-height:min(65vh,640px);overflow:auto;overscroll-behavior:contain;padding:0 8px 8px}
+.ssl-directory-columns,.ssl-directory-row{display:grid;grid-template-columns:minmax(250px,1.25fr) minmax(120px,.55fr) minmax(250px,1.25fr) minmax(190px,.9fr);align-items:center;min-width:820px}
+.ssl-directory-columns{position:sticky;top:0;z-index:2;padding:8px 10px;color:var(--md-on-surface-v);font-size:.72rem;font-weight:700;border-bottom:1px solid var(--md-outline-v);background:var(--t-card)}
+.ssl-directory-row{gap:12px;width:100%;padding:10px;border:1px solid transparent;border-radius:10px;background:transparent;text-align:left;color:var(--md-on-surface);cursor:pointer}
+.ssl-directory-row:hover{background:var(--md-primary-c);border-color:var(--violet-300)}
+.ssl-directory-row:focus-visible{outline:2px solid var(--md-primary);outline-offset:2px}
+.ssl-directory-student,.ssl-directory-advisor{display:flex;align-items:center;gap:10px;min-width:0}
+.ssl-directory-avatar{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--md-primary-c);color:var(--md-on-primary-c);font-size:.7rem;font-weight:700}
+.ssl-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.ssl-directory-student-copy,.ssl-directory-advisor-copy{display:grid;gap:3px;min-width:0}
+.ssl-directory-student-copy b,.ssl-directory-advisor-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.72rem}
+.ssl-directory-student-copy small,.ssl-directory-advisor-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--md-on-surface-v);font-size:.65rem}
+.ssl-directory-cell{min-width:0;overflow-wrap:anywhere;color:var(--md-on-surface-v);font-size:.7rem}
+.ssl-directory-status{justify-self:start;max-width:100%;white-space:normal;text-align:center}
 .ssl-pill{display:inline-block;padding:5px 12px;border-radius:999px;font-size:.75rem;font-weight:700;background:var(--md-surface-ch,#eef0f4);color:var(--md-on-surface-v,#5d687b);white-space:nowrap}
-.ssl-pill.ok{background:#d5f1e1;color:#14532d}
-.ssl-pill.wait{background:#fdf0c6;color:#5b4509}
-.ssl-pill.bad{background:#fde0d6;color:#7c2d12}
-:root[data-theme="dark"] .ssl-pill.ok{background:#1d4a35;color:#c8f0da}
-:root[data-theme="dark"] .ssl-pill.wait{background:#4d3f12;color:#f7e6a5}
-:root[data-theme="dark"] .ssl-pill.bad{background:#55302a;color:#ffd9cf}
+.ssl-pill.violet{background:var(--status-violet-bg);color:var(--status-violet-text)}
+.ssl-pill.blue{background:var(--status-blue-bg);color:var(--status-blue-text)}
+.ssl-pill.green{background:var(--status-green-bg);color:var(--status-green-text)}
+.ssl-pill.teal{background:var(--status-teal-bg);color:var(--status-teal-text)}
+.ssl-pill.orange{background:var(--status-orange-bg);color:var(--status-orange-text)}
+.ssl-pill.expired{background:var(--status-expired-bg);color:var(--status-expired-text)}
+.ssl-pill.amber{background:var(--status-amber-bg);color:var(--status-amber-text)}
+.ssl-pill.red{background:var(--status-red-bg);color:var(--status-red-text)}
+.ssl-pill.neutral{background:var(--md-surface-ch,#eef0f4);color:var(--md-on-surface-v,#5d687b)}
 .ssl-state{padding:18px 12px;color:var(--md-on-surface-v,#5d687b);font-size:.8125rem}
 .ssl-panel{position:sticky;top:12px;max-height:calc(100vh - 100px);overflow:auto;padding:18px;display:grid;gap:14px;background:var(--md-surface-c,#fff);border:1px solid var(--md-outline-v,#e2e7f0);border-radius:var(--md-radius-card,14px);animation:ssl-in .18s ease-out}
 @keyframes ssl-in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
@@ -41,14 +53,14 @@ const css = `
 .ssl-close:hover,.ssl-close:focus-visible{background:var(--md-surface-ch,#f1f4fa)}
 .ssl-panel .schedule-page{padding:0;margin:0;min-width:0}
 .ssl-panel .schedule-document{max-width:100%;overflow-x:auto}
-@media(max-width:1000px){.ssl-layout.has-panel{grid-template-columns:minmax(0,1fr)}.ssl-layout.has-panel .ssl-extra{display:table-cell}.ssl-panel{position:static;max-height:none}}
+@media(max-width:1000px){.ssl-layout.has-panel{grid-template-columns:minmax(0,1fr)}.ssl-panel{position:static;max-height:none}}
 @media print{.feature-view-head,.ssl-search,.ssl-results,.ssl-panel-head{display:none!important}.ssl-layout,.ssl-layout.has-panel{display:block}.ssl-panel{position:static;max-height:none;overflow:visible;border:0;padding:0;animation:none}}
 `;
 
 const EMPTY = { q: '', studentType: '', advisor: '', status: '' };
 const studentName = (s) => s.fullName || s.name || s.email || s.studentId || 'Student';
 const typeLabel = (v) => (v === 'advising' ? 'Advising' : v === 'normal' ? 'Normal' : '—');
-const tone = (status) => (/approv|complet|process|ready|assigned|accepted/i.test(status) ? 'ok' : /reject|block|expire|withdraw/i.test(status) ? 'bad' : /pend|draft|open|progress|request|not started/i.test(status) ? 'wait' : '');
+const studentInitials = s => studentName(s).trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 
 export default function StudentScheduleListPage({ base, token, user, embedded = false }) {
   const root = String(base || '').replace(/\/$/, '');
@@ -59,6 +71,7 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
   const [listError, setListError] = useState('');
   const [filters, setFilters] = useState(EMPTY);
   const [selected, setSelected] = useState(null);
+  const [sort, setSort] = useState('name');
   const panelRef = useRef(null);
   const lastRow = useRef(null);
 
@@ -84,10 +97,12 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
   const set = (key) => (event) => setFilters((old) => ({ ...old, [key]: event.target.value }));
 
   const options = useMemo(() => ({
-    advisors: [...new Map(students.filter((s) => s.assignedAdvisor?._id).map((s) => [s.assignedAdvisor._id, s.assignedAdvisor.fullName || s.assignedAdvisor.email || s.assignedAdvisor._id])).entries()]
+    advisors: [...new Map(students.filter(s => s.assignedAdvisor?._id).map(s => [s.assignedAdvisor._id, s.assignedAdvisor.fullName || s.assignedAdvisor.email || s.assignedAdvisor._id])).entries()]
       .sort((a, b) => String(a[1]).localeCompare(String(b[1]))),
-    statuses: [...new Set(students.map((s) => s.workflowStatus).filter(Boolean))].sort()
+    statuses: [...new Set(students.map(s => s.workflowStatus).filter(Boolean))].sort()
   }), [students]);
+
+  const filterFields = [['studentType', 'Student type'], ['advisor', 'Advisor'], ['status', 'Workflow status']];
 
   const visible = useMemo(() => {
     const q = filters.q.trim().toLowerCase();
@@ -96,8 +111,8 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
         && (!filters.studentType || s.studentType === filters.studentType)
         && (!filters.advisor || (filters.advisor === 'none' ? !s.assignedAdvisor : s.assignedAdvisor?._id === filters.advisor))
         && (!filters.status || s.workflowStatus === filters.status))
-      .sort((a, b) => studentName(a).localeCompare(studentName(b)));
-  }, [students, filters]);
+      .sort((a, b) => String(sort === 'id' ? a.studentId || '' : studentName(a)).localeCompare(String(sort === 'id' ? b.studentId || '' : studentName(b)), undefined, {numeric: true}));
+  }, [students, filters, sort]);
 
   function openStudent(student, element) {
     lastRow.current = element || null;
@@ -106,40 +121,17 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
 
   function closePanel() {
     setSelected(null);
-    lastRow.current?.focus?.();
+    requestAnimationFrame(() => lastRow.current?.focus?.());
   }
 
   // The card opens when the mouse is over a row and closes when it leaves the results and the card.
   // It stays open while the browser's print dialog is up, so Print / Download PDF still get the schedule.
-  const hoverTimer = useRef(0);
-  const leaveTimer = useRef(0);
-  const printing = useRef(false);
-  useEffect(() => {
-    const on = () => { printing.current = true; };
-    const off = () => { printing.current = false; };
-    window.addEventListener('beforeprint', on);
-    window.addEventListener('afterprint', off);
-    return () => { window.removeEventListener('beforeprint', on); window.removeEventListener('afterprint', off); clearTimeout(hoverTimer.current); clearTimeout(leaveTimer.current); };
-  }, []);
-  function peek(student, element) {
-    clearTimeout(leaveTimer.current);
-    clearTimeout(hoverTimer.current);
-    if (student.studentId !== selected?.studentId) hoverTimer.current = setTimeout(() => openStudent(student, element), 120);
-  }
-  const layoutHover = {
-    onMouseEnter: () => clearTimeout(leaveTimer.current),
-    onMouseLeave: () => {
-      clearTimeout(hoverTimer.current);
-      leaveTimer.current = setTimeout(() => { if (!printing.current) setSelected(null); }, 250);
-    }
-  };
-
   // On narrow screens the card appears under the table, so bring it into view.
   useEffect(() => {
     if (selected && window.matchMedia?.('(max-width: 1000px)').matches) panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [selected]);
 
-  const activeCount = ['studentType', 'advisor', 'status'].filter((k) => filters[k]).length;
+  const activeCount = filterFields.filter(([key]) => filters[key]).length;
 
   return (
     <section className="schedule-page">
@@ -152,81 +144,35 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
         <span className="status-chip">Schedule</span>
       </div>}
 
-      <div className="ssl-search gp-form sb-host">
+      {!selected && <div className="ssl-search sb-host">
         <SearchBar value={filters.q} onChange={(value) => setFilters((old) => ({ ...old, q: value }))} ariaLabel="Search students"
-          placeholder="Student ID, name, GUC email or advisor name" activeCount={activeCount}>
-          <label className="form-field">
-            <span>Student type</span>
-            <select value={filters.studentType} onChange={set('studentType')}>
+          placeholder="Search by Student ID, name, GUC email or advisor name" activeCount={activeCount} filterIconOnly>
+          {filterFields.map(([key, label]) => <label className="form-field" key={key}>
+            <span>{label}</span>
+            <select data-native-select value={filters[key]} onChange={set(key)}>
               <option value="">All</option>
-              <option value="advising">Advising</option>
-              <option value="normal">Normal</option>
+            {key === 'studentType' ? <><option value="advising">Advising</option><option value="normal">Normal</option></> : key === 'advisor' ? <>{options.advisors.map(([id, name]) => <option key={id} value={id}>{name}</option>)}<option value="none">No advisor</option></> : options.statuses.map(status => <option key={status} value={status}>{status}</option>)}
             </select>
-          </label>
-          <label className="form-field">
-            <span>Advisor</span>
-            <select value={filters.advisor} onChange={set('advisor')}>
-              <option value="">All advisors</option>
-              {options.advisors.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-              <option value="none">No advisor</option>
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Workflow status</span>
-            <select value={filters.status} onChange={set('status')}>
-              <option value="">All statuses</option>
-              {options.statuses.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
-          <div className="gp-actions">
-            <ClearButton className="secondary-button" onClear={() => setFilters(EMPTY)}>Clear</ClearButton>
-          </div>
+          </label>)}
+          <ClearButton className="secondary-button" disabled={!Object.values(filters).some(Boolean)} onClear={() => setFilters(EMPTY)}>Clear</ClearButton>
         </SearchBar>
-      </div>
+      </div>}
 
-      <div className={`ssl-layout${selected ? ' has-panel' : ''}`} {...layoutHover}>
+      <div className={`ssl-layout${selected ? ' has-panel' : ''}`}>
         <div className="ssl-results">
           {listError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{listError}</div></div>}
-          <div className="gp-summary">
-            <b>Results</b>
-            <span role="status">{loadingList ? 'Loading students…' : `${visible.length} ${visible.length === 1 ? 'student' : 'students'} · hover a row to open it`}</span>
-          </div>
-
-          {!loadingList && visible.length === 0 ? (
-            <div className="gp-empty">{students.length ? 'No students match these filters.' : 'No students were found.'}</div>
-          ) : (
-            <div className="data-table-wrap ssl-scroll">
-              <table className="data-table gp-table">
-                <thead>
-                  <tr>
-                    <th>Student</th>
-                    <th className="ssl-extra">Type</th>
-                    <th className="ssl-extra">Advisor</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((s) => (
-                    <tr key={s.id || s.studentId} className="ssl-tr" aria-selected={selected?.studentId === s.studentId}
-                      onMouseEnter={(event) => peek(s, event.currentTarget.querySelector('.ssl-name'))}
-                      onFocus={(event) => peek(s, event.currentTarget.querySelector('.ssl-name'))}
-                      onClick={(event) => { clearTimeout(hoverTimer.current); openStudent(s, event.currentTarget.querySelector('.ssl-name')); }}>
-                      <td>
-                        <button type="button" className="ssl-name" aria-label={`View weekly schedule of ${studentName(s)}`}>{studentName(s)}</button>
-                        <small>{s.studentId}</small>
-                      </td>
-                      <td className="ssl-extra">{typeLabel(s.studentType)}</td>
-                      <td className="ssl-extra">
-                        {s.assignedAdvisor?.fullName || '—'}
-                        <small>{s.assignedAdvisor?.email || ''}</small>
-                      </td>
-                      <td>{s.workflowStatus ? <span className={`ssl-pill ${tone(s.workflowStatus)}`}>{s.workflowStatus}</span> : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <section className="ssl-directory" aria-label="Students">
+            <div className="ssl-directory-head"><h2>{loadingList ? 'Loading students…' : `${visible.length} ${visible.length === 1 ? 'student' : 'students'}`}</h2><label><span className="ssl-sr-only">Sort students</span><select data-native-select value={sort} onChange={event => setSort(event.target.value)}><option value="name">Sort: Name</option><option value="id">Sort: Student ID</option></select></label></div>
+            {listError ? <div className="ssl-state" role="alert">{listError}</div> : !loadingList && visible.length === 0 ? <div className="ssl-state">{students.length ? 'No students match these filters.' : 'No students were found.'}</div> : <div className="ssl-directory-scroll">
+              <div className="ssl-directory-columns" aria-hidden="true"><span>Student</span><span>Type</span><span>Advisor</span><span>Workflow status</span></div>
+              {visible.map(s => <button type="button" key={s.id || s.studentId} className="ssl-directory-row" aria-label={`View weekly schedule of ${studentName(s)}`} onClick={event => openStudent(s, event.currentTarget)}>
+                <span className="ssl-directory-student"><span className="ssl-directory-avatar">{studentInitials(s)}</span><span className="ssl-directory-student-copy"><b>{studentName(s)}</b><small>{s.studentId}</small></span></span>
+                <span className="ssl-directory-cell">{typeLabel(s.studentType)}</span>
+                <span className="ssl-directory-advisor"><span className="ssl-directory-advisor-copy"><b>{s.assignedAdvisor?.fullName || '—'}</b>{s.assignedAdvisor?.email && <small>{s.assignedAdvisor.email}</small>}</span></span>
+                <span className={`ssl-pill ssl-directory-status ${scheduleStatusTone(s.workflowStatus)}`}>{s.workflowStatus || '—'}</span>
+              </button>)}
+            </div>}
+          </section>
         </div>
 
         {selected && (
@@ -243,7 +189,7 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
             </div>
 
             <ProcessedSchedulePage key={selected.studentId} base={base} token={token} user={user}
-              mode="weekly" allowStudentSelection fixedStudent={selected.studentId} embedded />
+              mode="weekly" allowStudentSelection fixedStudent={selected.studentId} embedded hideScheduleSummary />
           </aside>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import PageTitleBack from './PageTitleBack.jsx';
 import './registered-courses.css';
 
 async function getData(url, token, signal) {
@@ -98,7 +99,7 @@ function CourseScheduleDialog({ course, base, token, onClose }) {
   );
 }
 
-export default function RegisteredCoursesPage({ base, token, itemId, role }) {
+export default function RegisteredCoursesPage({ base, token, itemId, role, onBackToDashboard }) {
   const [courses, setCourses] = useState([]);
   const [totalCreditHours, setTotalCreditHours] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -137,7 +138,7 @@ export default function RegisteredCoursesPage({ base, token, itemId, role }) {
     });
     return <section className="registered-courses-page normal-courses-page">
       <header className="normal-courses-heading">
-        <h1>My registered courses</h1>
+        <PageTitleBack onBack={onBackToDashboard}><h1>My registered courses</h1></PageTitleBack>
       </header>
       {error && <div className="notice error-notice registered-courses-error" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
       {loading ? <div className="registered-courses-loading" role="status"><span className="transcript-spinner" />Loading your courses…</div> : !error && <div className="normal-courses-layout">
@@ -165,7 +166,7 @@ export default function RegisteredCoursesPage({ base, token, itemId, role }) {
       <div className="feature-view-head registered-courses-heading">
         <div>
           <div className="breadcrumb">University services <span>›</span> {detailsView ? 'My registered Courses' : 'Registered courses'}</div>
-          <h1>{detailsView ? 'My registered Courses' : 'My registered courses and credit hours'}</h1>
+          <PageTitleBack onBack={onBackToDashboard}><h1>{detailsView ? 'My registered Courses' : 'My registered courses and credit hours'}</h1></PageTitleBack>
         </div>
         {!loading && !error && <dl className="registered-course-totals" aria-label="Registration totals">
           <div><dt>Registered courses</dt><dd>{courses.length}</dd></div>

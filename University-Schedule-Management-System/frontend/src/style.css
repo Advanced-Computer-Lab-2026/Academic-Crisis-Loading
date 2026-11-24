@@ -78,6 +78,7 @@ body{background:#f6f7fb;color:#182336}.app-shell{background:#f6f7fb}.top-header{
 .schedule-banner h2{margin:7px 0 4px;font:800 1.375rem Manrope}
 .schedule-banner p{margin:0;color:#e1e8ff;font-size:0.625rem}
 .schedule-student{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:18px 0;border-bottom:1px solid #ebedf2}
+.schedule-print-student-details{display:none}
 .schedule-student>div{display:grid;gap:5px;min-width:0}
 .schedule-student span{color:#8993a3;font-size:0.4375rem;font-weight:700;letter-spacing:.1em}
 .schedule-student b{overflow-wrap:anywhere;color:#35435b;font-size:0.6875rem}

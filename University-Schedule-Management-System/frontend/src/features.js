@@ -36,7 +36,7 @@ const students=feature(6,'Student directory, search and filters',[
  action('GET','/api/students/:id','Open student details by student ID.',[p('id','Student ID (e.g. 61-10007)')])
 ]);
 
-const financialRecords=feature(98,'Extra-hours financial records',[action('GET','/api/extra-hours-finance','List, search and filter extra-hours financial records, then export the filtered list.',[q('q','Search student ID, request ID or reference'),q('dateFrom','From date'),q('dateTo','To date'),q('settlementOption','Settlement option'),q('status','Status')])],'Review payments and deferred charges, open a record for details and export the filtered list.');
+const financialRecords=feature(98,'Financial Records',[action('GET','/api/extra-hours-finance','List, search and filter extra-hours financial records, then export the filtered list.',[q('q','Search student ID, request ID or reference'),q('dateFrom','From date'),q('dateTo','To date'),q('settlementOption','Settlement option'),q('status','Status')])],'Review payments and deferred charges, open a record for details and export the filtered list.');
 
 const advisorOptions=(onlyActive)=>({path:'/api/users',map:d=>(d.users||[]).filter(u=>String(u.role||'').toLowerCase()==='advisor'&&(!onlyActive||u.isAdvisingAdvisor!==false)).map(a=>({value:a.email,label:(a.fullName||a.name)?`${a.fullName||a.name} (${a.email})`:a.email}))});
 const advisorManagement=feature(11,'Advisor membership',[
@@ -159,7 +159,7 @@ export const dashboards={
  ],
  administrator:[
   ...commonFeatures,students,advisingSummary,scheduleActivity,financialRecords,
-  feature(10,'Activate/deactivate account',[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
+feature(10,"Accounts' Management",[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
   feature(16,'Create academic term',[action('POST','/api/terms','Create a term and its registration/advising dates.',[
    b('academicYear','Academic year (YYYY-YYYY)'),b('season','Season','select',{options:['Winter','Spring','Summer','Fall']}),b('termStart','Term starts','text'),b('termEnd','Term ends','text'),b('teachingStart','Teaching starts','text'),b('teachingEnd','Teaching ends','text'),b('advisingDeadline','Advising deadline','text'),b('swapDeadline','Swap deadline','text')
   ])]),

@@ -4,27 +4,50 @@
 .admin-directory-layout { display: grid; grid-template-columns: minmax(0, 100fr) minmax(0, 0fr); align-items: stretch; gap: 0; transition: grid-template-columns .35s ease, gap .35s ease; }
 .admin-directory-layout.has-detail { grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); gap: 16px; }
 .admin-directory-list, .admin-directory-detail { min-width: 0; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); overflow: hidden; }
-.admin-directory-list { display: flex; flex-direction: column; align-self: start; justify-self: center; width: min(100%, 760px); }
+.admin-directory-list { display: flex; flex-direction: column; align-self: start; justify-self: stretch; width: 100%; }
 .admin-directory-layout.has-detail .admin-directory-list { align-self: stretch; height: min(70vh, 720px); }
+.admin-directory-layout.has-detail .admin-directory-table { flex: 1; min-height: 0; overflow-x: hidden; }
+.admin-directory-layout.has-detail .admin-directory-columns { display: none; }
+.admin-directory-layout.has-detail .admin-directory-row { grid-template-columns: minmax(0, 1fr) minmax(0, 132px); min-width: 0; gap: 8px; padding: 10px 8px; border-radius: 0; border-bottom-color: var(--md-outline-v); }
+.admin-directory-layout.has-detail .admin-directory-person { min-width: 0; }
+.admin-directory-layout.has-detail .admin-directory-person-copy { display: grid; gap: 3px; min-width: 0; }
+.admin-directory-layout.has-detail .admin-directory-person-copy b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-directory-layout.has-detail .admin-directory-person-copy small { display: block; color: var(--md-on-surface-v); font-size: .62rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-directory-layout.has-detail .admin-directory-cell { display: none; }
+.admin-directory-layout.has-detail .admin-directory-row > .admin-directory-badge { justify-self: end; max-width: 132px; }
 .admin-directory-list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 16px 18px 8px; }
 .admin-directory-list-head h2 { margin: 0; font-size: .95rem; }
 .admin-directory-list-head select { max-width: 140px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--md-outline-v); border-radius: 9px; background: var(--t-card); color: var(--md-on-surface); font: inherit; font-size: .7rem; }
+.admin-directory-table { min-width: 0; overflow-x: auto; }
+.admin-directory-columns, .admin-directory-row { display: grid; grid-template-columns: minmax(230px, 1.6fr) minmax(120px, .8fr) minmax(130px, .9fr) minmax(80px, .55fr) minmax(150px, 1fr); min-width: 760px; align-items: center; }
+.admin-directory-columns { padding: 8px 18px; color: var(--md-on-surface-v); font-size: .72rem; font-weight: 700; border-bottom: 1px solid var(--md-outline-v); }
 .admin-directory-rows { display: grid; align-content: start; gap: 3px; max-height: min(65vh, 640px); overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 8px; }
 .admin-directory-layout.has-detail .admin-directory-rows { flex: 1; min-height: 0; max-height: none; }
-.admin-directory-row { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; text-align: left; color: var(--md-on-surface); cursor: pointer; }
+.admin-directory-row { gap: 12px; width: 100%; padding: 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; text-align: left; color: var(--md-on-surface); cursor: pointer; }
 .admin-directory-row:hover, .admin-directory-row.is-selected { background: var(--md-primary-c); border-color: var(--violet-300); }
 .admin-directory-row:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.admin-directory-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.admin-directory-person-copy { min-width: 0; }
+.admin-directory-person-copy small { display: none; }
+.admin-directory-person b, .admin-directory-cell { min-width: 0; overflow-wrap: anywhere; font-size: .7rem; }
+.admin-directory-person b { font-size: .72rem; }
+.admin-directory-cell { color: var(--md-on-surface-v); }
 .admin-directory-avatar { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .7rem; font-weight: 700; }
 .admin-directory-avatar.large { width: 58px; height: 58px; font-size: 1rem; }
-.admin-directory-row-text { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.admin-directory-row-text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; min-width: 0; flex: 1; }
 .admin-directory-row-text b { font-size: .72rem; overflow-wrap: anywhere; }
 .admin-directory-row-text small { color: var(--md-on-surface-v); font-size: .65rem; overflow-wrap: anywhere; }
-.admin-directory-row > .admin-directory-badge { max-width: 42%; white-space: normal; text-align: center; }
+.admin-directory-row > .admin-directory-badge { justify-self: start; max-width: 100%; white-space: normal; text-align: center; }
 .admin-directory-badge { display: inline-block; flex: none; padding: 5px 8px; border-radius: 999px; font-size: .6rem; line-height: 1.2; font-weight: 700; white-space: nowrap; }
 .admin-directory-badge.neutral { background: var(--md-surface-ch); color: var(--md-on-surface-v); }
 .admin-directory-badge.violet { background: var(--status-violet-bg); color: var(--status-violet-text); }
+.admin-directory-badge.blue { background: var(--status-blue-bg); color: var(--status-blue-text); }
 .admin-directory-badge.green { background: var(--status-green-bg); color: var(--status-green-text); }
+.admin-directory-badge.teal { background: var(--status-teal-bg); color: var(--status-teal-text); }
+.admin-directory-badge.orange { background: var(--status-orange-bg); color: var(--status-orange-text); }
+.admin-directory-badge.expired { background: var(--status-expired-bg); color: var(--status-expired-text); }
 .admin-directory-badge.amber { background: var(--status-amber-bg); color: var(--status-amber-text); }
+.admin-directory-badge.red { background: var(--status-red-bg); color: var(--status-red-text); }
 .admin-directory-detail { padding: 0; border-width: 0; opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
 .admin-directory-layout.has-detail .admin-directory-detail { height: min(70vh, 720px); overflow-y: auto; overscroll-behavior: contain; padding: 22px; border-width: 1px; opacity: 1; visibility: visible; transition: opacity .25s ease .1s; }
 .admin-directory-detail-head { display: flex; align-items: center; gap: 14px; }

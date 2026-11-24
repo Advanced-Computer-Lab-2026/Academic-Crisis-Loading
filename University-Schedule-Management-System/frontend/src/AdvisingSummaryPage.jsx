@@ -1,5 +1,6 @@
 import SearchBar from './SearchBar.jsx';
 import { useEffect, useRef, useState } from 'react';
+import AdvisingSummaryDetailsDialog from './AdvisingSummaryDetailsDialog.jsx';
 
 export default function AdvisingSummaryPage({ base, token }) {
   const API = `${String(base || '').replace(/\/$/, '')}/api/advising-summary`;
@@ -98,79 +99,7 @@ export default function AdvisingSummaryPage({ base, token }) {
         )}
       </article>
 
-      {selected && (
-        <div className="advising-summary-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}>
-          <section className="advising-summary-modal" role="dialog" aria-modal="true" aria-labelledby="advising-summary-modal-title">
-            <header className="transcript-view-modal-header">
-              <div><span>ADVISING STUDENT</span><h2 id="advising-summary-modal-title">{selected.fullName}</h2></div>
-              <button type="button" className="transcript-modal-x" aria-label="Close" onClick={() => setSelected(null)}>×</button>
-            </header>
-            <div className="advising-summary-modal-content">
-              <div className="action-card-head">
-                <span className="advising-summary-advisor-label">Advisor</span>
-                <strong className="advising-summary-advisor-name">{selected.assignedAdvisor?.fullName || 'No assigned advisor'}</strong>
-              </div>
-
-          <div className="data-cards">
-            <div className="data-card">
-              <h3>Advising reason</h3>
-              <div className="data-pair"><span>Reason</span><b>{selected.advisingReason || '—'}</b></div>
-              <div className="data-pair"><span>GPA</span><b>{selected.gpa ?? '—'}</b></div>
-              <div className="data-pair"><span>Academic standing</span><b>{selected.academicStanding || '—'}</b></div>
-            </div>
-
-            <div className="data-card advising-summary-allowance-card">
-              <h3>Credit-hour allowance</h3>
-              <div className="data-pair"><span>Allowed credit hours</span><b>{selected.allowance.creditHourAllowance ?? 'Not available'}{selected.allowance.creditHourAllowance != null ? ' hours' : ''}</b></div>
-              <div className="data-pair"><span>Can receive extra hours</span><b className={selected.allowance.canReceiveExtraHours ? 'allowance-yes' : 'allowance-no'}>{selected.allowance.canReceiveExtraHours ? 'Yes' : 'No'}</b></div>
-            </div>
-
-            <div className="data-card">
-              <h3>Schedule status</h3>
-              <div className="data-pair"><span>Status</span><b>{selected.scheduleStatus}</b></div>
-              <div className="data-pair"><span>Blocking step</span><b>{selected.blockingStep || 'None'}</b></div>
-              <div className="data-pair"><span>Last update</span><b>{selected.lastUpdate ? new Date(selected.lastUpdate).toLocaleString() : '—'}</b></div>
-            </div>
-          </div>
-
-          <div className={`result-panel bachelor-eligibility-panel ${selected.bachelorProject.eligible ? 'is-eligible' : 'is-ineligible'}`}>
-            <div className="result-heading">
-              <div><h3>Bachelor-project eligibility</h3><p>Semester 1–6 course progress and English requirements</p></div>
-              <span className={`bachelor-status ${selected.bachelorProject.eligible ? 'is-eligible' : 'is-ineligible'}`}>
-                <i aria-hidden="true">{selected.bachelorProject.eligible ? '✓' : '!'}</i>
-                {selected.bachelorProject.eligible ? 'Eligible' : 'Not eligible'}
-              </span>
-            </div>
-            {selected.bachelorProject.eligible ? (
-              <div className="bachelor-summary-notice is-eligible"><b>Requirements met</b><span>English requirements are complete and no more than two semester 1–6 courses are failed or outstanding.</span></div>
-            ) : (
-              <div className="bachelor-summary-notice is-ineligible"><b>Requirements still to meet</b><ul>
-                {selected.bachelorProject.reasons.map((r) => <li key={r}>{r}</li>)}
-              </ul></div>
-            )}
-            <div className="bachelor-course-grid">
-              {[
-                { key: 'failedCourses', title: 'Failed courses', detail: 'Semesters 1–6', empty: 'No failed courses in semesters 1–6.' },
-                { key: 'unattendedCourses', title: 'Not yet taken', detail: 'Semesters 1–6', empty: 'No outstanding courses in semesters 1–6.' },
-                { key: 'missingEnglish', title: 'English courses missing', detail: 'Including RPW', empty: 'All required English courses are complete.' }
-              ].map(({ key, title, detail, empty }) => {
-                const courses = selected.bachelorProject[key] || [];
-                return <section className="bachelor-course-card" key={key}>
-                  <header><div><h4>{title}</h4><span>{detail}</span></div><b>{courses.length}</b></header>
-                  {courses.length ? <ul>{courses.map((course, index) => <li key={`${course.code}-${index}`}>
-                    <strong>{course.code}</strong><span>{course.name || 'Course title unavailable'}</span>
-                  </li>)}</ul> : <p className="bachelor-course-empty">{empty}</p>}
-                </section>;
-              })}
-            </div>
-          </div>
-            </div>
-            <footer className="transcript-view-modal-footer">
-              <button type="button" className="quiet-button" onClick={() => setSelected(null)}>Close</button>
-            </footer>
-          </section>
-        </div>
-      )}
+      {selected && <AdvisingSummaryDetailsDialog selected={selected} onClose={() => setSelected(null)} />}
     </section>
   );
 }

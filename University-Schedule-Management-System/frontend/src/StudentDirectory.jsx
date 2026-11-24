@@ -3,6 +3,7 @@ import ClearButton from './ClearButton.jsx';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import StudentDetailsDialog from './StudentDetailsDialog.jsx';
 import ScheduleActivityHistory from './ScheduleActivityHistory.jsx';
+import PageTitleBack from './PageTitleBack.jsx';
 
 const WORKFLOW=['Schedule Assigned','Swap Request Open','Swap Completed','Swap Withdrawn','Swap Expired','Not Started','Draft','Ready for Student Review','Change Request Pending','Pending Approval','Awaiting Payment Choice','Deferred to Next Installment','Ready to Process','Processed','Reopened'];
 const EMPTY={q:'',studentType:'',assignedAdvisor:'',major:'',currentSemester:'',academicStanding:'',workflowStatus:'',blockingStep:'',accountStatus:''};
@@ -11,7 +12,7 @@ const uniq=(list,key)=>[...new Set(list.map(s=>s[key]).filter(v=>v!==null&&v!==u
 const merge=(fixed,list)=>[...new Set([...fixed,...list])].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
 const cap=v=>String(v).replace(/\b\w/g,c=>c.toUpperCase());
 
-export default function StudentDirectory({base,token}){
+export default function StudentDirectory({base,token,onBackToDashboard}){
  const [filters,setFilters]=useState(EMPTY);const [all,setAll]=useState([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');
  const [selected,setSelected]=useState(null);const [details,setDetails]=useState(null);const [detailError,setDetailError]=useState('');const cache=useRef(new Map());const selId=useRef(null);const [showMore,setShowMore]=useState(false);
  const [detailLoading,setDetailLoading]=useState(false);const [showDetails,setShowDetails]=useState(false);
@@ -53,7 +54,7 @@ export default function StudentDirectory({base,token}){
  const facts=d?[['Student ID',d.studentId],['Student type',cap(d.studentType||'')],['Major',d.major],['Current semester',d.currentSemester],['Academic standing',d.academicStanding],['Workflow status',d.workflowStatus],['Blocking step',d.blockingStep],['Account status',cap(d.accountStatus||'')],['Assigned advisor',d.assignedAdvisor?.fullName],['Last update',d.lastUpdate?new Date(d.lastUpdate).toLocaleString():null]]:[];
 
  return <section className="advisor-workflow student-directory-page">
-  <div className="feature-view-head student-directory-header"><div><div className="breadcrumb">University services <span>›</span> Student directory</div><div className="student-directory-title-row"><h1>Student directory</h1><p className="student-directory-count" role="status" aria-live="polite">{loading?'Loading students…':error?'Students unavailable':`${students.length} student${students.length===1?'':'s'}`}</p></div></div></div>
+  <div className="feature-view-head student-directory-header"><div><div className="breadcrumb">University services <span>›</span> Student directory</div><PageTitleBack onBack={onBackToDashboard}><div className="student-directory-title-row"><h1>Student directory</h1><p className="student-directory-count" role="status" aria-live="polite">{loading?'Loading students…':error?'Students unavailable':`${students.length} student${students.length===1?'':'s'}`}</p></div></PageTitleBack></div></div>
   <section className="student-picker student-directory-filters sb-host" style={{marginTop:20}}>
    <SearchBar value={filters.q} onChange={v=>set('q',v)} ariaLabel="Search students" placeholder="Search by student ID, full name or GUC email" activeCount={[...primaryDropdowns,...moreDropdowns].filter(([key])=>filters[key]).length} chips={[...primaryDropdowns,...moreDropdowns].filter(([key])=>filters[key]).map(([key,label])=>{const o=options[key].find(x=>String(x.value??x)===String(filters[key]));const shown=o?(o.label??(['studentType','accountStatus'].includes(key)||o==='none'?cap(o):o)):filters[key];return {key,label:`${label}: ${shown}`,onRemove:()=>set(key,'')};})}>
     {[...primaryDropdowns,...moreDropdowns].map(renderDropdown)}

@@ -6,5 +6,40 @@
 }
 
 .notifications-page .notifications-back {
-  margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-primary, #1d1b27);
+  cursor: pointer;
+}
+
+.notifications-page .notifications-back:hover {
+  background: rgba(92, 58, 180, 0.08);
+}
+
+.notifications-page .notifications-back:focus-visible {
+  outline: 2px solid var(--primary, #6844c5);
+  outline-offset: 2px;
+}
+
+.notifications-page .notifications-back svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.notifications-page .notifications-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
