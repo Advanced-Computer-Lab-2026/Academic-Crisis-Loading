@@ -121,7 +121,7 @@ export default function ExtraHoursJourneyPage({ base, token, onPay, onPaid }) {
 
   return <section className="eh-page xj-page">
     <div className="ac-page">
-      <SearchBar filtersOnly filterIconOnly activeCount={Number(Boolean(decision)) + Number(Boolean(status))} filterTitle="Filter extra-hours requests">
+      <SearchBar filtersOnly activeCount={Number(Boolean(decision)) + Number(Boolean(status))} filterTitle="Filter extra-hours requests">
         <label className="form-field"><span>Coordinator decision</span><select data-native-select value={decision} onChange={event => setDecision(event.target.value)}><option value="">All decisions</option>{Object.entries(DECISIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="form-field"><span>Payment status</span><select data-native-select value={status} onChange={event => setStatus(event.target.value)}><option value="">All payment statuses</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
         <ClearButton className="secondary-button" disabled={!status && !decision} onClear={clear}>Clear</ClearButton>

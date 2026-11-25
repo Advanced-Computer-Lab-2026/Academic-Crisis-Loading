@@ -316,7 +316,7 @@ export default function ExitExamRequestsPage({ base, token }) {
   if (enhanced) return (
     <section className="eh-page">
       <PageHead title="Exit-exam requests"/>
-      <SearchBar value={filters.q} onChange={v => setFilter('q')({ target: { value: v } })} onSubmit={() => run()} ariaLabel="Search exit-exam requests" placeholder="Student ID, course code, advisor name or GUC email" activeCount={filters.status ? 1 : 0} filterIconOnly>
+      <SearchBar value={filters.q} onChange={v => setFilter('q')({ target: { value: v } })} onSubmit={() => run()} ariaLabel="Search exit-exam requests" placeholder="Student ID, course code, advisor name or GUC email" activeCount={filters.status ? 1 : 0}>
         <label className="form-field">
           <span>Status</span>
           <select data-native-select value={filters.status} onChange={setFilter('status')}>
@@ -328,7 +328,7 @@ export default function ExitExamRequestsPage({ base, token }) {
             ))}
           </select>
         </label>
-        <ClearButton className="secondary-button" disabled={busy} onClear={reset}>Clear</ClearButton>
+        <ClearButton className="secondary-button" disabled={busy || !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
       </SearchBar>
       <Directory label="Exit-exam requests" head={`${data?.total ?? requests.length} ${data?.total === 1 ? 'request' : 'requests'}`} loading={busy || !data && !error} loadingLabel="Loading exit-exam requests…" error={error && `We couldn’t complete that request. ${error}`} onRetry={() => run()}
         empty={data?.message || 'There are no exit-exam requests yet.'} columns={['Student', 'Student ID', 'Course', 'Advisor', 'Submitted', 'Status']} template="minmax(200px, 1.3fr) minmax(110px, .7fr) minmax(180px, 1.2fr) minmax(170px, 1.1fr) minmax(110px, .7fr) minmax(100px, .5fr)"
@@ -373,7 +373,7 @@ export default function ExitExamRequestsPage({ base, token }) {
           </select>
         </label>
         <div className="gp-actions">
-          <ClearButton className="secondary-button" disabled={busy} onClear={reset}>Clear</ClearButton>
+          <ClearButton className="secondary-button" disabled={busy || !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
         </div>
         </SearchBar>
       </form>

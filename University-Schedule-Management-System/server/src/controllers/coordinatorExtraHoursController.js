@@ -4,7 +4,7 @@ import ExtraHoursFinancialRecord from '../models/Extrahoursfinancialrecord.js';
 import { User } from '../models/User.js';
 import { allExtraHoursCoursesSettled } from '../utils/extraHoursSettlement.js';
 import { buildExtraHoursRequestHistory } from '../utils/extraHoursRequestHistory.js';
-import { evaluateExtraHours, extraHoursFacts, studentsWithAcceptedPlan } from '../services/extraHoursEligibility.js';
+import { evaluateExtraHours, extraHoursFacts, registeredHoursFor, studentsWithAcceptedPlan } from '../services/extraHoursEligibility.js';
 
 const DECISIONS = ExtraHoursRequest.schema.path('decision').enumValues;
 const SETTLEMENT_OPTIONS = ['wallet', 'next-installment'];
@@ -178,9 +178,11 @@ export function shapeRequest(doc, users, financeRecords = [], facts = null) {
   };
 }
 
-function factsFor(doc, users, plans) {
-  const student = users.get(String(doc.student));
-  return student ? extraHoursFacts(student, plans.has(String(doc.student))) : null;
+// The facts of the pending requests, keyed by request id (a decided request keeps what was recorded).
+async function loadFacts(docs, users) {
+  const pending = docs.filter((d) => (d.decision ?? 'pending') === 'pending' && users.has(String(d.student)));
+  const [plans, hours] = await Promise.all([studentsWithAcceptedPlan(pending.map((d) => d.student)), registeredHoursFor(pending)]);
+  return new Map(pending.map((d, i) => [String(d._id), extraHoursFacts(users.get(String(d.student)), plans.has(String(d.student)), hours[i])]));
 }
 
 // The advisors who have at least one request, for the advisor dropdown.
@@ -216,12 +218,12 @@ export async function runList(query) {
     requestRecords.push(record);
     financeByRequest.set(record.requestId, requestRecords);
   }
-  const plans = await studentsWithAcceptedPlan(docs.filter((d) => (d.decision ?? 'pending') === 'pending').map((d) => d.student));
+  const facts = await loadFacts(docs, users);
   const narrowed = Object.keys(filter.match).length > 0 || filter.advisorText || filter.studentPattern;
 
   const body = {
     total: docs.length,
-    requests: docs.map((d) => shapeRequest(d, users, financeByRequest.get(String(d._id)) || [], factsFor(d, users, plans))),
+    requests: docs.map((d) => shapeRequest(d, users, financeByRequest.get(String(d._id)) || [], facts.get(String(d._id)))),
     filterOptions: {
       advisors: await advisorOptions(),
       decisions: DECISIONS,
@@ -242,8 +244,8 @@ export async function runDetails(id) {
     requestId: String(doc._id),
     student: doc.student
   }).lean();
-  const plans = await studentsWithAcceptedPlan((doc.decision ?? 'pending') === 'pending' ? [doc.student] : []);
-  return { body: shapeRequest(doc, users, financeRecords, factsFor(doc, users, plans)) };
+  const facts = await loadFacts([doc], users);
+  return { body: shapeRequest(doc, users, financeRecords, facts.get(String(doc._id))) };
 }
 
 // ───────────── REQ 87: approve or reject ─────────────
@@ -319,7 +321,7 @@ export async function runDecision(id, body, coordinatorRef) {
 
   if (decision === 'approved') {
     const users = await loadUsers([doc.student]);
-    const check = verifyForApproval(doc, factsFor(doc, users, await studentsWithAcceptedPlan([doc.student])));
+    const check = verifyForApproval(doc, (await loadFacts([doc], users)).get(String(doc._id)));
     if (!check.ok) {
       return {
         status: 422,
@@ -336,6 +338,7 @@ export async function runDecision(id, body, coordinatorRef) {
         eligible: true,
         standardAllowance: check.standardAllowance,
         graduatingWithinOneYear: check.graduatingWithinOneYear,
+        registeredHours: check.registeredHours,
         requestedHours: check.requestedHours,
         totalHoursAfter: check.totalHoursAfter,
         checks: check.checks

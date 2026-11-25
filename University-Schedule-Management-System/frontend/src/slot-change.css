@@ -89,7 +89,7 @@ dialog.ed-dialog.sc-window { width: min(600px, calc(100vw - 32px)); height: fit-
 .sc-withdraw:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
 
 /* The search field of the sidebar has no box of its own in dark mode. */
-.app-shell[data-workspace-role="advising-student"] .sidebar-search input { background: transparent; }
+.app-shell[data-workspace-role] .sidebar-search input { background: transparent; }
 
 /* ---------- marks and rows of the advising student's lists ---------- */
 .app-shell[data-workspace-role="advising-student"] .eh-directory .admin-directory-avatar.is-mark { width: 40px; height: 40px; border-radius: 13px; font-size: .6rem; font-weight: 800; letter-spacing: .01em; }

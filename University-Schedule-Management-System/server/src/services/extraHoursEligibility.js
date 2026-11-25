@@ -1,9 +1,12 @@
 import GraduationPlan from '../models/GraduationPlan.js';
+import { Registration } from '../models/Registration.js';
+import { ScheduleDraft } from '../models/ScheduleDraft.js';
 import { PROBATION_GPA } from './advisingRules.js';
-import { parseSemester, standardAllowance } from './advisingScheduleService.js';
+import { norm, parseSemester, standardAllowance, toOfferingYear } from './advisingScheduleService.js';
 
 // Requirement 83, in one place: the Advisor's request (83) and the Coordinator's approval (87) are checked by the same rules.
-// Extra hours are added on top of the student's standard allowance (59), so the total is allowance + requested hours.
+// Extra hours are added to the hours the student is registered in, not to the standard allowance (59): total = registered + requested.
+// The allowance only sets how far that total may go: 3 hours above it, or 34 for a student graduating within one year.
 export const MAX_TOTAL_HOURS = 34;
 export const MAX_ABOVE_STANDARD_HOURS = 3;
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
@@ -11,15 +14,22 @@ const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 const recorded = (value) => value !== null && value !== undefined && String(value).trim() !== '';
 
 // What the rules need to know about a student.
-export function extraHoursFacts(student, hasAcceptedPlan = false) {
+export function extraHoursFacts(student, hasAcceptedPlan = false, registeredHours = 0) {
   const semester = parseSemester(student?.currentSemester);
   return {
     academicStanding: recorded(student?.academicStanding) ? student.academicStanding : null,
     gpa: recorded(student?.gpa) && Number.isFinite(Number(student.gpa)) ? Number(student.gpa) : null,
     semester,
     standardAllowance: semester === null ? null : standardAllowance(semester),
-    graduatingWithinOneYear: student?.graduatingWithinOneYear === true || hasAcceptedPlan
+    graduatingWithinOneYear: student?.graduatingWithinOneYear === true || hasAcceptedPlan,
+    registeredHours
   };
+}
+
+// The highest total the student may reach in a term with extra hours.
+export function maxTotalHours({ standardAllowance: standard, graduatingWithinOneYear: graduating }) {
+  if (graduating) return MAX_TOTAL_HOURS;
+  return standard === null ? null : Math.min(MAX_TOTAL_HOURS, standard + MAX_ABOVE_STANDARD_HOURS);
 }
 
 // Students whose graduation plan the Coordinator accepted in the last year: acceptance confirms that they can
@@ -31,17 +41,45 @@ export async function studentsWithAcceptedPlan(studentIds) {
   return new Set(plans.map((plan) => String(plan.student)));
 }
 
-export async function loadExtraHoursFacts(student) {
-  return extraHoursFacts(student, (await studentsWithAcceptedPlan([student._id])).has(String(student._id)));
+// The hours each request { student, term, courses } is added to: the student's registered courses together with the
+// draft schedule of the requested term. Left out are courses that only belong to another term's schedule, and the
+// requested courses themselves (they are the extra hours). Returns one number per request.
+export async function registeredHoursFor(requests) {
+  const ids = [...new Set(requests.map((r) => String(r.student ?? '')).filter(Boolean))];
+  if (!ids.length) return requests.map(() => 0);
+  const [registrations, drafts] = await Promise.all([
+    Registration.find({ student: { $in: ids }, $or: [{ isFailed: { $ne: true } }, { advisorApproved: true }] }).populate('course', 'code creditHours').lean(),
+    ScheduleDraft.find({ student: { $in: ids } }).select('student academicYear term entries').lean()
+  ]);
+  return requests.map(({ student, term, courses }) => {
+    const own = (row) => String(row.student) === String(student);
+    const inTerm = (d) => d.term === term?.season && toOfferingYear(d.academicYear) === toOfferingYear(term?.academicYear);
+    const mine = drafts.filter(own);
+    const here = new Map(mine.filter(inTerm).flatMap((d) => d.entries ?? []).map((e) => [norm(e.courseCode), Number(e.creditHours) || 0]));
+    const elsewhere = new Set(mine.filter((d) => !inTerm(d)).flatMap((d) => d.entries ?? []).map((e) => norm(e.courseCode)));
+    const hours = new Map(here);
+    for (const { course } of registrations.filter(own)) {
+      if (course && !here.has(norm(course.code)) && !elsewhere.has(norm(course.code))) hours.set(norm(course.code), Number(course.creditHours) || 0);
+    }
+    for (const c of courses ?? []) hours.delete(norm(c.code));
+    return [...hours.values()].reduce((total, n) => total + n, 0);
+  });
+}
+
+export async function loadExtraHoursFacts(student, request) {
+  const [plans, [registeredHours]] = await Promise.all([
+    studentsWithAcceptedPlan([student._id]),
+    request ? registeredHoursFor([{ ...request, student: student._id }]) : [0]
+  ]);
+  return extraHoursFacts(student, plans.has(String(student._id)), registeredHours);
 }
 
 export function evaluateExtraHours(facts, requestedHours) {
-  const { academicStanding, gpa, standardAllowance: standard, graduatingWithinOneYear: graduating } = facts;
+  const { academicStanding, gpa, standardAllowance: standard, graduatingWithinOneYear: graduating, registeredHours = 0 } = facts;
   const probation = /probation/i.test(academicStanding ?? '') || (gpa !== null && gpa >= PROBATION_GPA);
   const standingKnown = academicStanding !== null || gpa !== null;
-  const total = standard === null ? null : standard + requestedHours;
-  const sumText = `${standard} standard + ${requestedHours} requested = ${total} of ${MAX_TOTAL_HOURS} maximum`;
-  const unknown = 'The current semester is not recorded, so the standard allowance is unknown';
+  const total = registeredHours + requestedHours;
+  const highest = standard === null ? null : standard + MAX_ABOVE_STANDARD_HOURS;
 
   const checks = [
     {
@@ -54,21 +92,22 @@ export function evaluateExtraHours(facts, requestedHours) {
     {
       key: 'within-max-total-hours',
       label: `Total hours do not exceed ${MAX_TOTAL_HOURS}`,
-      passed: total !== null && total <= MAX_TOTAL_HOURS,
-      detail: total === null ? unknown : sumText
+      passed: total <= MAX_TOTAL_HOURS,
+      detail: `${registeredHours} registered + ${requestedHours} requested = ${total} of ${MAX_TOTAL_HOURS} maximum`
     },
     graduating
       ? {
           key: 'within-allowed-extra-hours',
           label: 'Extra hours within the allowed limit',
-          passed: total !== null && total <= MAX_TOTAL_HOURS,
+          passed: total <= MAX_TOTAL_HOURS,
           detail: `Graduating within one year: limited only by the ${MAX_TOTAL_HOURS}-hour maximum`
         }
       : {
           key: 'within-allowed-extra-hours',
           label: `At most ${MAX_ABOVE_STANDARD_HOURS} hours above the standard allowance`,
-          passed: requestedHours <= MAX_ABOVE_STANDARD_HOURS,
-          detail: `Not graduating within one year: ${requestedHours} of ${MAX_ABOVE_STANDARD_HOURS} extra hours allowed`
+          passed: highest !== null && total <= highest,
+          detail: highest === null ? 'The current semester is not recorded, so the standard allowance is unknown'
+            : `Not graduating within one year: total of ${total} hours, at most ${highest} allowed (${standard} standard + ${MAX_ABOVE_STANDARD_HOURS})`
         }
   ];
   // The limit for a graduating student is the total itself: one message is enough.
@@ -76,5 +115,5 @@ export function evaluateExtraHours(facts, requestedHours) {
     .filter((check) => !check.passed && !(graduating && check.key === 'within-allowed-extra-hours'))
     .map((check) => `${check.label}: ${check.detail}.`);
 
-  return { eligible: problems.length === 0, problems, checks, standardAllowance: standard, graduatingWithinOneYear: graduating, requestedHours, totalHoursAfter: total, standing: academicStanding };
+  return { eligible: problems.length === 0, problems, checks, standardAllowance: standard, graduatingWithinOneYear: graduating, registeredHours, requestedHours, totalHoursAfter: total, standing: academicStanding };
 }

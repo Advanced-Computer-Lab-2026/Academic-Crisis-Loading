@@ -2,8 +2,10 @@ import {useCallback, useEffect, useState} from 'react';
 import LoginHero from './LoginHero.jsx';
 import './login-page.css';
 
-// The opening plays once per page load (not again after signing out), and never when motion is reduced.
+// The opening plays once per page load, and never when motion is reduced.
 let played = false;
+// Someone who was signed in has no need of it: signing out leads straight to the form.
+export const skipOpening = () => { played = true; };
 const shouldPlay = () => !played && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* intro: the hero fills the page and plays through its pictures

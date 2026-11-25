@@ -141,7 +141,7 @@ export default function CourseCataloguePage({ base, token, importRequested = fal
 
   return <section className="ct-page course-catalogues-page" aria-label="Course Catalogues">
     {success && <LoginSuccessToast key={success} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss course catalogue notification"/>}
-    <SearchBar value={filters.q} disabled={locked} onChange={value => setFilters(current => ({ ...current, q: value }))} ariaLabel="Search by course code or name" placeholder="Search by course code or name" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'q' && value).length} filterIconOnly>
+    <SearchBar value={filters.q} disabled={locked} onChange={value => setFilters(current => ({ ...current, q: value }))} ariaLabel="Search by course code or name" placeholder="Search by course code or name" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'q' && value).length}>
       {filterSelect('courseType', 'Course type', options('courseType', COURSE_TYPES))}{filterSelect('faculty', 'Faculty', options('faculty'))}{filterSelect('major', 'Major', options('majors'))}{filterSelect('semester', 'Semester', Array.from({ length: 10 }, (_, index) => index + 1))}{filterSelect('season', 'Season', COURSE_SEASONS)}
       <ClearButton className="secondary-button" disabled={locked || !filtered} onClear={() => setFilters(emptyFilters)}/>
     </SearchBar>

@@ -429,7 +429,7 @@ export default function ExtraHoursPage({ base, token }) {
   if (enhanced) return (
     <section className="eh-page">
       <PageHead title="Extra credit-hours requests"/>
-      <SearchBar value={filters.studentId} onChange={v => setFilter('studentId')({ target: { value: v } })} onSubmit={() => run()} ariaLabel="Search by student ID" placeholder="Search by student ID, e.g. 61-10007" inputProps={{ inputMode: 'numeric' }} activeCount={Object.entries(filters).filter(([key, value]) => key !== 'studentId' && value).length} filterIconOnly>
+      <SearchBar value={filters.studentId} onChange={v => setFilter('studentId')({ target: { value: v } })} onSubmit={() => run()} ariaLabel="Search by student ID" placeholder="Search by student ID, e.g. 61-10007" inputProps={{ inputMode: 'numeric' }} activeCount={Object.entries(filters).filter(([key, value]) => key !== 'studentId' && value).length}>
         <label className="form-field"><span>Requesting advisor</span><select data-native-select value={filters.advisor} onChange={setFilter('advisor')}>
             <option value="">All advisors</option>{options.advisors.map(advisor => <option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}
           </select></label>

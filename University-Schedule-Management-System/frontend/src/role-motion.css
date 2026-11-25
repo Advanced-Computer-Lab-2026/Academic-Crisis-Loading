@@ -20,14 +20,14 @@
   :where(.app-shell .workspace :is(.admin-directory-rows, .account-management-rows, .schedule-history-directory-rows, .normal-courses-list, .profile-sections, .ct-term-grid, .notification-list, .ssl-directory-scroll, .swap-group-grid, .eh-rise) > :nth-child(n + 6)) { animation-delay: .25s; }
 
   /* Sidebar: links slide slightly and their icon reacts; the open page keeps a light bar. */
-  .app-shell:is([data-workspace-role="administrator"], [data-workspace-role="normal-student"], [data-workspace-role="advising-student"]) .workspace-sidebar:not(.is-collapsed) nav .side-link { position: relative; transition: background-color .2s ease, color .2s ease, padding-left .22s cubic-bezier(.2, .7, .2, 1); }
-  .app-shell:is([data-workspace-role="administrator"], [data-workspace-role="normal-student"], [data-workspace-role="advising-student"]) .workspace-sidebar:not(.is-collapsed) nav .side-link:hover:not(.chosen) { padding-left: 18px; }
-  .app-shell:is([data-workspace-role="administrator"], [data-workspace-role="normal-student"], [data-workspace-role="advising-student"]) .workspace-sidebar nav .side-link .nav-icon svg { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
-  .app-shell:is([data-workspace-role="administrator"], [data-workspace-role="normal-student"], [data-workspace-role="advising-student"]) .workspace-sidebar nav .side-link:hover .nav-icon svg { transform: scale(1.14) rotate(-6deg); }
-  .app-shell:is([data-workspace-role="administrator"], [data-workspace-role="normal-student"], [data-workspace-role="advising-student"]) .workspace-sidebar:not(.is-collapsed) nav .side-link.chosen::before { position: absolute; top: 22%; bottom: 22%; left: 0; width: 4px; border-radius: 0 4px 4px 0; background: var(--violet-300); animation: rm-bar .3s cubic-bezier(.2, .7, .2, 1); content: ''; }
-  .app-shell:is([data-workspace-role="administrator"], [data-workspace-role="normal-student"], [data-workspace-role="advising-student"]) .sidebar-toggle svg { transition: transform .2s ease; }
-  .app-shell:is([data-workspace-role="administrator"], [data-workspace-role="normal-student"], [data-workspace-role="advising-student"]) .sidebar-toggle:not(.sidebar-signout):hover svg { transform: translateX(-3px); }
-  .app-shell:is([data-workspace-role="administrator"], [data-workspace-role="normal-student"], [data-workspace-role="advising-student"]) .workspace-sidebar.is-collapsed .sidebar-toggle:hover svg, .app-shell:is([data-workspace-role="administrator"], [data-workspace-role="normal-student"], [data-workspace-role="advising-student"]) .sidebar-signout:hover svg { transform: translateX(3px); }
+  .app-shell[data-workspace-role] .workspace-sidebar:not(.is-collapsed) nav .side-link { position: relative; transition: background-color .2s ease, color .2s ease, padding-left .22s cubic-bezier(.2, .7, .2, 1); }
+  .app-shell[data-workspace-role] .workspace-sidebar:not(.is-collapsed) nav .side-link:hover:not(.chosen) { padding-left: 18px; }
+  .app-shell[data-workspace-role] .workspace-sidebar nav .side-link .nav-icon svg { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+  .app-shell[data-workspace-role] .workspace-sidebar nav .side-link:hover .nav-icon svg { transform: scale(1.14) rotate(-6deg); }
+  .app-shell[data-workspace-role] .workspace-sidebar:not(.is-collapsed) nav .side-link.chosen::before { position: absolute; top: 22%; bottom: 22%; left: 0; width: 4px; border-radius: 0 4px 4px 0; background: var(--violet-300); animation: rm-bar .3s cubic-bezier(.2, .7, .2, 1); content: ''; }
+  .app-shell[data-workspace-role] .sidebar-toggle svg { transition: transform .2s ease; }
+  .app-shell[data-workspace-role] .sidebar-toggle:not(.sidebar-signout):hover svg { transform: translateX(-3px); }
+  .app-shell[data-workspace-role] .workspace-sidebar.is-collapsed .sidebar-toggle:hover svg, .app-shell[data-workspace-role] .sidebar-signout:hover svg { transform: translateX(3px); }
 
   /* Header, back arrow, tabs and buttons answer the pointer. */
   .app-shell:is([data-workspace-role="administrator"], [data-workspace-role="normal-student"], :has(> .page-layout > .workspace > :is(.eh, .ovd, [data-enhanced]))) .header-notifications:hover svg { transform-origin: 50% 10%; animation: rm-bell .7s ease; }

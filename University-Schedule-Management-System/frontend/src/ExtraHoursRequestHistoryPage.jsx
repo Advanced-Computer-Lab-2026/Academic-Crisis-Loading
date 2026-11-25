@@ -185,14 +185,14 @@ export default function ExtraHoursRequestHistoryPage({ base, token, role }) {
     const coursesOf = request => request.courses.map(course => course.code).join(' · ') || 'Course details unavailable';
     const settlementOf = request => request.currentStatuses.length ? request.currentStatuses.join(' · ') : request.decision.status === 'pending' ? 'Awaiting coordinator decision' : 'Payment not required';
     const decisionOf = request => DECISIONS[request.decision.status] || request.decision.status;
-    return <section className="eh-page ehr-page">
+    return <section className="eh-page ehr-page has-tab-filter">
+      <SearchBar filtersOnly activeCount={Number(Boolean(status)) + Number(Boolean(decision))} filterTitle="Filter request history">
+        <label className="form-field"><span>Coordinator decision</span><select data-native-select value={decision} onChange={event => { setDecision(event.target.value); setSelectedId(null); }}><option value="">All decisions</option>{Object.entries(DECISIONS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
+        <label className="form-field"><span>Payment status</span><select data-native-select value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }}><option value="">All payment statuses</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
+        <ClearButton className="secondary-button" disabled={!status && !decision} onClear={clearFilters}>Clear</ClearButton>
+      </SearchBar>
       {error ? <AcError title="Could not load request history" onRetry={() => setReload(value => value + 1)}>{error}</AcError> : <Directory className="fx-list" label="Extra-hours requests" head="Extra-hours requests" note={loading ? 'Loading…' : `Showing ${visible.length} of ${requests.length} requests`} loading={loading} loadingLabel="Loading extra-hours requests…"
         empty={requests.length ? 'No requests match these filters.' : 'No extra-hours requests yet. Your accessible requests and their history will appear here.'}
-        actions={<>
-          <select data-native-select aria-label="Coordinator decision" value={decision} onChange={event => { setDecision(event.target.value); setSelectedId(null); }}><option value="">All decisions</option>{Object.entries(DECISIONS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
-          <select data-native-select aria-label="Payment status" value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }}><option value="">All payment statuses</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select>
-          {(status || decision) && <ClearButton className="secondary-button" onClear={clearFilters}>Clear</ClearButton>}
-        </>}
         columns={[own ? 'Term' : 'Student', ...(own ? [] : ['Student ID', 'Term']), 'Courses', 'Payment', 'Submitted', 'Decision']} template={own ? 'minmax(200px, 1.2fr) minmax(160px, 1fr) minmax(170px, 1fr) minmax(160px, 1fr) minmax(110px, .6fr)' : 'minmax(200px, 1.3fr) minmax(110px, .7fr) minmax(130px, .8fr) minmax(110px, .7fr) minmax(150px, .9fr) minmax(150px, .9fr) minmax(100px, .5fr)'}
         rows={visible.map(request => ({ id: request.id, name: own ? termOf(request) : request.student.name || 'Student', mark: own ? markOf(termOf(request)) : undefined, sub: own ? coursesOf(request) : `${request.student.studentId || ''} · ${termOf(request)}`, cells: [...(own ? [] : [request.student.studentId || '—', termOf(request)]), coursesOf(request), settlementOf(request), dateTime(request.submittedAt)], badge: [decisionOf(request), TONES[tone(decisionOf(request))]] }))}
         selectedId={selectedId} onSelect={row => setSelectedId(selectedId === row.id ? null : row.id)} detailLabel="Extra-hours request"

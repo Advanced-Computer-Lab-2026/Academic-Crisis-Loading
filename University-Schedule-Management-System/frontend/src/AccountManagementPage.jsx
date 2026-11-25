@@ -105,7 +105,7 @@ export default function AccountManagementPage({ base, token, onBackToDashboard }
       onCancel={() => setConfirmation(null)}
       onConfirm={() => { setConfirmation(null); updateStatus(confirmation.user, confirmation.isActive); }} />}
 
-    <SearchBar value={search} onChange={setSearch} ariaLabel="Search accounts" placeholder="Search by student ID, full name or GUC email" activeCount={(status ? 1 : 0) + (role ? 1 : 0)} filterIconOnly>
+    <SearchBar value={search} onChange={setSearch} ariaLabel="Search accounts" placeholder="Search by student ID, full name or GUC email" activeCount={(status ? 1 : 0) + (role ? 1 : 0)}>
       <label className="form-field"><span>Account status</span>
         <select data-native-select value={status} onChange={event => setStatus(event.target.value)}>
           <option value="">All accounts</option>

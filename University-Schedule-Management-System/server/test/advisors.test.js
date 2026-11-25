@@ -297,7 +297,7 @@ describe('Requirement 11 advisor API and its authentication dependency', () => {
 
 import {extraHoursPolicy,validatePlan} from '../src/services/advisorPolicy.js';
 test('extra hours boundaries and fees',()=>{
- const s={academicStanding:'Good Academic Standing',gpa:2,standardAllowance:20,graduatingWithinOneYear:false};
+ const s={academicStanding:'Good Academic Standing',gpa:2,standardAllowance:20,graduatingWithinOneYear:false,registeredHours:20};
  const {totalHours,feeEGP}=extraHoursPolicy(s,[{hours:2,repeated:true},{hours:1,repeated:false}],3);
  assert.deepEqual({totalHours,feeEGP},{totalHours:23,feeEGP:2800});
  assert.throws(()=>extraHoursPolicy(s,[{hours:4}],4));

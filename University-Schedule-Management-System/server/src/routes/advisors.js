@@ -18,7 +18,7 @@ import {Term} from '../models/Term.js';
 import {StudentCourse} from '../models/StudentCourse.js';
 import {userFilter} from '../utils/resolveRef.js';
 import {codeKey,extraHoursPolicy,validatePlan} from '../services/advisorPolicy.js';
-import {loadExtraHoursFacts} from '../services/extraHoursEligibility.js';
+import {extraHoursFacts,loadExtraHoursFacts} from '../services/extraHoursEligibility.js';
 import { notifyCoordinators, COORDINATOR_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 
 const studentAdvisorRouter=Router({mergeParams:true});
@@ -44,7 +44,8 @@ async function context(req){
  const records=await StudentCourse.find({student:req.student._id}).populate('course').lean();
  const courses=await Course.find().lean();
  const registrations=await Registration.find({student:req.student._id}).populate('course').lean();
- req.student.registeredCreditHours=registrations.reduce((n,r)=>n+(r.course?.creditHours||0),0);
+ // A failed course counts as registered only once the Advisor approved taking it again (as in the student's registered courses).
+ req.student.registeredCreditHours=registrations.filter(r=>!r.isFailed||r.advisorApproved).reduce((n,r)=>n+(r.course?.creditHours||0),0);
  // Course history includes failed attempts; explicit course records take precedence.
  const recordPassed=new Set(records.filter(r=>r.status==='passed').map(r=>codeKey(r.course?.code)));
  const recordUnpassed=new Set(records.filter(r=>r.status!=='passed').map(r=>codeKey(r.course?.code)));
@@ -55,7 +56,9 @@ async function context(req){
  for(const r of records.filter(r=>r.status!=='passed'&&r.course))remainingMap.set(codeKey(r.course.code),r.course);
  const remaining=[...remainingMap.values()].filter(c=>!passed.has(codeKey(c.code||c.courseCode)));
  const failed=records.filter(r=>r.status==='failed'&&r.course&&!passed.has(codeKey(r.course.code)));
- return {terms:nextTerms,records,courses,remaining,completed,failed};
+ // Courses the student failed before: their extra hours are repeated-course hours (83).
+ const repeated=[...new Set([...failed.map(r=>r.course.code),...registrations.filter(r=>r.isFailed).map(r=>r.course?.code),...history.filter(c=>['F','FF','FA','FAIL','FAILED'].includes(String(c.grade||c.status||'').trim().toUpperCase())).map(c=>c.code||c.courseCode)].filter(Boolean).map(codeKey))];
+ return {terms:nextTerms,records,courses,remaining,completed,failed,repeated};
 }
 studentAdvisorRouter.get('/workspace',wrap(async(req,res)=>{
  const ctx=await context(req);
@@ -71,7 +74,7 @@ studentAdvisorRouter.get('/workspace',wrap(async(req,res)=>{
  const limits=termLimits(req.student,ctx.terms,extra,approved);
  const approvedExitCodes=new Set(ctx.failed.map(f=>codeKey(f.course.code))).size===1?[...approvedExits.map(r=>r.course?.code),...approved.filter(r=>r.type==='exit-exam').map(r=>r.courseCode)].filter(code=>ctx.failed.some(f=>codeKey(f.course.code)===codeKey(code))).map(codeKey):[];
  const removalEligibility=await loadRemovalEligibility(req.student,ctx);
- res.json({...ctx,removalEligibility,limits,approvedExitCodes,student:req.student,requests:[...requests,...extraRequests.map(presentExtraRequest),...removals.map(r=>({...r,type:'mandatory-removal',courseCode:r.course?.code})),...exits.map(r=>({...r,type:'exit-exam',courseCode:r.course?.code}))],plans:(await GraduationPlan.find(scope(req)).sort({createdAt:-1}).lean()).map(presentPlan)});
+ res.json({...ctx,standardAllowance:extraHoursFacts(req.student).standardAllowance,removalEligibility,limits,approvedExitCodes,student:req.student,requests:[...requests,...extraRequests.map(presentExtraRequest),...removals.map(r=>({...r,type:'mandatory-removal',courseCode:r.course?.code})),...exits.map(r=>({...r,type:'exit-exam',courseCode:r.course?.code}))],plans:(await GraduationPlan.find(scope(req)).sort({createdAt:-1}).lean()).map(presentPlan)});
 }));
 const requestInput=Joi.object({type:Joi.string().valid('mandatory-removal','extra-hours','exit-exam').required(),term:Joi.string().hex().length(24),courseCode:Joi.string().trim(),reason:Joi.string().trim().min(5).max(2000).required(),reasonType:Joi.string().valid('first-makeup','second-makeup','completed-hours','restricted-pair','deferral-157-hours','deferral-restricted-courses'),courses:Joi.array().items(Joi.string().trim()).unique().min(1),requestedHours:Joi.number().positive()});
 studentAdvisorRouter.post('/requests',wrap(async(req,res)=>{
@@ -85,11 +88,11 @@ studentAdvisorRouter.post('/requests',wrap(async(req,res)=>{
  const selected=value.courses.map(code=>ctx.courses.find(c=>codeKey(c.code)===codeKey(code)));
  if(selected.some(c=>!c)||new Set(selected.map(c=>codeKey(c.code))).size!==selected.length)return reject('Invalid or duplicate course');
  if(selected.some(c=>!ctx.remaining.some(r=>codeKey(r.code||r.courseCode)===codeKey(c.code))))return reject('Only remaining courses may be requested');
- value.courses=selected.map(c=>({code:c.code,hours:c.creditHours,repeated:ctx.failed.some(r=>codeKey(r.course.code)===codeKey(c.code))}));
+ value.courses=selected.map(c=>({code:c.code,hours:c.creditHours,repeated:ctx.repeated.includes(codeKey(c.code))}));
  value.requestedHours=value.courses.reduce((total,course)=>total+course.hours,0);
- const facts=await loadExtraHoursFacts(s);
- try{Object.assign(value,extraHoursPolicy(facts,value.courses,value.requestedHours));}catch(e){return reject(e.message);}
  const termDoc=ctx.terms.find(t=>String(t._id)===value.term);
+ const facts=await loadExtraHoursFacts(s,{term:termDoc,courses:value.courses});
+ try{Object.assign(value,extraHoursPolicy(facts,value.courses,value.requestedHours));}catch(e){return reject(e.message);}
  const storedActive=await ExtraHoursRecord.exists({student:s._id,'term.season':termDoc.season,'term.academicYear':{$in:[termDoc.academicYear,termDoc.academicYear.replaceAll('-','/')]},decision:{$in:['pending','approved']},settlementStatus:{$nin:['cancelled','refunded']}});
  if(storedActive)return res.status(409).json({message:'An active extra-hours request already exists for this term'});
  const existing=await AdvisorRequest.exists({student:s._id,type:'extra-hours',term:value.term,status:{$in:['pending','approved','paid','deferred']}});
@@ -126,7 +129,7 @@ studentAdvisorRouter.post('/requests',wrap(async(req,res)=>{
  }
  }
  const termDoc=ctx.terms.find(t=>String(t._id)===value.term);
- const request=await ExtraHoursRecord.create({...scope(req),term:{academicYear:termDoc.academicYear,season:termDoc.season},reason:value.reason,courses:value.courses.map(c=>({code:c.code,hours:c.hours,kind:c.repeated?'repeated':'new'})),eligibility:{eligible:true,standardAllowance:value.standardAllowance,graduatingWithinOneYear:value.graduatingWithinOneYear,requestedHours:value.requestedHours,totalHoursAfter:value.totalHours,checks:value.checks},cost:{currency:'EGP',total:value.feeEGP,items:value.courses.map(c=>({code:c.code,kind:c.repeated?'repeated':'new',hours:c.hours,ratePerHour:c.repeated?1000:800,amount:c.hours*(c.repeated?1000:800)}))},decision:'pending',settlementStatus:'unpaid',submittedAt:new Date()});
+ const request=await ExtraHoursRecord.create({...scope(req),term:{academicYear:termDoc.academicYear,season:termDoc.season},reason:value.reason,courses:value.courses.map(c=>({code:c.code,hours:c.hours,kind:c.repeated?'repeated':'new'})),eligibility:{eligible:true,standardAllowance:value.standardAllowance,graduatingWithinOneYear:value.graduatingWithinOneYear,registeredHours:value.registeredHours,requestedHours:value.requestedHours,totalHoursAfter:value.totalHours,checks:value.checks},cost:{currency:'EGP',total:value.feeEGP,items:value.courses.map(c=>({code:c.code,kind:c.repeated?'repeated':'new',hours:c.hours,ratePerHour:c.repeated?1000:800,amount:c.hours*(c.repeated?1000:800)}))},decision:'pending',settlementStatus:'unpaid',submittedAt:new Date()});
  await notifyCoordinators({type:NT.EXTRA_HOURS,title:'Extra-hours request',message:`${byAdvisor(req)} submitted an extra-hours request for student ${who(s)}: ${value.requestedHours} hours.`});
  res.status(201).json({request:presentExtraRequest(request.toObject())});
 }));

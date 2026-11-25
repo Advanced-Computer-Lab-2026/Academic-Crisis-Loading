@@ -23,7 +23,7 @@ const HIDDEN = new Set([
   'password', 'resetOtp', 'resetOtpExpires', '__v', 'schedule',
   'academicHistory', 'completedCourses', 'currentCourses', 'remainingCourses',
   'schedulingPreferences', 'advisorHistory', 'advisor', 'probationWarning',
-  'standardCreditHours', 'restrictedCoursePairs', 'createdAt', 'updatedAt'
+  'standardCreditHours', 'restrictedCoursePairs', 'createdAt', 'updatedAt', 'calendarConnections'
 ]);
 
 const LABELS = {
@@ -123,7 +123,6 @@ function shouldShowField(profile, key) {
   if (key === 'faculty' && normalizeRole(profile?.role) === 'advisor') return false;
   if (key === 'isAdvisingAdvisor') return normalizeRole(profile?.role) === 'advisor';
   if (key === 'assignedAdvisorName' || key === 'assignedAdvisorEmail') return isAdvisingStudentProfile(profile);
-  if (key === 'calendarConnections' && isAdvisingStudentProfile(profile)) return false;
   if (key === 'scheduleStatus') return isStudentProfile(profile);
   return true;
 }
@@ -190,8 +189,8 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
   const profileRole = roleNames[normalizeRole(display.role || user?.role)] || 'University account';
   const statusField = fields.find(field => field.key === 'isActive');
   const isNormalStudent = normalizeRole(display.role || user?.role) === 'normal-student';
-  const isAdministrator = normalizeRole(display.role || user?.role) === 'administrator';
-  const sections = PROFILE_GROUPS.filter(group => !(isNormalStudent || isAdministrator) || group.id !== 'additional').map(group => ({
+  const isStaff = ['administrator', 'coordinator', 'advisor'].includes(normalizeRole(display.role || user?.role));
+  const sections = PROFILE_GROUPS.filter(group => !(isNormalStudent || isStaff) || group.id !== 'additional').map(group => ({
     ...group,
     ...(group.id === 'advising' && isNormalStudent ? {title: 'Scheduling', description: 'Your schedule information.'} : {}),
     fields: fields.filter(field => field.key !== 'isActive' && ((isNormalStudent && group.id === 'advising' && field.key === 'studyGroup') || (group.keys ? group.keys.includes(field.key) : !GROUPED_KEYS.has(field.key))))
@@ -226,7 +225,7 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
           <header className="profile-hero">
             <span className="profile-hero-avatar" aria-hidden="true">{initials(name)}</span>
             <div className="profile-hero-identity">
-              {!isNormalStudent && !isAdministrator && <span className="overview-profile-kicker">MY ACCOUNT</span>}
+              {!isNormalStudent && !isStaff && <span className="overview-profile-kicker">MY ACCOUNT</span>}
               <h2>{name}</h2>
               <div className="profile-hero-badges">
                 <span className="profile-role-badge">{profileRole}</span>

@@ -56,7 +56,7 @@ import './role-header-typography.css';
 import ExtraHoursPage from './ExtraHoursPage.jsx';
 import BachelorProjectPage from './BachelorProjectPage.jsx';
 
-import LoginStage from './LoginStage.jsx';
+import LoginStage, { skipOpening } from './LoginStage.jsx';
 import EnhancedHub from './EnhancedHub.jsx';
 import { EnhancedContext, useEnhanced } from './Enhanced.jsx';
 import { STANDALONE, enhancedAddress, hubAddress, parseHub } from './hubs.js';
@@ -641,7 +641,7 @@ async function signIn(event){event.preventDefault();setBusy(true);setAuthError('
      setBusy(false);
    }
  }
- async function signOut(){setShowLoginSuccess(false);setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
+ async function signOut(){skipOpening();setShowLoginSuccess(false);setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
 
 if (!user) return (
   <LoginStage>

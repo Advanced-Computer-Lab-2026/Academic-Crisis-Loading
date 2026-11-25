@@ -6,6 +6,8 @@ import { User } from '../src/models/User.js';
 import ExtraHoursRequest from '../src/models/ExtraHoursRequest.js';
 import Finance from '../src/models/Extrahoursfinancialrecord.js';
 import GraduationPlan from '../src/models/GraduationPlan.js';
+import { Registration } from '../src/models/Registration.js';
+import { ScheduleDraft } from '../src/models/ScheduleDraft.js';
 
 const id = value => value.repeat(24);
 const secret = process.env.JWT_SECRET || 'supersecretkey123';
@@ -79,6 +81,8 @@ describe('Extra-hours request status and decision history for three roles', () =
       return { matchedCount: 1 };
     });
     mock.method(GraduationPlan, 'find', () => ({ select: () => ({ lean: async () => [] }) }));
+    mock.method(Registration, 'find', () => ({ populate: () => ({ lean: async () => [] }) }));
+    mock.method(ScheduleDraft, 'find', () => ({ select: () => ({ lean: async () => [] }) }));
     mock.method(Finance, 'find', filter => ({ lean: async () => records.filter(record => matches(record, filter)) }));
   });
 

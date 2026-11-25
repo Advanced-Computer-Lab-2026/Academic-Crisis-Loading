@@ -258,9 +258,9 @@ export default function FilteredAdvisingStudentList({ base, token }) {
 
   if (enhanced) return <section className="eh-page">
     <PageHead title="Advising students"/>
-    <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search students" placeholder="Search by student ID, full name or GUC email" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length} filterIconOnly>
+    <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search students" placeholder="Search by student ID, full name or GUC email" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>
       {['advisor', 'major', 'reason', 'scheduleStatus', 'requestType'].map(key => { const [label, any, options] = dropdowns[key]; return <label key={key} className="form-field"><span>{label}</span><select data-native-select value={filters[key]} onChange={setFilter(key)}><option value="">{any}</option>{options}</select></label>; })}
-      <ClearButton className="secondary-button" onClear={clearFilters} disabled={loading}>Clear</ClearButton>
+      <ClearButton className="secondary-button" onClear={clearFilters} disabled={loading || !Object.values(filters).some(Boolean)}>Clear</ClearButton>
     </SearchBar>
     <Directory label="Advising students" head={`${students.length} student${students.length === 1 ? '' : 's'}`} loading={loading} loadingLabel="Loading students…" error={error} onRetry={() => load()} empty="No students match these filters."
       actions={filterOptions.currentAdvisorId && <label className="eh-check"><input type="checkbox" checked={filters.advisor === 'me'} disabled={loading} onChange={event => setFilters({ ...filters, advisor: event.target.checked ? 'me' : '' })}/>My assigned students</label>}
@@ -328,7 +328,7 @@ export default function FilteredAdvisingStudentList({ base, token }) {
             <option value="">Any request</option>{pendingRequestTypes.map((value) => <option key={value}>{value}</option>)}
           </select></label>
         <div className="advising-filter-actions">
-          <ClearButton type="button" className="quiet-button" onClear={clearFilters} disabled={loading}>Clear</ClearButton>
+          <ClearButton type="button" className="secondary-button" onClear={clearFilters} disabled={loading || !Object.values(filters).some(Boolean)}>Clear</ClearButton>
         </div>
       </div>
       </SearchBar>

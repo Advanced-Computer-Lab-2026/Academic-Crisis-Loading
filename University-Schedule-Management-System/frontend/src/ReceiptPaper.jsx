@@ -43,8 +43,8 @@ function Paper({ width, height }) {
 
 function Barcode({ value }) {
   const { width, bars } = barcodeBars(value);
-  return <div className="rc-barcode" aria-hidden="true"><svg width="300" height="54" viewBox={`0 0 ${width} 54`} preserveAspectRatio="none" focusable="false">
-    {bars.map(([x, size]) => <rect key={x} x={x} y="0" width={size} height="54" fill="#1d1a26" shapeRendering="crispEdges"/>)}
+  return <div className="rc-barcode" aria-hidden="true"><svg width="230" height="50" viewBox={`0 0 ${width} 50`} preserveAspectRatio="none" focusable="false">
+    {bars.map(([x, size]) => <rect key={x} x={x} y="0" width={size} height="50" fill="#1d1a26" shapeRendering="crispEdges"/>)}
   </svg></div>;
 }
 
@@ -95,8 +95,7 @@ export default function ReceiptPaper({ document, titleId, sceneRef, children }) 
           <div className="rc-total"><span>{amountLabel}</span><strong>{amount}</strong></div>
           <hr className="rc-cut is-double"/>
           {document.notice && <p className="rc-notice">{document.notice}</p>}
-          <div className="rc-stamp"><span className={deferred ? 'is-deferred' : ''}>{deferred ? 'Deferred' : 'Paid'}</span></div>
-          <Barcode value={document.requestId}/>
+          <div className="rc-bottom"><Barcode value={document.requestId}/><div className="rc-stamp"><span className={deferred ? 'is-deferred' : ''}>{deferred ? 'Deferred' : 'Paid'}</span></div></div>
           <p className="rc-footnote">{deferred ? 'Keep this confirmation for your records. This is not proof of payment.' : 'Payment confirmed. Keep this receipt for your records.'}</p>
         </>}
       </div>

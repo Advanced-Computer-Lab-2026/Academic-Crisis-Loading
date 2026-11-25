@@ -99,16 +99,16 @@
 
 /* ---------- extra hours: requests and payments together ---------- */
 /* The filter icon sits beside the tabs, so it takes no row of its own. */
-.xj-page > .ac-page { position: relative; }
-.xj-page .sb { position: relative; z-index: 2; margin: 0; }
-.xj-page .sb:not(:has(> .sb-popover)) { position: absolute; top: 0; right: 0; left: 0; }
-.xj-page .sb-row { position: absolute; top: -68px; right: 0; }
-.xj-page .sb-row > .sb-filter-btn:only-child { width: 46px; min-width: 46px; min-height: 44px; }
-.xj-page .sb-filter-btn:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
-.xj-page .sb-popover { margin: 0; padding: 0; border: 0; }
-.xj-page .sb-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 14px; margin: 0; padding: 0; }
-.xj-page .sb-filters > button.clear-action { grid-column: auto; }
-@media (min-width: 801px) { .eh:has(.xj-page) > .asb-tabs { padding-right: 62px; } }
+.xj-page > .ac-page, .has-tab-filter { position: relative; }
+:is(.xj-page, .has-tab-filter) .sb { position: relative; z-index: 2; margin: 0; }
+:is(.xj-page, .has-tab-filter) .sb:not(:has(> .sb-popover)) { position: absolute; top: 0; right: 0; left: 0; }
+:is(.xj-page, .has-tab-filter) .sb-row { position: absolute; top: -68px; right: 0; }
+:is(.xj-page, .has-tab-filter) .sb-row > .sb-filter-btn:only-child { width: 46px; min-width: 46px; min-height: 44px; }
+:is(.xj-page, .has-tab-filter) .sb-filter-btn:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+:is(.xj-page, .has-tab-filter) .sb-popover { margin: 0; padding: 0; border: 0; }
+:is(.xj-page, .has-tab-filter) .sb-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 14px; margin: 0; padding: 0; }
+:is(.xj-page, .has-tab-filter) .sb-filters > button.clear-action { grid-column: auto; }
+@media (min-width: 801px) { .eh:has(:is(.xj-page, .has-tab-filter)) > .asb-tabs { padding-right: 62px; } }
 .xj-card > header { padding-bottom: 18px; }
 .xj-request { padding: 22px 0 18px; border-top: 1px solid var(--md-outline-v); }
 .xj-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 24px 20px; padding: 0; list-style: none; }
@@ -264,8 +264,8 @@ dialog.ed-dialog.fx-dialog { width: min(620px, calc(100vw - 32px)); height: fit-
 }
 @media (prefers-reduced-motion: reduce) { .fx-option, .fx-option *, .fx-pay-button, .fx-pay-button *, .fx-moves li { transition: none; } }
 @media (max-width: 800px) {
-  .xj-page .sb:not(:has(> .sb-popover)) { position: relative; }
-  .xj-page .sb-row { position: static; }
-  .xj-page .sb-popover { margin-top: 12px; }
+  :is(.xj-page, .has-tab-filter) .sb:not(:has(> .sb-popover)) { position: relative; }
+  :is(.xj-page, .has-tab-filter) .sb-row { position: static; }
+  :is(.xj-page, .has-tab-filter) .sb-popover { margin-top: 12px; }
 }
-@media (max-width: 560px) { .xj-page .sb-filters { grid-template-columns: minmax(0, 1fr); } .xj-page .sb-filters > button.clear-action { justify-self: end; } }
+@media (max-width: 560px) { :is(.xj-page, .has-tab-filter) .sb-filters { grid-template-columns: minmax(0, 1fr); } :is(.xj-page, .has-tab-filter) .sb-filters > button.clear-action { justify-self: end; } }

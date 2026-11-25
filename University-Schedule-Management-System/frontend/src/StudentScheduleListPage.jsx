@@ -152,7 +152,7 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
 
       {!selected && <div className="ssl-search sb-host">
         <SearchBar value={filters.q} onChange={(value) => setFilters((old) => ({ ...old, q: value }))} ariaLabel="Search students"
-          placeholder="Search by Student ID, name, GUC email or advisor name" activeCount={activeCount} filterIconOnly>
+          placeholder="Search by Student ID, name, GUC email or advisor name" activeCount={activeCount}>
           {filterFields.map(([key, label]) => <label className="form-field" key={key}>
             <span>{label}</span>
             <select data-native-select value={filters[key]} onChange={set(key)}>

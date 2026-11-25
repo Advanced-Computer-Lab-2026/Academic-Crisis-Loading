@@ -1,0 +1,44 @@
+/* The order shown before the card page. */
+.pl { position: fixed; z-index: 1400; inset: 0; display: grid; overflow: auto; padding: 14px 16px; background: var(--t-inset); color: var(--md-on-surface); font-family: Manrope, Arial, sans-serif; outline: none; }
+.pl button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; }
+.pl-sheet { box-sizing: border-box; width: min(100%, 740px); margin: auto; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 24px; background: var(--t-card); box-shadow: 0 24px 60px rgb(40 22 90 / .14); }
+.pl-top { display: flex; align-items: center; gap: 12px; padding: 9px 16px 9px 28px; background: var(--violet-gradient); color: #fff; }
+.pl-top > span { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid rgb(255 255 255 / .34); border-radius: 12px; background: rgb(255 255 255 / .16); font-size: .8rem; font-weight: 800; }
+.pl-top > b { flex: 1; font-size: .88rem; font-weight: 800; }
+.pl-top > button { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 11px; background: rgb(255 255 255 / .14); color: #fff; cursor: pointer; }
+.pl-top > button:hover:not(:disabled) { background: rgb(255 255 255 / .27); }
+.pl .pl-top > button:focus-visible { outline-color: #fff; outline-offset: 2px; }
+.pl-body { padding: 18px 28px 22px; }
+.pl-body h1 { margin: 0 0 8px; color: var(--md-on-surface); font: 800 1.22rem/1.4 Manrope, sans-serif; }
+.pl-hello { color: var(--md-on-surface); font-size: .8rem; line-height: 1.65; }
+.pl-hello p { margin: 0 0 5px; }
+.pl-hello b { color: var(--md-primary); font-weight: 800; overflow-wrap: anywhere; }
+.pl-body h2 { margin: 10px 0 2px; padding-top: 11px; border-top: 1px solid var(--md-outline-v); color: var(--md-on-surface); font: 800 .88rem/1.4 Manrope, sans-serif; text-align: center; }
+.pl dl { margin: 0; }
+.pl :is(.pl-facts, .pl-total) > div { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; padding: 4px 0; font-size: .78rem; }
+.pl dt { color: var(--md-on-surface-v); font-weight: 600; }
+.pl dd { margin: 0; color: var(--md-on-surface); font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: right; }
+.pl .pl-items { width: 100%; margin: 10px 0 8px; border: 0; border-collapse: collapse; background: none; font-size: .78rem; }
+.pl .pl-items th { padding: 9px 12px; border: 0; background: var(--md-primary-c); color: var(--md-on-primary-c); font: 800 .74rem/1.4 Manrope, sans-serif; text-align: left; text-transform: none; letter-spacing: 0; }
+.pl .pl-items th:first-child { border-radius: 10px 0 0 10px; }
+.pl .pl-items th:last-child { border-radius: 0 10px 10px 0; }
+.pl .pl-items td { padding: 7px 12px; border: 0; border-bottom: 1px solid var(--md-outline-v); background: none; color: var(--md-on-surface); vertical-align: middle; }
+.pl .pl-items :is(th, td):nth-child(2) { text-align: center; white-space: nowrap; }
+.pl .pl-items :is(th, td):last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pl-items small { display: block; margin-top: 1px; color: var(--md-on-surface-v); font-size: .7rem; line-height: 1.45; }
+.pl-total { width: min(100%, 310px); margin-left: auto !important; padding: 0 12px; box-sizing: border-box; }
+.pl-total > div:last-child { margin-top: 3px; padding-top: 9px !important; border-top: 1.5px solid var(--md-outline-v); }
+.pl-total > div:last-child dd { color: var(--md-primary); font-size: .98rem; }
+.pl-pay { display: block; width: 100%; min-height: 48px; margin-top: 13px; padding: 10px 20px; border: 0; border-radius: 14px; background: var(--violet-gradient); color: #fff; font: 800 .88rem Manrope, sans-serif; cursor: pointer; transition: transform .16s ease, box-shadow .2s ease, opacity .2s ease; }
+.pl-pay:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 26px rgb(67 42 130 / .32); }
+.pl-pay:disabled { opacity: .6; cursor: wait; }
+@media (prefers-reduced-motion: no-preference) {
+  .pl-sheet { animation: pl-in .42s cubic-bezier(.2, .8, .2, 1); }
+}
+@keyframes pl-in { from { transform: translateY(20px); opacity: 0; } }
+@media (max-width: 520px) {
+  .pl { padding: 10px; }
+  .pl-top { padding-left: 18px; }
+  .pl-body { padding: 18px 16px 20px; }
+  .pl .pl-items :is(th, td) { padding-inline: 8px; }
+}

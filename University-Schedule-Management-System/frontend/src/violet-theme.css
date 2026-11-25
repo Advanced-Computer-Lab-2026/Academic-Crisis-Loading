@@ -3,9 +3,9 @@
 :root[data-theme="dark"] .primary-button:hover:not(:disabled), :root[data-theme="dark"] .action-submit:hover:not(:disabled) { background-color: var(--violet-300); color: var(--color-text); }
 .primary-button:disabled, .action-submit:disabled { background-color: var(--violet-300); color: var(--color-text); }
 .secondary-button, .logout-button, .small-button { background-color: var(--t-card); border-color: var(--md-outline-v); color: var(--md-on-surface); }
-[data-workspace-role="administrator"] button.clear-action { background: transparent; border: 0; box-shadow: none; color: var(--md-on-surface-v); font-size: .875rem; font-weight: 500; }
-[data-workspace-role="administrator"] button.clear-action:hover:not(:disabled) { background: transparent; color: var(--md-primary); }
-[data-workspace-role="administrator"] button.clear-action:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+[data-workspace-role] button.clear-action { background: transparent; border: 0; box-shadow: none; color: var(--md-on-surface-v); font-size: .875rem; font-weight: 500; }
+[data-workspace-role] button.clear-action:hover:not(:disabled) { background: transparent; color: var(--md-primary); }
+[data-workspace-role] button.clear-action:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
 :root[data-theme="dark"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) { background-color: var(--t-inset); border-color: var(--md-outline-v); color: var(--md-on-surface); }
 .workspace-sidebar, .sidebar { background-color: var(--violet-900); border-color: var(--md-outline-v); }
 :root[data-theme="dark"] .workspace-sidebar, :root[data-theme="dark"] .sidebar { background-color: var(--md-surface-c); }

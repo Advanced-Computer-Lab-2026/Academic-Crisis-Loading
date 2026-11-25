@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createReceiptPdf } from './receiptDocument.js';
 import ReceiptPaper from './ReceiptPaper.jsx';
 import ErrorToast from './ErrorToast.jsx';
@@ -10,7 +10,9 @@ import { AcError } from './AcademicParts.jsx';
 export default function ExtraHoursReceiptDialog({ base, token, selection, onClose }) {
   const dialog = useRef(null);
   const scene = useRef(null);
+  const actions = useRef(null);
   const busy = useRef(false);
+  const [fit, setFit] = useState(null); // size of the receipt on this screen: all of it is visible at once
   const [document, setDocument] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -30,6 +32,20 @@ export default function ExtraHoursReceiptDialog({ base, token, selection, onClos
       if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const { offsetWidth: width, offsetHeight: height } = scene.current;
+      const room = window.innerHeight - 32 - (actions.current?.offsetHeight || 0);
+      const scale = Math.min(1, room / height);
+      setFit({ scale, width: width * scale, height: height * scale });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scene.current);
+    window.addEventListener('resize', measure);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
+  }, [document]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -78,13 +94,13 @@ export default function ExtraHoursReceiptDialog({ base, token, selection, onClos
       onCancel={event => { event.preventDefault(); if (!busy.current) onClose(); }}>
       <section className="extra-hours-receipt-content">
         <button type="button" className="extra-hours-receipt-close" aria-label="Close document" disabled={downloading} onClick={onClose}><Icon name="close" size={20}/></button>
-        <div className="extra-hours-receipt-scroll">
+        <div className="rc-view" style={fit ? { width: fit.width, height: fit.height } : undefined}><div style={fit ? { transform: `scale(${fit.scale})` } : undefined}>
           <ReceiptPaper document={document} titleId="extra-hours-receipt-title" sceneRef={scene}>
             {loading && <ListSkeleton inset rows={4} label="Loading document…"/>}
             {error && <AcError onRetry={() => setReload(value => value + 1)}>{error}</AcError>}
           </ReceiptPaper>
-        </div>
-        {document && <footer className="extra-hours-receipt-actions">
+        </div></div>
+        {document && <footer ref={actions} className="extra-hours-receipt-actions">
           <button type="button" className="action-submit" disabled={downloading} onClick={download}>
             <Icon name="download" size={18}/>{downloading ? 'Preparing PDF…' : 'Download PDF'}
           </button>

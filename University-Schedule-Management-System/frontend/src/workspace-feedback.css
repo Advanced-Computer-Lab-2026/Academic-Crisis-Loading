@@ -475,7 +475,7 @@
 .app-shell > .page-layout { max-width: none; margin: 0; }
 .app-shell > .top-header { padding-inline: 20px; }
 
-/* Sign out, under Collapse (administrator and normal student). */
+/* Sign out, under Collapse. */
 .sidebar-footer:has(.sidebar-signout) { display: grid; gap: 8px; }
 .workspace-sidebar .sidebar-footer .sidebar-signout { border-color: transparent; background-color: color-mix(in srgb, #ff8f8f 12%, transparent); color: #ffc9c9; cursor: pointer; transition: background-color .18s ease, color .18s ease; }
 .workspace-sidebar .sidebar-footer .sidebar-signout:hover:enabled { border-color: transparent; background-color: #c8453f; color: #fff; }

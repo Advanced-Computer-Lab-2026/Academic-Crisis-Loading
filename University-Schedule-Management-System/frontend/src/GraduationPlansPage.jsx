@@ -348,7 +348,7 @@ export default function GraduationPlansPage({ base, token }) {
   if (enhanced) return (
     <section className="eh-page">
       <PageHead title="Submitted graduation plans"/>
-      <SearchBar value={text} onChange={setText} onSubmit={() => run()} ariaLabel="Search graduation plans" placeholder="Student ID, advisor name or GUC email" activeCount={Object.entries(filters).filter(([key, value]) => value).length} filterIconOnly>
+      <SearchBar value={text} onChange={setText} onSubmit={() => run()} ariaLabel="Search graduation plans" placeholder="Student ID, advisor name or GUC email" activeCount={Object.entries(filters).filter(([key, value]) => value).length}>
         <label className="form-field">
           <span>Status</span>
           <select data-native-select value={filters.status} onChange={setFilter('status')}>
@@ -379,7 +379,7 @@ export default function GraduationPlansPage({ base, token }) {
           <span>Submitted to</span>
           <input type="date" value={filters.submittedTo} onChange={setFilter('submittedTo')} />
         </label>
-        <ClearButton className="secondary-button" disabled={busy} onClear={reset}>Clear</ClearButton>
+        <ClearButton className="secondary-button" disabled={busy || !text && !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
       </SearchBar>
       <Directory label="Submitted graduation plans" head={`${data?.total ?? plans.length} ${data?.total === 1 ? 'plan' : 'plans'}`} loading={busy || !data && !error} loadingLabel="Loading graduation plans…" error={error && `We couldn’t complete that request. ${error}`} onRetry={() => run()}
         empty={data?.message || 'No submitted graduation plans found.'} columns={['Student', 'Student ID', 'Advisor', 'Submitted', 'Terms', 'Courses', 'Credit hours', 'Status']} template="minmax(210px, 1.4fr) minmax(110px, .7fr) minmax(180px, 1.1fr) minmax(110px, .7fr) minmax(60px, .35fr) minmax(70px, .4fr) minmax(90px, .5fr) minmax(100px, .5fr)"
@@ -443,7 +443,7 @@ export default function GraduationPlansPage({ base, token }) {
           <input type="date" value={filters.submittedTo} onChange={setFilter('submittedTo')} />
         </label>
         <div className="gp-actions">
-          <ClearButton className="secondary-button" disabled={busy} onClear={reset}>Clear</ClearButton>
+          <ClearButton className="secondary-button" disabled={busy || !text && !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
         </div>
         </SearchBar>
       </form>

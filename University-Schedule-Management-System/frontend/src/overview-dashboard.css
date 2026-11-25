@@ -61,6 +61,7 @@
 .ovd-stats:has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .ovd-stats:has(> :nth-child(5):last-child) > * { grid-column: span 2; }
 .ovd-stats:has(> :nth-child(5):last-child) > :nth-child(n + 4) { grid-column: span 3; }
+.ovd-stats.is-row:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ovd-columns { display: grid; align-content: space-evenly; gap: 16px; margin-top: 14px; }
 .ovd-column { display: grid; grid-template-columns: minmax(110px, 168px) minmax(0, 1fr) 44px; align-items: center; gap: 16px; transition: opacity .2s ease; }
 .ovd-column.is-dim { opacity: .4; }

@@ -29,15 +29,14 @@ export function semestersFor(requests) {
 const rootOf = base => base.replace(/\/$/, '') + '/api/extra-hours-requests';
 const headersOf = token => ({ ...(token ? { Authorization: 'Bearer ' + token } : {}), 'Content-Type': 'application/json' });
 
-// method: 'wallet', 'card' or 'defer'. Resolves to { checkoutUrl } or (inPage) { checkout } for a card, otherwise to { message }.
+// method: 'wallet', 'card' or 'defer'. Resolves to { checkout } for a card (its page is checkout.checkoutUrl, or our own one), otherwise to { message }.
 export async function settleSemester({ base, token, payment, method, inPage = false }) {
   const endpoint = { wallet: 'pay-wallet', card: 'stripe-checkout', defer: 'next-installment' }[method];
   const response = await fetch(rootOf(base) + '/' + encodeURIComponent(payment.requestId) + '/' + endpoint,
     { method: 'POST', headers: headersOf(token), body: JSON.stringify({ expectedAmountPiasters: payment.duePiasters, ...(inPage && method === 'card' ? { inPage: true } : {}) }) });
   const body = await response.json();
   if (!response.ok) throw Error(body.message || 'The semester payment could not be completed.');
-  if (body.checkoutUrl) return { checkoutUrl: body.checkoutUrl };
-  if (body.clientSecret) return { checkout: body };
+  if (body.checkoutUrl || body.clientSecret) return { checkout: body };
   return { message: body.message || (body.settlement?.status === 'deferred' ? 'The semester balance was added to your next installment.' : 'The semester payment was completed.') };
 }
 

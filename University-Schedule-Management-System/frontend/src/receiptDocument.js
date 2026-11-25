@@ -96,7 +96,10 @@ function copyLook(source, copy) {
 async function drawReceipt(element) {
   const owner = element.ownerDocument;
   const fonts = await embeddedFonts();
-  const { width, height } = element.getBoundingClientRect();
+  // Its own size, also when it is shown smaller to fit the screen.
+  const bounds = element.getBoundingClientRect();
+  const width = element.offsetWidth;
+  const height = bounds.height * width / bounds.width;
   const copy = element.cloneNode(true);
   copyLook(element, copy);
   copy.style.width = `${width}px`;
@@ -129,7 +132,7 @@ export async function captureReceiptCanvas(element) {
     console.warn('The receipt is drawn another way:', error.message);
   }
   const { default: html2canvas } = await import('html2canvas');
-  const width = element.getBoundingClientRect().width;
+  const width = element.offsetWidth;
   // Copy only the receipt into an unclipped container. The dialog's scroll
   // position, close button, download toolbar and notifications are not exported.
   const copy = element.cloneNode(true);
@@ -153,8 +156,7 @@ export async function createReceiptPdf(document, element, capture = captureRecei
   const [{ jsPDF }, canvas] = await Promise.all([import('jspdf'), capture(element)]);
   if (!canvas.width || !canvas.height) throw Error('The receipt could not be rendered.');
   // One page exactly as large as the receipt on screen, so both look the same.
-  const bounds = element?.getBoundingClientRect();
-  const width = (bounds?.width || canvas.width) * 25.4 / 96;
+  const width = (element?.offsetWidth || canvas.width) * 25.4 / 96;
   const height = width * canvas.height / canvas.width;
   const pdf = new jsPDF({ unit: 'mm', format: [width, height], orientation: width > height ? 'landscape' : 'portrait' });
   pdf.setProperties({ title: document.title, subject: document.status });

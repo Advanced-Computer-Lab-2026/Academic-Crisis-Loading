@@ -46,7 +46,7 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
   return <EnhancedContext.Provider value={context}>
     <TabHub key={hub.key} className="eh" title={hub.title} hideBreadcrumb help={hub.help && <ol>{hub.help.map(([name, text]) => <li key={name}><b>{name}:</b> {text}</li>)}</ol>} onBackToDashboard={() => onNavigate('home')} activeTab={hub.id} onTabChange={open}
       tabs={hub.tabs.map(([id, label]) => [id, label, () => <div className="eh-tab" key={id}>{own[id] ? own[id]() : renderPage(id)}</div>])}/>
-    {payment && <SemesterPaymentFlow base={base} token={token} payment={payment} onClose={() => setPayment(null)} onNotice={setSuccess} onSettled={showPaid}/>}
+    {payment && <SemesterPaymentFlow base={base} token={token} user={user} payment={payment} onClose={() => setPayment(null)} onNotice={setSuccess} onSettled={showPaid}/>}
     {success && <LoginSuccessToast key={success} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss notification"/>}
   </EnhancedContext.Provider>;
 }

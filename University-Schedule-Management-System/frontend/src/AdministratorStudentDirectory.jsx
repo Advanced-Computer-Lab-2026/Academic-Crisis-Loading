@@ -73,7 +73,7 @@ export default function AdministratorStudentDirectory({base, token, embedded = f
 
   return <section className="admin-directory">
     {!embedded && <header className="admin-directory-header"><h1>Student directory</h1></header>}
-    <SearchBar value={filters.q} onChange={v => set('q', v)} ariaLabel="Search students" placeholder="Search by student ID, full name or GUC email" activeCount={keys.filter(([key]) => filters[key]).length} filterIconOnly>
+    <SearchBar value={filters.q} onChange={v => set('q', v)} ariaLabel="Search students" placeholder="Search by student ID, full name or GUC email" activeCount={keys.filter(([key]) => filters[key]).length}>
       {keys.map(([key, label]) => <label className="form-field" key={key}><span>{label}</span><select data-native-select value={filters[key]} onChange={event => set(key, event.target.value)}><option value="">All</option>{options(key).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>)}
       <ClearButton className="secondary-button" disabled={!Object.values(filters).some(Boolean)} onClear={() => setFilters(EMPTY)}>Clear</ClearButton>
     </SearchBar>

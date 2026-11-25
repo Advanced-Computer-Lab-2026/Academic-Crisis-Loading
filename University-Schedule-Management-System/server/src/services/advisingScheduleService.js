@@ -7,6 +7,7 @@ import { Registration } from '../models/Registration.js';
 import { StudentCourse } from '../models/StudentCourse.js';
 import { OfferingPublishRequest } from '../models/OfferingPublishRequest.js';
 import { overlaps } from './offeringService.js';
+import { loadExtraHoursFacts, maxTotalHours } from './extraHoursEligibility.js';
 
 // =====================================================================================
 // Constants and small helpers
@@ -132,10 +133,16 @@ export async function creditSummary(student, draft) {
   const entries = draft.entries ?? [];
   const probation = isProbation(student);
   const allowed = allowedHoursFor(student);
-  const extra = probation ? 0 : await activeExtraHours(student);
+  const { hours: extra, codes: extraCodes } = probation ? { hours: 0, codes: new Set() } : await activeExtraHours(student, draft);
   const selected = sum(entries, (e) => e.creditHours);
   const mandatory = sum(entries.filter((e) => e.isMandatory), (e) => e.creditHours);
-  const ceiling = allowed + extra;
+  // Extra hours are added to the student's other courses, not to the allowance, and stay within the limits of requirement 83.
+  let ceiling = allowed;
+  if (extra) {
+    const others = sum(entries.filter((e) => !extraCodes.has(norm(e.courseCode))), (e) => e.creditHours);
+    const highest = maxTotalHours(await loadExtraHoursFacts(student)) ?? allowed;
+    ceiling = Math.max(allowed, Math.min(highest, Math.min(allowed, others) + extra));
+  }
   return {
     allowedHours: allowed,
     extraHoursApproved: extra,
@@ -181,19 +188,26 @@ function externalModel(key) {
 }
 
 // Hours that are really active: approved AND settled (paid, or deferred to the next installment).
-// Approval alone does not activate extra hours (requirement 87).
-export async function activeExtraHours(student) {
-  const Finance = await externalModel('extraHoursFinance');
-  if (!Finance) return 0;
+// Approval alone does not activate extra hours (requirement 87). Only requests of the draft's term count.
+export async function activeExtraHours(student, draft) {
+  const [Finance, ExtraHours] = await Promise.all([externalModel('extraHoursFinance'), externalModel('extraHours')]);
+  if (!Finance) return { hours: 0, codes: new Set() };
   const records = await Finance.find({
     student: student._id,
     status: { $in: ['Paid', 'Deferred to Next Installment'] }
   }).lean();
-  const settledRecordHours = sum(
-    records.filter((record) => confirmedSettlementStatus(record)),
-    (record) => sum(record.courses ?? [], (course) => course.hours ?? 0)
-  );
-  return settledRecordHours;
+  const settled = records.filter((record) => confirmedSettlementStatus(record));
+  const ids = [...new Set(settled.map((record) => String(record.requestId)))].filter((id) => mongoose.isValidObjectId(id));
+  const requests = ExtraHours && ids.length ? await ExtraHours.find({ _id: { $in: ids } }).select('term').lean() : [];
+  const terms = new Map(requests.map((request) => [String(request._id), request.term]));
+  const courses = settled
+    .filter((record) => {
+      const term = terms.get(String(record.requestId));
+      return !term?.season || !draft?.term ||
+        (term.season === draft.term && toOfferingYear(term.academicYear) === toOfferingYear(draft.academicYear));
+    })
+    .flatMap((record) => record.courses ?? []);
+  return { hours: sum(courses, (course) => course.hours), codes: new Set(courses.map((course) => norm(course.courseCode))) };
 }
 
 // Course references whose mandatory designation was removed by an approved removal request.

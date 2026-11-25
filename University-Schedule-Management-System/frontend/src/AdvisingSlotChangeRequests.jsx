@@ -165,9 +165,9 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
     </div>
   );
 
-  const filterFields = <div className="field-grid advising-request-filters">
+  const filterFields = <>
           <label className="form-field"><span>Request status</span>
-            <select value={filters.status} onChange={setFilter('status')}>
+            <select data-native-select value={filters.status} onChange={setFilter('status')}>
               <option value="">All statuses</option>
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
@@ -180,7 +180,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
           </label>
           {isCoordinator && (
             <label className="form-field"><span>Advisor</span>
-              <select value={filters.advisorId} onChange={setFilter('advisorId')}>
+              <select data-native-select value={filters.advisorId} onChange={setFilter('advisorId')}>
                 <option value="">All advisors</option>
                 {advisors.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.email})</option>)}
               </select>
@@ -194,11 +194,8 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
           <label className="form-field"><span>Submitted at</span>
             <input type="date" value={filters.submittedAt} onChange={setFilter('submittedAt')} />
           </label>
-          <div className="advising-filter-actions">
-            <ClearButton type="button" className="quiet-button" disabled={loading}
-              onClear={() => setFilters(EMPTY_FILTERS)}>Clear</ClearButton>
-          </div>
-        </div>;
+          <ClearButton className="secondary-button" disabled={loading || !Object.values(filters).some(Boolean)} onClear={() => setFilters(EMPTY_FILTERS)}>Clear</ClearButton>
+  </>;
   const requestDetails = !details ? <Loading label="Loading request details…"><div className="workflow-state">Loading request details…</div></Loading> : <>
 
           <div className="data-cards">
@@ -358,7 +355,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
   if (enhanced) return (
     <section className="eh-page slot-change-page">
       <PageHead title="Slot change requests"/>
-      <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search requests" placeholder="Search by student ID, student name or course code" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length} filterIconOnly>{filterFields}</SearchBar>
+      <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search requests" placeholder="Search by student ID, student name or course code" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>{filterFields}</SearchBar>
       <Directory label="Submitted requests" head={`${requests.length} ${requests.length === 1 ? 'request' : 'requests'}`} loading={loading} loadingLabel="Loading requests…" empty="There are no slot-change requests matching your search and filters."
         actions={<button type="button" className="secondary-button" onClick={() => loadRequests()} disabled={loading}>Refresh</button>}
         columns={['Student', 'Student ID', 'Course', 'Submitted', 'Status']} template="minmax(220px, 1.4fr) minmax(120px, .8fr) minmax(200px, 1.4fr) minmax(110px, .7fr) minmax(110px, .6fr)"

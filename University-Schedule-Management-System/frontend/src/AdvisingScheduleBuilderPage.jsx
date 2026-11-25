@@ -1175,7 +1175,6 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
         <>
           <div style={enhanced ? undefined : { marginTop: 20 }}>
             <SearchBar
-              filterIconOnly={Boolean(enhanced)}
               value={search}
               onChange={setSearch}
               onSubmit={() => setSearch(value => value.trim())}
@@ -1183,7 +1182,6 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
               placeholder="Search by ID, name, email, major or status"
               activeCount={(fPrefix ? 1 : 0) + (fMajor ? 1 : 0) + (fStatus ? 1 : 0)}
             >
-              <div className="catalogue-filters asb-student-filters" id="asb-student-filters" role="group" aria-label="Filter students">
                 <label className="catalogue-field">
                   <span>ID group</span>
                   <select data-native-select value={fPrefix} onChange={(e) => setFPrefix(e.target.value)}>
@@ -1206,13 +1204,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
                     {hasNoStatus && <option value="__none__">No schedule</option>}
                   </select>
                 </label>
-                <ClearButton
-                  type="button"
-                  className="secondary-button catalogue-clear asb-filters-clear"
-                  disabled={!filtersActive && !search.trim()}
-                  onClear={() => { setSearch(''); setFPrefix(''); setFMajor(''); setFStatus(''); }}
-                >Clear</ClearButton>
-              </div>
+                <ClearButton className="secondary-button" disabled={!filtersActive && !search.trim()} onClear={() => { setSearch(''); setFPrefix(''); setFMajor(''); setFStatus(''); }}>Clear</ClearButton>
             </SearchBar>
           </div>
 

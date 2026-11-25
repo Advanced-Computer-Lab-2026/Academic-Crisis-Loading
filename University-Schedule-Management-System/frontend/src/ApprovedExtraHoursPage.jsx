@@ -64,10 +64,10 @@ export default function ApprovedExtraHoursPage({ base, token }) {
     if (!payment || submitting.current) return;
     submitting.current = true; setSettling(true);
     try {
-      const { checkoutUrl, message } = await settleSemester({ base, token, payment, method });
-      if (checkoutUrl) {
+      const { checkout, message } = await settleSemester({ base, token, payment, method });
+      if (checkout) {
         notify('success', 'Opening card checkout for the semester balance.');
-        window.location.assign(checkoutUrl);
+        window.location.assign(checkout.checkoutUrl);
         return;
       }
       setPayment(null); setMethodChoice(false); setReload(value => value + 1);

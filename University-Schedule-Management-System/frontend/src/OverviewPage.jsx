@@ -17,6 +17,8 @@ const SHORTCUTS = {
 function Icon({ title }) {
   let path = <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></>;
   if (/notification/i.test(title)) path = <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>;
+  else if (title === 'done') path = <path d="m5 12.5 4.5 4.5L19 7.5"/>;
+  else if (title === 'undo') path = <path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12H9"/>;
   else if (/swap/i.test(title)) path = <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>;
   else if (/wallet|payment|financial|credit|balance|extra.hours/i.test(title)) path = <><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M17 13h4v4h-4a2 2 0 0 1 0-4Z"/></>;
   else if (/pending/i.test(title)) path = <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>;
@@ -33,10 +35,10 @@ function Icon({ title }) {
 }
 
 const SWAP_OUTCOMES = [
-  { key: 'Completed', tone: 'green', color: 'var(--status-green-bar)' },
-  { key: 'Withdrawn', tone: 'red', color: 'var(--status-red-bar)' },
-  { key: 'Expired', tone: 'amber', color: 'var(--status-amber-bar)' },
-  { key: 'Open', tone: 'violet', color: 'var(--status-violet-bar)' }
+  { key: 'Open', tone: 'violet', icon: 'swap' },
+  { key: 'Completed', tone: 'green', icon: 'done' },
+  { key: 'Expired', tone: 'blue', icon: 'pending' },
+  { key: 'Withdrawn', tone: 'amber', icon: 'undo' }
 ];
 
 const fmtTime = value => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); };

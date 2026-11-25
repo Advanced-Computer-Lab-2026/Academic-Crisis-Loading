@@ -156,7 +156,6 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, o
   // Accordion: moving to another page closes whatever was opened by hand, so only the active page's group stays open.
   useEffect(() => { setOpenKey(undefined); }, [active]);
   const expanded = !collapsed || hovered || keyboardFocus;
-  const compactSearch = ['normal-student', 'advising-student', 'administrator'].includes(role);
   const nav = buildNav(features, role);
 
   function featureLink(item, icon, extraClass = '', groupKey = '', hint = '') {
@@ -198,7 +197,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, o
 
   return (
     <aside
-      className={`sidebar workspace-sidebar${compactSearch ? ' compact-search-sidebar' : ''}${expanded ? '' : ' is-collapsed'}`}
+      className={`sidebar workspace-sidebar compact-search-sidebar${expanded ? '' : ' is-collapsed'}`}
       onPointerEnter={event => {
         if (event.pointerType !== 'touch') setHovered(true);
       }}
@@ -223,14 +222,13 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, o
       </div>
 
       <div className="sidebar-search" role="search">
-        {compactSearch && <span className="nav-icon" aria-hidden="true"><NavIcon name="search" /></span>}
+        <span className="nav-icon" aria-hidden="true"><NavIcon name="search" /></span>
         <input type="text" value={query} placeholder="Search menu" aria-label="Search menu" autoComplete="off"
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => {
             if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); }
             else if (e.key === 'Enter' && results[0]) openResult(results[0]);
           }} />
-        {!compactSearch && <button type="button" className="sidebar-search-button" aria-label="Search menu" onClick={() => { if (results[0]) openResult(results[0]); }}><NavIcon name="search" /></button>}
       </div>
 
       <nav id="workspace-navigation" aria-label="Workspace">
@@ -289,9 +287,9 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, o
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d={collapsed ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          {!collapsed && <span className="sidebar-label">{compactSearch ? 'Collapse' : 'Collapse sidebar'}</span>}
+          {!collapsed && <span className="sidebar-label">Collapse</span>}
         </button>
-        {compactSearch && onSignOut && <button type="button" className="sidebar-toggle sidebar-signout" disabled={busy} onClick={onSignOut} aria-label="Sign out" aria-haspopup="dialog" title="Sign out">
+        {onSignOut && <button type="button" className="sidebar-toggle sidebar-signout" disabled={busy} onClick={onSignOut} aria-label="Sign out" aria-haspopup="dialog" title="Sign out">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 8l4 4-4 4M8 12h13" /></svg>
           <span className="sidebar-label">Sign out</span>
         </button>}

@@ -408,10 +408,10 @@ export default function PendingWorkPage({ base, token }) {
 
           {(view === 'students' || view === 'requests') && (
             <div className={enhanced ? 'eh-search' : 'gp-form pw-filters sb-host'}>
-              <SearchBar filterIconOnly={Boolean(enhanced)} value={filters.q} onChange={value => setFilters(current => ({ ...current, q: value }))} placeholder="Student name, ID, email or advisor" ariaLabel="Search pending work" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'q' && value).length}>
+              <SearchBar value={filters.q} onChange={value => setFilters(current => ({ ...current, q: value }))} placeholder="Student name, ID, email or advisor" ariaLabel="Search pending work" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'q' && value).length}>
               <label className="form-field">
                 <span>Student type</span>
-                <select value={filters.studentType} onChange={setFilter('studentType')}>
+                <select data-native-select value={filters.studentType} onChange={setFilter('studentType')}>
                   <option value="">All</option>
                   <option value="advising">Advising</option>
                   <option value="normal">Normal</option>
@@ -419,7 +419,7 @@ export default function PendingWorkPage({ base, token }) {
               </label>
               <label className="form-field">
                 <span>Advisor</span>
-                <select value={filters.advisor} onChange={setFilter('advisor')}>
+                <select data-native-select value={filters.advisor} onChange={setFilter('advisor')}>
                   <option value="">All advisors</option>
                   {advisors.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -431,7 +431,7 @@ export default function PendingWorkPage({ base, token }) {
               </label>
               <label className="form-field">
                 <span>Request type</span>
-                <select value={filters.requestType} onChange={setFilter('requestType')}>
+                <select data-native-select value={filters.requestType} onChange={setFilter('requestType')}>
                   <option value="">All</option>
                   {requestTypes.map((r) => (
                     <option key={r.key} value={r.key}>
@@ -442,7 +442,7 @@ export default function PendingWorkPage({ base, token }) {
               </label>
               <label className="form-field">
                 <span>Stage</span>
-                <select value={filters.stage} onChange={setFilter('stage')}>
+                <select data-native-select value={filters.stage} onChange={setFilter('stage')}>
                   <option value="">All stages</option>
                   {stages.map((s) => (
                     <option key={s.key} value={s.key}>
@@ -453,7 +453,7 @@ export default function PendingWorkPage({ base, token }) {
               </label>
               <label className="form-field">
                 <span>Workflow status</span>
-                <select value={filters.status} onChange={setFilter('status')}>
+                <select data-native-select value={filters.status} onChange={setFilter('status')}>
                   <option value="">All statuses</option>
                   {data.statuses.map((s) => (
                     <option key={s} value={s}>
@@ -468,9 +468,7 @@ export default function PendingWorkPage({ base, token }) {
               <label className="pw-check">
                 <input type="checkbox" checked={filters.withRequests} onChange={setFilter('withRequests')} /> With requests only
               </label>
-              <div className="gp-actions">
-                <ClearButton className="secondary-button" onClear={() => setFilters(EMPTY)}>Clear</ClearButton>
-              </div>
+              <ClearButton className="secondary-button" disabled={!Object.values(filters).some(Boolean)} onClear={() => setFilters(EMPTY)}>Clear</ClearButton>
               </SearchBar>
 </div>
 )}

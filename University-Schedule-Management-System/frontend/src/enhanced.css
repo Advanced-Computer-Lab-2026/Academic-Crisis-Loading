@@ -119,9 +119,9 @@
 
 /* decision */
 .eh-decision { border-top: 1px solid var(--md-outline-v); }
-.eh .form-field, .eh .catalogue-field { display: grid; gap: 7px; color: var(--md-on-surface); font-size: .76rem; font-weight: 600; }
-.eh .form-field > span, .eh .catalogue-field > span { color: var(--md-on-surface); font-size: .74rem; font-weight: 600; }
-.eh :is(.form-field, .catalogue-field) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 13px; border: 1.5px solid var(--md-outline-v); border-radius: 12px; background-color: var(--t-card); color: var(--md-on-surface); font: 500 .78rem/1.5 'DM Sans', sans-serif; transition: border-color .2s ease, box-shadow .2s ease; }
+.eh :is(.form-field, .catalogue-field):where(:not(.sb-filters *)) { display: grid; gap: 7px; color: var(--md-on-surface); font-size: .76rem; font-weight: 600; }
+.eh :is(.form-field, .catalogue-field):where(:not(.sb-filters *)) > span { color: var(--md-on-surface); font-size: .74rem; font-weight: 600; }
+.eh :is(.form-field, .catalogue-field):where(:not(.sb-filters *)) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 13px; border: 1.5px solid var(--md-outline-v); border-radius: 12px; background-color: var(--t-card); color: var(--md-on-surface); font: 500 .78rem/1.5 'DM Sans', sans-serif; transition: border-color .2s ease, box-shadow .2s ease; }
 .eh :is(.form-field, .catalogue-field) :is(input, select, textarea):focus { border-color: var(--md-primary); outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-primary) 16%, transparent); }
 .eh :is(.form-field, .catalogue-field) :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--md-error); }
 .eh :is(.form-field, .catalogue-field) textarea { min-height: 92px; resize: vertical; }

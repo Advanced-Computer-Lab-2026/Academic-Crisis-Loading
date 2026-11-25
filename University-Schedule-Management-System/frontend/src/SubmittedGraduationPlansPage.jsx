@@ -66,7 +66,7 @@ export default function GraduationPlansPage({ base, token, user }) {
   if (enhanced) return (
     <section className="eh eh-page">
       <PageHead title="Submitted graduation plans"/>
-      <SearchBar value={filters.search} onChange={val => setFilters(old => ({ ...old, search: val }))} placeholder="Search…" ariaLabel="Search graduation plans" activeCount={activeFilterCount} filterIconOnly>
+      <SearchBar value={filters.search} onChange={val => setFilters(old => ({ ...old, search: val }))} placeholder="Search…" ariaLabel="Search graduation plans" activeCount={activeFilterCount}>
           <label className="form-field"><span>Status</span>
             <select data-native-select value={filters.status} onChange={setFilter('status')}>
               <option value="">All statuses</option>

@@ -5,7 +5,7 @@ import './overview-dashboard.css';
 // One colour language for both roles: green = active / completed, red = deactivated / withdrawn,
 // amber = needs attention / expired, violet = open.
 const TONES = ['violet', 'blue', 'green', 'amber', 'red'];
-const toneOf = (label, index) => /deactivated/i.test(label) ? 'red' : /active/i.test(label) ? 'green' : /without/i.test(label) ? 'amber' : TONES[index % TONES.length];
+const toneOf = (label, index, tone) => tone ? tone : /deactivated/i.test(label) ? 'red' : /active/i.test(label) ? 'green' : /without/i.test(label) ? 'amber' : TONES[index % TONES.length];
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const Arrow = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>;
@@ -52,20 +52,20 @@ function Hero({ name, initials, accountType, onProfile }) {
   </header>;
 }
 
-function AdminStatistics({ stats, Icon }) {
+function AdminStatistics({ stats, Icon, className = '' }) {
   const [hovered, setHovered] = useState(-1);
   if (!stats.length) return <div className="ovd-stats" role="status"><span className="ovd-sr">Loading…</span><i className="ovd-skeleton"/><i className="ovd-skeleton"/><i className="ovd-skeleton"/></div>;
   const rows = stats.map((stat, index) => ({ ...stat, index })).filter(stat => stat.chart && Number.isFinite(Number(stat.value)) && stat.value !== null);
   const max = Math.max(1, ...rows.map(row => Number(row.value)));
   return <>
-    <div className="ovd-stats">{stats.map((stat, index) => <article key={stat.label} className={`ovd-stat is-${toneOf(stat.label, index)}${hovered === index ? ' is-hot' : ''}`} style={{ '--i': index }} onPointerMove={followPointer} onPointerEnter={() => setHovered(index)} onPointerLeave={() => setHovered(-1)}>
-      <span className="ovd-stat-icon"><Icon title={stat.label}/></span>
+    <div className={`ovd-stats ${className}`}>{stats.map((stat, index) => <article key={stat.label} className={`ovd-stat is-${toneOf(stat.label, index, stat.tone)}${hovered === index ? ' is-hot' : ''}`} style={{ '--i': index }} onPointerMove={followPointer} onPointerEnter={() => setHovered(index)} onPointerLeave={() => setHovered(-1)}>
+      <span className="ovd-stat-icon"><Icon title={stat.icon || stat.label}/></span>
       <strong><CountUp value={stat.value}/></strong>
       <span className="ovd-stat-label">{stat.label}</span>
       {stat.note && <small className="ovd-stat-note">{stat.note}</small>}
     </article>)}</div>
     {rows.length > 1 && <div className="ovd-card ovd-columns" role="img" aria-label={`Bar chart of the statistics above. ${rows.map(row => `${row.label}: ${row.value}`).join(', ')}`}>
-      {rows.map(row => <div key={row.label} className={`ovd-column is-${toneOf(row.label, row.index)}${hovered === row.index ? ' is-hot' : hovered >= 0 ? ' is-dim' : ''}`} style={{ '--i': row.index }} onPointerEnter={() => setHovered(row.index)} onPointerLeave={() => setHovered(-1)}>
+      {rows.map(row => <div key={row.label} className={`ovd-column is-${toneOf(row.label, row.index, row.tone)}${hovered === row.index ? ' is-hot' : hovered >= 0 ? ' is-dim' : ''}`} style={{ '--i': row.index }} onPointerEnter={() => setHovered(row.index)} onPointerLeave={() => setHovered(-1)}>
         <span>{row.label}</span>
         <div><i style={{ '--size': `${Number(row.value) / max * 100}%` }}/></div>
         <b>{row.value}</b>
@@ -74,38 +74,11 @@ function AdminStatistics({ stats, Icon }) {
   </>;
 }
 
-function SwapStatistics({ requests, outcomes }) {
-  const [hovered, setHovered] = useState('');
-  if (requests === null) return <div className="ovd-card ovd-swap" role="status"><span className="ovd-sr">Loading swap requests…</span><i className="ovd-skeleton is-round"/><i className="ovd-skeleton"/></div>;
+// Swap requests of the normal student by status, in the cards and bars of the other overviews.
+function SwapStatistics({ requests, outcomes, Icon }) {
   if (requests === false) return <div className="ovd-card"><h3>Swap requests</h3><p className="ovd-muted">Swap requests are unavailable.</p></div>;
-  const rows = outcomes.map(outcome => ({ ...outcome, count: requests.filter(request => request.status === outcome.key).length }));
-  let offset = 0;
-  const segments = rows.map(row => {
-    const size = requests.length ? row.count / requests.length * 100 : 0;
-    const segment = { ...row, size, offset };
-    offset += size;
-    return segment;
-  });
-  const focused = rows.find(row => row.key === hovered);
-  return <div className="ovd-card ovd-swap">
-    <div className="ovd-donut">
-      <svg viewBox="0 0 160 160" role="img" aria-label={rows.map(row => `${row.key}: ${row.count}`).join(', ')}>
-        <circle className="ovd-donut-track" cx="80" cy="80" r="62"/>
-        {segments.filter(segment => segment.size > 0).map((segment, index) => <circle key={segment.key} className={hovered && hovered !== segment.key ? 'is-dim' : hovered === segment.key ? 'is-hot' : ''} style={{ stroke: segment.color, '--i': index }} cx="80" cy="80" r="62" pathLength="100" strokeDasharray={`${Math.max(0.5, segment.size - (segment.size < 100 ? 1.2 : 0))} 100`} strokeDashoffset={-segment.offset} transform="rotate(-90 80 80)" onPointerEnter={() => setHovered(segment.key)} onPointerLeave={() => setHovered('')}/>)}
-      </svg>
-      <div className="ovd-donut-center" aria-hidden="true">{requests.length
-        ? <><strong>{focused ? focused.count : <CountUp value={requests.length}/>}</strong><span>{focused ? focused.key : requests.length === 1 ? 'request' : 'requests'}</span></>
-        : <svg className="ovd-float" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>}</div>
-    </div>
-    <div className="ovd-swap-side">
-      <h3>Swap requests</h3>
-      <p className="ovd-muted">{requests.length ? `Your ${requests.length} ${requests.length === 1 ? 'request' : 'requests'} by status` : 'You have no swap requests yet.'}</p>
-      <ul>{rows.map((row, index) => <li key={row.key} className={`is-${row.tone}${hovered === row.key ? ' is-hot' : ''}`} style={{ '--i': index }} onPointerEnter={() => setHovered(row.key)} onPointerLeave={() => setHovered('')}>
-        <i aria-hidden="true"/><span>{row.key}</span><b>{row.count}</b>
-        <em aria-hidden="true"><u style={{ '--size': `${requests.length ? row.count / requests.length * 100 : 0}%` }}/></em>
-      </li>)}</ul>
-    </div>
-  </div>;
+  const stats = requests === null ? [] : outcomes.map(({ key, ...look }) => ({ ...look, label: key, note: 'Swap requests', chart: true, value: requests.filter(request => request.status === key).length }));
+  return <AdminStatistics className="is-row" stats={stats} Icon={Icon}/>;
 }
 
 // Overview of every role.
@@ -116,7 +89,7 @@ export default function OverviewDashboard({ name, initials, accountType, role, s
       <div className="ovd-main">
         <section aria-labelledby="ovd-stats-title" className="ovd-section" style={{ '--d': 1 }}>
           <h2 id="ovd-stats-title">Statistics</h2>
-          {role === 'normal-student' ? <SwapStatistics requests={swapRequests} outcomes={swapOutcomes}/> : <AdminStatistics stats={stats} Icon={Icon}/>}
+          {role === 'normal-student' ? <SwapStatistics requests={swapRequests} outcomes={swapOutcomes} Icon={Icon}/> : <AdminStatistics stats={stats} Icon={Icon}/>}
         </section>
         <section aria-labelledby="ovd-shortcuts-title" className="ovd-section" style={{ '--d': 2 }}>
           <h2 id="ovd-shortcuts-title">Shortcuts</h2>

@@ -144,7 +144,7 @@
 .hub-bar .hub-search { flex: 1 1 100%; max-width: 640px; min-height: 54px; padding: 0 22px; border-radius: 999px; background: var(--t-card, #fff); box-shadow: 0 4px 18px rgb(var(--t-shadow, 28 24 48) / 0.08); }
 .hub-bar .hub-tabs { flex: 1 1 100%; justify-content: center; }
 /* Centered search + short scrolling results list + details card that opens on hover */
-.ssl-search{width:min(100%,720px);margin:22px auto 0}
+.ssl-search{width:100%;margin:22px auto 0}
 .ssl-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;margin-top:18px}
 .ssl-layout.has-panel{grid-template-columns:minmax(340px,1fr) minmax(0,1.35fr)}
 .ssl-layout.has-panel .ssl-extra{display:none}
@@ -177,8 +177,6 @@
 .sb-popover-footer { justify-content: flex-end; border: 0; padding: 0; }
 .sb-row:has(> .sb-filter-btn:only-child) { justify-content: flex-end; }
 .sb-row > .sb-filter-btn:only-child { min-height: 54px; }
-.sb-chevron { flex: none; transition: transform .15s ease; }
-.sb-chevron.is-open { transform: rotate(180deg); }
 /* A page may pass a single wrapper or individual fields into the panel. */
 .sb-filters > div:has(label), .sb-filters > .field-grid, .sb-filters > [class*="filter-fields"], .sb-filters > [class*="filters"] { grid-column: 1 / -1; }
 .sb-filters :is(.catalogue-clear, .rr-filter-actions, .advising-filter-actions, .gp-actions),
@@ -199,8 +197,6 @@
 .advisor-advisee-search-row > .advisor-advisee-search-button { width: 56px; min-width: 56px; height: 54px; border-radius: 0 12px 12px 0; font-size: 0; }
 .advisor-advisee-search-button::after { content: ''; display: block; width: 20px; height: 20px; margin: auto; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .sidebar-search { padding: 0 0 0 12px; gap: 0; overflow: hidden; }
-.sidebar-search-button { flex: none; display: grid; place-items: center; align-self: stretch; width: 38px; padding: 9px; border: 0; background: var(--md-primary, #3155ad); color: var(--md-on-primary, #fff); cursor: pointer; }
-.sidebar-search-button svg { width: 18px; height: 18px; }
 .compact-search-sidebar .sidebar-search { gap: 9px; padding: 0 12px; }
 .compact-search-sidebar.is-collapsed .sidebar-search { padding: 0; }
 .ssl-panel-head{display:flex;align-items:flex-start;gap:12px}
@@ -209,3 +205,16 @@
 .ssl-close{all:unset;cursor:pointer;margin-left:auto;flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--md-on-surface-v,#5d687b)}
 .ssl-close:hover,.ssl-close:focus-visible{background:var(--md-surface-ch,#f1f4fa)}
 @media(max-width:1000px){.ssl-layout.has-panel{grid-template-columns:minmax(0,1fr)}.ssl-layout.has-panel .ssl-extra{display:table-cell}.ssl-panel{position:static;max-height:none}}
+
+/* One look for the fields and the Clear of every filter panel, whatever page they are on. */
+.app-shell .workspace .sb .sb-filters :is(label, .form-field, .catalogue-field) :is(select, input:not([type="checkbox"]):not([type="radio"])) { height: auto; min-height: 46px; padding: 9px 12px; border: 1px solid var(--md-outline-v); border-radius: 8px; font-size: .8125rem; }
+.app-shell .workspace .sb :is(.sb-filters, .sb-popover-footer) button.clear-action.clear-action { display: inline-grid; grid-column: -2 / -1; align-items: normal; align-self: end; justify-self: end; width: auto; min-width: 0; height: auto; min-height: auto; margin: 0; padding: 0; border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: var(--md-on-surface-v); font: 500 .875rem/normal 'DM Sans', sans-serif; }
+.app-shell .workspace .sb :is(.sb-filters, .sb-popover-footer) button.clear-action.clear-action:hover:not(:disabled) { color: var(--md-primary); }
+.app-shell .workspace .sb :is(.sb-filters, .sb-popover-footer) button.clear-action.clear-action:disabled { opacity: .6; cursor: not-allowed; }
+.app-shell .workspace :is(.xj-page, .has-tab-filter) .sb .sb-filters button.clear-action.clear-action { grid-column: auto; }
+.app-shell .workspace .sb .sb-filters :is(label, .form-field, .catalogue-field) > span:first-child { color: var(--md-on-surface-v); font-size: .75rem; font-weight: 700; }
+.app-shell .workspace .sb .sb-filters label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 8px; }
+.ehr-filter-heading > .sb { margin-top: -44px; }
+.ehr-filter-heading > .sb .sb-filter-btn { width: 46px; min-width: 46px; min-height: 44px; }
+.advisor-advisee-search { max-width: none; }
+.app-shell .workspace .sb .sb-filters .advising-advisor-heading > label:first-child { color: var(--md-on-surface-v); font-size: .75rem; font-weight: 700; }

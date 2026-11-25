@@ -73,7 +73,7 @@ describe('Payment document display and PDF', () => {
   });
 
   it('exports the supplied receipt element on one page of exactly its size', async () => {
-    const element = { getBoundingClientRect: () => ({ width: 560, top: 0 }) };
+    const element = { offsetWidth: 560 };
     const pdf = await createReceiptPdf(paid, element, async actual => {
       assert.equal(actual, element);
       return { ...await capture(), width: 1680, height: 2700 };

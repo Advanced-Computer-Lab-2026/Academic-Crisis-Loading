@@ -179,7 +179,7 @@ export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDas
     </div>}
 
     <div className="admin-directory">
-      <SearchBar value={filters.q} onChange={value => set('q', value)} onSubmit={refresh} ariaLabel="Search financial records" placeholder="Search by student ID, request ID, transaction reference or deferred-charge reference" inputProps={{maxLength: 100}} activeCount={activeFilters} filterIconOnly>
+      <SearchBar value={filters.q} onChange={value => set('q', value)} onSubmit={refresh} ariaLabel="Search financial records" placeholder="Search by student ID, request ID, transaction reference or deferred-charge reference" inputProps={{maxLength: 100}} activeCount={activeFilters}>
         <label className="form-field"><span>Status</span><select data-native-select value={statusValue} onChange={event => setStatus(event.target.value)}><option value="">All</option><option value="Pending">Pending (awaiting or deferred)</option>{STATUSES.map(status => <option key={status} value={status}>{status}</option>)}</select></label>
         <label className="form-field"><span>Settlement option</span><select data-native-select value={filters.settlementOption} onChange={event => set('settlementOption', event.target.value)}><option value="">All</option>{SETTLEMENT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="form-field"><span>From date</span><input type="date" value={filters.dateFrom} max={filters.dateTo || undefined} onChange={event => set('dateFrom', event.target.value)}/></label>

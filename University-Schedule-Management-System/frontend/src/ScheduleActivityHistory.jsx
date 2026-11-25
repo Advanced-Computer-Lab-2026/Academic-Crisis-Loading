@@ -246,7 +246,6 @@ export default function ScheduleActivityHistory({
         onChange={value => set('q', value)}
         activeCount={['action', 'dateFrom', 'dateTo'].filter(key => filters[key]).length}
         onClearFilters={() => setFilters(EMPTY)}
-        filterIconOnly
       >
 
       {/* Filters */}
