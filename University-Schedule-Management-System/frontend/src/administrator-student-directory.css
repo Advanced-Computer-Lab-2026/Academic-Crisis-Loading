@@ -6,7 +6,7 @@
 .admin-directory-list, .admin-directory-detail { min-width: 0; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); overflow: hidden; }
 .admin-directory-list { display: flex; flex-direction: column; align-self: start; justify-self: stretch; width: 100%; }
 .admin-directory-layout.has-detail .admin-directory-list { align-self: stretch; height: min(70vh, 720px); }
-.admin-directory-layout.has-detail .admin-directory-table { flex: 1; min-height: 0; overflow-x: hidden; }
+.admin-directory-layout.has-detail .admin-directory-table { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
 .admin-directory-layout.has-detail .admin-directory-columns { display: none; }
 .admin-directory-layout.has-detail .admin-directory-row { grid-template-columns: minmax(0, 1fr) minmax(0, 132px); min-width: 0; gap: 8px; padding: 10px 8px; border-radius: 0; border-bottom-color: var(--md-outline-v); }
 .admin-directory-layout.has-detail .admin-directory-person { min-width: 0; }

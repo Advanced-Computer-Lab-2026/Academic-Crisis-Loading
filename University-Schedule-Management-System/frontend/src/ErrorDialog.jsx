@@ -1,0 +1,38 @@
+import { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import './error-dialog.css';
+
+// Error window in the middle of the page. It has no timer: it stays until the user closes it.
+export default function ErrorDialog({ message, title = 'Something went wrong', onClose, closeLabel = 'OK' }) {
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+  const titleId = useId();
+  const messageId = useId();
+
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    closeRef.current?.focus();
+    return () => {
+      dialog.close();
+      if (previousFocus?.isConnected && !previousFocus.disabled) previousFocus.focus();
+    };
+  }, []);
+
+  function onKeyDown(event) {
+    event.stopPropagation();
+    if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+    if (event.key === 'Tab') { event.preventDefault(); closeRef.current?.focus(); }
+  }
+
+  return createPortal(<dialog ref={dialogRef} role="alertdialog" className="error-dialog" aria-labelledby={titleId} aria-describedby={messageId}
+    onKeyDown={onKeyDown} onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}>
+    <span className="error-dialog-icon" aria-hidden="true">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 7v6M12 17h.01" /></svg>
+    </span>
+    <h2 id={titleId}>{title}</h2>
+    <p id={messageId}>{message}</p>
+    <button ref={closeRef} type="button" className="error-dialog-close" onClick={onClose}>{closeLabel}</button>
+  </dialog>, document.body);
+}

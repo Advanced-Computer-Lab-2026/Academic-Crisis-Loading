@@ -938,49 +938,6 @@ button.advising-filter-toggle{border-color:var(--md-primary);color:var(--md-prim
 .registered-session-empty{color:var(--md-outline)}
 .registered-schedule-loading{color:var(--md-on-surface-v)}
 .registered-schedule-error{border-color:color-mix(in srgb, var(--md-error) 38%, var(--t-card));background-color:var(--t-card);color:var(--md-error)}
-.financial-records-filter-card{border-color:var(--md-outline-v);background-color:var(--t-card)}
-.financial-records-search-line .student-search svg{color:var(--md-primary)}
-.financial-records-filter-fields{border-top-color:var(--md-outline-v)}
-.financial-records-results-header h2{color:var(--md-on-surface)}
-.financial-records-results-header p{color:var(--md-outline)}
-.financial-records-results{border-color:var(--md-outline-v);background-color:var(--t-card)}
-.financial-records-table th{color:var(--md-on-surface-v);background-color:var(--t-card)}
-.financial-records-table td{color:var(--md-on-surface-v)}
-.financial-records-table tbody tr:hover{background-color:var(--t-inset)}
-.financial-records-table tbody tr:focus-visible{outline-color:var(--md-primary)}
-.financial-records-table td:first-child b{color:var(--md-on-surface)}
-.financial-records-table td small{color:var(--md-outline)}
-.financial-records-table .financial-records-table-amount{color:var(--md-primary)}
-.financial-record-view{color:var(--md-primary)}
-.financial-record-status{background-color:var(--t-inset);color:var(--md-on-surface-v)}
-.financial-record-status.is-paid{background-color:var(--md-success-c);color:var(--md-on-success-c)}
-.financial-record-status.is-deferred{background-color:var(--md-tertiary-c);color:var(--md-on-tertiary-c)}
-.financial-record-status.is-awaiting{background-color:var(--md-tertiary-c);color:var(--md-on-tertiary-c)}
-.financial-record-status.is-failed{background-color:var(--md-error-c);color:var(--md-on-error-c)}
-.financial-record-status.is-refunded{background-color:var(--md-primary-c);color:var(--md-on-primary-c)}
-.financial-record-state{color:var(--md-outline)}
-dialog.financial-record-dialog{background-color:var(--t-card);color:var(--md-on-surface);box-shadow:0 24px 75px rgb(var(--t-shadow) / 0.251)}
-.financial-record-dialog::backdrop{background-color:color-mix(in srgb, var(--t-scrim) 50%, transparent)}
-.financial-record-dialog-head{background-image:none;background-color:var(--md-primary);color:var(--md-on-primary)}
-.financial-record-dialog-head span{color:var(--md-on-primary)}
-.financial-record-dialog-head h2{color:var(--md-on-primary)}
-.financial-record-dialog-head p{color:var(--md-on-primary)}
-.financial-record-x{border-color:color-mix(in srgb, var(--t-card) 27%, transparent);background-color:color-mix(in srgb, var(--t-card) 13%, transparent);color:var(--md-on-primary)}
-.financial-record-x:hover:enabled{background-color:color-mix(in srgb, var(--t-card) 21%, transparent)}
-.financial-record-x:focus-visible{outline-color:var(--md-outline-v)}
-.financial-record-dialog .detail-title{border-bottom-color:var(--md-outline-v)}
-.financial-record-dialog .detail-title h2{color:var(--md-primary)}
-.financial-record-dialog .detail-title p{color:var(--md-outline)}
-.financial-record-dialog .student-facts > div{background:transparent}
-.financial-record-dialog .student-facts > div > span{color:var(--md-outline)}
-.financial-record-dialog .student-facts b{color:var(--md-on-surface)}
-.financial-record-dialog-body h3{color:var(--md-primary)}
-.financial-record-dialog-body > div > p, .financial-record-dialog .form-field{color:var(--md-outline)}
-.financial-record-dialog textarea{border-color:var(--md-outline-v);color:var(--md-on-surface);background-color:var(--t-card)}
-.financial-record-dialog textarea:focus{outline-color:var(--md-primary)}
-.financial-record-dialog .result-list{color:var(--md-outline)}
-.financial-record-dialog-footer{border-top-color:var(--md-outline-v);background-color:var(--t-card)}
-.financial-reversal-confirmation p{color:var(--md-on-surface-v)}
 .rr-filter-fields{border-top-color:var(--md-outline-v)}
 .rr-modal-backdrop{background-color:color-mix(in srgb, var(--t-scrim) 50%, transparent)}
 .rr-detail{border-color:var(--md-outline-v);background-color:var(--t-card);box-shadow:0 24px 75px rgb(var(--t-shadow) / 0.251)}
