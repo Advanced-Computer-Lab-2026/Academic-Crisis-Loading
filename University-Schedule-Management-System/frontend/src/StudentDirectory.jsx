@@ -15,7 +15,7 @@ const merge=(fixed,list)=>[...new Set([...fixed,...list])].sort((a,b)=>String(a)
 const cap=v=>String(v).replace(/\b\w/g,c=>c.toUpperCase());
 
 export default function StudentDirectory(props){
- return useEnhanced()?<section className="eh eh-page"><PageHead title="Student directory"/><AdministratorStudentDirectory base={props.base} token={props.token} embedded expandable/></section>:<PreviousStudentDirectory {...props}/>;
+ return useEnhanced()?<section className="eh eh-page"><PageHead title="Student directory"/><AdministratorStudentDirectory base={props.base} token={props.token} embedded expandable onOpenAdvisingStudent={props.onOpenAdvisingStudent}/></section>:<PreviousStudentDirectory {...props}/>;
 }
 
 function PreviousStudentDirectory({base,token,onBackToDashboard}){

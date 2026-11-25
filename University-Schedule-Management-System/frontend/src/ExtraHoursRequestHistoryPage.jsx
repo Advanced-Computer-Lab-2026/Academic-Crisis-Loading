@@ -135,7 +135,7 @@ function WithdrawConfirmation({ request, onCancel, onConfirm }) {
   </dialog>, document.body);
 }
 
-export default function ExtraHoursRequestHistoryPage({ base, token, role }) {
+export default function ExtraHoursRequestHistoryPage({ base, token, role, studentCode = '' }) {
   const enhanced = useEnhanced();
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
@@ -149,7 +149,8 @@ export default function ExtraHoursRequestHistoryPage({ base, token, role }) {
   const notify = useCallback((kind, message) => setToast({ kind, message, id: ++toastId.current }), []);
   const { loading, error, data } = useHistory(base, token, 'history', reload);
   useEffect(() => { if (error && !enhanced) notify('error', error); }, [error, enhanced, notify]);
-  const requests = data?.requests || [];
+  // A student chosen in the hub scopes the history to that student.
+  const requests = (data?.requests || []).filter(request => !studentCode || String(request.student?.studentId) === String(studentCode));
   const visible = requests.filter(request => (!status || request.currentStatuses.includes(status)) && (!decision || request.decision.status === decision));
   const clearFilters = () => { setStatus(''); setDecision(''); setSelectedId(null); };
   async function withdraw(request) {

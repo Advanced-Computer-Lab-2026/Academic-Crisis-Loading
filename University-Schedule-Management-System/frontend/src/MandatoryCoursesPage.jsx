@@ -18,12 +18,12 @@ async function request(base, path, token, options = {}) {
   return data;
 }
 
-export default function MandatoryCoursesPage({ base, token }) {
+export default function MandatoryCoursesPage({ base, token, studentCode = '' }) {
   const enhanced = useEnhanced();
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(true);
   const [studentsError, setStudentsError] = useState('');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(studentCode || '');
   const [selected, setSelected] = useState(null);
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -39,6 +39,14 @@ export default function MandatoryCoursesPage({ base, token }) {
       .finally(() => { if (!cancelled) setStudentsLoading(false); });
     return () => { cancelled = true; };
   }, [base, token]);
+
+  // A student chosen in the hub fills the search box and opens straight away.
+  useEffect(() => { setQuery(studentCode || ''); if (!studentCode) closePanel(); }, [studentCode]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!studentCode || studentsLoading) return;
+    const match = students.find((s) => s.studentId === studentCode);
+    if (match && selected?.studentId !== studentCode) openStudent(match);
+  }, [studentCode, students, studentsLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = (s) => s.fullName || s.name || s.email || s.studentId || 'Student';
   const visible = useMemo(() => {

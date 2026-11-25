@@ -126,7 +126,7 @@ function AcademicRecord({ history, selfView }) {
   </div>;
 }
 
-export default function AcademicHistoryPage({ base, token, user, selfView = false }) {
+export default function AcademicHistoryPage({ base, token, user, selfView = false, studentId = '' }) {
   const enhanced = useEnhanced();
   const root = String(base || '').replace(/\/$/, '');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
@@ -140,6 +140,11 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
   const [studentsError, setStudentsError] = useState('');
   const latest = useRef(0);
   const staffView = ['advisor', 'coordinator'].includes(String(user?.role || '').replace(/_/g, '-'));
+  const selectedStudent = students.find((item) =>
+    String(item.studentId) === String(studentId) ||
+    String(item.id || item._id || '') === String(studentId)
+  );
+  const selectedStudentCode = selectedStudent?.studentId || '';
 
   // Staff pick from the advising students stored in the database.
   useEffect(() => {
@@ -155,6 +160,13 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
       .finally(() => { if (!cancelled) setStudentsLoading(false); });
     return () => { cancelled = true; };
   }, [selfView, base, token]);
+
+  useEffect(() => {
+    if (selfView || !studentId || studentsLoading || !selectedStudent) return;
+    const id = String(selectedStudentCode);
+    setQuery(id);
+    if (String(selected?.studentId) !== id) openStudent(selectedStudent);
+  }, [selfView, studentId, studentsLoading, selectedStudent, selectedStudentCode, selected]);
 
   async function loadHistory(reference) {
     const id = String(reference || '').trim();
@@ -191,9 +203,11 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return students
-      .filter((s) => !q || [s.fullName, s.name, s.email, s.studentId].some((v) => String(v || '').toLowerCase().includes(q)))
+      .filter((s) => studentId
+        ? Boolean(selectedStudentCode) && String(s.studentId) === String(selectedStudentCode)
+        : !q || [s.fullName, s.name, s.email, s.studentId].some((v) => String(v || '').toLowerCase().includes(q)))
       .sort((a, b) => name(a).localeCompare(name(b)));
-  }, [query, students]);
+  }, [query, students, studentId, selectedStudentCode]);
 
   function openStudent(s) { setSelected(s); loadHistory(s.studentId); }
   const hoverTimer = useRef(0);

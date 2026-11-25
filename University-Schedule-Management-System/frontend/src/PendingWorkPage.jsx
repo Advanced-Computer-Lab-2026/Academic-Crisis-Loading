@@ -52,7 +52,7 @@ const formatDate = (value) =>
 
 function friendlyError(status, message) {
   if (status === 401) return 'Your session has expired. Please sign in again.';
-  if (status === 403) return 'Only coordinators can view the pending-work dashboard.';
+  if (status === 403) return 'Only coordinators can view the Dashboard.';
   return message || 'Please try again.';
 }
 
@@ -334,10 +334,10 @@ export default function PendingWorkPage({ base, token }) {
 
   return (
     <section className={`feature-view gp-page pw-page${enhanced ? ' eh eh-page' : ''}`}>
-      {enhanced ? <PageHead title="Pending-work dashboard" intro="See where students are in their workflow and what needs attention next." actions={<span className="eh-head-actions"><small>{data ? `Updated ${new Date(data.generatedAt).toLocaleTimeString('en-GB')}` : ''}</small><button type="button" className="secondary-button" disabled={busy} onClick={load}>{busy ? 'Refreshing…' : 'Refresh'}</button></span>}/> : <div className="feature-view-head">
+      {enhanced ? <PageHead title="Dashboard" intro="See where students are in their workflow and what needs attention next." actions={<span className="eh-head-actions"><small>{data ? `Updated ${new Date(data.generatedAt).toLocaleTimeString('en-GB')}` : ''}</small><button type="button" className="secondary-button" disabled={busy} onClick={load}>{busy ? 'Refreshing…' : 'Refresh'}</button></span>}/> : <div className="feature-view-head">
         <div>
-          <div className="breadcrumb">University services › Pending-work dashboard</div>
-          <h1>Pending-work dashboard</h1>
+          <div className="breadcrumb">University services › Dashboard</div>
+          <h1>Dashboard</h1>
           <p className="pw-intro">See where students are in their workflow and what needs attention next.</p>
         </div>
       </div>}

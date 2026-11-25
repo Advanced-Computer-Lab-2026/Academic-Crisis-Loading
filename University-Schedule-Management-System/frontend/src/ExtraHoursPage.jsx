@@ -334,9 +334,12 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
 
 const EMPTY = { studentId: '', advisor: '', decision: '', settlementOption: '', settlementStatus: '' };
 
-export default function ExtraHoursPage({ base, token }) {
+export default function ExtraHoursPage({ base, token, studentCode = '' }) {
+  // A student chosen in the hub fills the student-ID search and scopes the list.
+  const scope = { ...EMPTY, studentId: studentCode || '' };
   const enhanced = useEnhanced();
-  const [filters, setFilters] = useState(EMPTY);
+  const [filters, setFilters] = useState(scope);
+  const lastCode = useRef(studentCode);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [data, setData] = useState(null);
   const [options, setOptions] = useState({ advisors: [], decisions: [], settlementOptions: [], settlementStatuses: [] });
@@ -395,10 +398,20 @@ export default function ExtraHoursPage({ base, token }) {
   }
 
   useEffect(() => {
-    run(EMPTY);
+    run(scope);
     return () => { latest.current++; window.clearTimeout(searchTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root, token]);
+
+  useEffect(() => {
+    if (lastCode.current === studentCode) return;
+    lastCode.current = studentCode;
+    window.clearTimeout(searchTimer.current);
+    setToast(null);
+    setFilters(scope);
+    run(scope);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentCode]);
 
   const setFilter = key => event => {
     const next = { ...filters, [key]: event.target.value };
@@ -409,9 +422,9 @@ export default function ExtraHoursPage({ base, token }) {
     else run(next);
   };
   function reset() {
-    setFilters(EMPTY);
+    setFilters(scope); // Clear keeps the chosen student
     setToast(null);
-    run(EMPTY);
+    run(scope);
   }
   function decided(updated) {
     setSelectedId(null);
@@ -443,7 +456,7 @@ export default function ExtraHoursPage({ base, token }) {
           <label className="form-field"><span>Settlement status</span><select data-native-select value={filters.settlementStatus} onChange={setFilter('settlementStatus')}>
             <option value="">Any status</option>{options.settlementStatuses.map(value => <option key={value} value={value}>{label(STATUS_LABELS, value)}</option>)}
           </select></label>
-        <ClearButton className="secondary-button" disabled={!Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
+        <ClearButton className="secondary-button" disabled={!Object.entries(filters).some(([key, value]) => value && value !== scope[key])} onClear={reset}>Clear</ClearButton>
       </SearchBar>
       <Directory label="Extra credit-hours requests" head={`${data?.total ?? requests.length} ${data?.total === 1 ? 'request' : 'requests'}`} loading={busy} loadingLabel="Loading extra-hours requests…" empty={data?.message || 'There are no extra-hours requests yet.'}
         columns={['Student', 'Student ID', 'Advisor', 'Requested courses', 'Cost', 'Settlement', 'Submitted', 'Decision']} template="minmax(190px, 1.2fr) minmax(100px, .6fr) minmax(130px, .8fr) minmax(130px, .8fr) minmax(100px, .6fr) minmax(130px, .8fr) minmax(110px, .6fr) minmax(95px, .5fr)"
@@ -484,7 +497,7 @@ export default function ExtraHoursPage({ base, token }) {
           <label className="form-field"><span>Settlement status</span><select data-native-select value={filters.settlementStatus} onChange={setFilter('settlementStatus')}>
             <option value="">Any status</option>{options.settlementStatuses.map(value => <option key={value} value={value}>{label(STATUS_LABELS, value)}</option>)}
           </select></label>
-          <div className="rr-filter-actions"><ClearButton className="secondary-button rr-clear-button" disabled={!Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton></div>
+          <div className="rr-filter-actions"><ClearButton className="secondary-button rr-clear-button" disabled={!Object.entries(filters).some(([key, value]) => value && value !== scope[key])} onClear={reset}>Clear</ClearButton></div>
         </div>
         </SearchBar>
       </form>

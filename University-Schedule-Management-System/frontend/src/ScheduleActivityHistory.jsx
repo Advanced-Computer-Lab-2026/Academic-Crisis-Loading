@@ -106,7 +106,7 @@ export default function ScheduleActivityHistory({
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState(null);
-  const [selectedStudentId, setSelectedStudentId] = useState('');
+  const [selectedStudentId, setSelectedStudentId] = useState(String(studentId || ''));
   const dismissExportToast = useCallback(() => setExportMsg(null), []);
 
   const version = useRef(0);
@@ -218,10 +218,22 @@ export default function ScheduleActivityHistory({
   const selectedStudentHistory = studentsWithHistory.find(group => group.id === selectedStudentId);
 
   useEffect(() => {
-    if (selectedStudentId && !studentsWithHistory.some(group => group.id === selectedStudentId)) {
+    setSelectedStudentId(String(studentId || ''));
+  }, [studentId]);
+
+  useEffect(() => {
+    if (studentId) {
+      setFilters(current => ({ ...current, q: String(studentId) }));
+    } else {
+      setFilters(current => ({ ...current, q: '' }));
+    }
+  }, [studentId]);
+
+  useEffect(() => {
+    if (!studentId && selectedStudentId && !studentsWithHistory.some(group => group.id === selectedStudentId)) {
       setSelectedStudentId('');
     }
-  }, [selectedStudentId, entries]);
+  }, [studentId, selectedStudentId, entries]);
 
   return (
     <section
@@ -237,15 +249,11 @@ export default function ScheduleActivityHistory({
       <SearchBar
         className="schedule-history-search"
         ariaLabel="Search schedule activity"
-        placeholder={
-          studentId
-            ? 'Search by staff name or GUC email'
-            : 'Search by student ID, staff name or GUC email'
-        }
+        placeholder="Search by student ID, staff name or GUC email"
         value={filters.q}
         onChange={value => set('q', value)}
         activeCount={['action', 'dateFrom', 'dateTo'].filter(key => filters[key]).length}
-        onClearFilters={() => setFilters(EMPTY)}
+        onClearFilters={() => setFilters({ ...EMPTY, q: studentId || '' })}
       >
 
       {/* Filters */}

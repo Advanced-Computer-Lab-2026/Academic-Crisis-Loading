@@ -46,11 +46,18 @@
 .eh-directory .admin-directory-row:disabled { opacity: .6; cursor: wait; }
 .eh-directory.has-detail .admin-directory-row { align-items: center; }
 .eh-directory.has-detail .admin-directory-row > :is(.eh-row-link, .eh-row-actions) { display: none; }
+.eh-directory.eh-advising-students.has-detail .admin-directory-row > .eh-row-actions { display: flex; }
+.eh-directory.eh-advising-students.has-detail .eh-row-actions .secondary-button { min-width: 0; min-height: 36px; padding: 7px 8px; font-size: .64rem; }
 .eh-row-link { color: var(--md-primary); font-size: .7rem; font-weight: 700; }
 .eh-row-actions { display: flex; gap: 8px; }
 .eh-state { padding: 28px 20px; color: var(--md-on-surface-v); font-size: .8rem; text-align: center; }
 .eh-state p { margin: 0 0 12px; }
 .eh-detail .admin-directory-content > p { margin: 0; padding: 14px 0; }
+.eh-detail .advising-summary-inline { min-width: 0; }
+.eh-detail .advising-summary-inline-panel { width: auto; max-height: none; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.eh-detail .advising-summary-inline-panel .advising-summary-modal-content { overflow: visible; padding: 16px 0; }
+.eh-detail .advising-summary-inline-panel .transcript-view-modal-footer { padding: 14px 0 0; border-top: 1px solid var(--md-outline-v); background: transparent; }
+.eh-detail .bachelor-course-grid { grid-template-columns: minmax(0, 1fr); }
 .eh-detail .admin-directory-info-section > h3, .eh-detail .admin-directory-content > h4, .eh-detail .rr-detail-section > h4, .eh-detail .dx-block > h4, .eh-detail .ehr-detail > header h3, .eh-detail .ehr-detail > h4 { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; color: var(--md-on-surface); font: 700 .95rem/1.4 Manrope, sans-serif; letter-spacing: normal; text-transform: none; }
 .eh-section-aside { padding: 4px 10px; border-radius: 999px; background: var(--status-green-bg); color: var(--status-green-text); font-size: .62rem; font-weight: 700; }
 .eh-note { margin: 18px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--t-inset); color: var(--md-on-surface-v); font-size: .76rem; line-height: 1.6; }

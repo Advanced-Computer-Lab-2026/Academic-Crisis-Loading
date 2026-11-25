@@ -6,9 +6,9 @@ import ErrorToast from './ErrorToast.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './bachelor-project-page.css';
 
-export default function BachelorProjectPage({ base, token, role }) {
+export default function BachelorProjectPage({ base, token, role, studentId = '' }) {
   const enhanced = useEnhanced();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(studentId || '');
   const [students, setStudents] = useState([]);
   const [addedIds, setAddedIds] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,14 +35,17 @@ export default function BachelorProjectPage({ base, token, role }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Could not load eligible students.');
       if (request !== requestId.current) return;
-      let rows = (data.students || []).filter(item => item.bachelorProject?.eligible && !addedIds.includes(String(item.id)));
+      let rows = (data.students || []).filter(item => item.bachelorProject?.eligible && !addedIds.includes(String(item.id)) && (!studentId || item.studentId === studentId));
       setStudents(rows);
     } catch (err) {
       if (request === requestId.current) setError(err.message || 'Could not load eligible students.');
     } finally {
       if (request === requestId.current) setLoading(false);
     }
-  }, [addedIds, normalizedBase, search, token]);
+  }, [addedIds, normalizedBase, search, token, studentId]);
+
+  // A student chosen in the hub fills the search box straight away.
+  useEffect(() => { setSearch(studentId || ''); }, [studentId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => load(search), search ? 250 : 0);

@@ -157,7 +157,7 @@ function TranscriptDocument({ transcript, student, studentId, action }) {
   );
 }
 
-function StaffTranscriptBrowser({ base, token, user }) {
+function StaffTranscriptBrowser({ base, token, user, studentId = '' }) {
   const enhanced = useEnhanced();
   const [openId, setOpenId] = useState(null); // student whose years are listed (enhanced layout)
   const [students, setStudents] = useState([]);
@@ -171,7 +171,18 @@ function StaffTranscriptBrowser({ base, token, user }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const modalRequest = useRef(0);
+  const transcriptDocumentRef = useRef(null);
   const root = base.replace(/\/$/, '');
+  const selectedStudent = students.find(student =>
+    String(student.studentId) === String(studentId) ||
+    String(student.id || student._id || '') === String(studentId)
+  );
+
+  useEffect(() => {
+    modalRequest.current += 1;
+    setModal(null);
+    setDownloadError('');
+  }, [studentId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -191,12 +202,38 @@ function StaffTranscriptBrowser({ base, token, user }) {
     return () => { cancelled = true; };
   }, [root, token]);
 
+  useEffect(() => {
+    if (!studentId || studentsLoading || !selectedStudent) return undefined;
+    const id = String(selectedStudent.studentId);
+    setSearch(id);
+    setOpenId(id);
+    setExpanded(current => ({ ...current, [id]: true }));
+    if (Object.hasOwn(yearsByStudent, id)) return undefined;
+
+    let active = true;
+    setYearsLoading(current => ({ ...current, [id]: true }));
+    getData(`${root}/api/transcripts/years?studentId=${encodeURIComponent(id)}`, token)
+      .then(data => {
+        if (active) setYearsByStudent(current => ({ ...current, [id]: data.academicYears || [] }));
+      })
+      .catch(requestError => {
+        if (active) setYearsByStudent(current => ({ ...current, [id]: { error: requestError.message } }));
+      })
+      .finally(() => {
+        if (active) setYearsLoading(current => ({ ...current, [id]: false }));
+      });
+    return () => { active = false; };
+  }, [studentId, studentsLoading, selectedStudent, root, token, yearsByStudent]);
+
   const filteredStudents = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
+    if (studentId) {
+      return selectedStudent ? [selectedStudent] : [];
+    }
     if (!query) return students;
     return students.filter(student => [student.fullName, student.name, student.email, student.studentId]
       .some(value => String(value || '').toLocaleLowerCase().includes(query)));
-  }, [students, search]);
+  }, [students, search, studentId, selectedStudent]);
 
   async function toggleStudent(student) {
     const id = student.studentId;
@@ -233,7 +270,7 @@ function StaffTranscriptBrowser({ base, token, user }) {
   }
 
   async function downloadTranscript() {
-    const documentElement = document.querySelector('.transcript-view-modal-content .transcript-document');
+    const documentElement = transcriptDocumentRef.current;
     if (!modal || !documentElement) return;
     setDownloading(true);
     setDownloadError('');
@@ -248,39 +285,91 @@ function StaffTranscriptBrowser({ base, token, user }) {
     }
   }
 
-  useEffect(() => {
-    if (!modal) return undefined;
-    const onKeyDown = event => { if (event.key === 'Escape') closeModal(); };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modal]);
+  if (studentId) {
+    const academicYears = selectedStudent && yearsByStudent[selectedStudent.studentId];
+    return <section className={`transcript-page transcript-staff-page transcript-full-page${enhanced ? ' eh-page' : ''}`}>
+      <header className="feature-view-head">
+        <div>
+          <div className="breadcrumb">University services <span>›</span> Academic records</div>
+          <h1>Academic transcript</h1>
+        </div>
+      </header>
 
-  const transcriptModal = modal && <div className="transcript-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) closeModal(); }}>
-        <section className="transcript-view-modal" role="dialog" aria-modal="true" aria-labelledby="transcript-modal-title">
-          <button type="button" className="transcript-modal-x" aria-label="Close transcript" onClick={closeModal}>×</button>
-          <div className="transcript-view-modal-content">
-            <span className="sr-only" id="transcript-modal-title">Academic Transcript · {modal.academicYear}</span>
-            {modal.loading ? <div className="transcript-student-state"><span className="transcript-spinner" />Loading transcript…</div>
-              : modal.error ? <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{modal.error}</div></div>
-                : <TranscriptDocument transcript={modal.transcript} student={modal.student} studentId={modal.student.studentId} />}
-          </div>
-          <footer className="transcript-view-modal-footer">
-            {downloadError && <div className="transcript-download-error" role="alert">{downloadError}</div>}
-            <button className="quiet-button" type="button" onClick={closeModal}>Close</button>
-            <button className="action-submit" type="button" onClick={downloadTranscript} disabled={!modal.transcript || downloading}>{downloading ? 'Preparing PDF…' : 'Download as PDF'}</button>
-          </footer>
-        </section>
-      </div>;
+      <section className="transcript-year-picker" aria-labelledby="transcript-year-picker-title">
+        <h2 id="transcript-year-picker-title">Select an academic year</h2>
+        {studentsLoading
+          ? <div className="transcript-student-state" role="status"><span className="transcript-spinner" />Loading academic years…</div>
+          : studentsError
+            ? <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{studentsError}</div></div>
+            : !selectedStudent
+              ? <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>The selected advising student could not be found.</div></div>
+              : yearsLoading[selectedStudent.studentId]
+                ? <div className="transcript-student-state" role="status"><span className="transcript-spinner" />Loading academic years…</div>
+                : academicYears?.error
+                  ? <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{academicYears.error}</div></div>
+                  : academicYears?.length
+                    ? <div className="transcript-inline-years" role="group" aria-label="Available academic years">
+                        {academicYears.map(academicYear => {
+                          const isSelected = modal?.academicYear === academicYear;
+                          return <button key={academicYear} type="button" className={isSelected ? 'primary-button' : 'quiet-button'}
+                            aria-pressed={isSelected} aria-label={`Show transcript for ${academicYear}`}
+                            onClick={() => openTranscript(selectedStudent, academicYear)}>{academicYear}</button>;
+                        })}
+                      </div>
+                    : <div className="transcript-student-state">No transcripts are available for this student.</div>}
+      </section>
+
+      {modal && selectedStudent && <section className="transcript-inline-view" aria-live="polite">
+        {modal.transcript && <header className="feature-view-head">
+          <h2>{modal.academicYear} transcript</h2>
+          <button className="action-submit" type="button" onClick={downloadTranscript} disabled={downloading}>
+            {downloading ? 'Preparing PDF…' : 'Download as PDF'}
+          </button>
+        </header>}
+        {downloadError && <div className="transcript-download-error" role="alert">{downloadError}</div>}
+        {modal.loading
+          ? <div className="transcript-student-state" role="status"><span className="transcript-spinner" />Loading transcript…</div>
+          : modal.error
+            ? <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{modal.error}</div></div>
+            : <div ref={transcriptDocumentRef} className="transcript-full-page-document">
+                <TranscriptDocument transcript={modal.transcript} student={modal.student} studentId={modal.student.studentId}/>
+              </div>}
+      </section>}
+    </section>;
+  }
+
+  if (modal) return <section className={`transcript-page transcript-staff-page transcript-full-page${enhanced ? ' eh-page' : ''}`}>
+    <header className="feature-view-head">
+      <div>
+        <div className="breadcrumb">University services <span>›</span> Academic records</div>
+        <h1>Academic transcript · {modal.academicYear}</h1>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <button type="button" className="secondary-button" onClick={closeModal}>Back to academic years</button>
+        <button className="action-submit" type="button" onClick={downloadTranscript} disabled={!modal.transcript || downloading}>
+          {downloading ? 'Preparing PDF…' : 'Download as PDF'}
+        </button>
+      </div>
+    </header>
+    {downloadError && <div className="transcript-download-error" role="alert">{downloadError}</div>}
+    {modal.loading
+      ? <div className="transcript-student-state" role="status"><span className="transcript-spinner" />Loading transcript…</div>
+      : modal.error
+        ? <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{modal.error}</div></div>
+        : <div ref={transcriptDocumentRef} className="transcript-full-page-document">
+            <TranscriptDocument transcript={modal.transcript} student={modal.student} studentId={modal.student.studentId}/>
+          </div>}
+  </section>;
 
   if (enhanced) {
-    const open = filteredStudents.find(student => student.studentId === openId);
+    const open = filteredStudents.find(student => String(student.studentId) === String(openId));
     const openYears = open && yearsByStudent[open.studentId];
     return <section className="transcript-page transcript-staff-page eh-page">
       <PageHead intro="Search for a student, open their record, then choose an academic year."/>
       <SearchBar value={search} onChange={setSearch} ariaLabel="Search students" placeholder="Search by student name, GUC email or ID"/>
       <Directory label="Student transcripts" head={`${filteredStudents.length} ${filteredStudents.length === 1 ? 'student' : 'students'}`} loading={studentsLoading} loadingLabel="Loading students…" error={studentsError}
         empty={search ? 'No students match your search.' : 'No advising students are available.'} columns={['Student', 'Student ID', 'GUC email']} template="minmax(240px, 1.3fr) minmax(120px, .7fr) minmax(220px, 1.3fr)"
-        rows={filteredStudents.map(student => ({ id: student.studentId, student, name: student.fullName || student.name || 'Student', sub: student.studentId, cells: [student.studentId, student.email || '—'] }))}
+        rows={filteredStudents.map(student => ({ id: String(student.studentId), student, name: student.fullName || student.name || 'Student', sub: student.studentId, cells: [student.studentId, student.email || '—'] }))}
         selectedId={openId} onSelect={row => { if (openId === row.id) { setOpenId(null); return; } setOpenId(row.id); if (!expanded[row.id]) toggleStudent(row.student); }} detailLabel="Transcripts of the student"
         detail={open && <>
           <DetailHead name={open.fullName || open.name || 'Student'} kicker="ACADEMIC TRANSCRIPT" sub={`${open.studentId}${open.email ? ` · ${open.email}` : ''}`} onClose={() => setOpenId(null)}/>
@@ -290,7 +379,6 @@ function StaffTranscriptBrowser({ base, token, user }) {
               : <p>{openYears ? 'No transcripts are available for this student.' : 'No academic years to show.'}</p>}
           </div>
         </>}/>
-      {transcriptModal}
     </section>;
   }
 
@@ -331,17 +419,16 @@ function StaffTranscriptBrowser({ base, token, user }) {
         </div>
       </section>
 
-      {transcriptModal}
     </section>
   );
 }
 
-function TranscriptPageContent({ base, token, user, selfView = false }) {
+function TranscriptPageContent({ base, token, user, selfView = false, studentId: initialStudentId = '' }) {
   const enhanced = useEnhanced();
   const isStaff = ['advisor', 'coordinator'].includes(String(user?.role || '').replace(/_/g, '-'));
   const [mode, setMode] = useState('single');
   const [attempts, setAttempts] = useState(0);
-  const [studentId, setStudentId] = useState('');
+  const [studentId, setStudentId] = useState(initialStudentId);
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState('');
@@ -389,6 +476,13 @@ function TranscriptPageContent({ base, token, user, selfView = false }) {
   const [savingTranscript, setSavingTranscript] = useState(false);
   const [error, setError] = useState('');
   const root = base.replace(/\/$/, '');
+
+  useEffect(() => {
+    if (!selfView && initialStudentId) {
+      setStudentId(initialStudentId);
+      loadYears(initialStudentId);
+    }
+  }, [selfView, initialStudentId, root, token]);
 
   async function loadYears(id) {
     setLoadingYears(true);
@@ -613,7 +707,7 @@ function TranscriptPageContent({ base, token, user, selfView = false }) {
               required
               value={studentId}
               onChange={(event) => setStudentId(event.target.value)}
-              disabled={studentsLoading}
+              disabled={studentsLoading || Boolean(initialStudentId)}
             >
               <option value="">{studentsLoading ? 'Loading students…' : 'Select an advising student'}</option>
               {students.map((student) => (
@@ -738,7 +832,7 @@ function TranscriptPageContent({ base, token, user, selfView = false }) {
 export default function TranscriptPage(props) {
   const role = String(props.user?.role || '').replace(/_/g, '-');
   if (['advisor', 'coordinator'].includes(role)) {
-    return <StaffTranscriptBrowser base={props.base} token={props.token} user={props.user} />;
+    return <StaffTranscriptBrowser base={props.base} token={props.token} user={props.user} studentId={props.studentId} />;
   }
   return <TranscriptPageContent {...props} />;
 }

@@ -201,10 +201,10 @@ function Review({ plan, state, onDecide }) {
 const EMPTY = { status: '', advisor: '', submittedFrom: '', submittedTo: '' };
 const NO_DETAIL = { id: null, loading: false, error: '', data: null };
 
-export default function GraduationPlansPage({ base, token }) {
+export default function GraduationPlansPage({ base, token, studentCode = '' }) {
   const enhanced = useEnhanced();
   const [filters, setFilters] = useState(EMPTY);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(studentCode || ''); // a student chosen in the hub fills the search box
   const [data, setData] = useState(null);
   const [advisors, setAdvisors] = useState([]);
   const [error, setError] = useState('');
@@ -279,6 +279,8 @@ export default function GraduationPlansPage({ base, token }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, filters]);
 
+  useEffect(() => { setText(studentCode || ''); }, [studentCode]);
+
   // Opening a plan loads its exit exam and the completion check.
   // `keep` is a message to keep showing after the reload (for example "already decided").
   async function loadDetail(id, keep = '') {
@@ -338,11 +340,13 @@ export default function GraduationPlansPage({ base, token }) {
   const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
   const reset = () => {
     setFilters(EMPTY);
-    setText('');
-    run('', EMPTY);
+    setText(studentCode || ''); // Clear keeps the chosen student
+    run(studentCode || '', EMPTY);
   };
 
-  const plans = data?.plans || [];
+  // The search also matches advisors, so keep only this student's own plans.
+  const plans = (data?.plans || []).filter(plan => !studentCode || String(plan.student?.studentId) === String(studentCode));
+  const total = studentCode ? plans.length : data?.total ?? plans.length;
 
   const chosen = plans.find(plan => plan.id === openId);
   if (enhanced) return (
@@ -379,9 +383,9 @@ export default function GraduationPlansPage({ base, token }) {
           <span>Submitted to</span>
           <input type="date" value={filters.submittedTo} onChange={setFilter('submittedTo')} />
         </label>
-        <ClearButton className="secondary-button" disabled={busy || !text && !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
+        <ClearButton className="secondary-button" disabled={busy || (!text || text === studentCode) && !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
       </SearchBar>
-      <Directory label="Submitted graduation plans" head={`${data?.total ?? plans.length} ${data?.total === 1 ? 'plan' : 'plans'}`} loading={busy || !data && !error} loadingLabel="Loading graduation plans…" error={error && `We couldn’t complete that request. ${error}`} onRetry={() => run()}
+      <Directory label="Submitted graduation plans" head={`${total} ${total === 1 ? 'plan' : 'plans'}`} loading={busy || !data && !error} loadingLabel="Loading graduation plans…" error={error && `We couldn’t complete that request. ${error}`} onRetry={() => run()}
         empty={data?.message || 'No submitted graduation plans found.'} columns={['Student', 'Student ID', 'Advisor', 'Submitted', 'Terms', 'Courses', 'Credit hours', 'Status']} template="minmax(210px, 1.4fr) minmax(110px, .7fr) minmax(180px, 1.1fr) minmax(110px, .7fr) minmax(60px, .35fr) minmax(70px, .4fr) minmax(90px, .5fr) minmax(100px, .5fr)"
         rows={plans.map(plan => ({ id: plan.id, name: plan.student.name || '—', sub: `${plan.student.studentId || '—'}${plan.student.email ? ` · ${plan.student.email}` : ''}`, cells: [<>{plan.student.studentId || '—'}{plan.student.email && <small>{plan.student.email}</small>}</>, <>{plan.advisor.name || '—'}<small>{plan.advisor.email || ''}</small></>, formatDate(plan.submittedAt), plan.termsCount, plan.coursesCount, plan.totalCreditHours], badge: [label(plan.status), TONES[plan.status]] }))}
         selectedId={openId} onSelect={row => toggle(row.id)} detailLabel="Graduation plan review"
@@ -443,7 +447,7 @@ export default function GraduationPlansPage({ base, token }) {
           <input type="date" value={filters.submittedTo} onChange={setFilter('submittedTo')} />
         </label>
         <div className="gp-actions">
-          <ClearButton className="secondary-button" disabled={busy || !text && !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
+          <ClearButton className="secondary-button" disabled={busy || (!text || text === studentCode) && !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
         </div>
         </SearchBar>
       </form>
@@ -480,7 +484,7 @@ export default function GraduationPlansPage({ base, token }) {
           <div className="gp-summary">
             <b>Results</b>
             <span>
-              {data.total} {data.total === 1 ? 'plan' : 'plans'} · select a row to review it
+              {total} {total === 1 ? 'plan' : 'plans'} · select a row to review it
             </span>
           </div>
           <div className="data-table-wrap">

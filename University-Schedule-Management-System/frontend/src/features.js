@@ -153,7 +153,8 @@ export const dashboards={
   feature(109,'Exit-exam requests',[],'Search and filter exit-exam requests, then approve or reject pending ones.'),
   feature(84,'Extra credit-hours requests',[],'View and manage extra credit-hours requests.'),
   feature(65,'Mandatory-course removal requests',[],'View, search and filter removal requests, and open any request to see its details.'),
-  feature(122,'Pending-work dashboard',[],'See every student’s workflow status, blocking step and the requests awaiting action.')
+  feature(122,'Dashboard',[],'See every student’s workflow status, blocking step and the requests awaiting action.'),
+  feature('advising-students','Advising students',[],'Pick an advising student, build their schedule and handle only their requests, bachelor project and activity history.')
  ],
  administrator:[
   ...commonFeatures,students,advisingSummary,scheduleActivity,financialRecords,

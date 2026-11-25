@@ -13,8 +13,8 @@ export default function BuildNormalSchedulePage({ base, token, user, ResultPanel
     <section className="schedule-page">
       <div className="feature-view-head">
         <div>
-          <div className="breadcrumb">University services › Build normal student schedule</div>
-          <h1>Build normal student schedule</h1>
+          <div className="breadcrumb">University services › Normal Student Schedules</div>
+          <h1>Normal Student Schedules</h1>
         </div>
       </div>
       <div className="asb-tabs" role="tablist">

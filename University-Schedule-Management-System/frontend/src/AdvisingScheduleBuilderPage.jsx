@@ -913,15 +913,16 @@ function PairedPanels({ children }) {
 
 // Inline so global select rules (fixed width, ellipsis) cannot cut the term text short.
 const TERM_SELECT_SIZE = { width: 280, minWidth: 280, maxWidth: '100%', textOverflow: 'clip' };
+const COMPACT_TERM_SELECT_SIZE = { width: '100%', minWidth: 0, maxWidth: '100%', textOverflow: 'clip' };
 
 // ---------- Student list row ----------
 // One row of the student list: who they are (ID, major, status) plus a term picker that opens
 // the student straight on the chosen term.
-function TermPicker({ s, terms, onOpen }) {
+function TermPicker({ s, terms, onOpen, compact = false }) {
   return (
           <select
             aria-label={`Open a term for ${s.fullName}`}
-            style={TERM_SELECT_SIZE}
+            style={compact ? COMPACT_TERM_SELECT_SIZE : TERM_SELECT_SIZE}
             value=""
             disabled={!terms}
             onChange={(e) => {
@@ -946,7 +947,7 @@ function TermPicker({ s, terms, onOpen }) {
 // Row of the enhanced list: opens the student, or one of their terms.
 function EnhancedStudentRow({ s, terms, loadTerms, onOpen }) {
   useEffect(() => { loadTerms(s); }, [s, loadTerms]);
-  return <TermPicker s={s} terms={terms} onOpen={onOpen} />;
+  return <TermPicker s={s} terms={terms} onOpen={onOpen} compact />;
 }
 
 function StudentRow({ s, terms, loadTerms, onOpen }) {
@@ -976,7 +977,7 @@ function StudentRow({ s, terms, loadTerms, onOpen }) {
 }
 
 // ---------- Page ----------
-export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenRemovalRequest }) {
+export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenRemovalRequest, initialStudent = null, onBack = null }) {
   const enhanced = useEnhanced();
   const viewerId = user?.id || user?._id || '';
   const api = useMemo(
@@ -1032,6 +1033,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
   }, [api]);
 
   useEffect(() => { loadStudents(); }, [loadStudents]);
+  useEffect(() => { if (initialStudent) openStudent(initialStudent); }, [initialStudent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Loads a student's schedules once so the row's term picker can offer them.
   const loadTerms = useCallback(async (s) => {
@@ -1209,9 +1211,10 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
           </div>
 
           {enhanced ? <Directory label="Advising students" head={`${filtered.length}${filtered.length !== students.length ? ` of ${students.length}` : ''} advising student${students.length === 1 ? '' : 's'}`} loading={listLoading} loadingLabel="Loading students..." error={listError} onRetry={() => loadStudents()} empty="No students match your search or filters." className="eh-builder-list"
-            columns={['Student', 'Student ID', 'Major', 'Status', 'Term', '']} template="minmax(220px, 1.4fr) minmax(120px, .7fr) minmax(100px, .5fr) minmax(170px, .9fr) minmax(220px, 1.1fr) minmax(90px, .4fr)"
-            rows={filtered.map((s) => ({ id: s.id, name: s.fullName, sub: s.studentId || s.studentEmail || '-', cells: [s.studentId || s.studentEmail || '-', s.major || 'Undeclared'], badge: [statusOf(s) || 'No schedule', scheduleStatusTone(statusOf(s))],
-              extra: <><EnhancedStudentRow s={s} terms={termCache[s.id]} loadTerms={loadTerms} onOpen={openStudent} /><button type="button" className="secondary-button" aria-label={`Open the schedule of ${s.fullName}`} onClick={() => openStudent(s)}>Open</button></> }))} /> : <section className="student-picker" style={{ marginTop: 14 }}>
+            columns={['Student', 'Student ID', 'Major', 'Status', 'Term']} template="minmax(220px, 1.4fr) minmax(120px, .7fr) minmax(100px, .5fr) minmax(170px, .9fr) minmax(200px, 1.1fr)"
+            onRowClick={row => openStudent(row.student)}
+            rows={filtered.map((s) => ({ id: s.id, name: s.fullName, sub: s.studentId || s.studentEmail || '-', label: `Open schedule for ${s.fullName}`, student: s, cells: [s.studentId || s.studentEmail || '-', s.major || 'Undeclared'], badge: [statusOf(s) || 'No schedule', scheduleStatusTone(statusOf(s))],
+              extra: <EnhancedStudentRow s={s} terms={termCache[s.id]} loadTerms={loadTerms} onOpen={openStudent} /> }))} /> : <section className="student-picker" style={{ marginTop: 14 }}>
             <div className="picker-head">
               <p>
                 {listLoading
@@ -1239,11 +1242,14 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
               type="button"
               className="secondary-button asb-back"
               disabled={busy}
-              onClick={() => askConfirmation('Are you sure you want to go back to the student list?', () => {
-                setStudent(null); setDraft(null); setNotice(null);
-                termRequested.current = new Set(); setTermCache({});
-                loadStudents(true);
-              })}
+              onClick={() => {
+                if (onBack) { onBack(); return; }
+                askConfirmation('Are you sure you want to go back to the student list?', () => {
+                  setStudent(null); setDraft(null); setNotice(null);
+                  termRequested.current = new Set(); setTermCache({});
+                  loadStudents(true);
+                });
+              }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
               Back to students

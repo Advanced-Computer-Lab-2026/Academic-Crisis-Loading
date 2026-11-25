@@ -10,7 +10,7 @@ import './advising-slot-change-requests.css';
 const EMPTY_FILTERS = { search: '', status: '', course: '', advisorId: '', submittedAt: '' };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 
-export default function AdvisingSlotChangeRequests({ base, token, user }) {
+export default function AdvisingSlotChangeRequests({ base, token, user, studentId = '' }) {
   const enhanced = useEnhanced();
   const API = `${String(base || '').replace(/\/$/, '')}/api/advising-slot-changes`;
   const isCoordinator = String(user?.role || '').replace(/_/g, '-') === 'coordinator';
@@ -23,7 +23,9 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
   const [selectedRow, setSelectedRow] = useState(null);
   const [details, setDetails] = useState(null);
   const [replacementGroupNumber, setReplacementGroupNumber] = useState('');
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState({ ...EMPTY_FILTERS, search: studentId || '' });
+  // A student chosen in the hub fills the search box straight away.
+  useEffect(() => { setFilters(f => ({ ...f, search: studentId || '' })); }, [studentId]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [responseNote, setResponseNote] = useState('');
   const [decisionToConfirm, setDecisionToConfirm] = useState('');
@@ -64,7 +66,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
         }
       });
       const data = await apiRequest(`${API}?${params}`);
-      setRequests(data.requests || []);
+      setRequests((data.requests || []).filter(r => !studentId || r.student?.studentId === studentId));
       if (data.advisors) setAdvisors(data.advisors);
     } catch (error) {
       setNotice({ type: 'error', text: error.message });

@@ -26,13 +26,15 @@
 .eh-year { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-inset); transition: border-color .2s ease, transform .2s ease; }
 .eh-year:hover { border-color: var(--violet-300); transform: translateX(3px); }
 .eh-year b { font-size: .9rem; }
+.transcript-inline-years > button + button { margin-left: 6px; }
 .eh-sessions { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
 .eh-sessions li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--t-inset); font-size: .78rem; }
 .eh-sessions span { color: var(--md-on-surface-v); text-transform: capitalize; }
 
 /* ---------- builder list ---------- */
-.eh-builder-list .ss { min-width: 0; }
-.eh-builder-list .admin-directory-row select, .eh-builder-list .ss input { box-sizing: border-box; width: 100% !important; min-height: 38px !important; border: 1px solid var(--md-outline-v); border-radius: 10px !important; background-color: var(--t-card); color: var(--md-on-surface); font-size: .7rem !important; }
+.eh-builder-list .ss { width: 100%; min-width: 0; }
+.eh-builder-list .admin-directory-row.is-row-clickable { cursor: pointer; }
+.eh-builder-list .admin-directory-row select, .eh-builder-list .ss input { box-sizing: border-box; width: 100% !important; min-height: 40px !important; padding: 8px 10px; border: 1px solid var(--md-outline-v); border-radius: 10px !important; background-color: var(--t-card); color: var(--md-on-surface); font-size: .72rem !important; }
 
 /* ---------- academic history ---------- */
 .eh .academic-history-page :is(.history-record, .history-metrics) { margin: 0; }

@@ -35,7 +35,7 @@ export const FieldError = ({ id, children }) => children ? <small className="fie
 
 /* List with details, laid out as the Student directory of the administrator.
    rows: [{id, name, sub, cells: [], badge: [text, tone], extra, label}] */
-export function Directory({ label, head, note, actions, columns = [], template, rows, selectedId, onSelect, loading, loadingLabel, error, onRetry, empty, detail, detailLabel, className = '' }) {
+export function Directory({ label, head, note, actions, columns = [], template, rows, selectedId, onSelect, onRowClick, loading, loadingLabel, error, onRetry, empty, detail, detailLabel, className = '' }) {
   const grid = template || ['minmax(220px, 1.6fr)', ...columns.slice(1).map(() => 'minmax(110px, 1fr)')].join(' ');
   return <div className={`admin-directory-layout eh-directory ${className}${detail ? ' has-detail' : ''}`} style={{ '--eh-columns': grid }}>
     <section className="admin-directory-list" aria-label={label} aria-busy={Boolean(loading)}>
@@ -53,7 +53,17 @@ export function Directory({ label, head, note, actions, columns = [], template, 
               {row.extra}
             </>;
             const classes = `admin-directory-row${selectedId === row.id ? ' is-selected' : ''}`;
-            return onSelect ? <button type="button" key={row.id} className={classes} aria-pressed={selectedId === row.id} aria-label={row.label} disabled={row.disabled} onClick={() => onSelect(row)}>{content}</button>
+            return onSelect && row.action ? <div key={row.id} className={`${classes} is-static eh-row-selectable`} role="button" tabIndex={0} aria-label={row.label || `Select ${row.name}`}
+                onClick={event => { if (!event.target.closest('button, select, input, a')) onSelect(row); }}
+                onKeyDown={event => { if (event.target !== event.currentTarget) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(row); } }}>
+                {content}<div className="eh-row-actions" onClick={event => event.stopPropagation()}>{row.action}</div>
+              </div>
+              : onSelect ? <button type="button" key={row.id} className={classes} aria-pressed={selectedId === row.id} aria-label={row.label} disabled={row.disabled} onClick={() => onSelect(row)}>{content}</button>
+              : onRowClick ? <div key={row.id} className={`${classes} is-static is-row-clickable`} role="button" tabIndex={0} aria-label={row.label || `Open ${row.name}`}
+                  onClick={event => { if (!event.target.closest('select, .ss, button, input, a')) onRowClick(row); }}
+                  onKeyDown={event => { if (event.target !== event.currentTarget) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onRowClick(row); } }}>
+                  {content}
+                </div>
               : <div key={row.id} className={`${classes} is-static`}>{content}</div>;
           })}</div>
         </div>}

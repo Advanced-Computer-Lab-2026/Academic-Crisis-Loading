@@ -54,9 +54,10 @@ function PageHelp() {
   </div>;
 }
 
-export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDashboard}) {
+export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDashboard, studentCode = ''}) {
   const enhanced = useEnhanced();
-  const [filters, setFilters] = useState(EMPTY);
+  const [filters, setFilters] = useState({...EMPTY, q: studentCode}); // a student chosen in the hub fills the search box
+  const lastCode = useRef(studentCode);
   const [pendingOnly, setPendingOnly] = useState(false); // "Pending" groups two statuses, so it is filtered here
   const [sort, setSort] = useState('newest');
   const [records, setRecords] = useState([]);
@@ -86,6 +87,13 @@ export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDas
   const statusValue = pendingOnly ? 'Pending' : filters.status;
   const setStatus = value => { setPendingOnly(value === 'Pending'); set('status', value === 'Pending' ? '' : value || ''); };
 
+  useEffect(() => {
+    if (lastCode.current === studentCode) return;
+    lastCode.current = studentCode;
+    forceSearch.current = true;
+    setFilters(current => ({...current, q: studentCode}));
+  }, [studentCode]);
+
   // Reload whenever search or filters change (typing is debounced).
   useEffect(() => {
     const controller = new AbortController();
@@ -98,7 +106,7 @@ export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDas
       try {
         const qs = toQuery(filters);
         const data = await financeApi(base, qs ? `?${qs}` : '', token, {signal: controller.signal});
-        if (!controller.signal.aborted) setRecords(data.records || []);
+        if (!controller.signal.aborted) setRecords((data.records || []).filter(record => !studentCode || String(record.studentId) === String(studentCode)));
       } catch (e) {
         if (!controller.signal.aborted) { setRecords([]); setError(e.message); fail(e.message); }
       } finally {
@@ -106,17 +114,17 @@ export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDas
       }
     }, delay);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [filters, base, token, reloadKey, fail]);
+  }, [filters, base, token, reloadKey, fail, studentCode]);
 
   // The chart ignores the status filter so every status stays visible.
   useEffect(() => {
     const controller = new AbortController();
     const qs = toQuery({...filters, status: ''});
     financeApi(base, qs ? `?${qs}` : '', token, {signal: controller.signal})
-      .then(data => { if (!controller.signal.aborted) setSummaryRecords(data.records || []); })
+      .then(data => { if (!controller.signal.aborted) setSummaryRecords((data.records || []).filter(record => !studentCode || String(record.studentId) === String(studentCode))); })
       .catch(() => { if (!controller.signal.aborted) setSummaryRecords([]); });
     return () => controller.abort();
-  }, [filters.q, filters.dateFrom, filters.dateTo, filters.settlementOption, base, token, reloadKey]);
+  }, [filters.q, filters.dateFrom, filters.dateTo, filters.settlementOption, base, token, reloadKey, studentCode]);
 
   useEffect(() => {
     setDetails(null);
@@ -184,7 +192,7 @@ export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDas
         <label className="form-field"><span>Settlement option</span><select data-native-select value={filters.settlementOption} onChange={event => set('settlementOption', event.target.value)}><option value="">All</option>{SETTLEMENT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="form-field"><span>From date</span><input type="date" value={filters.dateFrom} max={filters.dateTo || undefined} onChange={event => set('dateFrom', event.target.value)}/></label>
         <label className="form-field"><span>To date</span><input type="date" value={filters.dateTo} min={filters.dateFrom || undefined} onChange={event => set('dateTo', event.target.value)}/></label>
-        <ClearButton className="secondary-button" disabled={!activeFilters && !filters.q} onClear={() => { forceSearch.current = true; setFilters(EMPTY); setPendingOnly(false); }}>Clear</ClearButton>
+        <ClearButton className="secondary-button" disabled={!activeFilters && (!filters.q || filters.q === studentCode)} onClear={() => { forceSearch.current = true; setFilters({...EMPTY, q: studentCode}); setPendingOnly(false); }}>Clear</ClearButton>
       </SearchBar>
 
       <FinancialStatistics records={summaryRecords} selectedStatus={statusValue} onSelect={status => setStatus(status === statusValue ? '' : status)}/>
