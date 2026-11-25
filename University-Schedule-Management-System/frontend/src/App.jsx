@@ -56,7 +56,8 @@ import './role-header-typography.css';
 import ExtraHoursPage from './ExtraHoursPage.jsx';
 import BachelorProjectPage from './BachelorProjectPage.jsx';
 
-import BinaryBackground from './BinaryBackground.jsx';
+import LoginStage from './LoginStage.jsx';
+import OtpInput, {OTP_LENGTH} from './OtpInput.jsx';
 
 // Clear credentials saved before sign-in became scoped to each browser tab.
 localStorage.removeItem('ussmToken');
@@ -500,6 +501,9 @@ const [capsOn,setCapsOn]=useState(false);
  const [resetFieldErrors,setResetFieldErrors]=useState({});
  const [resetEmailLocked,setResetEmailLocked]=useState(false);
  const signInEmailRef=useRef(null);
+ const [signInErrors,setSignInErrors]=useState({});
+ const [otpStatus,setOtpStatus]=useState('');
+ const otpCheckRef=useRef(0); // only the latest code check may change the form
  const [base]=useState((import.meta.env.VITE_API_BASE_URL||'http://localhost:4000').replace(/\/$/,''));const [token,setToken]=useState(sessionStorage.getItem('ussmToken')||'');const [user,setUser]=useState(savedUser);
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [authError,setAuthError]=useState('');const [busy,setBusy]=useState(false);
  const [recovery,setRecovery]=useState(false);const [resetEmail,setResetEmail]=useState('');const [resetOtp,setResetOtp]=useState('');const [newPassword,setNewPassword]=useState('');const [resetSent,setResetSent]=useState(false);const [resetMessage,setResetMessage]=useState('');const [resetCode,setResetCode]=useState('');const [resetError,setResetError]=useState(false);
@@ -523,8 +527,11 @@ const [capsOn,setCapsOn]=useState(false);
    setResetEmail(enteredEmail);
    setResetEmailLocked(Boolean(enteredEmail && signInEmailRef.current?.validity.valid));
    setRecovery(true);
+   setSignInErrors({});
    setResetSent(false);
    setResetOtp('');
+   setOtpStatus('');
+   otpCheckRef.current += 1;
    setNewPassword('');
    setResetCode('');
    setResetMessage('');
@@ -532,7 +539,55 @@ const [capsOn,setCapsOn]=useState(false);
    setResetFieldErrors({});
    setRecoveryToast('');
  }
- async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');sessionStorage.setItem('ussmToken',data.token);sessionStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');setRecoveryToast('');setShowLoginSuccess(true);}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
+  // Same checks the browser makes, shown in the page instead of in the browser's own bubble.
+ function checkSignIn(event) {
+   event.preventDefault();
+   const fields = event.currentTarget.elements;
+   const errors = {};
+   if (fields.email.validity.valueMissing) errors.email = 'This field is required';
+   else if (!fields.email.validity.valid) errors.email = 'Please enter a valid email address';
+   if (fields.password.validity.valueMissing) errors.password = 'This field is required';
+   setSignInErrors(errors);
+   if (Object.keys(errors).length) { setAuthError(''); fields[Object.keys(errors)[0]].focus(); return; }
+   signIn(event);
+ }
+async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');sessionStorage.setItem('ussmToken',data.token);sessionStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');setRecoveryToast('');setShowLoginSuccess(true);}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
+ // The code is checked as soon as its last digit is entered; the new password is asked for only when it is correct.
+ async function enterOtp(value) {
+   setResetOtp(value);
+   setOtpStatus('');
+   setResetFieldErrors(errors=>({...errors,resetOtp:''}));
+   setResetMessage('');
+   setResetError(false);
+   if (value.length < OTP_LENGTH) return;
+   const check = otpCheckRef.current += 1;
+   setOtpStatus('checking');
+   let wrong = false, problem = '';
+   try {
+     const response = await fetch(`${base}/api/auth/verify-otp`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:resetEmail.trim().toLowerCase(),otp:value})});
+     const data = await response.json().catch(()=>({}));
+     wrong = response.status === 400;
+     if (!response.ok && !wrong) problem = data.message||'We couldn’t process that request. Please try again.';
+   } catch (error) {
+     problem = `Cannot reach the API at ${base}. Make sure the backend server is running, then try again.`;
+   }
+   if (check !== otpCheckRef.current) return;
+   if (problem) {
+     setOtpStatus('');
+     setResetOtp('');
+     setResetError(true);
+     setResetMessage(problem);
+   } else if (wrong) rejectOtp();
+   else setOtpStatus('correct');
+ }
+ // Shows the rejected code in red while it shakes, then empties the cells so it can be entered again.
+ function rejectOtp() {
+   const check = otpCheckRef.current;
+   setOtpStatus('wrong');
+   setNewPassword('');
+   setResetFieldErrors({resetOtp:'Incorrect One-time code'});
+   window.setTimeout(()=>{ if (check === otpCheckRef.current) setResetOtp(code=>code.length === OTP_LENGTH ? '' : code); }, 900);
+ }
  async function sendReset(event) {
    event.preventDefault();
    setResetMessage('');
@@ -542,13 +597,14 @@ const [capsOn,setCapsOn]=useState(false);
    else if (event.currentTarget.elements.resetEmail.validity.typeMismatch) errors.resetEmail = 'Please enter a valid email address';
    if (resetSent) {
      if (!resetOtp.trim()) errors.resetOtp = 'This field is required';
-     if (!newPassword) errors.newPassword = 'This field is required';
+     if (otpStatus === 'correct' && !newPassword) errors.newPassword = 'This field is required';
    }
    setResetFieldErrors(errors);
    if (Object.keys(errors).length) {
      event.currentTarget.elements[Object.keys(errors)[0]].focus();
      return;
    }
+   if (resetSent && otpStatus !== 'correct') return;
    setBusy(true);
    try {
      const endpoint = resetSent ? '/api/auth/reset-password' : '/api/auth/forgot-password';
@@ -559,13 +615,13 @@ const [capsOn,setCapsOn]=useState(false);
      if (!response.ok) {
        if (!resetSent && response.status === 404) setResetEmailLocked(false);
        if (resetSent && response.status === 400 && ['Invalid OTP.', 'Invalid or expired OTP.'].includes(data.message)) {
-         setResetFieldErrors({resetOtp:'Incorrect One-time code'});
+         rejectOtp();
        } else {
          setResetError(true);
          setResetMessage(data.message||'We couldn’t process that request. Please try again.');
        }
      } else if (resetSent) {
-       setRecovery(false);setResetSent(false);setResetEmail('');setResetOtp('');setNewPassword('');setResetCode('');setResetMessage('');setAuthError('');
+       setRecovery(false);setResetSent(false);setResetEmail('');setResetOtp('');setOtpStatus('');setNewPassword('');setResetCode('');setResetMessage('');setAuthError('');
        setRecoveryToast('Your password has successfully been changed');
      } else {
        setResetEmail(normalizedEmail);
@@ -583,33 +639,25 @@ const [capsOn,setCapsOn]=useState(false);
  async function signOut(){setShowLoginSuccess(false);setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
 
 if (!user) return (
-  <div className="login-shell">
-<aside className="login-hero">
-  <BinaryBackground />
-  <div className="login-hero-content">
-    <h2>Manage your schedule, advising and registration in one place.</h2>
-    <p>Everything you need to plan your semester, in a single workspace.</p>
-    <ul>
-      <li>Weekly timetable and schedule changes</li>
-      <li>Advising, graduation plans and requests</li>
-      <li>Course registration, swaps and payments</li>
-    </ul>
-  </div>
-</aside>
+  <LoginStage>
     {recoveryToast && <LoginSuccessToast key={recoveryToast} message={recoveryToast} onDismiss={dismissRecoveryToast} dismissLabel={recovery?'Dismiss OTP notification':'Dismiss password change notification'} />}
-    <div className="login-panel">
-    <div className="login-box">
-       <div className="logo"><span>US</span><div><b>University Schedule</b><small>Management System</small></div></div>
+    <main className="lgn-panel">
+    <div className={`lgn-box${recovery?' is-recovery':''}${recovery&&resetSent?' is-long':''}`} key={recovery?'recovery':'sign-in'}>
        {!recovery ? <>
-         <div className="login-kicker">UNIVERSITY SERVICES</div>
+         <div className="lgn-kicker">UNIVERSITY SERVICES</div>
          <h1>Welcome back</h1>
          <p>Sign in to continue to your stakeholder workspace.</p>
-         <form onSubmit={signIn}>
-           <label>Email address<input ref={signInEmailRef} type="email" autoComplete="username" required placeholder="name@guc.edu.eg" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+         <form className="lgn-form" onSubmit={checkSignIn} noValidate>
+           <label>Email address<span className="lgn-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 6 8-6"/></svg><input ref={signInEmailRef} type="email" name="email" autoComplete="username" required placeholder="name@guc.edu.eg" value={email}
+             aria-invalid={!!signInErrors.email} aria-describedby={signInErrors.email?'sign-in-email-error':undefined}
+             onChange={e=>{setEmail(e.target.value);setSignInErrors(errors=>({...errors,email:''}));}}/></span>
+             {signInErrors.email&&<small className="recovery-field-error" id="sign-in-email-error" role="alert">{signInErrors.email}</small>}</label>
            <label>Password
-  <span className="password-field">
-    <input type={showPassword?'text':'password'} autoComplete="current-password" required value={password}
-      onChange={e=>setPassword(e.target.value)}
+  <span className="lgn-field password-field">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2"/></svg>
+    <input type={showPassword?'text':'password'} name="password" autoComplete="current-password" required value={password}
+      aria-invalid={!!signInErrors.password} aria-describedby={signInErrors.password?'sign-in-password-error':undefined}
+      onChange={e=>{setPassword(e.target.value);setSignInErrors(errors=>({...errors,password:''}));}}
       onKeyUp={e=>setCapsOn(e.getModifierState('CapsLock'))}
       onBlur={()=>setCapsOn(false)}/>
     <button type="button" className="password-toggle" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>
@@ -619,42 +667,43 @@ if (!user) return (
     </button>
   </span>
   {capsOn&&<small className="login-caps">Caps Lock is on</small>}
+  {signInErrors.password&&<small className="recovery-field-error" id="sign-in-password-error" role="alert">{signInErrors.password}</small>}
 </label>
-         <button className={`primary-button${busy?' is-busy':''}`} disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
+         <button type="button" className="lgn-forgot" onClick={openRecovery}>Forgot password?</button>
+         <button className={`lgn-submit${busy?' is-busy':''}`} disabled={busy}>{busy?'Signing in…':<>Sign in<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></>}</button>
          </form>
-         <button className="text-button" onClick={openRecovery}>Forgot password?</button>
          {authError&&<div className="error-banner" role="alert">{authError}</div>}
-         <div className="login-hint">Use the account details provided by your university.</div>
-    <div className="login-help">Need help signing in? Contact your university IT support.</div>
+         <div className="lgn-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4.500" height="6" rx="2"/><rect x="16.500" y="13" width="4.500" height="6" rx="2"/><path d="M19 19c0 1.700-1.500 2.500-4 2.500h-2"/></svg><div><b>Use the account details provided by your university.</b><span>Need help signing in? Contact your university IT support.</span></div></div>
      </> : <>
-         <div className="login-kicker">ACCOUNT RECOVERY</div>
+         <div className="lgn-kicker">ACCOUNT RECOVERY</div>
          <h1>{resetSent?'Create a new password':'Reset your password'}</h1>
          <p>{resetSent?'Enter the code sent to your email and choose a new password.':'We’ll send a one-time code to your university email.'}</p>
-         <form onSubmit={sendReset} noValidate>
+         <div className="lgn-steps" aria-hidden="true"><i className="is-done"/><i className={resetSent?'is-done':''}/><i className={resetSent&&otpStatus==='correct'?'is-done':''}/></div>
+         <form className="lgn-form" onSubmit={sendReset} noValidate>
            <label>
              Email address
-             <input type="email" name="resetEmail" autoComplete="email" required value={resetEmail} readOnly={resetEmailLocked || resetSent}
+             <span className="lgn-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 6 8-6"/></svg><input type="email" name="resetEmail" autoComplete="email" required value={resetEmail} readOnly={resetEmailLocked || resetSent}
                aria-invalid={!!resetFieldErrors.resetEmail} aria-describedby={resetFieldErrors.resetEmail?'reset-email-error':undefined}
-               onChange={e=>{setResetEmail(e.target.value);setResetFieldErrors(errors=>({...errors,resetEmail:''}));}}/>
+               onChange={e=>{setResetEmail(e.target.value);setResetFieldErrors(errors=>({...errors,resetEmail:''}));}}/></span>
              {resetFieldErrors.resetEmail&&<small className="recovery-field-error" id="reset-email-error" role="alert">{resetFieldErrors.resetEmail}</small>}
            </label>
            {resetSent&&<>
              <label>
                One-time code
-               <input name="resetOtp" autoComplete="one-time-code" inputMode="numeric" required value={resetOtp}
-                 aria-invalid={!!resetFieldErrors.resetOtp} aria-describedby={resetFieldErrors.resetOtp?'reset-otp-error':undefined}
-                 onChange={e=>{setResetOtp(e.target.value);setResetFieldErrors(errors=>({...errors,resetOtp:''}));}}/>
+               <OtpInput value={resetOtp} status={otpStatus} onChange={enterOtp} errorId={resetFieldErrors.resetOtp?'reset-otp-error':undefined}/>
                {resetFieldErrors.resetOtp&&<small className="recovery-field-error" id="reset-otp-error" role="alert">{resetFieldErrors.resetOtp}</small>}
              </label>
+             {otpStatus==='correct'&&<div className="lgn-reveal"><div>
              <label>
                New password
-               <input type="password" name="newPassword" autoComplete="new-password" required value={newPassword}
+               <span className="lgn-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2"/></svg><input autoFocus type="password" name="newPassword" autoComplete="new-password" required value={newPassword}
                  aria-invalid={!!resetFieldErrors.newPassword} aria-describedby={resetFieldErrors.newPassword?'reset-password-error':undefined}
-                 onChange={e=>{setNewPassword(e.target.value);setResetFieldErrors(errors=>({...errors,newPassword:''}));}}/>
+                 onChange={e=>{setNewPassword(e.target.value);setResetFieldErrors(errors=>({...errors,newPassword:''}));}}/></span>
                {resetFieldErrors.newPassword&&<small className="recovery-field-error" id="reset-password-error" role="alert">{resetFieldErrors.newPassword}</small>}
              </label>
+             </div></div>}
            </>}
-           <button className="primary-button" disabled={busy}>{busy?'Please wait…':resetSent?'Update password':'Send reset code'}</button>
+           {(!resetSent||otpStatus==='correct')&&<button className={`lgn-submit${busy?' is-busy':''}`} disabled={busy}>{busy?'Please wait…':resetSent?'Update password':'Send reset code'}</button>}
          </form>
          {resetCode&&<div className="verification-code"><span>Your verification code</span><b>{resetCode}</b></div>}
          {resetMessage&&<div className={`notice ${resetError?'error-notice':'success-notice'}`} role="status">{resetMessage}</div>}
@@ -663,10 +712,10 @@ if (!user) return (
            Back to sign in
          </button>
        </>}
-        </div> 
-        <div className="login-panel-footer">© University Schedule Management System</div>
-     </div>
-   </div>
+        </div>
+        <div className="lgn-footer">© University Schedule Management System</div>
+     </main>
+   </LoginStage>
  );
 
 return (

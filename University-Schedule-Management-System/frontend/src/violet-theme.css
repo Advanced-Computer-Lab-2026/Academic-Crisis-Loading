@@ -1,8 +1,4 @@
 /* Semantic color overrides; layout and typography are defined by the components. */
-.login-shell { background: linear-gradient(135deg, var(--violet-50), var(--color-white)); }
-:root[data-theme="dark"] .login-shell { background: var(--t-page); }
-.login-box form .primary-button { background: var(--violet-gradient); color: var(--color-white); }
-:root[data-theme="dark"] .login-box form .primary-button { background: var(--violet-gradient); color: var(--color-white); }
 .primary-button:hover:not(:disabled), .action-submit:hover:not(:disabled) { background-color: var(--violet-700); color: var(--color-white); }
 :root[data-theme="dark"] .primary-button:hover:not(:disabled), :root[data-theme="dark"] .action-submit:hover:not(:disabled) { background-color: var(--violet-300); color: var(--color-text); }
 .primary-button:disabled, .action-submit:disabled { background-color: var(--violet-300); color: var(--color-text); }

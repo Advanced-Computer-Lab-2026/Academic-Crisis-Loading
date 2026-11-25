@@ -383,10 +383,6 @@
 .login-success-dismiss:hover{background-color:var(--t-inset);color:var(--md-on-surface)}
 .login-success-progress{background-color:var(--md-success-c)}
 .login-success-progress span{background-color:var(--md-success)}
-.login-box .recovery-field-error{color:var(--md-error)}
-.login-box input[readonly]{background-color:var(--t-inset);color:var(--md-on-surface-v)}
-.login-box input[aria-invalid="true"]{border-color:var(--md-error)}
-.login-box input[aria-invalid="true"]:focus{box-shadow:0 0 0 3px color-mix(in srgb, var(--md-error) 8%, transparent)}
 .recovery-back-button{background:transparent;color:var(--md-on-surface-v)}
 .recovery-back-button:hover{background-color:var(--t-inset);color:var(--md-primary)}
 .recovery-back-button:focus-visible{outline-color:var(--md-primary)}
@@ -984,17 +980,14 @@ dialog.eh-request-dialog::backdrop{background-color:color-mix(in srgb, var(--t-s
 .schedule-request-title{color:var(--md-on-surface)}
 .schedule-request-chevron{border-right-color:var(--md-outline);border-bottom-color:var(--md-outline)}
 .schedule-request-term{color:var(--md-outline)}
-.login-shell{background-image:none;background-color:var(--t-inset)}
-.login-box{background-color:var(--t-card);border-color:var(--md-outline-v);box-shadow:0 18px 55px rgb(var(--t-shadow) / 0.078)}
 .logo>span{background-color:var(--md-primary);color:var(--md-on-primary)}
 .logo small{color:var(--md-outline)}
-.login-kicker,.eyebrow{color:var(--md-primary)}
-.login-box>p,.feature-view-head p,.welcome-card p{color:var(--md-on-surface-v)}
-.login-box input,.api-config input,.sidebar-bottom input,.form-field input,.form-field select,.form-field textarea{border-color:var(--md-outline-v);background-color:var(--t-card);color:var(--md-on-surface)}
-.login-box input:focus,.form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:var(--md-primary);box-shadow:0 0 0 3px color-mix(in srgb, var(--md-primary) 10%, transparent)}
+.eyebrow{color:var(--md-primary)}
+.feature-view-head p,.welcome-card p{color:var(--md-on-surface-v)}
+.api-config input,.sidebar-bottom input,.form-field input,.form-field select,.form-field textarea{border-color:var(--md-outline-v);background-color:var(--t-card);color:var(--md-on-surface)}
+.form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:var(--md-primary);box-shadow:0 0 0 3px color-mix(in srgb, var(--md-primary) 10%, transparent)}
 .primary-button,.action-submit{background-color:var(--md-primary);color:var(--md-on-primary)}
 .text-button{background:none;color:var(--md-primary)}
-.login-hint{border-top-color:var(--md-outline-v);color:var(--md-outline)}
 .api-config{color:var(--md-on-surface-v)}
 .error-banner{color:var(--md-on-error-c);background-color:var(--md-error-c)}
 .reset-response{background-color:var(--t-inset)}
@@ -1140,9 +1133,6 @@ footer{color:var(--md-outline)}
 .notification-item p{color:var(--md-on-surface-v)}
 .notification-item small{color:var(--md-outline)}
 .notification-item:not(.unread) .notification-type{color:var(--md-outline)}
-.login-box{box-shadow:0 20px 60px rgb(var(--t-shadow) / 0.078)}
-.login-box h1{color:var(--md-on-surface)}
-.login-box label{color:var(--md-on-surface-v)}
 .student-picker,.student-detail-panel{border-color:var(--md-outline-v);background-color:var(--t-card);box-shadow:0 2px 8px rgb(var(--t-shadow) / 0.024)}
 .picker-head h2,.detail-placeholder h2{color:var(--md-on-surface)}
 .picker-head p,.detail-placeholder p{color:var(--md-outline)}

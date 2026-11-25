@@ -3,12 +3,26 @@ import Student from '../models/Student.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import { randomInt } from 'node:crypto';
 import { sendPasswordResetOtpEmail } from '../services/emailService.js';
 import { processLoginProbationWarning } from '../services/probationWarningService.js';
 import { expireStaleRequests } from '../services/swapService.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
 
 const STUDENT_ROLES = ['normal_student', 'advising_student'];
+const OTP_LENGTH = 6;
+
+// Always exactly OTP_LENGTH digits.
+const generateOtp = () => String(randomInt(0, 10 ** OTP_LENGTH)).padStart(OTP_LENGTH, '0');
+
+// Returns the reason a reset code cannot be used, or null when it is correct.
+function otpProblem(user, otp) {
+  if (!user || !user.resetOtp || !user.resetOtpExpires || user.resetOtpExpires < Date.now()) {
+    return 'Invalid or expired OTP.';
+  }
+  const wellFormed = typeof otp === 'string' && otp.length === OTP_LENGTH && /^\d+$/.test(otp);
+  return wellFormed && user.resetOtp === otp ? null : 'Invalid OTP.';
+}
 
 async function findPasswordAccount(email) {
   const normalizedEmail = String(email || '').trim().toLowerCase();
@@ -130,7 +144,7 @@ export const forgotPassword = async (req, res) => {
     }
 
     // 2. Generate a 6-digit OTP code
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = generateOtp();
 
     // Update only reset fields so legacy student documents do not fail unrelated
     // required-field validation when the reset code is saved.
@@ -157,6 +171,18 @@ export const forgotPassword = async (req, res) => {
   }
 };
 
+// Req 2: Check the OTP before the new password is entered. The code stays valid for resetPassword.
+export const verifyOtp = async (req, res) => {
+  try {
+    const user = await findPasswordAccount(req.body.email);
+    const problem = otpProblem(user, req.body.otp);
+    if (problem) return res.status(400).json({ message: problem });
+    return res.json({ message: 'OTP verified.' });
+  } catch (error) {
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
 // Req 2 Part B: Reset Password via OTP
 export const resetPassword = async (req, res) => {
   try {
@@ -164,19 +190,14 @@ export const resetPassword = async (req, res) => {
     const { otp, newPassword } = req.body;
     const user = await findPasswordAccount(email);
 
-    if (!user || !user.resetOtp || !user.resetOtpExpires || user.resetOtpExpires < Date.now()) {
-      return res.status(400).json({ message: 'Invalid or expired OTP.' });
-    }
-
-    if (user.resetOtp !== String(otp)) {
-  return res.status(400).json({ message: 'Invalid OTP.' });
-}
+    const problem = otpProblem(user, otp);
+    if (problem) return res.status(400).json({ message: problem });
 
     const password = await bcrypt.hash(newPassword, 10);
     const updated = await User.updateOne(
       {
         _id: user._id,
-        resetOtp: String(otp),
+        resetOtp: otp,
         resetOtpExpires: { $gte: new Date() }
       },
       { $set: { password, resetOtp: null, resetOtpExpires: null } }

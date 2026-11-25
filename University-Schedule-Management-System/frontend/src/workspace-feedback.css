@@ -240,10 +240,6 @@
 @keyframes login-toast-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes login-toast-countdown { to { transform: scaleX(0); } }
 
-.login-box .recovery-field-error { color: #b33333; font-size: 0.6875rem; font-weight: 500; line-height: 1.5; }
-.login-box input[readonly] { background: #f5f7fb; color: #526078; }
-.login-box input[aria-invalid="true"] { border-color: #d16a6a; }
-.login-box input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px #b3333314; }
 .recovery-back-button {
   display: flex;
   align-items: center;
