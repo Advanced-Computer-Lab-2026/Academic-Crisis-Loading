@@ -62,6 +62,7 @@ function AdminStatistics({ stats, Icon }) {
       <span className="ovd-stat-icon"><Icon title={stat.label}/></span>
       <strong><CountUp value={stat.value}/></strong>
       <span className="ovd-stat-label">{stat.label}</span>
+      {stat.note && <small className="ovd-stat-note">{stat.note}</small>}
     </article>)}</div>
     {rows.length > 1 && <div className="ovd-card ovd-columns" role="img" aria-label={`Bar chart of the statistics above. ${rows.map(row => `${row.label}: ${row.value}`).join(', ')}`}>
       {rows.map(row => <div key={row.label} className={`ovd-column is-${toneOf(row.label, row.index)}${hovered === row.index ? ' is-hot' : hovered >= 0 ? ' is-dim' : ''}`} style={{ '--i': row.index }} onPointerEnter={() => setHovered(row.index)} onPointerLeave={() => setHovered(-1)}>
@@ -107,7 +108,7 @@ function SwapStatistics({ requests, outcomes }) {
   </div>;
 }
 
-// Overview of the administrator and the normal student.
+// Overview of every role.
 export default function OverviewDashboard({ name, initials, accountType, role, stats, swapRequests, swapOutcomes, shortcuts, notes, notesRef, notificationsFeature, onOpenNote, onNavigate, formatTime, Icon, children }) {
   return <section className="overview-page ovd" aria-labelledby="overview-title">
     <Hero name={name} initials={initials} accountType={accountType} onProfile={() => onNavigate('profile')}/>

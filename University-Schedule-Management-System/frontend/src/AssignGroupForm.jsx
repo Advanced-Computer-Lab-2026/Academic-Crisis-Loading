@@ -1,3 +1,4 @@
+import { FieldError, useEnhanced } from './Enhanced.jsx';
 import {useCallback, useEffect, useId, useMemo, useState} from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
@@ -18,6 +19,7 @@ const LABELS = {term: 'Term', academicYear: 'Academic year', studyGroup: 'Study 
 const sameMajor = (a, b) => String(a ?? '').trim().toUpperCase() === String(b ?? '').trim().toUpperCase();
 
 export default function AssignGroupForm({base, token, ResultPanel, showTitle = true}) {
+  const enhanced = useEnhanced();
   const root = base.replace(/\/$/, '');
   const id = useId();
   const [students, setStudents] = useState([]);
@@ -28,6 +30,7 @@ export default function AssignGroupForm({base, token, ResultPanel, showTitle = t
   const [sel, setSel] = useState({});
   const [result, setResult] = useState(null);
   const [attempted, setAttempted] = useState(false);
+  const [attempts, setAttempts] = useState(0);
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
   const [success, setSuccess] = useState('');
@@ -122,12 +125,8 @@ export default function AssignGroupForm({base, token, ResultPanel, showTitle = t
     event.preventDefault();
     setResult(null);
     setAttempted(true);
-    const fail = (message) => setResult({ok: false, status: 0, data: message});
-    if (!student) return fail('Please choose a student.');
-    for (const key of FIELDS.filter((field) => field !== 'studyGroup')) {
-      if (!sel[key]) return fail(`Please choose the ${LABELS[key].toLowerCase()}.`);
-    }
-    if (!sel.studyGroup) return;
+    setAttempts((count) => count + 1);
+    if (!student || FIELDS.some((key) => !sel[key])) return;
     setConfirmation({student, selection: {...sel}});
   }
 
@@ -159,11 +158,10 @@ export default function AssignGroupForm({base, token, ResultPanel, showTitle = t
     }
   }
 
-  const studyGroupMissing = attempted && Boolean(student) && !sel.studyGroup;
 
   const select = (field) => {
-    const showRequiredError = field === 'studyGroup' && studyGroupMissing;
-    const errorId = `${id}-study-group-required`;
+    const showRequiredError = attempted && Boolean(student) && combos.length > 0 && !sel[field];
+    const errorId = `${id}-${field}-required`;
     return (
       <label className="form-field" key={field}>
         <span>{LABELS[field]}<i className="required-mark">Required</i></span>
@@ -173,14 +171,14 @@ export default function AssignGroupForm({base, token, ResultPanel, showTitle = t
           <option value="">{!student ? 'Select a student first' : `Select ${LABELS[field].toLowerCase()}`}</option>
           {optionsFor(field).map((option) => <option key={option} value={option}>{field === 'studyGroup' ? `Group ${option}` : option}</option>)}
         </select>
-        {showRequiredError && <small id={errorId} className="assign-group-field-error">This field is required</small>}
+        {showRequiredError && <FieldError key={attempts} id={errorId}>This field is required</FieldError>}
       </label>
     );
   };
 
   return (
     <>
-    {showTitle && <div className="feature-view-head"><div><h1>Assign / reassign normal student</h1></div></div>}
+    {showTitle && !enhanced && <div className="feature-view-head"><div><h1>Assign / reassign normal student</h1></div></div>}
     <article className="action-card assign-group-form">
       {success && <LoginSuccessToast key={successVersion} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss student assignment notification"/>}
       {confirmation && <AccountStatusConfirmation
@@ -199,10 +197,11 @@ export default function AssignGroupForm({base, token, ResultPanel, showTitle = t
         <div className="field-grid">
           <label className="form-field">
             <span>Student ID<i className="required-mark">Required</i></span>
-            <select required value={studentKey} onChange={(e) => changeStudent(e.target.value)} disabled={loading}>
+            <select required value={studentKey} aria-invalid={attempted && !student || undefined} onChange={(e) => changeStudent(e.target.value)} disabled={loading}>
               <option value="">{loading ? 'Loading students…' : 'Select a student'}</option>
               {students.map((s) => <option key={s.id} value={s.studentId}>{s.studentId} — {s.fullName}</option>)}
             </select>
+            {attempted && !student && <FieldError key={attempts}>This field is required</FieldError>}
           </label>
           {select('term')}
           {select('academicYear')}

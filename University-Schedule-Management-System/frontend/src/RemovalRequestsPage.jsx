@@ -1,3 +1,8 @@
+import { Directory, DetailHead, FieldError, Loading, PageHead, useEnhanced } from './Enhanced.jsx';
+import EnhancedDecision from './EnhancedDecision.jsx';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import { createPortal } from 'react-dom';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -8,6 +13,7 @@ import './removal-requests-ui.css';
 // filters for advisor, request status and submission date (67), a details panel (68), and for a
 // pending request the Coordinator's decision: approve or reject (69). A response note is optional
 // when approving and required when rejecting.
+const TONES = { pending: 'amber', approved: 'green', accepted: 'green', submitted: 'blue', rejected: 'red' };
 const STATUSES = ['pending', 'approved', 'rejected'];
 const REASON_LABELS = {
   'first-makeup': 'First makeup eligibility (incorrect mandatory designation)',
@@ -42,11 +48,13 @@ function DecisionForm({ onDecide, onConfirm, onNotify, onClose }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [missing, setMissing] = useState(0); // attempts without the required note
 
   async function submit(decision) {
     const trimmed = note.trim();
     if (decision === 'rejected' && !trimmed) {
-      setError('Write a response note first, so the advisor knows why you rejected it.');
+      setError('');
+      setMissing(count => count + 1);
       return;
     }
     const question =
@@ -79,10 +87,13 @@ function DecisionForm({ onDecide, onConfirm, onNotify, onClose }) {
           value={note}
           onChange={(event) => {
             setNote(event.target.value);
+            setMissing(0);
             if (error) setError('');
           }}
+          aria-invalid={missing > 0 || undefined}
           placeholder="If you reject, tell the advisor why"
         />
+        {missing > 0 && <FieldError key={missing}>Write a response note first, so the advisor knows why you rejected it.</FieldError>}
       </label>
 
       {error && <p className="dx-error">{error}</p>}
@@ -99,9 +110,11 @@ function DecisionForm({ onDecide, onConfirm, onNotify, onClose }) {
 }
 
 function Details({ state, onClose, onDecide, onConfirm, onNotify }) {
+  const enhanced = useEnhanced();
   const d = state.data;
   const dialogRef = useRef(null);
   useEffect(() => {
+    if (enhanced) return undefined;
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -117,16 +130,8 @@ function Details({ state, onClose, onDecide, onConfirm, onNotify }) {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }
   }
-  return <div className="rr-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
-    <section ref={dialogRef} className="rr-detail" role="dialog" aria-modal="true" aria-labelledby="rr-detail-title" onKeyDown={handleKeyDown}>
-      <header className="rr-detail-head">
-        <div><span>MANDATORY-COURSE REMOVAL</span><h2 id="rr-detail-title">Request details</h2>
-          {d && <p>{[d.course.code, d.course.name].filter(Boolean).join(' · ')}</p>}
-        </div>
-        <button type="button" className="rr-modal-x" aria-label="Close request details" onClick={onClose}>&times;</button>
-      </header>
-      <div className="rr-detail-content">
-        {state.loading && <div className="gp-loading"><span className="transcript-spinner" /> Loading details...</div>}
+  const body = <>
+        {state.loading && <Loading label="Loading details..."><div className="gp-loading"><span className="transcript-spinner" /> Loading details...</div></Loading>}
         {state.error && <p className="rr-error" role="alert">{state.error}</p>}
         {state.notice && <p className="notice success-notice" role="status">{state.notice}</p>}
         {d && <>
@@ -154,8 +159,25 @@ function Details({ state, onClose, onDecide, onConfirm, onNotify }) {
             <Row label="Decided">{formatDate(d.decision.decidedAt)}</Row>
             <Row label="Decided by">{d.decision.decidedBy?.name}</Row><Row label="Note">{d.decision.note}</Row>
           </dl></section>}
-          {d.status === 'pending' && <DecisionForm key={d.id} onDecide={onDecide} onConfirm={onConfirm} onNotify={onNotify} onClose={onClose} />}
+          {d.status === 'pending' && (enhanced
+            ? <EnhancedDecision key={d.id} noteLabel="Response note (required only when rejecting)" placeholder="If you reject, tell the advisor why" missingNote="Write a response note first, so the advisor knows why you rejected it."
+              onDecide={async (decision, note) => { const result = await onDecide(decision, note); if (result.ok) { onNotify('success', decision === 'approved' ? 'Request approved successfully.' : 'Request rejected successfully.'); onClose(); } return result; }}
+              approve={['approved', 'Approve', 'Approve this request? The course is removed from the mandatory list and from any unprocessed draft schedule.']}
+              reject={['rejected', 'Reject', 'Reject this request? The course stays mandatory.']}/>
+            : <DecisionForm key={d.id} onDecide={onDecide} onConfirm={onConfirm} onNotify={onNotify} onClose={onClose} />)}
         </>}
+  </>;
+  if (enhanced) return body;
+  return <div className="rr-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
+    <section ref={dialogRef} className="rr-detail" role="dialog" aria-modal="true" aria-labelledby="rr-detail-title" onKeyDown={handleKeyDown}>
+      <header className="rr-detail-head">
+        <div><span>MANDATORY-COURSE REMOVAL</span><h2 id="rr-detail-title">Request details</h2>
+          {d && <p>{[d.course.code, d.course.name].filter(Boolean).join(' · ')}</p>}
+        </div>
+        <button type="button" className="rr-modal-x" aria-label="Close request details" onClick={onClose}>&times;</button>
+      </header>
+      <div className="rr-detail-content">
+        {body}
       </div>
     </section>
   </div>;
@@ -164,6 +186,7 @@ function Details({ state, onClose, onDecide, onConfirm, onNotify }) {
 const EMPTY = { status: '', advisor: '', submittedAt: '' };
 
 export default function RemovalRequestsPage({ base, token, initialSelection = null }) {
+  const enhanced = useEnhanced();
   const [filters, setFilters] = useState(EMPTY);
   const [text, setText] = useState(initialSelection?.studentCode || '');
   const [studentScope, setStudentScope] = useState(initialSelection?.studentId || '');
@@ -316,6 +339,26 @@ export default function RemovalRequestsPage({ base, token, initialSelection = nu
   };
 
   const requests = data?.requests || [];
+
+  const chosen = requests.find(request => request.id === selectedId);
+  if (enhanced) return (
+    <section className="eh-page">
+      <PageHead title="Mandatory-course removal requests"/>
+      <SearchBar value={text} disabled={busy} onChange={value=>{setText(value);window.clearTimeout(searchTimer.current);searchTimer.current=window.setTimeout(()=>run(value),300);}} onSubmit={()=>{window.clearTimeout(searchTimer.current);run();}} ariaLabel="Search requests" placeholder="Student ID, course code, advisor name or GUC email" activeCount={Object.entries(filters).filter(([key,value])=>key!=='q'&&value).length} filterIconOnly>
+        <label className="form-field"><span>Request status</span><select data-native-select value={filters.status} onChange={setFilter('status')}><option value="">All statuses</option>{STATUSES.map(status=><option key={status} value={status}>{cap(status)}</option>)}</select></label><label className="form-field"><span>Advisor</span><select data-native-select value={filters.advisor} onChange={setFilter('advisor')}><option value="">All advisors</option>{advisors.map(advisor=><option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}</select></label><label className="form-field"><span>Submitted at</span><input type="date" value={filters.submittedAt} onChange={setFilter('submittedAt')} /></label><div className="rr-filter-actions"><ClearButton className="secondary-button rr-clear-button" disabled={busy} onClear={reset}>Clear</ClearButton></div>
+      </SearchBar>
+      <Directory label="Mandatory-course removal requests" head={`${data?.total ?? requests.length} ${data?.total === 1 ? 'request' : 'requests'}`} loading={busy || !data && !error} loadingLabel="Loading removal requests…" error={error && `We couldn’t complete that request. ${error}`} onRetry={() => run()}
+        empty={data?.message || 'No mandatory-course removal requests found.'} columns={['Student', 'Student ID', 'Course', 'Advisor', 'Submitted', 'Status']} template="minmax(200px, 1.3fr) minmax(110px, .7fr) minmax(180px, 1.2fr) minmax(170px, 1.1fr) minmax(110px, .7fr) minmax(100px, .5fr)"
+        rows={requests.map(request => ({ id: request.id, name: request.student.name || '—', sub: `${request.student.studentId || '—'} · ${request.course.code || '—'}`, cells: [request.student.studentId || '—', <><b>{request.course.code || '—'}</b> {request.course.name || ''}</>, <>{request.advisor.name || '—'}<small>{request.advisor.email || ''}</small></>, formatDate(request.submittedAt)], badge: [cap(request.status), TONES[request.status]] }))}
+        selectedId={selectedId} onSelect={row => openDetails(row.id)} detailLabel="Removal request details"
+        detail={selectedId && <>
+          <DetailHead name={chosen?.student.name || detail.data?.student.name || '—'} kicker="MANDATORY-COURSE REMOVAL" sub={[(chosen || detail.data)?.course.code, (chosen || detail.data)?.course.name].filter(Boolean).join(' · ')} onClose={closeDetails} closeLabel="Close request details"/>
+          <div className="admin-directory-content"><Details state={detail} onClose={closeDetails} onDecide={decide} onConfirm={askConfirmation} onNotify={notify}/></div>
+        </>}/>
+      {confirmation && <AccountStatusConfirmation message={confirmation.message} dismissLabel="Close confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const { action } = confirmation; setConfirmation(null); action(); }}/>}
+      {toast?.kind === 'success' && createPortal(<LoginSuccessToast key={toast.message} message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)}/>, document.body)}
+    </section>
+  );
 
   return (
     <section className="feature-view gp-page">

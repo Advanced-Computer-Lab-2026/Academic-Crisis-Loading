@@ -1,3 +1,4 @@
+import { Directory, DetailHead, Loading, PageHead, useEnhanced } from './Enhanced.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 
@@ -59,6 +60,7 @@ function PreferenceSection({ section, entries = [] }) {
 }
 
 export default function SubmittedPreferencesPage({ base, token, fixedStudent = '' }) {
+  const enhanced = useEnhanced();
   const root = String(base || '').replace(/\/$/, '');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   const [students, setStudents] = useState([]);
@@ -134,7 +136,7 @@ export default function SubmittedPreferencesPage({ base, token, fixedStudent = '
 
   const details = <>
     {error && <div className="notice error-notice submitted-preferences-error" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
-    {loading && <div className="workflow-state"><span className="transcript-spinner" /> Loading preferences…</div>}
+    {loading && <Loading label="Loading preferences…"><div className="workflow-state"><span className="transcript-spinner" /> Loading preferences…</div></Loading>}
     {record && student && (
       <div className="submitted-preferences-record">
         <section className="submitted-student-card">
@@ -199,6 +201,21 @@ export default function SubmittedPreferencesPage({ base, token, fixedStudent = '
   </>;
 
   if (fixedStudent) return <section className="submitted-preferences-page">{details}</section>;
+
+  if (enhanced) return (
+    <section className="submitted-preferences-page eh-page">
+      <PageHead title="Submitted scheduling preferences"/>
+      <SearchBar value={query} onChange={setQuery} ariaLabel="Search students" placeholder="Search by student name, GUC email or ID"/>
+      <Directory label="Students" head={`${visible.length} ${visible.length === 1 ? 'student' : 'students'}`} loading={studentsLoading} loadingLabel="Loading students…" error={studentsError}
+        empty={students.length ? 'No students match your search.' : 'No advising students were found.'} columns={['Student', 'Student ID', 'GUC email']} template="minmax(240px, 1.3fr) minmax(120px, .7fr) minmax(220px, 1.3fr)"
+        rows={visible.map(s => ({ id: s.studentId, student: s, name: name(s), sub: s.studentId, cells: [s.studentId, s.email || '—'], label: `View submitted preferences of ${name(s)}` }))}
+        selectedId={selected?.studentId} onSelect={row => openStudent(row.student)} detailLabel="Submitted preferences"
+        detail={selected && <>
+          <DetailHead name={name(selected)} kicker="SUBMITTED PREFERENCES" sub={`${selected.studentId} · ${selected.email || '—'}`} onClose={closePanel}/>
+          <div className="admin-directory-content" aria-busy={loading}>{details}</div>
+        </>}/>
+    </section>
+  );
 
   return (
     <section className="submitted-preferences-page">

@@ -1,3 +1,4 @@
+import { DetailHead, DetailSection, Directory, PageHead, useEnhanced } from './Enhanced.jsx';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import ClearButton from './ClearButton.jsx';
@@ -98,7 +99,7 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
     event.preventDefault();
     setAttempted(true);
     setError('');
-    if (!valid) { setError('Complete the required fields and check the highlighted values.'); return; }
+    if (!valid) return; // every highlighted field says why
     if (!changed) return;
     const payload = {};
     if (major.trim().toUpperCase() !== originalMajor.toUpperCase()) payload.major = major.trim().toUpperCase();
@@ -166,6 +167,8 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
 }
 
 export default function ScheduleTemplatesPage({ base, token }) {
+  const enhanced = useEnhanced();
+  const [openKey, setOpenKey] = useState(null);
   const root = String(base || '').replace(/\/$/, '');
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -222,6 +225,49 @@ export default function ScheduleTemplatesPage({ base, token }) {
   const activeFilterCount = useMemo(() => Object.values(filters).filter(Boolean).length, [filters]);
   const refresh = useCallback(() => setReload(value => value + 1), []);
 
+  const createDialog = createOpen && <ScheduleTemplateCreateDialog base={base} token={token} onCreated={({message}) => {
+      setCreateOpen(false);
+      setSuccessVersion(value => value + 1);
+      setSuccess(message);
+      refresh();
+    }} onClose={() => setCreateOpen(false)}/>;
+  const updateDialog = updatingTemplate && <ScheduleTemplateUpdateDialog template={updatingTemplate} base={base} token={token} onClose={() => setUpdatingTemplate(null)} onUpdated={updated => {
+      setUpdatingTemplate(null);
+      setSuccessVersion(value => value + 1);
+      setSuccess(`Schedule template updated for ${updated.major}, semester ${updated.semester}, study group ${updated.studyGroup}.`);
+      refresh();
+    }}/>;
+
+  if (enhanced) {
+    const open = filteredTemplates.find(template => templateKey(template) === openKey);
+    const sessions = Array.isArray(open?.sessions) ? open.sessions : [];
+    return <section className="eh-page schedule-templates-page">
+      <PageHead actions={<button type="button" className="primary-button" disabled={loading} onClick={() => setCreateOpen(true)}><span aria-hidden="true">+</span> Create normal student schedule template</button>}/>
+      {success && <LoginSuccessToast key={successVersion} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
+      <SearchBar value={search} onChange={setSearch} placeholder="Search…" ariaLabel="Search schedule templates" activeCount={activeFilterCount} filterIconOnly>
+        <label className="catalogue-field"><span>Academic year</span><select data-native-select value={filters.academicYear} onChange={event => setFilters(current => ({ ...current, academicYear: event.target.value }))}><option value="">All academic years</option>{years.map(year => <option key={year} value={year}>{year}</option>)}</select></label>
+        <label className="catalogue-field"><span>Term</span><select data-native-select value={filters.term} onChange={event => setFilters(current => ({ ...current, term: event.target.value }))}><option value="">All terms</option>{terms.map(term => <option key={term}>{term}</option>)}</select></label>
+        <label className="catalogue-field"><span>Major</span><select data-native-select value={filters.major} onChange={event => setFilters(current => ({ ...current, major: event.target.value }))}><option value="">All majors</option>{majors.map(major => <option key={major}>{major}</option>)}</select></label>
+        <label className="catalogue-field"><span>Semester</span><select data-native-select value={filters.semester} onChange={event => setFilters(current => ({ ...current, semester: event.target.value }))}><option value="">All semesters</option>{semesters.map(semester => <option key={semester}>{semester}</option>)}</select></label>
+        <label className="catalogue-field"><span>Study group</span><select data-native-select value={filters.studyGroup} onChange={event => setFilters(current => ({ ...current, studyGroup: event.target.value }))}><option value="">All study groups</option>{studyGroups.map(group => <option key={group}>{group}</option>)}</select></label>
+        <ClearButton className="secondary-button" disabled={!filtersActive} onClear={() => setFilters(EMPTY_FILTERS)}>Clear</ClearButton>
+      </SearchBar>
+      <Directory label="Schedule templates" head={`${filteredTemplates.length}${search || filtersActive ? ` of ${templates.length}` : ''} schedule template${filteredTemplates.length === 1 ? '' : 's'}`} loading={loading} loadingLabel="Loading schedule templates…" error={loadError} onRetry={refresh}
+        empty={templates.length ? 'No schedule templates match your search or filters.' : 'No schedule templates have been created yet.'} columns={['Template', 'Term', 'Study group', 'Sessions']} template="minmax(240px, 1.4fr) minmax(170px, 1fr) minmax(120px, .7fr) minmax(110px, .6fr)"
+        rows={filteredTemplates.map(template => ({ id: templateKey(template), name: `${displayValue(template.major)} · Semester ${displayValue(template.semester)}`, sub: `${template.term} ${template.academicYear}`, cells: [`${template.term} ${template.academicYear}`, `Study group ${displayValue(template.studyGroup)}`], badge: [`${(template.sessions || []).length} session${(template.sessions || []).length === 1 ? '' : 's'}`, (template.sessions || []).length ? 'violet' : 'neutral'], label: `${template.major} semester ${template.semester}, study group ${template.studyGroup}, ${template.term} ${template.academicYear}` }))}
+        selectedId={openKey} onSelect={row => setOpenKey(openKey === row.id ? null : row.id)} detailLabel="Schedule template"
+        detail={open && <>
+          <DetailHead name={`${displayValue(open.major)} · Semester ${displayValue(open.semester)}`} kicker="SCHEDULE TEMPLATE" sub="Ready for normal-student schedules" onClose={() => setOpenKey(null)} actions={<button type="button" className="primary-button" aria-label={`Update template for ${open.major} semester ${open.semester}, study group ${open.studyGroup}`} onClick={() => setUpdatingTemplate(open)}>Update</button>}/>
+          <div className="admin-directory-content">
+            <DetailSection title="Template" fields={[['Term', `${open.term} ${open.academicYear}`], ['Study group', displayValue(open.studyGroup)], ['Sessions', sessions.length]]}/>
+            {sessions.length > 0 && <DetailSection title="Sessions"><ul className="eh-sessions eh-rise">{sessions.map((session, index) => <li key={`${session.courseCode || 'session'}-${session.activityType || ''}-${session.groupNumber || ''}-${index}`}><b>{displayValue(session.courseCode)}</b><span>{session.activityType ? `${session.activityType} group ${displayValue(session.groupNumber)}` : `Group ${displayValue(session.groupNumber)}`}</span></li>)}</ul></DetailSection>}
+          </div>
+        </>}/>
+      {createDialog}
+      {updateDialog}
+    </section>;
+  }
+
   return <section className="course-catalogues-page schedule-templates-page" aria-labelledby={`${id}-title`}>
     <div className="feature-view-head catalogue-page-heading">
       <div><h1 id={`${id}-title`}>Normal student schedule template</h1></div>
@@ -268,17 +314,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
           </details>}
         </article>;
       })}</div>}
-    {createOpen && <ScheduleTemplateCreateDialog base={base} token={token} onCreated={({message}) => {
-      setCreateOpen(false);
-      setSuccessVersion(value => value + 1);
-      setSuccess(message);
-      refresh();
-    }} onClose={() => setCreateOpen(false)}/>}
-    {updatingTemplate && <ScheduleTemplateUpdateDialog template={updatingTemplate} base={base} token={token} onClose={() => setUpdatingTemplate(null)} onUpdated={updated => {
-      setUpdatingTemplate(null);
-      setSuccessVersion(value => value + 1);
-      setSuccess(`Schedule template updated for ${updated.major}, semester ${updated.semester}, study group ${updated.studyGroup}.`);
-      refresh();
-    }}/>}
+    {createDialog}
+    {updateDialog}
   </section>;
 }

@@ -1,3 +1,5 @@
+import { Directory, DetailHead, FieldError, PageHead, useEnhanced } from './Enhanced.jsx';
+import EnhancedDecision from './EnhancedDecision.jsx';
 import SearchBar from './SearchBar.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -14,6 +16,7 @@ import { ExtraHoursRequestTimeline } from './ExtraHoursRequestHistoryPage.jsx';
 // settlement status (86). Search and filters work together. View opens the full request in a dialog.
 // Req 87: a PENDING request can be approved or rejected from its details. Approving opens it for the
 // student to settle (nothing else changes); rejecting needs a response note.
+const TONES = { pending: 'amber', approved: 'green', rejected: 'red' };
 const DECISION_LABELS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' };
 const OPTION_LABELS = { wallet: 'Wallet', 'pay-now': 'Pay now', 'next-installment': 'Next installment' };
 const STATUS_LABELS = {
@@ -81,13 +84,14 @@ function DecisionConfirmation({ message, onConfirm, onCancel }) {
 function DecisionPanel({ request: r, root, token, onDecided, onConfirm, onNotify, onBusyChange }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState('');
+  const [missing, setMissing] = useState(0); // attempts without the required note
   const submitting = useRef(false);
 
   function decide(decision) {
     if (submitting.current) return;
     const text = note.trim();
     if (decision === 'rejected' && !text) {
-      onNotify('error', 'Write a response note to reject this request.');
+      setMissing(count => count + 1);
       return;
     }
     const question = decision === 'approved'
@@ -122,8 +126,9 @@ function DecisionPanel({ request: r, root, token, onDecided, onConfirm, onNotify
 
   return <footer className="eh-request-decision">
     <label className="form-field"><span>Response note (required to reject)</span>
-      <textarea value={note} onChange={event => setNote(event.target.value)} disabled={Boolean(busy)} maxLength={1000} rows={2}
-        placeholder="Explain your decision to the advisor and student" /></label>
+      <textarea value={note} aria-invalid={missing > 0 || undefined} onChange={event => { setNote(event.target.value); setMissing(0); }} disabled={Boolean(busy)} maxLength={1000} rows={2}
+        placeholder="Explain your decision to the advisor and student" />
+      {missing > 0 && <FieldError key={missing}>Write a response note to reject this request.</FieldError>}</label>
     <div className="eh-request-decision-actions">
       <button type="button" className="action-submit" disabled={Boolean(busy)} onClick={() => decide('approved')}>
         {busy === 'approved' ? 'Approving…' : 'Approve request'}</button>
@@ -134,10 +139,12 @@ function DecisionPanel({ request: r, root, token, onDecided, onConfirm, onNotify
 }
 
 function Details({ request: r, onClose, root, token, onDecided, base, onConfirm, onNotify, feedback }) {
+  const enhanced = useEnhanced();
   const e = r.eligibility;
   const dialogRef = useRef(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
+    if (enhanced) return undefined;
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     const dialog = dialogRef.current;
@@ -150,14 +157,7 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
       if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, []);
-  return createPortal(
-    <dialog ref={dialogRef} className="rr-detail eh-request-dialog" aria-labelledby="eh-request-title"
-      onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
-      <header className="rr-detail-head"><div><span>EXTRA CREDIT-HOURS REQUEST</span>
-        <h2 id="eh-request-title">Request details</h2><p>{r.student.name} · {r.student.studentId}</p></div>
-        <button type="button" className="rr-modal-x" aria-label="Close request details" disabled={saving} onClick={onClose}>&times;</button>
-      </header>
-      <div className="rr-detail-content">
+  const body = <>
       <div className="eh-pills">
         <span className={`pill ${r.decision.status}`}>{label(DECISION_LABELS, r.decision.status)}</span>
         {(r.settlement.statuses?.length ? r.settlement.statuses : [label(STATUS_LABELS, r.settlement.status)]).map(value => <span className="pill" key={value}>{value}</span>)}
@@ -297,6 +297,33 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
         <Row name="Advisor’s reason">{r.reason || 'No reason recorded'}</Row>
       </dl>
       </section>
+  </>;
+  // Same request as DecisionPanel, for the enhanced list.
+  async function decide(decision, note) {
+    try {
+      const response = await fetch(root + '/' + encodeURIComponent(r.id) + '/decision', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify({ decision, note })
+      });
+      const reply = await response.json().catch(() => ({}));
+      if (!response.ok) return { ok: false, message: [decisionError(response.status, reply.message), ...(Array.isArray(reply.problems) ? reply.problems : [])].join(' ') };
+      onDecided(reply);
+      return { ok: true };
+    } catch { return { ok: false, message: 'We could not reach the server. Check your connection and try again.' }; }
+  }
+  if (enhanced) return <>{body}
+    {r.decision.status === 'pending' && <EnhancedDecision key={r.id} noteLabel="Response note (required to reject)" placeholder="Explain your decision to the advisor and student" missingNote="Write a response note to reject this request." onDecide={decide}
+      approve={['approved', 'Approve request', 'Approve this request for ' + money(r.cost.total, r.cost.currency) + '? The student can then choose how to settle it.']}
+      reject={['rejected', 'Reject request', 'Reject this request? The advisor and student will receive your response note.']}/>}
+  </>;
+  return createPortal(
+    <dialog ref={dialogRef} className="rr-detail eh-request-dialog" aria-labelledby="eh-request-title"
+      onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
+      <header className="rr-detail-head"><div><span>EXTRA CREDIT-HOURS REQUEST</span>
+        <h2 id="eh-request-title">Request details</h2><p>{r.student.name} · {r.student.studentId}</p></div>
+        <button type="button" className="rr-modal-x" aria-label="Close request details" disabled={saving} onClick={onClose}>&times;</button>
+      </header>
+      <div className="rr-detail-content">
+        {body}
       </div>
       {r.decision.status === 'pending' && <DecisionPanel key={r.id} request={r} root={root} token={token}
         onDecided={onDecided} onConfirm={onConfirm} onNotify={onNotify} onBusyChange={setSaving} />}
@@ -308,6 +335,7 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
 const EMPTY = { studentId: '', advisor: '', decision: '', settlementOption: '', settlementStatus: '' };
 
 export default function ExtraHoursPage({ base, token }) {
+  const enhanced = useEnhanced();
   const [filters, setFilters] = useState(EMPTY);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [data, setData] = useState(null);
@@ -397,6 +425,37 @@ export default function ExtraHoursPage({ base, token }) {
         ? <ErrorToast key={toast.id} message={toast.message} onDismiss={() => setToast(null)}>
             {toast.problems.length > 0 && <ul>{toast.problems.map(problem => <li key={problem}>{problem}</li>)}</ul>}</ErrorToast>
         : <LoginSuccessToast key={toast.id} topLayer message={toast.message} onDismiss={() => setToast(null)} dismissLabel="Dismiss decision notification" />);
+
+  if (enhanced) return (
+    <section className="eh-page">
+      <PageHead title="Extra credit-hours requests"/>
+      <SearchBar value={filters.studentId} onChange={v => setFilter('studentId')({ target: { value: v } })} onSubmit={() => run()} ariaLabel="Search by student ID" placeholder="Search by student ID, e.g. 61-10007" inputProps={{ inputMode: 'numeric' }} activeCount={Object.entries(filters).filter(([key, value]) => key !== 'studentId' && value).length} filterIconOnly>
+        <label className="form-field"><span>Requesting advisor</span><select data-native-select value={filters.advisor} onChange={setFilter('advisor')}>
+            <option value="">All advisors</option>{options.advisors.map(advisor => <option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}
+          </select></label>
+          <label className="form-field"><span>Coordinator decision</span><select data-native-select value={filters.decision} onChange={setFilter('decision')}>
+            <option value="">All decisions</option>{options.decisions.map(value => <option key={value} value={value}>{label(DECISION_LABELS, value)}</option>)}
+          </select></label>
+          <label className="form-field"><span>Settlement option</span><select data-native-select value={filters.settlementOption} onChange={setFilter('settlementOption')}>
+            <option value="">Any option</option>{options.settlementOptions.map(value => <option key={value} value={value}>{label(OPTION_LABELS, value)}</option>)}
+            <option value="none">Not chosen yet</option>
+          </select></label>
+          <label className="form-field"><span>Settlement status</span><select data-native-select value={filters.settlementStatus} onChange={setFilter('settlementStatus')}>
+            <option value="">Any status</option>{options.settlementStatuses.map(value => <option key={value} value={value}>{label(STATUS_LABELS, value)}</option>)}
+          </select></label>
+        <ClearButton className="secondary-button" disabled={!Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
+      </SearchBar>
+      <Directory label="Extra credit-hours requests" head={`${data?.total ?? requests.length} ${data?.total === 1 ? 'request' : 'requests'}`} loading={busy} loadingLabel="Loading extra-hours requests…" empty={data?.message || 'There are no extra-hours requests yet.'}
+        columns={['Student', 'Student ID', 'Advisor', 'Requested courses', 'Cost', 'Settlement', 'Submitted', 'Decision']} template="minmax(190px, 1.2fr) minmax(100px, .6fr) minmax(130px, .8fr) minmax(130px, .8fr) minmax(100px, .6fr) minmax(130px, .8fr) minmax(110px, .6fr) minmax(95px, .5fr)"
+        rows={requests.map(r => ({ id: r.id, name: r.student.name || '—', sub: `${r.student.studentId || '—'} · ${money(r.cost.total, r.cost.currency)}`, cells: [r.student.studentId || '—', r.advisor.name || '—', <>{r.requestedCourses.map(c => c.code).join(', ')}<small>{r.requestedHours} extra hours</small></>, money(r.cost.total, r.cost.currency), <>{(r.settlement.statuses?.length ? r.settlement.statuses : [label(STATUS_LABELS, r.settlement.status)]).join(' · ')}{r.settlement.option && <small>{label(OPTION_LABELS, r.settlement.option)}</small>}</>, formatDate(r.submittedAt)], badge: [label(DECISION_LABELS, r.decision.status), TONES[r.decision.status]], label: 'View request for ' + (r.student.name || r.student.studentId) }))}
+        selectedId={selectedId} onSelect={row => row.id === selectedId ? setSelectedId(null) : select(row.id)} detailLabel="Extra credit-hours request details"
+        detail={selected && <>
+          <DetailHead name={selected.student.name || '—'} kicker="EXTRA CREDIT-HOURS REQUEST" sub={`${selected.student.studentId || '—'} · ${selected.student.email || ''}`} onClose={() => setSelectedId(null)} closeLabel="Close request details"/>
+          <div className="admin-directory-content"><Details key={selected.id} request={selected} onClose={() => setSelectedId(null)} root={root} token={token} onDecided={decided} base={base} onNotify={notify}/></div>
+        </>}/>
+      {feedback}
+    </section>
+  );
 
   return (
     <section className="feature-view gp-page">

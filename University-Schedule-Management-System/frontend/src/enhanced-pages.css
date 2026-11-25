@@ -1,0 +1,313 @@
+/* Single pages inside the enhanced layout (see enhanced.css). */
+
+/* ---------- tabs with many services ---------- */
+.eh > .asb-tabs { flex-wrap: wrap; row-gap: 0; }
+.eh > .asb-tabs:has(> :nth-child(5)) button { padding: 12px 13px; font-size: .74rem; }
+.pw-page.eh > .asb-tabs { margin: 4px 0 6px; }
+.eh-list-actions select { min-height: 40px; max-width: 210px; padding: 7px 11px; border: 1px solid var(--md-outline-v); border-radius: 10px; background: var(--t-card); color: var(--md-on-surface); font: 600 .72rem Manrope, sans-serif; cursor: pointer; }
+.eh-list-actions select:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 1px; }
+
+/* ---------- numbers ---------- */
+.eh-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 0; }
+.eh-metric { --tone-bg: var(--status-violet-bg); --tone: var(--status-violet-text); position: relative; overflow: hidden; display: grid; gap: 6px; padding: 18px 20px; border-radius: 18px; background: var(--tone-bg); color: var(--tone); }
+.eh-metric::after { position: absolute; top: -46px; right: -40px; width: 120px; height: 120px; border: 20px solid currentColor; border-radius: 50%; opacity: .1; content: ''; }
+.eh-metric.is-green { --tone-bg: var(--status-green-bg); --tone: var(--status-green-text); }
+.eh-metric.is-amber { --tone-bg: var(--status-amber-bg); --tone: var(--status-amber-text); }
+.eh-metric dt { font-size: .76rem; font-weight: 600; }
+.eh-metric dd { margin: 0; font: 800 1.7rem/1 Manrope, sans-serif; }
+
+/* ---------- responses, years, sessions ---------- */
+.eh-response { display: grid; gap: 6px; padding: 16px 18px; border-left: 4px solid var(--status-amber-bar); border-radius: 12px; background: var(--status-amber-bg); color: var(--status-amber-text); font-size: .78rem; line-height: 1.6; }
+.eh-response.is-approved { border-color: var(--status-green-bar); background: var(--status-green-bg); color: var(--status-green-text); }
+.eh-response.is-rejected, .eh-response.is-withdrawn { border-color: var(--status-red-bar); background: var(--status-red-bg); color: var(--status-red-text); }
+.eh-response p { margin: 0; }
+.eh-response small { font-size: .7rem; opacity: .85; }
+.eh-year-list { display: grid; gap: 10px; }
+.eh-year { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-inset); transition: border-color .2s ease, transform .2s ease; }
+.eh-year:hover { border-color: var(--violet-300); transform: translateX(3px); }
+.eh-year b { font-size: .9rem; }
+.eh-sessions { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.eh-sessions li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--t-inset); font-size: .78rem; }
+.eh-sessions span { color: var(--md-on-surface-v); text-transform: capitalize; }
+
+/* ---------- builder list ---------- */
+.eh-builder-list .ss { min-width: 0; }
+.eh-builder-list .admin-directory-row select, .eh-builder-list .ss input { box-sizing: border-box; width: 100% !important; min-height: 38px !important; border: 1px solid var(--md-outline-v); border-radius: 10px !important; background-color: var(--t-card); color: var(--md-on-surface); font-size: .7rem !important; }
+
+/* ---------- academic history ---------- */
+.eh .academic-history-page :is(.history-record, .history-metrics) { margin: 0; }
+.eh .history-record { display: grid; gap: 14px; }
+.eh .history-profile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin: 0; padding: 20px 24px; }
+.eh .history-student { display: flex; align-items: center; gap: 16px; }
+.eh .history-avatar { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; background: var(--violet-gradient); color: #fff; font-size: 1rem; font-weight: 800; }
+.eh .history-label { color: var(--md-primary); font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
+.eh .history-student h2 { margin: 4px 0 2px; font-size: 1.15rem; }
+.eh .history-student p, .eh .history-advisor small { margin: 0; color: var(--md-on-surface-v); font-size: .74rem; }
+.eh .history-advisor { display: grid; gap: 3px; padding: 0; border: 0; font-size: .82rem; }
+.eh-detail .history-profile { border: 0; padding: 0 0 4px; }
+.eh .history-metrics, .eh .mandatory-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; border: 0; background: none; box-shadow: none; }
+.eh :is(.history-metrics, .mandatory-summary) > div { --tone-bg: var(--status-violet-bg); --tone: var(--status-violet-text); padding: 15px 17px; border: 0; border-radius: 16px; background: var(--tone-bg); }
+.eh :is(.history-metrics, .mandatory-summary) > div:nth-child(2) { --tone-bg: var(--status-blue-bg); --tone: var(--status-blue-text); }
+.eh :is(.history-metrics, .mandatory-summary) > div:nth-child(3) { --tone-bg: var(--status-green-bg); --tone: var(--status-green-text); }
+.eh .mandatory-summary > div:nth-child(3) { --tone-bg: var(--status-red-bg); --tone: var(--status-red-text); }
+.eh :is(.history-metrics, .mandatory-summary) > div:nth-child(4) { --tone-bg: var(--status-amber-bg); --tone: var(--status-amber-text); }
+.eh :is(.history-metrics, .mandatory-summary) span { color: var(--tone); font-size: .7rem; font-weight: 600; opacity: .9; }
+.eh :is(.history-metrics, .mandatory-summary) b { display: block; margin-top: 6px; color: var(--tone); font: 800 1.25rem/1.1 Manrope, sans-serif; overflow-wrap: anywhere; }
+.eh .history-section { margin: 0; padding: 0; overflow: hidden; }
+.eh .history-section-heading { padding: 17px 20px; border: 0; background: none; }
+.eh .history-section-heading h2 { margin: 0; font: 700 .98rem Manrope, sans-serif; color: var(--md-on-surface); }
+.eh .history-section-heading > span { padding: 5px 12px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .66rem; font-weight: 700; }
+.eh .history-course-list { display: grid; gap: 8px; padding: 0 16px 16px; }
+.eh .history-course { margin: 0; padding: 13px 16px; border: 1px solid var(--md-outline-v); border-radius: 13px; background: var(--t-inset); }
+.eh .history-course-code, .eh .course-code { padding: 4px 9px; border: 0; border-radius: 9px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .66rem; font-weight: 800; white-space: nowrap; }
+.eh .mandatory-results { display: grid; gap: 16px; margin: 0; }
+.eh .mandatory-results .data-table-wrap { margin: 0; }
+
+/* ---------- submitted preferences ---------- */
+.eh .submitted-preferences-record { display: grid; gap: 14px; margin: 0; }
+.eh .submitted-student-card { margin: 0; padding: 0 0 16px; border: 0; border-radius: 0; }
+.eh .submitted-student-details { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0; border: 0; }
+.eh .submitted-student-details > div { padding: 12px 14px; border: 0; border-radius: 13px; background: var(--t-inset); text-align: center; }
+.eh .submitted-student-details span { color: var(--md-on-surface-v); font-size: .7rem; }
+.eh .submitted-student-details b { display: block; margin-top: 5px; font-size: .8rem; }
+.eh .submitted-timestamps { margin: 12px 0 0; padding: 0; border: 0; background: none; color: var(--md-on-surface-v); font-size: .7rem; }
+.eh .submitted-preferences-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 0; }
+.eh .submitted-preference-section { margin: 0; padding: 17px; }
+.eh .submitted-preference-section header { padding: 0 0 10px; border: 0; background: none; }
+.eh .submitted-preference-section h2, .eh .submitted-student-note h2 { margin: 0; font: 700 .86rem Manrope, sans-serif; }
+.eh .submitted-preference-section header > span { color: var(--md-on-surface-v); font-size: .64rem; }
+.eh .submitted-preference-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.eh .submitted-preference-list li { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 0; border-radius: 11px; background: var(--t-inset); font-size: .74rem; }
+.eh .submitted-priority { flex: none; padding: 3px 9px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .6rem; font-weight: 700; }
+.eh .submitted-preference-empty { margin: 0; padding: 4px 0; color: var(--md-on-surface-v); font-size: .74rem; }
+.eh .submitted-student-note { margin: 0; padding: 17px; }
+.eh .submitted-student-note p { margin: 8px 0 0; color: var(--md-on-surface-v); font-size: .78rem; line-height: 1.6; }
+.eh .preference-policy { margin: 0; padding: 16px 18px; border: 0; border-left: 4px solid var(--violet-500); border-radius: 12px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .76rem; }
+.eh .preference-policy p { margin: 5px 0 0; color: inherit; }
+
+/* ---------- scheduling preferences (student) ---------- */
+.eh .preferences-page { display: grid; gap: 16px; }
+.eh .preference-deadline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; padding: 18px 22px; border: 0; border-radius: 18px; background: linear-gradient(110deg, #3f287f, #6744c2); color: #fff; box-shadow: 0 14px 32px rgb(67 42 130 / .2); }
+.eh .preference-deadline span { color: #dcd0fa; font-size: .74rem; font-weight: 600; }
+.eh .preference-deadline b { color: #fff; font-size: .95rem; }
+.eh .preference-deadline small { margin-left: auto; color: #dcd0fa; font-size: .7rem; }
+.eh .preference-submissions-title { margin: 4px 0 0; }
+.eh .preference-submissions-title h2 { margin: 0; font: 700 1rem Manrope, sans-serif; }
+.eh .preference-submissions-title p { margin: 4px 0 0; color: var(--md-on-surface-v); font-size: .78rem; }
+.eh .preference-submissions-list { display: grid; gap: 12px; }
+.eh .preference-submission-card { margin: 0; padding: 0; overflow: hidden; transition: border-color .2s ease, box-shadow .2s ease; }
+.eh .preference-submission-card:hover { border-color: var(--violet-300); box-shadow: 0 12px 28px rgb(var(--t-shadow) / .08); }
+.eh .preference-submission-header { padding: 18px 22px; border: 0; background: none; }
+.eh .preference-submission-title b { font-size: .9rem; }
+.eh .preference-submission-title small { color: var(--md-on-surface-v); font-size: .72rem; }
+.eh .preference-submission-expand { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--md-outline-v); border-radius: 11px; background: var(--t-card); color: var(--md-primary); }
+.eh .preference-details-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; padding: 4px 22px 22px; border: 0; background: none; }
+.eh :is(.preference-detail-section, .preference-detail-note) { margin: 0; padding: 15px 17px; border: 0; border-radius: 14px; background: var(--t-inset); }
+.eh :is(.preference-detail-section, .preference-detail-note) h3 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; font: 700 .8rem Manrope, sans-serif; }
+.eh .preference-detail-section h3 span { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .62rem; }
+.eh :is(.preference-detail-section, .preference-detail-note) :is(p, li) { color: var(--md-on-surface-v); font-size: .74rem; line-height: 1.7; }
+.eh .preference-modal { border: 0; border-radius: 22px; overflow: hidden; }
+.eh .preference-modal-header { padding: 22px 26px; background: linear-gradient(110deg, #3f287f, #6744c2); color: #fff; }
+.eh .preference-modal-header h2 { color: #fff; }
+.eh .preference-modal-header .preference-modal-x { border: 1px solid rgb(255 255 255 / .35); background: rgb(255 255 255 / .14); color: #fff; }
+.eh .preference-section { border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); }
+.eh .preference-row { border: 0; border-radius: 14px; background: var(--t-inset); }
+.eh .preference-confirm-dialog { border-radius: 20px; }
+
+/* ---------- wallet, extra hours ---------- */
+.eh .wallet-page, .eh .approved-extra-hours-page, .eh .accepted-plan-page { display: grid; gap: 16px; }
+.eh .wallet-overview { margin: 0; gap: 16px; }
+.eh .wallet-balance { position: relative; overflow: hidden; border: 0; border-radius: 22px; background: linear-gradient(120deg, #33206f, #4d2fa0 48%, #6b46c7); box-shadow: 0 18px 44px rgb(67 42 130 / .26); }
+.eh .wallet-balance::after { position: absolute; top: -70px; right: -50px; width: 210px; height: 210px; border: 34px solid rgb(255 255 255 / .09); border-radius: 50%; content: ''; }
+.eh .wallet-summary { border: 1px solid var(--md-outline-v); border-radius: 22px; background: var(--t-card); box-shadow: none; }
+.eh .wallet-history { margin: 0; padding: 22px; }
+.eh .wallet-history header { margin: 0 0 12px; padding: 0; border: 0; }
+.eh .wallet-eyebrow, .eh .approved-extra-hours-eyebrow, .eh .accepted-plan-page .eyebrow { color: var(--md-primary); font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
+.eh .approved-extra-hours-list { display: grid; gap: 16px; margin: 0; }
+.eh .approved-extra-hours-card { margin: 0; padding: 0; overflow: hidden; }
+.eh .approved-extra-hours-header { padding: 20px 24px 14px; border: 0; background: none; }
+.eh .approved-extra-hours-header h2 { margin: 5px 0 2px; font: 700 1.1rem Manrope, sans-serif; }
+.eh .approved-extra-hours-table-wrap { margin: 0 24px; border: 1px solid var(--md-outline-v); border-radius: 14px; overflow-x: auto; }
+.eh .semester-payment-total { margin: 16px 24px; padding: 16px 20px; border: 0; border-radius: 14px; background: var(--t-inset); }
+.eh .approved-extra-hours-response { margin: 0 24px 22px; padding: 14px 18px; border: 0; border-left: 4px solid var(--violet-500); border-radius: 12px; background: var(--md-primary-c); color: var(--md-on-primary-c); }
+
+/* ---------- accepted graduation plan ---------- */
+.eh .accepted-plan-document { padding: 0; overflow: hidden; }
+.eh .accepted-plan-heading { padding: 24px 28px; background: linear-gradient(120deg, #33206f, #4d2fa0 48%, #6b46c7); color: #fff; border: 0; }
+.eh .accepted-plan-heading :is(h2, p, .eyebrow) { color: #fff; }
+.eh .accepted-plan-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 20px 28px 4px; border: 0; }
+.eh .accepted-plan-summary > div { padding: 14px 16px; border: 0; border-radius: 14px; background: var(--t-inset); text-align: center; }
+.eh .accepted-plan-note { margin: 16px 28px 0; padding: 16px 18px; border: 0; border-left: 4px solid var(--violet-500); border-radius: 12px; background: var(--md-primary-c); color: var(--md-on-primary-c); }
+.eh .accepted-plan-note p { color: inherit; }
+.eh .accepted-plan-exam { border-color: var(--status-amber-bar); background: var(--status-amber-bg); color: var(--status-amber-text); margin-bottom: 26px; }
+.eh .accepted-plan-terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin: 0; padding: 18px 28px 22px; }
+.eh .accepted-plan-term { margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 16px; }
+.eh .accepted-plan-term header { padding: 14px 18px; border: 0; background: var(--t-inset); }
+
+/* ---------- transcript ---------- */
+.eh .transcript-page { margin: 0; }
+.eh .transcript-page-self { display: grid; gap: 16px; }
+.eh .transcript-search-card { margin: 0; padding: 22px 24px; }
+.eh .transcript-year-form { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin: 0; padding: 0; border: 0; }
+.eh .transcript-year-form .form-field { flex: 1 1 260px; }
+.eh .transcript-save-actions { display: flex; justify-content: flex-end; margin: 0; }
+.eh .transcript-page-self > .transcript-document { margin: 0; }
+
+/* ---------- reviews, decisions and timelines in a details panel ---------- */
+.eh-detail .dx-panel { display: grid; padding: 0; font-size: .78rem; }
+.eh-detail .gp-terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; padding: 0 0 20px; }
+.eh-detail .gp-term { padding: 16px; border: 1px solid var(--md-outline-v); border-radius: 15px; background: var(--t-inset); }
+.eh-detail .gp-term h4 { margin: 0 0 10px; color: var(--md-on-surface); font: 700 .84rem Manrope, sans-serif; }
+.eh-detail .gp-term li { padding: 8px 0; border-top: 1px solid var(--md-outline-v); color: var(--md-on-surface); font-size: .74rem; }
+.eh-detail .gp-term :is(h4, li) span { color: var(--md-on-surface-v); font-size: .7rem; }
+.eh-detail :is(.dx-exit, .dx-hintbox) { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 20px; padding: 15px 18px; border: 0; border-left: 4px solid var(--status-amber-bar); border-radius: 12px; background: var(--status-amber-bg); color: var(--status-amber-text); font-size: .76rem; }
+.eh-detail :is(.dx-exit, .dx-hintbox) small { display: block; width: 100%; color: inherit; font-size: .7rem; opacity: .9; }
+.eh-detail .dx-hintbox:not(.warn) { border-color: var(--status-green-bar); background: var(--status-green-bg); color: var(--status-green-text); }
+.eh-detail .dx-exit-tag { align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: var(--t-card); color: var(--status-amber-text); font-size: .6rem; font-weight: 700; }
+.eh-detail :is(.dx-checks, .eh-checks) { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.eh-detail :is(.dx-checks, .eh-checks) li { display: flex; align-items: center; gap: 12px; padding: 12px 15px; border: 0; border-radius: 13px; background: var(--t-inset); color: var(--md-on-surface); font-size: .76rem; }
+.eh-detail :is(.dx-checks, .eh-checks) small { color: var(--md-on-surface-v); font-size: .68rem; }
+.eh-detail :is(.dx-mark, .eh-mark) { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; font-size: .7rem; font-weight: 800; }
+.eh-detail :is(.dx-mark, .eh-mark).pass { background: var(--status-green-bar); color: #fff; }
+.eh-detail :is(.dx-mark, .eh-mark).fail { background: var(--status-red-bar); color: #fff; }
+.eh-detail .dx-mark.unknown { background: var(--md-surface-ch); color: var(--md-on-surface-v); }
+.eh-detail .dx-note { color: var(--md-on-surface-v); font-size: .76rem; line-height: 1.7; }
+.eh-detail .eh-yes { color: var(--status-green-text); }
+.eh-detail .eh-no { color: var(--status-red-text); }
+.eh-detail .eh-checks { margin-top: 16px; }
+.eh-detail .ehr-detail > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 0; border: 0; }
+.eh-detail .ehr-detail > header h3 { margin: 0; }
+.eh-detail .ehr-decision { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 0 0 18px; padding: 0; border: 0; background: none; }
+.eh-detail .ehr-decision > div { padding: 12px 14px; border: 0; border-radius: 13px; background: var(--t-inset); text-align: center; }
+.eh-detail .ehr-decision dt { color: var(--md-on-surface-v); font-size: .7rem; }
+.eh-detail .ehr-decision dd { margin: 6px 0 0; font-size: .78rem; font-weight: 600; overflow-wrap: anywhere; }
+.eh-detail .ehr-detail > h4 { margin: 18px 0 10px; font-size: .84rem; }
+.eh-detail :is(.ehr-course-statuses, .ehr-financial-records) { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.eh-detail :is(.ehr-course-statuses, .ehr-financial-records) li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 15px; border: 0; border-radius: 13px; background: var(--t-inset); font-size: .76rem; }
+.eh-detail .ehr-timeline { display: grid; gap: 0; margin: 0; padding: 0 0 0 4px; border: 0; list-style: none; }
+.eh-detail .ehr-timeline li { position: relative; display: grid; gap: 5px; padding: 2px 0 20px 26px; border: 0; font-size: .76rem; }
+.eh-detail .ehr-timeline li::before { position: absolute; top: 6px; left: 0; width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--md-primary); box-shadow: 0 0 0 4px var(--md-primary-c); content: ''; }
+.eh-detail .ehr-timeline li:not(:last-child)::after { position: absolute; top: 22px; bottom: 0; left: 5px; width: 2px; background: var(--md-outline-v); content: ''; }
+.eh-detail .ehr-timeline div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.eh-detail .ehr-timeline :is(time, span:not(.ehr-badge)) { color: var(--md-on-surface-v); font-size: .7rem; }
+.eh-detail .ehr-timeline p { margin: 0; color: var(--md-on-surface-v); }
+
+/* ---------- advisor assignment ---------- */
+.eh-assign .assignment-edit { margin: 0; padding: 20px 0; border: 0; border-top: 1px solid var(--md-outline-v); background: none; }
+.eh-assign .assignment-edit h3 { margin: 0 0 14px; font: 700 .95rem Manrope, sans-serif; }
+.eh-assign .assignment-edit form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 14px; }
+.eh-assign .assignment-edit form > button { margin-top: 29px; min-height: 46px; }
+.eh .assignment-history { margin: 0; padding: 18px 0 0; border: 0; border-top: 1px solid var(--md-outline-v); background: none; }
+.eh .assignment-history ol { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.eh .assignment-history ol[hidden] { display: none; }
+.eh .assignment-history li { display: grid; gap: 4px; padding: 14px 16px; border: 0; border-left: 4px solid var(--violet-400); border-radius: 12px; background: var(--t-inset); font-size: .76rem; }
+.eh .assignment-history :is(a, time) { color: var(--md-on-surface-v); font-size: .7rem; }
+.eh .assign-group-form { padding: 24px; }
+.eh .assign-group-form .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 20px; align-items: start; }
+.eh .assign-group-form .action-submit { margin-top: 20px; }
+
+/* ---------- advisee requests & plans ---------- */
+.eh-workspace.has-detail { grid-template-columns: minmax(0, 30fr) minmax(0, 70fr) !important; }
+.eh-workspace .advisor-selected-student { margin: 0; padding: 0 0 16px; border: 0; background: none; }
+.eh-workspace .advisor-selected-student h3 { display: none; }
+.eh-workspace .advisor-selected-student p { margin: 0; padding: 14px 18px; border-radius: 13px; background: var(--t-inset); color: var(--md-on-surface); font-size: .78rem; }
+.eh .advising-tabs { display: inline-flex; gap: 4px; margin: 16px 0; padding: 5px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-inset); }
+.eh .advising-tabs button { padding: 9px 18px; border: 0; border-radius: 10px; background: transparent; color: var(--md-on-surface-v); font: 700 .76rem Manrope, sans-serif; }
+.eh .advising-tabs button.selected { background: var(--violet-gradient); color: #fff; }
+.eh .advising-panel { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.eh .advisor-panel-heading h2 { margin: 0; font: 700 1rem Manrope, sans-serif; }
+.eh .advisor-panel-heading p { margin: 4px 0 14px; color: var(--md-on-surface-v); font-size: .78rem; }
+.eh .advising-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; align-items: start; margin: 0; padding: 20px; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-inset); }
+.eh .advising-form > :is(p, h4, .advising-request-submit, .graduation-term-summary, button, label:has(textarea)) { grid-column: 1 / -1; margin: 0; }
+.eh .advising-form label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid var(--md-outline-v); border-radius: 12px; background: var(--t-card); }
+.eh .advisor-request-history { margin: 18px 0 0; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); overflow: hidden; }
+.eh .advisor-history-toggle { padding: 16px 20px; border: 0; background: none; color: var(--md-on-surface); }
+.eh .advisor-request-history-list { display: grid; gap: 12px; padding: 0 18px 18px; }
+.eh .status-chip { padding: 5px 11px; border: 0; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font: 700 .64rem Manrope, sans-serif; text-transform: capitalize; }
+.eh .graduation-plan-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.eh .graduation-term-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- pending work ---------- */
+.pw-page.eh { display: grid; gap: 16px; }
+.eh .pw-overview { display: grid; gap: 18px; margin: 0; }
+.eh .pw-overview-section { margin: 0; padding: 24px; border: 1px solid var(--md-outline-v); border-radius: 20px; background: var(--t-card); box-shadow: none; }
+.eh .pw-eyebrow { color: var(--md-primary); font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
+.eh .pw-section-heading h2, .eh .pw-explore h2, .eh .pw-view-heading h2 { margin: 5px 0 2px; font: 700 1.05rem Manrope, sans-serif; }
+.eh :is(.pw-section-heading, .pw-explore, .pw-view-heading) p { margin: 0; color: var(--md-on-surface-v); font-size: .78rem; }
+.eh .pw-quick-card, .eh .pw-stage-card { border-radius: 18px; transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+.eh .pw-quick-card:hover, .eh .pw-stage-card:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgb(var(--t-shadow) / .12); }
+.eh .pw-stage-card { border: 1px solid var(--md-outline-v); background: var(--t-inset); }
+.eh .pw-stage-card:hover { border-color: var(--violet-300); }
+.eh .pw-stage-link, .eh .pw-card-link { color: var(--md-primary); font-weight: 700; }
+.eh .pw-quick-card .pw-card-link { color: inherit; }
+.eh .pw-view-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
+.eh .pw-back-link { padding: 9px 16px; border: 1px solid var(--md-outline-v); border-radius: 10px; background: var(--t-card); color: var(--md-primary); font: 700 .74rem Manrope, sans-serif; }
+.eh .pw-group { margin: 0; border: 1px solid var(--md-outline-v); border-radius: 18px; background: var(--t-card); overflow: hidden; }
+.eh .pw-group-head { padding: 18px 22px; background: none; color: var(--md-on-surface); }
+.eh .pw-group-head:hover { background: var(--t-inset); }
+.eh .pw-group-body { padding: 4px 22px 22px; border: 0; }
+.eh .pw-chip { border: 0; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); }
+.eh .pw-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.eh-detail .pw-list li { display: grid; gap: 3px; padding: 12px 15px; border: 0; border-radius: 12px; background: var(--t-inset); font-size: .78rem; }
+.eh-detail .pw-list small { color: var(--md-on-surface-v); }
+.eh .pw-check { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- schedule builder ---------- */
+.eh .asb-page { display: grid; gap: 16px; }
+.eh .asb-page > * { margin-top: 0; margin-bottom: 0; }
+.eh .asb-student { border: 0; border-radius: 20px; background: linear-gradient(120deg, #33206f, #4d2fa0 48%, #6b46c7); color: #fff; padding: 20px 24px; box-shadow: 0 16px 38px rgb(67 42 130 / .22); }
+.eh .asb-student b { color: #fff; font-size: 1.05rem; }
+.eh .asb-student .asb-student-meta { color: #dcd0fa; }
+.eh .asb-student .student-avatar { width: 52px; height: 52px; border: 1px solid rgb(255 255 255 / .3); border-radius: 16px; background: rgb(255 255 255 / .16); color: #fff; }
+.eh .asb-student .form-field > span { color: #dcd0fa; }
+.eh .asb-meta { border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card); }
+.eh .assigned-advisor-card { padding: 20px 22px; }
+.eh .asb-meter { height: 12px; border-radius: 999px; background: var(--md-surface-ch); overflow: hidden; }
+.eh .asb-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--violet-gradient); }
+.eh .asb-meter.is-over > span { background: var(--status-red-bar); }
+.eh .asb-hours-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.eh .asb-hours-list > div { padding: 12px; border: 0; border-radius: 13px; background: var(--t-inset); text-align: center; }
+.eh .asb-course, .eh .asb-pick-list li, .eh .asb-issue, .eh .asb-type { border: 1px solid var(--md-outline-v); border-radius: 15px; background: var(--t-card); }
+.eh .asb-course:hover, .eh .asb-pick-list li:hover { border-color: var(--violet-300); }
+.eh .asb-tag { border: 0; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-weight: 700; }
+.eh .asb-tag.is-missing { background: var(--status-amber-bg); color: var(--status-amber-text); }
+.eh .asb-tag.is-done { background: var(--status-green-bg); color: var(--status-green-text); }
+.eh .asb-group, .eh .asb-group-preview { border: 1.5px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card); transition: transform .2s ease, border-color .2s ease; }
+.eh .asb-group:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--violet-400); }
+.eh .asb-group.is-assigned { border-color: var(--status-green-bar); background: var(--status-green-bg); }
+
+/* ---------- assigned advisor ---------- */
+.eh .assigned-advisor-profile, .assigned-advisor-page.eh .assigned-advisor-profile { width: 100%; max-width: none; margin: 0; border: 1px solid var(--md-outline-v); border-radius: 22px; box-shadow: none; }
+
+@media (max-width: 900px) {
+  .eh .history-metrics, .eh .mandatory-summary, .eh .submitted-student-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .eh-workspace.has-detail { grid-template-columns: minmax(0, 1fr) !important; }
+  .eh .accepted-plan-terms { grid-template-columns: minmax(0, 1fr); }
+  .eh-assign .assignment-edit form { grid-template-columns: minmax(0, 1fr); }
+  .eh-assign .assignment-edit form > button { margin-top: 0; }
+}
+
+/* ---------- details ---------- */
+.eh-directory .admin-directory-row { position: relative; }
+.eh-detail .rr-row :is(dt, dd) { width: auto; text-align: center; }
+.eh-workspace.has-detail .admin-directory-detail { height: auto; min-height: min(70vh, 720px); }
+.eh-workspace.has-detail .admin-directory-list { align-self: start; }
+.eh .advisor-student-workspace .advising-tabs button { box-shadow: none; }
+.eh .advisor-student-workspace .advising-tabs button.selected { background: var(--violet-gradient); color: #fff; }
+.eh .advisor-student-workspace .advising-panel { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.eh .advisor-student-workspace .advising-panel > .data-card { margin: 12px 0; padding: 18px; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); box-shadow: none; }
+.eh .asb-meta { padding: 12px 18px; }
+.eh .pw-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.eh .pw-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; font-size: .68rem; white-space: nowrap; }
+.eh .pw-chip b { display: inline; margin: 0; font-size: .72rem; }
+.eh .action-card { padding: 22px; }
+.eh .action-card .result-panel { margin-top: 18px; padding: 18px; }
+.eh > .asb-tabs:has(> :nth-child(6)) { gap: 0; }
+.eh > .asb-tabs:has(> :nth-child(6)) button { padding: 12px 9px; font-size: .71rem; }
+.eh .wallet-balance, .eh .wallet-balance :is(strong, span, b, small) { color: #fff; }
+.eh .wallet-balance .wallet-icon { background: rgb(255 255 255 / .18); }
+.eh :is(.wallet-page, .approved-extra-hours-page, .accepted-plan-page, .preferences-page, .transcript-page-self, .asb-page, .pw-overview) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 650px) {
+  .eh > .asb-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .eh > .asb-tabs button { flex: none; white-space: nowrap; }
+}

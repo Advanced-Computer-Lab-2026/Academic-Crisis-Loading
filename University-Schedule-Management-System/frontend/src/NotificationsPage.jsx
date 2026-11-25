@@ -159,7 +159,7 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
   );
 
   return (
-    <section className="notifications-page">
+    <section className="notifications-page" data-enhanced>
       {!selectedNotification && successToast}
       <div className="feature-view-head">
         <div>

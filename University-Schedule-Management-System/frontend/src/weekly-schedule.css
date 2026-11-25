@@ -187,3 +187,22 @@
   .schedule-page .schedule-banner .schedule-actions button { flex: 1; width: auto; padding-inline: 10px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .app-shell .weekly-timetable-session, .schedule-page .schedule-banner .schedule-actions button { transition: none; } }
+
+/* Title, status and actions always on one line (useOneLine in ProcessedSchedulePage.jsx): --fit shrinks them together. */
+.schedule-page .schedule-banner { flex-wrap: nowrap; }
+.schedule-page .schedule-banner:not(.is-one-line) { flex-wrap: wrap; }
+.schedule-page .schedule-banner.is-one-line .schedule-banner-title { flex: none; gap: calc(17px * var(--fit)); white-space: nowrap; }
+.schedule-page .schedule-banner.is-one-line .schedule-banner-side { flex: none; flex-wrap: nowrap; width: auto; margin-left: auto; gap: calc(14px * var(--fit)); }
+.schedule-page .schedule-banner.is-one-line .schedule-banner-side > [data-export-ignore] { width: auto; }
+.schedule-page .schedule-banner.is-one-line .schedule-banner-icon { width: calc(56px * var(--fit)); height: calc(56px * var(--fit)); }
+.schedule-page .schedule-banner.is-one-line h2 { font-size: calc(1.4rem * var(--fit)); }
+.schedule-page .schedule-banner.is-one-line .transcript-kicker { font-size: calc(.64rem * var(--fit)); }
+.schedule-page .schedule-banner.is-one-line .transcript-year-badge { width: auto; padding: calc(10px * var(--fit)) calc(17px * var(--fit)); white-space: nowrap; }
+.schedule-page .schedule-banner.is-one-line .transcript-year-badge span { font-size: calc(.56rem * var(--fit)); }
+.schedule-page .schedule-banner.is-one-line .transcript-year-badge b { font-size: calc(.86rem * var(--fit)); }
+.schedule-page .schedule-banner.is-one-line .schedule-actions { flex-wrap: nowrap; width: auto; gap: calc(10px * var(--fit)); }
+.schedule-page .schedule-banner.is-one-line .schedule-actions button { flex: none; min-height: calc(46px * var(--fit)); padding: calc(10px * var(--fit)) calc(17px * var(--fit)); font-size: calc(.76rem * var(--fit)); white-space: nowrap; }
+.schedule-page .schedule-banner.is-one-line .schedule-actions svg { flex: none; width: calc(18px * var(--fit)); height: calc(18px * var(--fit)); }
+.schedule-page .schedule-banner.is-compact .schedule-actions button { position: relative; width: calc(46px * var(--fit)); padding: 0; }
+.schedule-page .schedule-banner.is-compact .schedule-action-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.schedule-page .schedule-banner.is-compact .cs-dot { position: absolute; top: -3px; right: -3px; }

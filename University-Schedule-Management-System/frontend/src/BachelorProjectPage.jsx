@@ -1,3 +1,4 @@
+import { Directory, PageHead, useEnhanced } from './Enhanced.jsx';
 import SearchBar from './SearchBar.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
@@ -6,6 +7,7 @@ import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './bachelor-project-page.css';
 
 export default function BachelorProjectPage({ base, token, role }) {
+  const enhanced = useEnhanced();
   const [search, setSearch] = useState('');
   const [students, setStudents] = useState([]);
   const [addedIds, setAddedIds] = useState([]);
@@ -81,6 +83,29 @@ export default function BachelorProjectPage({ base, token, role }) {
     }
   }
 
+  const termDialog = student && <div className="bachelor-term-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setStudent(null); }}>
+      <section className="bachelor-term-dialog" role="dialog" aria-modal="true" aria-labelledby="bachelor-term-title">
+        <header><div><span>ADD BACHELOR PROJECT</span><h2 id="bachelor-term-title">Choose a term</h2><p>{student.fullName} · {student.studentId}</p></div><button type="button" aria-label="Close" disabled={busy} onClick={() => setStudent(null)}>×</button></header>
+        <form onSubmit={event => { event.preventDefault(); if (term) setConfirmation(true); }}>
+          <label className="form-field"><span>Term<i className="required-mark">Required</i></span><select required value={term} onChange={event => setTerm(event.target.value)}><option value="">Choose a term</option><option value="Winter">Winter</option><option value="Spring">Spring</option></select></label>
+          <footer><button type="button" className="quiet-button" disabled={busy} onClick={() => setStudent(null)}>Cancel</button><button type="submit" className="action-submit" disabled={busy}>Continue</button></footer>
+        </form>
+      </section>
+    </div>;
+  const confirmDialog = confirmation && student && <AccountStatusConfirmation className="bachelor-project-confirmation" message={`Are you sure you want to add the bachelor project to ${student.fullName} for ${term}?`} dismissLabel="Close bachelor project confirmation" onCancel={() => { if (!busy) setConfirmation(false); }} onConfirm={addProject} />;
+
+  if (enhanced) return <section className="eh-page bachelor-project-page">
+    {toast && <LoginSuccessToast key={toast} topLayer message={toast} onDismiss={() => setToast('')} dismissLabel="Dismiss bachelor project confirmation"/>}
+    {addErrorToast && <ErrorToast key={addErrorToast} message={addErrorToast} onDismiss={() => setAddErrorToast('')}/>}
+    <PageHead title="Add bachelor project" intro="Search by student name, ID, or GUC email, then choose a term for the bachelor project."/>
+    <SearchBar value={search} onChange={setSearch} onSubmit={value => load(value)} disabled={false} ariaLabel="Search eligible students" placeholder="Search by student name, GUC email or ID"/>
+    <Directory label="Eligible students" head={<>Eligible students</>} note={`${students.length} ${students.length === 1 ? 'student' : 'students'}`} loading={loading} loadingLabel="Loading eligible students…" error={error && !student ? error : ''} onRetry={() => load(search)}
+      empty={<><b>No eligible students found.</b> {search ? 'Try a different name, email, or student ID.' : role === 'advisor' ? 'There are currently no eligible students assigned to your advising list.' : 'There are currently no students who meet the bachelor-project requirements.'}</>} columns={['Student', 'Student ID', 'GUC email', 'Advising reason', 'Status', '']} template="minmax(200px, 1.3fr) minmax(100px, .6fr) minmax(190px, 1.1fr) minmax(170px, 1fr) minmax(80px, .4fr) minmax(190px, .9fr)"
+      rows={students.map(item => ({ id: item.id, name: item.fullName, sub: item.studentId, cells: [item.studentId, item.email || 'No university email', `${item.advisingReason || 'No advising reason recorded'}${item.major ? ` · ${item.major}` : ''}`], badge: ['Eligible', 'green'], extra: <button type="button" className="secondary-button" onClick={() => openTermDialog(item)}>Add bachelor project</button> }))}/>
+    {termDialog}
+    {confirmDialog}
+  </section>;
+
   return <section className="feature-view bachelor-project-page">
     {toast && <LoginSuccessToast key={toast} message={toast} onDismiss={() => setToast('')} dismissLabel="Dismiss bachelor project confirmation" />}
     {addErrorToast && <ErrorToast key={addErrorToast} message={addErrorToast} onDismiss={() => setAddErrorToast('')} dismissLabel="Dismiss bachelor project error" />}
@@ -104,16 +129,7 @@ export default function BachelorProjectPage({ base, token, role }) {
       </article>)}</div>}
     </article>
 
-    {student && <div className="bachelor-term-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setStudent(null); }}>
-      <section className="bachelor-term-dialog" role="dialog" aria-modal="true" aria-labelledby="bachelor-term-title">
-        <header><div><span>ADD BACHELOR PROJECT</span><h2 id="bachelor-term-title">Choose a term</h2><p>{student.fullName} · {student.studentId}</p></div><button type="button" aria-label="Close" disabled={busy} onClick={() => setStudent(null)}>×</button></header>
-        <form onSubmit={event => { event.preventDefault(); if (term) setConfirmation(true); }}>
-          <label className="form-field"><span>Term<i className="required-mark">Required</i></span><select required value={term} onChange={event => setTerm(event.target.value)}><option value="">Choose a term</option><option value="Winter">Winter</option><option value="Spring">Spring</option></select></label>
-          <footer><button type="button" className="quiet-button" disabled={busy} onClick={() => setStudent(null)}>Cancel</button><button type="submit" className="action-submit" disabled={!term || busy}>Continue</button></footer>
-        </form>
-      </section>
-    </div>}
-
-    {confirmation && student && <AccountStatusConfirmation className="bachelor-project-confirmation" message={`Are you sure you want to add the bachelor project to ${student.fullName} for ${term}?`} dismissLabel="Close bachelor project confirmation" onCancel={() => { if (!busy) setConfirmation(false); }} onConfirm={addProject} />}
+    {termDialog}
+    {confirmDialog}
   </section>;
 }

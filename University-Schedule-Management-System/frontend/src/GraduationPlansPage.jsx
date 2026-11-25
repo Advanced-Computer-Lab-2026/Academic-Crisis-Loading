@@ -1,3 +1,7 @@
+import { Directory, DetailHead, FieldError, Loading, PageHead, useEnhanced } from './Enhanced.jsx';
+import EnhancedDecision from './EnhancedDecision.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import { createPortal } from 'react-dom';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -8,6 +12,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 //   113      open a plan to see its terms, its exit exam and the completion check, then ACCEPT it, or
 //            REJECT it with a note (a rejected plan goes back to its advisor as a private draft).
 // Private drafts never reach this page; the server excludes them.
+const TONES = { pending: 'amber', approved: 'green', accepted: 'green', submitted: 'blue', rejected: 'red' };
 const STATUSES = ['submitted', 'approved'];
 const STATUS_LABELS = { submitted: 'Submitted', approved: 'Accepted' };
 const label = (status) => STATUS_LABELS[status] || String(status);
@@ -98,10 +103,12 @@ function DecisionForm({ onDecide }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [missing, setMissing] = useState(0); // attempts without the required note
 
   async function submit(decision) {
     if (decision === 'rejected' && !note.trim()) {
-      setError('Write a response note before rejecting, so the advisor knows what to correct.');
+      setError('');
+      setMissing(count => count + 1);
       return;
     }
     const question =
@@ -125,9 +132,11 @@ function DecisionForm({ onDecide }) {
           rows={3}
           maxLength={1000}
           value={note}
-          onChange={(event) => setNote(event.target.value)}
+          aria-invalid={missing > 0 || undefined}
+          onChange={(event) => { setNote(event.target.value); setMissing(0); }}
           placeholder="Tell the advisor what you decided and why"
         />
+        {missing > 0 && <FieldError key={missing}>Write a response note before rejecting, so the advisor knows what to correct.</FieldError>}
       </label>
 
       {error && <p className="dx-error">{error}</p>}
@@ -144,15 +153,16 @@ function DecisionForm({ onDecide }) {
 }
 
 function Review({ plan, state, onDecide }) {
+  const enhanced = useEnhanced();
   const d = state.data;
   const status = d?.status ?? plan.status;
   return (
     <div className="dx-panel">
       <Terms terms={d?.terms ?? plan.terms} />
       {state.loading && (
-        <div className="gp-loading">
+        <Loading label="Loading the review…"><div className="gp-loading">
           <span className="transcript-spinner" /> Loading the review…
-        </div>
+        </div></Loading>
       )}
       {state.error && <p className="dx-error">{state.error}</p>}
       {d && (
@@ -177,7 +187,11 @@ function Review({ plan, state, onDecide }) {
               </p>
             </div>
           )}
-          {status === 'submitted' && <DecisionForm key={d.id} onDecide={onDecide} />}
+          {status === 'submitted' && (enhanced
+            ? <EnhancedDecision key={d.id} noteLabel="Response note (required to reject)" placeholder="Tell the advisor what you decided and why" missingNote="Write a response note before rejecting, so the advisor knows what to correct." onDecide={onDecide}
+              approve={['accepted', 'Accept plan', 'Accept this plan? This confirms the student can complete the remaining graduation requirements within one year.']}
+              reject={['rejected', 'Reject plan', 'Reject this plan? It goes back to the advisor as a private draft with your note.']}/>
+            : <DecisionForm key={d.id} onDecide={onDecide} />)}
         </>
       )}
     </div>
@@ -188,6 +202,7 @@ const EMPTY = { status: '', advisor: '', submittedFrom: '', submittedTo: '' };
 const NO_DETAIL = { id: null, loading: false, error: '', data: null };
 
 export default function GraduationPlansPage({ base, token }) {
+  const enhanced = useEnhanced();
   const [filters, setFilters] = useState(EMPTY);
   const [text, setText] = useState('');
   const [data, setData] = useState(null);
@@ -328,6 +343,55 @@ export default function GraduationPlansPage({ base, token }) {
   };
 
   const plans = data?.plans || [];
+
+  const chosen = plans.find(plan => plan.id === openId);
+  if (enhanced) return (
+    <section className="eh-page">
+      <PageHead title="Submitted graduation plans"/>
+      <SearchBar value={text} onChange={setText} onSubmit={() => run()} ariaLabel="Search graduation plans" placeholder="Student ID, advisor name or GUC email" activeCount={Object.entries(filters).filter(([key, value]) => value).length} filterIconOnly>
+        <label className="form-field">
+          <span>Status</span>
+          <select data-native-select value={filters.status} onChange={setFilter('status')}>
+            <option value="">All submitted</option>
+            {STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {label(status)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="form-field">
+          <span>Advisor</span>
+          <select data-native-select value={filters.advisor} onChange={setFilter('advisor')}>
+            <option value="">All advisors</option>
+            {advisors.map((advisor) => (
+              <option key={advisor.id} value={advisor.id}>
+                {advisor.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="form-field">
+          <span>Submitted from</span>
+          <input type="date" value={filters.submittedFrom} onChange={setFilter('submittedFrom')} />
+        </label>
+        <label className="form-field">
+          <span>Submitted to</span>
+          <input type="date" value={filters.submittedTo} onChange={setFilter('submittedTo')} />
+        </label>
+        <ClearButton className="secondary-button" disabled={busy} onClear={reset}>Clear</ClearButton>
+      </SearchBar>
+      <Directory label="Submitted graduation plans" head={`${data?.total ?? plans.length} ${data?.total === 1 ? 'plan' : 'plans'}`} loading={busy || !data && !error} loadingLabel="Loading graduation plans…" error={error && `We couldn’t complete that request. ${error}`} onRetry={() => run()}
+        empty={data?.message || 'No submitted graduation plans found.'} columns={['Student', 'Student ID', 'Advisor', 'Submitted', 'Terms', 'Courses', 'Credit hours', 'Status']} template="minmax(210px, 1.4fr) minmax(110px, .7fr) minmax(180px, 1.1fr) minmax(110px, .7fr) minmax(60px, .35fr) minmax(70px, .4fr) minmax(90px, .5fr) minmax(100px, .5fr)"
+        rows={plans.map(plan => ({ id: plan.id, name: plan.student.name || '—', sub: `${plan.student.studentId || '—'}${plan.student.email ? ` · ${plan.student.email}` : ''}`, cells: [<>{plan.student.studentId || '—'}{plan.student.email && <small>{plan.student.email}</small>}</>, <>{plan.advisor.name || '—'}<small>{plan.advisor.email || ''}</small></>, formatDate(plan.submittedAt), plan.termsCount, plan.coursesCount, plan.totalCreditHours], badge: [label(plan.status), TONES[plan.status]] }))}
+        selectedId={openId} onSelect={row => toggle(row.id)} detailLabel="Graduation plan review"
+        detail={chosen && <>
+          <DetailHead name={chosen.student.name || '—'} kicker="GRADUATION PLAN" sub={`${chosen.student.studentId || '—'}${chosen.student.email ? ` · ${chosen.student.email}` : ''}`} onClose={closeRow} closeLabel="Close plan review"/>
+          <div className="admin-directory-content"><Review plan={chosen} state={detail} onDecide={decide}/></div>
+        </>}/>
+      {notice && createPortal(<LoginSuccessToast key={notice} message={notice} dismissLabel="Dismiss decision notification" onDismiss={() => setNotice('')}/>, document.body)}
+    </section>
+  );
 
   return (
     <section className="feature-view gp-page">

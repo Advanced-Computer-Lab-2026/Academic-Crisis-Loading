@@ -1,3 +1,4 @@
+import { PageHead, useEnhanced } from './Enhanced.jsx';
 import ListSkeleton from './ListSkeleton.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
@@ -67,6 +68,7 @@ const typeLabel = (v) => (v === 'advising' ? 'Advising' : v === 'normal' ? 'Norm
 const studentInitials = s => studentName(s).trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 
 export default function StudentScheduleListPage({ base, token, user, embedded = false }) {
+  const enhanced = useEnhanced();
   const root = String(base || '').replace(/\/$/, '');
   const headers = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : {}), [token]);
 
@@ -138,15 +140,15 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
   const activeCount = filterFields.filter(([key]) => filters[key]).length;
 
   return (
-    <section className="schedule-page">
+    <section className={`schedule-page${enhanced && !embedded ? ' eh eh-page' : ''}`}>
       <style>{css}</style>
-      {!embedded && <div className="feature-view-head">
+      {!embedded && (enhanced ? <PageHead title="Student weekly schedule"/> : <div className="feature-view-head">
         <div>
           <div className="breadcrumb">University services › Student weekly schedule</div>
           <h1>Student weekly schedule</h1>
         </div>
         <span className="status-chip">Schedule</span>
-      </div>}
+      </div>)}
 
       {!selected && <div className="ssl-search sb-host">
         <SearchBar value={filters.q} onChange={(value) => setFilters((old) => ({ ...old, q: value }))} ariaLabel="Search students"

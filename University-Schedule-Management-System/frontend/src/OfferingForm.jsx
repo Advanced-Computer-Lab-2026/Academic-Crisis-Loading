@@ -58,7 +58,7 @@ export default function OfferingForm({ offering, duplicate, courses, terms, inst
     if (invalid) {
       const missingRequired = [...ref.current.querySelectorAll('input:required,select:required,textarea:required')]
         .some(field => isEmpty(field.value));
-      setValidation(missingRequired ? 'Complete all required fields.' : 'Complete the required fields and check the highlighted values.');
+      setValidation(missingRequired ? '' : 'Complete the required fields and check the highlighted values.'); // a missing field says so itself
       invalid.focus();
       return;
     }

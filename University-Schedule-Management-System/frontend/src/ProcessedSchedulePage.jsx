@@ -1,8 +1,8 @@
 import ListSkeleton from './ListSkeleton.jsx';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import WeeklyTimetable from './WeeklyTimetable.jsx';
 import { downloadTimetablePdf, enableTimetablePrinting } from './scheduleExport.js';
-import CalendarSyncPanel from './CalendarSyncPanel.jsx';
+import CalendarSyncPanel, { CalendarSyncButton } from './CalendarSyncPanel.jsx';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 
@@ -13,6 +13,41 @@ import ClearButton from './ClearButton.jsx';
 // GET /api/schedules/:studentId?viewerId=... endpoint, shows it as a
 // timetable, and lets the student print it or download it as a PDF.
 
+// Keeps the title, the status and the actions on one line: everything gets smaller together until it fits;
+// when that would be too small to read, the buttons show their icon only.
+function useOneLine(ref, ready) {
+  useLayoutEffect(() => {
+    const banner = ref.current;
+    if (!banner) return undefined;
+    const [title, side] = [banner.querySelector('.schedule-banner-title'), banner.querySelector('.schedule-banner-side')];
+    const fit = () => {
+      const style = getComputedStyle(banner);
+      const room = banner.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - parseFloat(style.columnGap || 0);
+      const fits = () => title.getBoundingClientRect().width + side.getBoundingClientRect().width <= room;
+      const shrink = smallest => {
+        for (let size = 1; size >= smallest; size -= 0.02) {
+          banner.style.setProperty('--fit', size.toFixed(2));
+          if (fits()) return true;
+        }
+        return false;
+      };
+      banner.classList.remove('is-compact');
+      banner.classList.add('is-one-line');
+      if (shrink(0.74)) return;
+      banner.classList.add('is-compact');
+      if (shrink(0.58)) return;
+      banner.classList.remove('is-one-line', 'is-compact'); // a phone: there is no room for one line
+      banner.style.setProperty('--fit', '1');
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(banner);
+    let active = true;
+    document.fonts?.ready.then(() => { if (active) fit(); });
+    return () => { active = false; observer.disconnect(); };
+  }, [ref, ready]);
+}
+
 export default function ProcessedSchedulePage({
   base,
   token,
@@ -22,7 +57,8 @@ export default function ProcessedSchedulePage({
   fixedStudent = '',
   embedded = false,
   compactStudentView = false,
-  hideScheduleSummary = false
+  hideScheduleSummary = false,
+  onSessionClick
 }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -30,6 +66,7 @@ export default function ProcessedSchedulePage({
   const [downloading, setDownloading] = useState(false);
   const timetableRef = useRef(null);
   const scheduleDocumentRef = useRef(null);
+  const bannerRef = useRef(null);
   const [studentRef, setStudentRef] = useState('');
   const [studentQuery, setStudentQuery] = useState('');
   const [studentSelection, setStudentSelection] = useState('');
@@ -183,6 +220,7 @@ export default function ProcessedSchedulePage({
   const hasSessions = rows.length > 0;
   const available = data && data.available !== false;
   const canExport = hasSessions && available;
+  useOneLine(bannerRef, !loading && available ? `${data.status}${canExport}` : '');
   const studentTimetableExport = !allowStudentSelection && ['normal-student', 'advising-student'].includes(String(user?.role || '').toLowerCase().replace(/_/g, '-'));
   useEffect(() => {
     if (!canExport) return;
@@ -225,25 +263,30 @@ export default function ProcessedSchedulePage({
     }
   }
 
+  // The student's own page syncs calendars from a button of the schedule instead of a card under it.
+  const calendarInBanner = compactStudentView && mode === 'weekly' && !allowStudentSelection;
   const scheduleActions = (
             <div className="schedule-actions">
+              {calendarInBanner && <CalendarSyncButton base={base} token={token} />}
               <button
                 type="button"
                 className="quiet-button"
                 onClick={handleDownload}
+                title="Download PDF"
                 disabled={!canExport || downloading}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16" /></svg>
-                {downloading ? 'Creating PDF…' : 'Download PDF'}
+                <span className="schedule-action-label">{downloading ? 'Creating PDF…' : 'Download PDF'}</span>
               </button>
               <button
                 type="button"
                 className="action-submit schedule-print"
                 onClick={handlePrint}
+                title="Print"
                 disabled={!canExport}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" /><path d="M17 11h.01" /></svg>
-                Print
+                <span className="schedule-action-label">Print</span>
               </button>
             </div>
   );
@@ -415,7 +458,7 @@ export default function ProcessedSchedulePage({
             {scheduleActions}
           </div>}
 
-          <header className="schedule-banner">
+          <header ref={bannerRef} className="schedule-banner">
             <span className="schedule-banner-ring" aria-hidden="true" /><span className="schedule-banner-ring is-small" aria-hidden="true" />
             <div className="schedule-banner-title">
               <span className="schedule-banner-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M8 3v4M16 3v4M3.5 10.5h17M8 14.5h3M13 14.5h3M8 17.5h3" /></svg></span>
@@ -464,6 +507,7 @@ export default function ProcessedSchedulePage({
               <WeeklyTimetable
                 week={data.week}
                 showHeading={!hideScheduleSummary}
+                onSessionClick={onSessionClick}
               />
             </div>
           ) : (
@@ -478,7 +522,8 @@ export default function ProcessedSchedulePage({
           </footer>
         </article>
       )}
-      {mode === 'weekly' && !allowStudentSelection && (
+      {calendarInBanner && !loading && !available && <div className="cs-alone"><CalendarSyncButton base={base} token={token} className="secondary-button" /></div>}
+      {mode === 'weekly' && !allowStudentSelection && !calendarInBanner && (
         <CalendarSyncPanel base={base} token={token} />
       )}
     </section>

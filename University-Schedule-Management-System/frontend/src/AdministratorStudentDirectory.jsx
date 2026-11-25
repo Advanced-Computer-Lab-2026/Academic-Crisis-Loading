@@ -4,6 +4,7 @@ import ClearButton from './ClearButton.jsx';
 import ListSkeleton from './ListSkeleton.jsx';
 import AdvisingSummaryDetailsDialog from './AdvisingSummaryDetailsDialog.jsx';
 import {scheduleStatusTone} from './scheduleStatus.js';
+import StudentDetailsDialog from './StudentDetailsDialog.jsx';
 import './administrator-student-directory.css';
 
 const EMPTY = {q: '', studentType: '', major: '', currentSemester: '', assignedAdvisor: '', academicStanding: '', workflowStatus: '', blockingStep: '', accountStatus: ''};
@@ -19,7 +20,9 @@ async function request(base, path, token, options = {}) {
   return body;
 }
 
-export default function AdministratorStudentDirectory({base, token, embedded = false}) {
+// expandable: the Coordinator opens the full record in a window instead of the advising summary.
+export default function AdministratorStudentDirectory({base, token, embedded = false, expandable = false}) {
+  const [expanded, setExpanded] = useState(false), [detailKey, setDetailKey] = useState(0);
   const [all, setAll] = useState([]), [filters, setFilters] = useState(EMPTY), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState(null), [detail, setDetail] = useState(null), [detailError, setDetailError] = useState(''), [detailLoading, setDetailLoading] = useState(false);
   const [sort, setSort] = useState('name'), [tab, setTab] = useState('overview');
@@ -50,7 +53,7 @@ export default function AdministratorStudentDirectory({base, token, embedded = f
   useEffect(() => { if (!selectedId) { setDetail(null); return; } const controller = new AbortController(); setDetail(null); setDetailError(''); setDetailLoading(true); setTab('overview');
     request(base, `/api/students/${encodeURIComponent(selectedId)}`, token, {signal: controller.signal}).then(setDetail).catch(e => { if (!controller.signal.aborted) setDetailError(e.message); }).finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
     return () => controller.abort();
-  }, [selectedId, base, token]);
+  }, [selectedId, base, token, detailKey]);
   useEffect(() => { if (!student || tab !== 'advising') return; if (!student.studentId) { setExtra(null); setExtraLoading(false); setExtraError('No student ID is available.'); return; } const controller = new AbortController(); setExtra(null); setExtraError(''); setExtraLoading(true);
     request(base, `/api/advising-summary?search=${encodeURIComponent(student.studentId)}`, token, {signal: controller.signal}).then(data => setExtra((data.students || []).find(s => s.id === selectedId) || null)).catch(e => { if (!controller.signal.aborted) setExtraError(e.message); }).finally(() => { if (!controller.signal.aborted) setExtraLoading(false); });
     return () => controller.abort();
@@ -79,7 +82,7 @@ export default function AdministratorStudentDirectory({base, token, embedded = f
         {error ? <p role="alert">{error}</p> : loading ? <ListSkeleton inset rows={6} label="Loading students…"/> : !students.length ? <p>No students match these filters.</p> : <div className="admin-directory-table"><div className="admin-directory-columns" aria-hidden="true"><span>Student</span><span>Student ID</span><span>Major</span><span>Semester</span><span>Workflow status</span></div><div className="admin-directory-rows">{students.map(s => <button type="button" key={s.id} className={`admin-directory-row${selectedId === s.id ? ' is-selected' : ''}`} onClick={event => { selectedButton.current = event.currentTarget; setSummaryOpen(false); setSelectedId(s.id); }} aria-pressed={selectedId === s.id}><span className="admin-directory-person"><span className="admin-directory-avatar">{initials(s.fullName)}</span><span className="admin-directory-person-copy"><b>{s.fullName || 'Student'}</b><small>{value(s.studentId)} · {value(s.major)} · Sem {value(s.currentSemester)}</small></span></span><span className="admin-directory-cell">{value(s.studentId)}</span><span className="admin-directory-cell">{value(s.major)}</span><span className="admin-directory-cell">{value(s.currentSemester)}</span><span className={`admin-directory-badge ${scheduleStatusTone(s.workflowStatus)}`}>{value(s.workflowStatus)}</span></button>)}</div></div>}
       </section>
       <section className="admin-directory-detail" aria-label="Student details" aria-hidden={!student}>{student && <>
-        <div className="admin-directory-detail-head"><span className="admin-directory-avatar large">{initials(student.fullName)}</span><div><span className="admin-directory-kicker">STUDENT DETAILS</span><h2>{student.fullName}</h2><p>{student.email}</p></div><div className="admin-directory-actions">{student.studentType === 'advising' && <button type="button" className="secondary-button" onClick={() => { setTab('advising'); setSummaryOpen(true); }} disabled={!student.studentId}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h16M7 20v-8M12 20V4M17 20v-11"/></svg>Advising summary</button>}<button type="button" className="admin-directory-close" aria-label="Close student details" onClick={() => { setSummaryOpen(false); setSelectedId(null); selectedButton.current?.focus(); }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></div>
+        <div className="admin-directory-detail-head"><span className="admin-directory-avatar large">{initials(student.fullName)}</span><div><span className="admin-directory-kicker">STUDENT DETAILS</span><h2>{student.fullName}</h2><p>{student.email}</p></div><div className="admin-directory-actions">{expandable && <button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => setExpanded(true)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>Expand</button>}{!expandable && student.studentType === 'advising' && <button type="button" className="secondary-button" onClick={() => { setTab('advising'); setSummaryOpen(true); }} disabled={!student.studentId}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h16M7 20v-8M12 20V4M17 20v-11"/></svg>Advising summary</button>}<button type="button" className="admin-directory-close" aria-label="Close student details" onClick={() => { setSummaryOpen(false); setSelectedId(null); selectedButton.current?.focus(); }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></div>
         {detailError && <p role="alert">{detailError}</p>}
         <div className="admin-directory-content" aria-busy={detailLoading}>
           {detailLoading && <p role="status">Loading student details…</p>}
@@ -87,6 +90,7 @@ export default function AdministratorStudentDirectory({base, token, embedded = f
         </div>
       </>}</section>
     </div>
+    {expanded && student && <StudentDetailsDialog student={student} loading={detailLoading} error={detailError} base={base} token={token} onRetry={() => setDetailKey(key => key + 1)} onClose={() => setExpanded(false)}/>}
     {summaryOpen && <AdvisingSummaryDetailsDialog selected={extra} loading={extraLoading} error={extraError} onClose={() => setSummaryOpen(false)} />}
   </section>;
 }

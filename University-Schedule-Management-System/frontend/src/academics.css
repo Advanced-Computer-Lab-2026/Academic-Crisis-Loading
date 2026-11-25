@@ -1,0 +1,200 @@
+/* Academics: academic history, transcript, accepted graduation plan and exit-exam requests (AcademicParts.jsx). */
+.ac-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; container-type: inline-size; font-family: Manrope, Arial, sans-serif; }
+
+/* ---------- banner ---------- */
+.ac-banner { position: relative; display: flex; align-items: center; gap: 20px; overflow: hidden; isolation: isolate; padding: 28px 30px; border-radius: 22px; background: var(--violet-gradient); color: #fff; box-shadow: 0 10px 26px rgb(67 42 130 / .16); }
+.ac-banner::before, .ac-banner::after { position: absolute; z-index: -1; border: 34px solid rgb(255 255 255 / .06); border-radius: 50%; content: ''; }
+.ac-banner::before { top: -120px; right: 24%; width: 250px; height: 250px; }
+.ac-banner::after { right: -60px; bottom: -130px; width: 220px; height: 220px; border-width: 28px; }
+.ac-banner-mark { display: grid; place-items: center; flex: none; width: 68px; height: 68px; border: 1px solid rgb(255 255 255 / .34); border-radius: 21px; background: rgb(255 255 255 / .15); font: 800 1.15rem/1 Manrope, sans-serif; }
+.ac-banner-copy { flex: 1 1 260px; min-width: 0; }
+.ac-banner-copy > span { color: rgb(255 255 255 / .82); font-size: .64rem; font-weight: 700; letter-spacing: .14em; }
+.ac-banner-copy h2 { margin: 5px 0 4px; color: #fff; font: 800 1.4rem/1.3 Manrope, sans-serif; overflow-wrap: anywhere; }
+.ac-banner-copy p { margin: 0; color: rgb(255 255 255 / .86); font-size: .8rem; overflow-wrap: anywhere; }
+.ac-banner-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+.ac-person { display: flex; align-items: center; gap: 14px; padding: 13px 18px 13px 14px; border: 1px solid rgb(255 255 255 / .28); border-radius: 18px; background: rgb(255 255 255 / .13); }
+.ac-person > span { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 15px; background: #fff; color: #432a82; font: 800 .82rem/1 Manrope, sans-serif; }
+.ac-person > div { display: grid; gap: 2px; min-width: 0; }
+.ac-person small { color: rgb(255 255 255 / .8); font-size: .6rem; font-weight: 700; letter-spacing: .12em; }
+.ac-person b { color: #fff; font-size: .86rem; overflow-wrap: anywhere; }
+.ac-person em { color: rgb(255 255 255 / .84); font-size: .72rem; font-style: normal; overflow-wrap: anywhere; }
+.ac-pill { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 8px 17px; border: 1px solid rgb(255 255 255 / .3); border-radius: 999px; background: rgb(255 255 255 / .14); color: #fff; font-size: .78rem; font-weight: 700; }
+.ac-pill i { width: 9px; height: 9px; border-radius: 50%; background: #6ee7b7; }
+.ac-glass { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 9px 17px; border: 1px solid rgb(255 255 255 / .34); border-radius: 13px; background: rgb(255 255 255 / .12); color: #fff; font: 700 .76rem/1.3 Manrope, sans-serif; cursor: pointer; transition: transform .18s ease, background-color .18s ease, box-shadow .18s ease; }
+.ac-glass:hover:not(:disabled) { background: rgb(255 255 255 / .26); transform: translateY(-2px); box-shadow: 0 8px 20px rgb(20 10 50 / .28); }
+.ac-glass:disabled { opacity: .6; cursor: wait; }
+.ac-glass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* ---------- tiles ---------- */
+.ac-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; }
+.ac-tiles.is-three, .tx-doc .ac-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ac-tiles > div { --tone: var(--status-violet-bar); --tone-bg: var(--status-violet-bg); --tone-text: var(--status-violet-text); display: flex; align-items: center; gap: 15px; min-width: 0; padding: 18px; border: 1px solid var(--md-outline-v); border-radius: 19px; background: var(--t-card); transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.ac-tiles > div > span { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 15px; background: var(--tone-bg); color: var(--tone-text); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.ac-tiles > div > div { min-width: 0; }
+.ac-tiles > div:hover { border-color: var(--tone); transform: translateY(-3px); box-shadow: 0 14px 28px rgb(var(--t-shadow) / .08); }
+.ac-tiles > div:hover > span { transform: scale(1.08) rotate(-5deg); }
+.ac-tiles dt { color: var(--md-on-surface-v); font-size: .72rem; }
+.ac-tiles dd { margin: 4px 0 0; color: var(--md-on-surface); font: 800 1.15rem/1.3 Manrope, sans-serif; overflow-wrap: anywhere; }
+:is(.ac-tiles > div, .ac-choice, .ac-note).is-blue { --tone: var(--status-blue-bar); --tone-bg: var(--status-blue-bg); --tone-text: var(--status-blue-text); }
+:is(.ac-tiles > div, .ac-choice, .ac-note).is-green { --tone: var(--status-green-bar); --tone-bg: var(--status-green-bg); --tone-text: var(--status-green-text); }
+:is(.ac-tiles > div, .ac-choice, .ac-note).is-amber { --tone: var(--status-amber-bar); --tone-bg: var(--status-amber-bg); --tone-text: var(--status-amber-text); }
+
+/* ---------- choices: groups of courses, academic years ---------- */
+.ac-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ac-choice { --tone: var(--status-violet-bar); --tone-bg: var(--status-violet-bg); --tone-text: var(--status-violet-text); position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 16px 18px; border: 1.5px solid var(--md-outline-v); border-radius: 18px; background: var(--t-card); color: var(--md-on-surface); font-family: Manrope, sans-serif; text-align: left; cursor: pointer; transition: transform .18s ease, border-color .2s ease, background-color .2s ease, box-shadow .2s ease; }
+.ac-choice > span { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 15px; background: var(--tone-bg); color: var(--tone-text); transition: background-color .2s ease, color .2s ease; }
+.ac-choice > div { min-width: 0; }
+.ac-choice b { display: block; font-size: .9rem; line-height: 1.35; }
+.ac-choice small { display: block; margin-top: 3px; color: var(--md-on-surface-v); font-size: .72rem; }
+.ac-choice:hover { border-color: var(--tone); transform: translateY(-2px); box-shadow: 0 12px 26px rgb(var(--t-shadow) / .08); }
+.ac-choice[aria-pressed="true"] { border-color: var(--tone); background: var(--tone-bg); }
+.ac-choice[aria-pressed="true"] > span { background: var(--tone); color: #fff; }
+.ac-choice[aria-pressed="true"] :is(b, small) { color: var(--tone-text); }
+.ac-choice:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; }
+
+/* ---------- courses ---------- */
+.ac-panel { padding: 22px; border: 1px solid var(--md-outline-v); border-radius: 22px; background: var(--t-card); }
+.ac-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 18px; }
+.ac-panel-head h3 { margin: 0; color: var(--md-on-surface); font: 800 1.02rem/1.4 Manrope, sans-serif; }
+.ac-panel-head > span { padding: 6px 14px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .7rem; font-weight: 700; }
+.ac-courses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ac-course { display: flex; align-items: center; gap: 15px; min-width: 0; padding: 15px 16px; border: 1px solid var(--md-outline-v); border-radius: 17px; background: var(--t-inset); transition: transform .18s ease, border-color .2s ease, box-shadow .2s ease; }
+.ac-course:hover { border-color: var(--violet-300); transform: translateY(-2px); box-shadow: 0 10px 22px rgb(var(--t-shadow) / .07); }
+.ac-code { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 62px; min-height: 52px; padding: 6px; border-radius: 15px; background: var(--md-primary-c); color: var(--md-on-primary-c); font: 800 .68rem/1.35 Manrope, sans-serif; text-align: center; overflow-wrap: anywhere; }
+.ac-course-copy { flex: 1; min-width: 0; }
+.ac-course h4 { margin: 0 0 6px; color: var(--md-on-surface); font: 700 .84rem/1.4 Manrope, sans-serif; overflow-wrap: anywhere; }
+.ac-course-facts { display: flex; flex-wrap: wrap; gap: 5px 14px; }
+.ac-course-facts span { display: inline-flex; align-items: center; gap: 6px; color: var(--md-on-surface-v); font-size: .7rem; }
+.ac-course-facts b { color: var(--md-on-surface); font-weight: 700; }
+.ac-course-facts svg { flex: none; color: var(--md-primary); }
+.ac-grade { display: grid; place-items: center; flex: none; min-width: 54px; min-height: 52px; padding: 5px 9px; border-radius: 15px; background: var(--md-surface-ch); color: var(--md-on-surface-v); font: 800 1rem/1.15 Manrope, sans-serif; }
+.ac-grade small { font-size: .56rem; font-weight: 700; opacity: .85; }
+.ac-grade.is-green { background: var(--status-green-bg); color: var(--status-green-text); }
+.ac-grade.is-blue { background: var(--status-blue-bg); color: var(--status-blue-text); }
+.ac-grade.is-violet { background: var(--status-violet-bg); color: var(--status-violet-text); }
+.ac-grade.is-amber { background: var(--status-amber-bg); color: var(--status-amber-text); }
+.ac-grade.is-red { background: var(--status-red-bg); color: var(--status-red-text); }
+
+/* ---------- notes, empty, errors ---------- */
+.ac-note { --tone: var(--md-primary); --tone-bg: var(--md-primary-c); --tone-text: var(--md-on-primary-c); display: flex; gap: 17px; padding: 20px 22px; border-radius: 20px; background: var(--tone-bg); color: var(--tone-text); }
+.ac-note > span { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 15px; background: var(--tone); color: #fff; }
+.ac-note > div { min-width: 0; }
+.ac-note h3 { margin: 0 0 6px; color: inherit; font: 800 .9rem/1.4 Manrope, sans-serif; }
+.ac-note p { margin: 0; color: inherit; font-size: .82rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-note p + p { margin-top: 4px; }
+.ac-empty { display: grid; justify-items: center; padding: 52px 26px; border: 1px dashed var(--violet-300); border-radius: 22px; background: var(--t-card); text-align: center; }
+.ac-empty > span { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 18px; border-radius: 25px; background: var(--md-primary-c); color: var(--md-primary); }
+.ac-empty h2 { margin: 0; color: var(--md-on-surface); font: 800 1.05rem/1.4 Manrope, sans-serif; }
+.ac-empty p { max-width: 520px; margin: 8px 0 0; color: var(--md-on-surface-v); font-size: .82rem; line-height: 1.6; }
+.ac-error { display: flex; align-items: center; gap: 15px; padding: 17px 20px; border-radius: 18px; background: var(--status-red-bg); color: var(--status-red-text); font-size: .8rem; }
+.ac-error svg { flex: none; }
+.ac-error > div { flex: 1; min-width: 0; }
+.ac-error b { display: block; margin-bottom: 3px; }
+.ac-error p { margin: 0; line-height: 1.5; }
+.ac-error button { flex: none; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 11px; background: var(--t-card); color: var(--status-red-text); font: 700 .75rem Manrope, sans-serif; cursor: pointer; }
+
+/* ---------- transcript ---------- */
+.ac-years { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 16px; }
+.ac-years-icon { display: grid; place-items: center; width: 50px; height: 50px; margin-top: 27px; border-radius: 16px; background: var(--md-primary-c); color: var(--md-primary); }
+.eh .ac-years .form-field > span { font-size: .78rem; font-weight: 700; }
+.eh .ac-years .form-field :is(select, .ss input) { min-height: 50px !important; }
+.eh .ac-years > .primary-button { min-height: 50px; margin-top: 27px; padding-inline: 26px; }
+/* The document is also drawn for the PDF, so only plain colours are used inside it. */
+.eh .transcript-document.tx-doc { display: grid; gap: 18px; max-width: none; margin: 0; padding: 0 0 20px; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 22px; background: #fff; color: var(--md-on-surface); box-shadow: none; }
+.tx-doc .ac-banner { border-radius: 0; box-shadow: none; background: linear-gradient(110deg, #3f287f, #6744c2); }
+.eh .tx-doc .transcript-year-badge { display: grid; justify-items: start; gap: 3px; padding: 11px 18px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 15px; background: rgba(255, 255, 255, .14); color: #fff; }
+.eh .tx-doc .transcript-year-badge span { color: #fff; font-size: .58rem; font-weight: 700; letter-spacing: .12em; opacity: .85; }
+.eh .tx-doc .transcript-year-badge b { color: #fff; font: 800 .96rem/1.3 Manrope, sans-serif; }
+.tx-student { display: grid; grid-template-columns: auto minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, 1.2fr); align-items: center; gap: 18px; margin: 2px 24px 0; padding: 16px 20px; border: 1px solid var(--md-outline-v); border-radius: 19px; background: var(--t-inset); }
+.tx-student > span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 17px; background: linear-gradient(110deg, #3f287f, #6744c2); color: #fff; font: 800 .9rem/1 Manrope, sans-serif; }
+.tx-student small { display: block; color: var(--md-on-surface-v); font-size: .62rem; font-weight: 700; letter-spacing: .1em; }
+.tx-student b { display: block; margin-top: 4px; color: var(--md-on-surface); font: 700 .86rem/1.4 Manrope, sans-serif; overflow-wrap: anywhere; }
+.tx-doc .ac-tiles { margin: 0 24px; }
+.tx-terms { display: grid; gap: 16px; margin: 0 24px; }
+.tx-term { overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 19px; background: #fff; }
+.tx-term > header { display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: var(--t-inset); }
+.tx-index { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 14px; background: linear-gradient(110deg, #3f287f, #6744c2); color: #fff; font: 800 .8rem/1 Manrope, sans-serif; }
+.tx-term h3 { flex: 1; margin: 0; color: var(--md-on-surface); font: 800 .95rem/1.4 Manrope, sans-serif; }
+.tx-term > header > span:last-child { padding: 6px 13px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .68rem; font-weight: 700; }
+.tx-table { overflow-x: auto; }
+.tx-table table { width: 100%; border-collapse: collapse; }
+.tx-table th { padding: 13px 18px 9px; border: 0; background: none; color: var(--md-on-surface-v); font: 700 .68rem/1.4 Manrope, sans-serif; text-align: left; }
+.tx-table td { padding: 12px 18px; vertical-align: middle; border-top: 1px solid var(--md-outline-v); color: var(--md-on-surface); font-size: .8rem; }
+.tx-table :is(th, td):nth-child(n + 3) { width: 92px; text-align: center; }
+.tx-table :is(th, td):first-child { width: 130px; }
+.tx-table tbody tr { transition: background-color .15s ease; }
+.tx-table tbody tr:hover { background: var(--t-inset); }
+.tx-table .ac-code { display: inline-block; width: auto; min-height: 0; padding: 6px 11px; border-radius: 10px; white-space: nowrap; }
+.tx-table .ac-grade { display: inline-block; min-width: 34px; min-height: 0; padding: 6px 11px; border-radius: 10px; font-size: .78rem; text-align: center; }
+.transcript-view-modal .transcript-document.tx-doc { border: 0; border-radius: 0; }
+.tx-none { margin: 0; padding: 16px 18px; color: var(--md-on-surface-v); font-size: .78rem; }
+.eh .tx-doc .tx-foot { display: flex; justify-content: space-between; gap: 12px; margin: 0 24px; padding: 14px 0 0; border-top: 1px solid var(--md-outline-v); color: var(--md-on-surface-v); font-size: .7rem; }
+
+/* ---------- graduation plan ---------- */
+.ac-terms { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ac-term { --tone: var(--status-violet-bar); --tone-bg: var(--status-violet-bg); --tone-text: var(--status-violet-text); overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 21px; background: var(--t-card); transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.ac-term.is-blue { --tone: var(--status-blue-bar); --tone-bg: var(--status-blue-bg); --tone-text: var(--status-blue-text); }
+.ac-term.is-green { --tone: var(--status-green-bar); --tone-bg: var(--status-green-bg); --tone-text: var(--status-green-text); }
+.ac-term.is-amber { --tone: var(--status-amber-bar); --tone-bg: var(--status-amber-bg); --tone-text: var(--status-amber-text); }
+.ac-term.is-orange { --tone: var(--status-orange-bar); --tone-bg: var(--status-orange-bg); --tone-text: var(--status-orange-text); }
+.ac-term:hover { border-color: var(--tone); transform: translateY(-3px); box-shadow: 0 16px 32px rgb(var(--t-shadow) / .08); }
+.ac-term > header { display: flex; align-items: center; gap: 15px; padding: 16px 18px; background: var(--tone-bg); }
+.ac-term > header > .ct-season-tile { background: var(--tone); color: #fff; }
+.ac-term h3 { flex: 1; min-width: 0; margin: 0; color: var(--tone-text); font: 800 .98rem/1.4 Manrope, sans-serif; }
+.ac-term > header > span:last-child { flex: none; padding: 6px 13px; border-radius: 999px; background: var(--t-card); color: var(--tone-text); font-size: .7rem; font-weight: 700; }
+.ac-term .ac-courses { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; }
+.ac-term > p { margin: 0; padding: 20px 18px; color: var(--md-on-surface-v); font-size: .8rem; }
+
+/* ---------- details panel shared with slot-change requests ---------- */
+.sc-facts.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sc-facts.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sc-response header small + small { display: block; margin-top: 2px; }
+
+/* ---------- tabs: the keyboard mark follows the tab instead of boxing it ---------- */
+.eh > .asb-tabs button:focus-visible { border-radius: 12px 12px 0 0; outline: none; background: color-mix(in srgb, var(--md-primary) 10%, transparent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ac-page > *, .ac-courses > *, .ac-terms > * { animation: ac-up .4s cubic-bezier(.2, .7, .2, 1) backwards; }
+  .ac-page > :nth-child(2), :is(.ac-courses, .ac-terms) > :nth-child(2) { animation-delay: .05s; }
+  .ac-page > :nth-child(3), :is(.ac-courses, .ac-terms) > :nth-child(3) { animation-delay: .1s; }
+  .ac-page > :nth-child(4), :is(.ac-courses, .ac-terms) > :nth-child(4) { animation-delay: .15s; }
+  .ac-page > :nth-child(n + 5), :is(.ac-courses, .ac-terms) > :nth-child(n + 5) { animation-delay: .2s; }
+}
+@media (prefers-reduced-motion: reduce) { .ac-page *, .ac-page *:hover { transform: none !important; transition: none !important; animation: none !important; } }
+@keyframes ac-up { from { opacity: 0; transform: translateY(14px); } }
+
+@container (max-width: 860px) {
+  .ac-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-courses, .ac-terms { grid-template-columns: minmax(0, 1fr); }
+  .ac-banner { flex-wrap: wrap; }
+  .ac-choice { padding: 13px 14px; gap: 11px; }
+  .ac-choice > span { width: 40px; height: 40px; }
+  .ac-choice b { font-size: .82rem; }
+}
+@container (max-width: 560px) {
+  .ac-banner { padding: 22px 20px; }
+  .ac-banner { gap: 14px; }
+  .ac-banner-mark { width: 54px; height: 54px; border-radius: 17px; }
+  .ac-banner-copy { flex-basis: 170px; }
+  .ac-banner-side, .ac-person { width: 100%; }
+  .ac-banner-side { justify-content: flex-start; }
+  .tx-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tx-table :is(table, tbody) { display: block; }
+  .tx-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 12px; padding: 14px 16px; border-top: 1px solid var(--md-outline-v); }
+  .tx-table tbody td { display: block; width: auto !important; padding: 0; border: 0; }
+  .tx-table tbody td:nth-child(2) { grid-row: 2; grid-column: 1 / -1; font-weight: 700; }
+  .tx-table tbody td:nth-child(3)::before { color: var(--md-on-surface-v); content: attr(data-label) ' '; }
+  .ac-person { box-sizing: border-box; }
+  .ac-choices, .ac-years { grid-template-columns: minmax(0, 1fr); }
+  .ac-years-icon { display: none; }
+  .eh .ac-years > .primary-button { width: 100%; margin-top: 0; }
+  .ac-panel { padding: 16px; }
+  .ac-tiles > div { padding: 14px; gap: 12px; }
+  .ac-tiles > div > span { width: 42px; height: 42px; }
+  .ac-tiles dd { font-size: 1rem; }
+  .tx-doc .ac-tiles { grid-template-columns: minmax(0, 1fr); }
+  .tx-student { grid-template-columns: auto minmax(0, 1fr); }
+  .tx-student > :nth-child(n + 3) { grid-column: 1 / -1; }
+  .tx-doc .ac-tiles, .tx-terms, .tx-student, .eh .tx-doc .tx-foot { margin-inline: 14px; }
+  .sc-facts.is-three { grid-template-columns: minmax(0, 1fr); }
+}

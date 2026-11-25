@@ -24,7 +24,7 @@ export function ChoiceCards({ name, label, value, options, onChange, invalid, de
  * The add / edit window of Academic Terms, Course Catalogues and Course Offerings.
  * Same size for all three: header, side rail with the form's sections, scrolling fields, fixed buttons.
  */
-export default function EditorDialog({ kicker, title, icon = 'edit', busy, onClose, closeLabel, children }) {
+export default function EditorDialog({ kicker, title, icon = 'edit', busy, onClose, closeLabel, counts, children }) {
   const ref = useRef(null);
   const bodyRef = useRef(null);
   const titleId = useId();
@@ -76,7 +76,7 @@ export default function EditorDialog({ kicker, title, icon = 'edit', busy, onClo
       <button type="button" className="frd-close" aria-label={closeLabel} disabled={busy} onClick={onClose}><Icon name="close" size={20}/></button>
     </header>
     <div className="ed-main">
-      <nav className="ed-rail" aria-label="Form sections">{sections.map((section, index) => <button type="button" key={section.title} className={active === index ? 'is-active' : ''} aria-current={active === index ? 'step' : undefined} onClick={() => go(index)}><Icon name={section.icon} size={18}/><span>{section.title}</span></button>)}</nav>
+      <nav className="ed-rail" aria-label="Form sections">{sections.map((section, index) => <button type="button" key={section.title} className={active === index ? 'is-active' : ''} aria-current={active === index ? 'step' : undefined} onClick={() => go(index)}><Icon name={section.icon} size={18}/><span>{section.title}</span>{counts?.[section.title] > 0 && <em key={counts[section.title]}>{counts[section.title]}</em>}</button>)}</nav>
       <div className="ed-body" ref={bodyRef} onScroll={track}>{children}</div>
     </div>
   </dialog>;

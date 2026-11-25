@@ -1,3 +1,5 @@
+import { Directory, DetailHead, Loading, PageHead, useEnhanced } from './Enhanced.jsx';
+import ErrorDialog from './ErrorDialog.jsx';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useState } from 'react';
@@ -9,6 +11,7 @@ const EMPTY_FILTERS = { search: '', status: '', course: '', advisorId: '', submi
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 
 export default function AdvisingSlotChangeRequests({ base, token, user }) {
+  const enhanced = useEnhanced();
   const API = `${String(base || '').replace(/\/$/, '')}/api/advising-slot-changes`;
   const isCoordinator = String(user?.role || '').replace(/_/g, '-') === 'coordinator';
   const isAdvisor = String(user?.role || '').replace(/_/g, '-') === 'advisor';
@@ -162,27 +165,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
     </div>
   );
 
-  return (
-    <div className="feature-view slot-change-page">
-      <div className="feature-view-head">
-        <div>
-          <div className="eyebrow">{isCoordinator ? 'COORDINATOR WORKSPACE' : 'ADVISOR WORKSPACE'}</div>
-          <h1>Slot change requests</h1>
-
-        </div>
-      </div>
-
-      {notice && !selectedId && (
-        <div className={`notice ${notice.type === 'error' ? 'error-notice' : 'success-notice'}`} role={notice.type === 'error' ? 'alert' : 'status'}>
-          <span className="notice-icon">{notice.type === 'error' ? '!' : '✓'}</span>
-          <div><b>{notice.type === 'error' ? 'We couldn’t complete that' : 'Done'}</b><p>{notice.text}</p></div>
-        </div>
-      )}
-
-      {/* Search and filters (reqs 44, 45) */}
-      <section className="action-card advising-request-search sb-host" style={{ marginTop: 20 }}>
-        <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search requests" placeholder="Search by student ID, student name or course code" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>
-        <div className="field-grid advising-request-filters">
+  const filterFields = <div className="field-grid advising-request-filters">
           <label className="form-field"><span>Request status</span>
             <select value={filters.status} onChange={setFilter('status')}>
               <option value="">All statuses</option>
@@ -215,54 +198,8 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
             <ClearButton type="button" className="quiet-button" disabled={loading}
               onClear={() => setFilters(EMPTY_FILTERS)}>Clear</ClearButton>
           </div>
-        </div>
-        </SearchBar>
-      </section>
-
-      {/* Requests list (req 43, 46) */}
-      <section className="action-card" style={{ marginTop: 18 }}>
-        <div className="result-heading">
-          <h3>Submitted requests</h3>
-          <span>{requests.length} {requests.length === 1 ? 'request' : 'requests'}</span>
-          <button type="button" className="quiet-button" onClick={() => loadRequests()} disabled={loading}>Refresh</button>
-        </div>
-
-        {loading && !requests.length && <div className="workflow-state">Loading requests…</div>}
-
-        {!loading && requests.length === 0 && (
-          <div className="empty-feature">
-            <div className="empty-icon">i</div>
-            <div><b>No requests found</b><p>There are no slot-change requests matching your search and filters.</p></div>
-          </div>
-        )}
-
-        {requests.length > 0 && (
-          <div className="advising-request-list">
-            {requests.map((r) => (
-              <div className="advising-request-item" key={r._id}>
-                <button type="button" className="advising-request-row" onClick={() => openRequest(r)} disabled={loading} aria-label={`View ${r.course?.code || 'course'} request from ${r.student?.name || 'student'}`}>
-                  <span className="advising-request-person"><b>{r.student?.name || 'N/A'}</b><small>{r.student?.studentId || 'N/A'}</small></span>
-                  <span className="advising-request-course"><b>{r.course?.code || 'N/A'}</b><small>{r.course?.name || cap(r.activityType)}</small></span>
-                  <span className="advising-request-status-cell"><small>Status</small><span className={`status-chip advising-status status-${String(r.status || '').toLowerCase()}`}>{cap(r.status)}</span></span>
-                  <span className="advising-request-date-cell"><small>Submitted</small><b className="advising-request-date">{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</b></span>
-                  <span className="advising-request-chevron" aria-hidden="true" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Details + comparison (reqs 46, 47, 48) */}
-      {selectedId && (
-        <div className="schedule-change-backdrop advising-details-backdrop" onClick={() => !loading && closeDetails()}>
-        <section className="schedule-change-modal advising-request-modal" role="dialog" aria-modal="true" aria-labelledby="advising-request-modal-title" onClick={event => event.stopPropagation()}>
-          <button type="button" className="modal-close" aria-label="Close request details" onClick={closeDetails} disabled={loading}>×</button>
-          <div className="action-card-head">
-            <div><h2 id="advising-request-modal-title">Request details</h2>{details && <p>{details.course?.code} · {details.course?.name}</p>}</div>
-          </div>
-          {notice?.type === 'error' && <div className="notice error-notice advising-modal-error" role="alert"><span className="notice-icon">!</span><p>{notice.text}</p></div>}
-          {!details ? <div className="workflow-state">Loading request details…</div> : <>
+        </div>;
+  const requestDetails = !details ? <Loading label="Loading request details…"><div className="workflow-state">Loading request details…</div></Loading> : <>
 
           <div className="data-cards">
             <div className="data-card">
@@ -398,19 +335,16 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
             )}
           </div>
 
-          </>}
-        </section>
-        </div>
-      )}
-      {decisionToConfirm && details && (
+          </>;
+  const decisionDialog = decisionToConfirm && details && (
         <AccountStatusConfirmation
           message={`Are you sure you want to ${decisionToConfirm} the request for ${details.student?.name || 'this student'} (${details.course?.code || 'this course'})?`}
           dismissLabel="Close request decision confirmation"
           onCancel={() => setDecisionToConfirm('')}
           onConfirm={confirmDecision}
         />
-      )}
-      {successMessage && (
+      );
+  const successToast = successMessage && (
         <LoginSuccessToast
           key={successMessage}
           topLayer
@@ -418,7 +352,99 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
           onDismiss={() => setSuccessMessage('')}
           dismissLabel="Dismiss request decision message"
         />
+      );
+  const TONES = { pending: 'amber', approved: 'green', rejected: 'red' };
+
+  if (enhanced) return (
+    <section className="eh-page slot-change-page">
+      <PageHead title="Slot change requests"/>
+      <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search requests" placeholder="Search by student ID, student name or course code" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length} filterIconOnly>{filterFields}</SearchBar>
+      <Directory label="Submitted requests" head={`${requests.length} ${requests.length === 1 ? 'request' : 'requests'}`} loading={loading} loadingLabel="Loading requests…" empty="There are no slot-change requests matching your search and filters."
+        actions={<button type="button" className="secondary-button" onClick={() => loadRequests()} disabled={loading}>Refresh</button>}
+        columns={['Student', 'Student ID', 'Course', 'Submitted', 'Status']} template="minmax(220px, 1.4fr) minmax(120px, .8fr) minmax(200px, 1.4fr) minmax(110px, .7fr) minmax(110px, .6fr)"
+        rows={requests.map(r => ({ id: r._id, request: r, name: r.student?.name || 'N/A', sub: `${r.student?.studentId || 'N/A'} · ${r.course?.code || 'N/A'}`, cells: [r.student?.studentId || 'N/A', <><b>{r.course?.code || 'N/A'}</b> {r.course?.name || cap(r.activityType)}</>, r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'], badge: [cap(r.status), TONES[r.status]], label: `View ${r.course?.code || 'course'} request from ${r.student?.name || 'student'}` }))}
+        selectedId={selectedId} onSelect={row => openRequest(row.request)} detailLabel="Request details"
+        detail={selectedId && <>
+          <DetailHead name={selectedRow?.student?.name || 'N/A'} kicker="REQUEST DETAILS" sub={details ? `${details.course?.code} · ${details.course?.name}` : selectedRow?.student?.studentId} onClose={() => !loading && closeDetails()} closeLabel="Close request details"/>
+          <div className="admin-directory-content" aria-busy={loading}>{requestDetails}</div>
+        </>}/>
+      {notice?.type === 'error' && <ErrorDialog message={notice.text} onClose={() => setNotice(null)}/>}
+      {decisionDialog}{successToast}
+    </section>
+  );
+
+  return (
+    <div className="feature-view slot-change-page">
+      <div className="feature-view-head">
+        <div>
+          <div className="eyebrow">{isCoordinator ? 'COORDINATOR WORKSPACE' : 'ADVISOR WORKSPACE'}</div>
+          <h1>Slot change requests</h1>
+
+        </div>
+      </div>
+
+      {notice && !selectedId && (
+        <div className={`notice ${notice.type === 'error' ? 'error-notice' : 'success-notice'}`} role={notice.type === 'error' ? 'alert' : 'status'}>
+          <span className="notice-icon">{notice.type === 'error' ? '!' : '✓'}</span>
+          <div><b>{notice.type === 'error' ? 'We couldn’t complete that' : 'Done'}</b><p>{notice.text}</p></div>
+        </div>
       )}
+
+      {/* Search and filters (reqs 44, 45) */}
+      <section className="action-card advising-request-search sb-host" style={{ marginTop: 20 }}>
+        <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search requests" placeholder="Search by student ID, student name or course code" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>
+        {filterFields}
+        </SearchBar>
+      </section>
+
+      {/* Requests list (req 43, 46) */}
+      <section className="action-card" style={{ marginTop: 18 }}>
+        <div className="result-heading">
+          <h3>Submitted requests</h3>
+          <span>{requests.length} {requests.length === 1 ? 'request' : 'requests'}</span>
+          <button type="button" className="quiet-button" onClick={() => loadRequests()} disabled={loading}>Refresh</button>
+        </div>
+
+        {loading && !requests.length && <div className="workflow-state">Loading requests…</div>}
+
+        {!loading && requests.length === 0 && (
+          <div className="empty-feature">
+            <div className="empty-icon">i</div>
+            <div><b>No requests found</b><p>There are no slot-change requests matching your search and filters.</p></div>
+          </div>
+        )}
+
+        {requests.length > 0 && (
+          <div className="advising-request-list">
+            {requests.map((r) => (
+              <div className="advising-request-item" key={r._id}>
+                <button type="button" className="advising-request-row" onClick={() => openRequest(r)} disabled={loading} aria-label={`View ${r.course?.code || 'course'} request from ${r.student?.name || 'student'}`}>
+                  <span className="advising-request-person"><b>{r.student?.name || 'N/A'}</b><small>{r.student?.studentId || 'N/A'}</small></span>
+                  <span className="advising-request-course"><b>{r.course?.code || 'N/A'}</b><small>{r.course?.name || cap(r.activityType)}</small></span>
+                  <span className="advising-request-status-cell"><small>Status</small><span className={`status-chip advising-status status-${String(r.status || '').toLowerCase()}`}>{cap(r.status)}</span></span>
+                  <span className="advising-request-date-cell"><small>Submitted</small><b className="advising-request-date">{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</b></span>
+                  <span className="advising-request-chevron" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Details + comparison (reqs 46, 47, 48) */}
+      {selectedId && (
+        <div className="schedule-change-backdrop advising-details-backdrop" onClick={() => !loading && closeDetails()}>
+        <section className="schedule-change-modal advising-request-modal" role="dialog" aria-modal="true" aria-labelledby="advising-request-modal-title" onClick={event => event.stopPropagation()}>
+          <button type="button" className="modal-close" aria-label="Close request details" onClick={closeDetails} disabled={loading}>×</button>
+          <div className="action-card-head">
+            <div><h2 id="advising-request-modal-title">Request details</h2>{details && <p>{details.course?.code} · {details.course?.name}</p>}</div>
+          </div>
+          {notice?.type === 'error' && <div className="notice error-notice advising-modal-error" role="alert"><span className="notice-icon">!</span><p>{notice.text}</p></div>}
+          {requestDetails}
+        </section>
+        </div>
+      )}
+      {decisionDialog}{successToast}
     </div>
   );
 }

@@ -1,3 +1,7 @@
+import { Directory, DetailHead, FieldError, Loading, PageHead, useEnhanced } from './Enhanced.jsx';
+import EnhancedDecision from './EnhancedDecision.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import { createPortal } from 'react-dom';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -6,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 // email, and filter by status), and for a pending request the Coordinator's decision:
 //   Approve: the course may be represented by an exit exam in the graduation plan.
 //   Reject:  the advisor must place the course in a valid term before submitting the plan (note required).
+const TONES = { pending: 'amber', approved: 'green', accepted: 'green', submitted: 'blue', rejected: 'red' };
 const STATUSES = ['pending', 'approved', 'rejected'];
 const cap = (text) => String(text).charAt(0).toUpperCase() + String(text).slice(1);
 const formatDate = (value) =>
@@ -35,10 +40,12 @@ function DecisionForm({ onDecide }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [missing, setMissing] = useState(0); // attempts without the required note
 
   async function submit(decision) {
     if (decision === 'rejected' && !note.trim()) {
-      setError('Write a response note before rejecting, so the advisor knows why.');
+      setError('');
+      setMissing(count => count + 1);
       return;
     }
     const question =
@@ -62,9 +69,11 @@ function DecisionForm({ onDecide }) {
           rows={3}
           maxLength={1000}
           value={note}
-          onChange={(event) => setNote(event.target.value)}
+          aria-invalid={missing > 0 || undefined}
+          onChange={(event) => { setNote(event.target.value); setMissing(0); }}
           placeholder="Tell the advisor what you decided and why"
         />
+        {missing > 0 && <FieldError key={missing}>Write a response note before rejecting, so the advisor knows why.</FieldError>}
       </label>
 
       {error && <p className="dx-error">{error}</p>}
@@ -81,22 +90,16 @@ function DecisionForm({ onDecide }) {
 }
 
 function Details({ state, onClose, onDecide }) {
+  const enhanced = useEnhanced();
   const d = state.data;
-  return (
-    <aside className="rr-detail" aria-label="Exit-exam request details">
-      <div className="rr-detail-head">
-        <h3>Request details</h3>
-        <button type="button" className="secondary-button" onClick={onClose}>
-          Close
-        </button>
-      </div>
+  const body = <>
       {state.loading && (
-        <div className="gp-loading">
+        <Loading label="Loading details…"><div className="gp-loading">
           <span className="transcript-spinner" /> Loading details…
-        </div>
+        </div></Loading>
       )}
       {state.error && <p className="dx-error">{state.error}</p>}
-      {state.notice && (
+      {state.notice && !enhanced && (
         <div className="notice success-notice" role="status">
           <span className="notice-icon">✓</span>
           <div>{state.notice}</div>
@@ -167,9 +170,24 @@ function Details({ state, onClose, onDecide }) {
             </>
           )}
 
-          {d.status === 'pending' && <DecisionForm key={d.id} onDecide={onDecide} />}
+          {d.status === 'pending' && (enhanced
+            ? <EnhancedDecision key={d.id} noteLabel="Response note (required to reject)" placeholder="Tell the advisor what you decided and why" missingNote="Write a response note before rejecting, so the advisor knows why." onDecide={onDecide}
+              approve={['approved', 'Approve', 'Approve this request? The course can then be represented by an exit exam in the graduation plan.']}
+              reject={['rejected', 'Reject', 'Reject this request? The advisor must place the course in a valid term before submitting the plan.']}/>
+            : <DecisionForm key={d.id} onDecide={onDecide} />)}
         </>
       )}
+  </>;
+  if (enhanced) return body;
+  return (
+    <aside className="rr-detail" aria-label="Exit-exam request details">
+      <div className="rr-detail-head">
+        <h3>Request details</h3>
+        <button type="button" className="secondary-button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {body}
     </aside>
   );
 }
@@ -178,6 +196,7 @@ const EMPTY = { q: '', status: '' };
 const NO_DETAIL = { loading: false, error: '', data: null, notice: '' };
 
 export default function ExitExamRequestsPage({ base, token }) {
+  const enhanced = useEnhanced();
   const [filters, setFilters] = useState(EMPTY);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -292,6 +311,36 @@ export default function ExitExamRequestsPage({ base, token }) {
     setFilters(EMPTY);
     run(EMPTY);
   };
+
+  const chosen = requests.find(r => r.id === selectedId);
+  if (enhanced) return (
+    <section className="eh-page">
+      <PageHead title="Exit-exam requests"/>
+      <SearchBar value={filters.q} onChange={v => setFilter('q')({ target: { value: v } })} onSubmit={() => run()} ariaLabel="Search exit-exam requests" placeholder="Student ID, course code, advisor name or GUC email" activeCount={filters.status ? 1 : 0} filterIconOnly>
+        <label className="form-field">
+          <span>Status</span>
+          <select data-native-select value={filters.status} onChange={setFilter('status')}>
+            <option value="">All statuses</option>
+            {STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {cap(status)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ClearButton className="secondary-button" disabled={busy} onClear={reset}>Clear</ClearButton>
+      </SearchBar>
+      <Directory label="Exit-exam requests" head={`${data?.total ?? requests.length} ${data?.total === 1 ? 'request' : 'requests'}`} loading={busy || !data && !error} loadingLabel="Loading exit-exam requests…" error={error && `We couldn’t complete that request. ${error}`} onRetry={() => run()}
+        empty={data?.message || 'There are no exit-exam requests yet.'} columns={['Student', 'Student ID', 'Course', 'Advisor', 'Submitted', 'Status']} template="minmax(200px, 1.3fr) minmax(110px, .7fr) minmax(180px, 1.2fr) minmax(170px, 1.1fr) minmax(110px, .7fr) minmax(100px, .5fr)"
+        rows={requests.map(r => ({ id: r.id, name: r.student.name || '—', sub: `${r.student.studentId || '—'} · ${r.course.code || '—'}`, cells: [r.student.studentId || '—', <><b>{r.course.code || '—'}</b> {r.course.name || ''}</>, <>{r.advisor.name || '—'}<small>{r.advisor.email || ''}</small></>, formatDate(r.submittedAt)], badge: [cap(r.status), TONES[r.status]] }))}
+        selectedId={selectedId} onSelect={row => select(row.id)} detailLabel="Exit-exam request details"
+        detail={selectedId && <>
+          <DetailHead name={chosen?.student.name || '—'} kicker="EXIT-EXAM REQUEST" sub={chosen ? [chosen.course.code, chosen.course.name].filter(Boolean).join(' · ') : ''} onClose={closeDetails} closeLabel="Close request details"/>
+          <div className="admin-directory-content"><Details state={detail} onClose={closeDetails} onDecide={decide}/></div>
+        </>}/>
+      {detail.notice && createPortal(<LoginSuccessToast key={detail.notice} message={detail.notice} dismissLabel="Dismiss decision notification" onDismiss={() => setDetail(current => ({ ...current, notice: '' }))}/>, document.body)}
+    </section>
+  );
 
   return (
     <section className="feature-view gp-page">

@@ -1,3 +1,8 @@
+import { Directory, FieldError, Loading, useEnhanced } from './Enhanced.jsx';
+import { scheduleStatusTone } from './scheduleStatus.js';
+import ErrorDialog from './ErrorDialog.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
@@ -67,6 +72,8 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
   const canRemove = mandatory && requests?.viewerRole === 'advisor';
   const [open, setOpen] = useState(false);
   const [reasonType, setReasonType] = useState('');
+  const [attempts, setAttempts] = useState(0); // tries with something required missing
+  const basisChosen = removalReasons(requests?.removalEligibility, code, null, draft).some(option => option.value === reasonType && option.eligible);
   const [reason, setReason] = useState(
     `Not offered in ${draft?.term ?? 'this term'} ${draft?.academicYear ?? ''}: no published offering for this mandatory course.`
       .replace(/\s+/g, ' ')
@@ -132,17 +139,20 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
       </div>
       {open && canRemove && !info.removal && (
         <div className="asb-help-form">
-          <RemovalBasisSelect eligibility={requests?.removalEligibility} courseCode={code} draft={draft} value={reasonType} onChange={setReasonType} disabled={ctx.busy} />
+          <RemovalBasisSelect eligibility={requests?.removalEligibility} courseCode={code} draft={draft} value={reasonType} onChange={setReasonType} disabled={ctx.busy} error={attempts > 0 && !basisChosen ? 'Choose an applicable removal basis.' : undefined} />
           <label>
             Reason for the Coordinator (required)
-            <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+            <textarea rows={2} value={reason} aria-invalid={attempts > 0 && reason.trim().length < 5 || undefined} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+            {attempts > 0 && reason.trim().length < 5 && <FieldError key={attempts}>{reason.trim() ? 'Please enter a reason of at least 5 characters.' : 'This field is required'}</FieldError>}
           </label>
           <div className="asb-help-buttons">
             <button
               type="button"
               className="action-submit"
-              disabled={ctx.busy || reason.trim().length < 5 || !removalReasons(requests?.removalEligibility, code, null, draft).some(option => option.value === reasonType && option.eligible)}
+              disabled={ctx.busy}
               onClick={async () => {
+                if (reason.trim().length < 5 || !basisChosen) { setAttempts((count) => count + 1); return; }
+                setAttempts(0);
                 ctx.confirm(`Are you sure you want to ask the Coordinator to remove ${code} from the mandatory course list?`, async () => {
                   const res = await send(
                     'request-removal',
@@ -187,9 +197,13 @@ async function call(base, token, viewerId, method, path, body) {
 }
 
 function Notice({ notice, onDismiss }) {
+  const enhanced = useEnhanced();
   if (!notice) return null;
   const isError = notice.type === 'error';
   const list = (notice.list || []).filter((x) => x && x !== notice.text);
+  if (enhanced) return isError
+    ? <ErrorDialog message={notice.text} onClose={onDismiss}>{list.length > 0 && <ul>{list.slice(0, 20).map((item, i) => <li key={i}>{item}</li>)}</ul>}</ErrorDialog>
+    : <LoginSuccessToast key={notice.text} topLayer message={[notice.text, ...list.slice(0, 20)].join(' ')} dismissLabel="Dismiss message" onDismiss={onDismiss} />;
   return (
     <div className={`notice asb-toast ${isError ? 'error-notice' : 'success-notice'}`} role={isError ? 'alert' : 'status'}>
       <span className="notice-icon">{isError ? '!' : '✓'}</span>
@@ -212,7 +226,9 @@ function Notice({ notice, onDismiss }) {
 }
 
 function ConfirmationDialog({ confirmation, onClose, onConfirm }) {
+  const enhanced = useEnhanced();
   if (!confirmation) return null;
+  if (enhanced) return <AccountStatusConfirmation message={confirmation.message} dismissLabel="Close confirmation" onCancel={onClose} onConfirm={onConfirm} />;
   return (
     <div className="asb-confirm-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="asb-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="asb-confirm-title">
@@ -703,6 +719,7 @@ function ReviewTab({ ctx, draft, tick }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [reason, setReason] = useState('');
+  const [attempts, setAttempts] = useState(0); // tries without the required reason
 
   useEffect(() => {
     let off = false;
@@ -798,16 +815,18 @@ function ReviewTab({ ctx, draft, tick }) {
               <textarea
                 rows={3}
                 value={reason}
+                aria-invalid={attempts > 0 && reason.trim().length < 3 || undefined}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Why does this schedule need to change?"
               />
+              {attempts > 0 && reason.trim().length < 3 && <FieldError key={attempts}>{reason.trim() ? 'Please enter a reason of at least 3 characters.' : 'This field is required'}</FieldError>}
             </label>
             <div className="asb-row">
               <button
                 type="button"
                 className="action-submit"
-                disabled={ctx.busy || reason.trim().length < 3}
-                onClick={() => ctx.confirm('Are you sure you want to reopen this schedule as a draft?', async () => {
+                disabled={ctx.busy}
+                onClick={() => reason.trim().length < 3 ? setAttempts((count) => count + 1) : ctx.confirm('Are you sure you want to reopen this schedule as a draft?', async () => {
                   const res = await post('reopen', { reason: reason.trim() }, 'Schedule reopened as a draft.');
                   if (res) setReason('');
                 })}
@@ -898,25 +917,8 @@ const TERM_SELECT_SIZE = { width: 280, minWidth: 280, maxWidth: '100%', textOver
 // ---------- Student list row ----------
 // One row of the student list: who they are (ID, major, status) plus a term picker that opens
 // the student straight on the chosen term.
-function StudentRow({ s, terms, loadTerms, onOpen }) {
-  useEffect(() => { loadTerms(s); }, [s, loadTerms]);
-  const status = statusOf(s);
-  const phase = status ? phaseOf(status) : 'none';
+function TermPicker({ s, terms, onOpen }) {
   return (
-    <div className="asb-srow">
-      <button type="button" className="asb-srow-main" onClick={() => onOpen(s)}>
-        <span className="student-avatar">{initials(s.fullName)}</span>
-        <span className="asb-srow-info">
-          <b>{s.fullName}</b>
-          <span className="asb-student-meta">
-            <span>{s.studentId || s.studentEmail || '-'}</span>
-            <span>{s.major || 'Undeclared'}</span>
-          </span>
-        </span>
-      </button>
-      <div className="asb-srow-side">
-        <span className={`asb-status is-${phase}`}>{status || 'No schedule'}</span>
-        <label className="form-field asb-srow-term">
           <select
             aria-label={`Open a term for ${s.fullName}`}
             style={TERM_SELECT_SIZE}
@@ -938,6 +940,35 @@ function StudentRow({ s, terms, loadTerms, onOpen }) {
             ))}
             {terms && <option value="__new__">{terms.length ? 'New schedule for another term...' : 'Create first schedule...'}</option>}
           </select>
+  );
+}
+
+// Row of the enhanced list: opens the student, or one of their terms.
+function EnhancedStudentRow({ s, terms, loadTerms, onOpen }) {
+  useEffect(() => { loadTerms(s); }, [s, loadTerms]);
+  return <TermPicker s={s} terms={terms} onOpen={onOpen} />;
+}
+
+function StudentRow({ s, terms, loadTerms, onOpen }) {
+  useEffect(() => { loadTerms(s); }, [s, loadTerms]);
+  const status = statusOf(s);
+  const phase = status ? phaseOf(status) : 'none';
+  return (
+    <div className="asb-srow">
+      <button type="button" className="asb-srow-main" onClick={() => onOpen(s)}>
+        <span className="student-avatar">{initials(s.fullName)}</span>
+        <span className="asb-srow-info">
+          <b>{s.fullName}</b>
+          <span className="asb-student-meta">
+            <span>{s.studentId || s.studentEmail || '-'}</span>
+            <span>{s.major || 'Undeclared'}</span>
+          </span>
+        </span>
+      </button>
+      <div className="asb-srow-side">
+        <span className={`asb-status is-${phase}`}>{status || 'No schedule'}</span>
+        <label className="form-field asb-srow-term">
+          <TermPicker s={s} terms={terms} onOpen={onOpen} />
         </label>
       </div>
     </div>
@@ -946,6 +977,7 @@ function StudentRow({ s, terms, loadTerms, onOpen }) {
 
 // ---------- Page ----------
 export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenRemovalRequest }) {
+  const enhanced = useEnhanced();
   const viewerId = user?.id || user?._id || '';
   const api = useMemo(
     () => (method, path, body) => call(base, token, viewerId, method, path, body),
@@ -1132,17 +1164,18 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
 
   return (
     <section className="advisor-workflow asb-page">
-      <div className="feature-view-head">
+      {!enhanced && <div className="feature-view-head">
         <div>
           <div className="breadcrumb">University services <span>›</span> Build advising schedule</div>
           <h1>Build advising schedule</h1>
         </div>
-      </div>
+      </div>}
 
       {!student ? (
         <>
-          <div style={{ marginTop: 20 }}>
+          <div style={enhanced ? undefined : { marginTop: 20 }}>
             <SearchBar
+              filterIconOnly={Boolean(enhanced)}
               value={search}
               onChange={setSearch}
               onSubmit={() => setSearch(value => value.trim())}
@@ -1183,7 +1216,10 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
             </SearchBar>
           </div>
 
-          <section className="student-picker" style={{ marginTop: 14 }}>
+          {enhanced ? <Directory label="Advising students" head={`${filtered.length}${filtered.length !== students.length ? ` of ${students.length}` : ''} advising student${students.length === 1 ? '' : 's'}`} loading={listLoading} loadingLabel="Loading students..." error={listError} onRetry={() => loadStudents()} empty="No students match your search or filters." className="eh-builder-list"
+            columns={['Student', 'Student ID', 'Major', 'Status', 'Term', '']} template="minmax(220px, 1.4fr) minmax(120px, .7fr) minmax(100px, .5fr) minmax(170px, .9fr) minmax(220px, 1.1fr) minmax(90px, .4fr)"
+            rows={filtered.map((s) => ({ id: s.id, name: s.fullName, sub: s.studentId || s.studentEmail || '-', cells: [s.studentId || s.studentEmail || '-', s.major || 'Undeclared'], badge: [statusOf(s) || 'No schedule', scheduleStatusTone(statusOf(s))],
+              extra: <><EnhancedStudentRow s={s} terms={termCache[s.id]} loadTerms={loadTerms} onOpen={openStudent} /><button type="button" className="secondary-button" aria-label={`Open the schedule of ${s.fullName}`} onClick={() => openStudent(s)}>Open</button></> }))} /> : <section className="student-picker" style={{ marginTop: 14 }}>
             <div className="picker-head">
               <p>
                 {listLoading
@@ -1202,7 +1238,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
                 )}
               </div>
             )}
-          </section>
+          </section>}
         </>
       ) : (
         <>
@@ -1261,7 +1297,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
           </section>
 
           <Notice notice={notice} onDismiss={() => setNotice(null)} />
-          {loading && <div className="wallet-loading"><span className="transcript-spinner" />Loading schedule...</div>}
+          {loading && <Loading label="Loading schedule..."><div className="wallet-loading"><span className="transcript-spinner" />Loading schedule...</div></Loading>}
 
           {!loading && (noDraft || creating) && (
             <form className="assigned-advisor-card asb-create" onSubmit={(event) => { event.preventDefault(); askConfirmation('Are you sure you want to create this draft schedule?', createDraft); }}>

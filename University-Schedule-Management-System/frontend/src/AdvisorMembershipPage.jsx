@@ -1,3 +1,5 @@
+import { Directory, PageHead, useEnhanced } from './Enhanced.jsx';
+import ErrorDialog from './ErrorDialog.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import SearchBar from './SearchBar.jsx';
@@ -8,6 +10,7 @@ import './advisor-membership.css';
 const normalizeEmail = value => String(value || '').trim().toLowerCase();
 
 export default function AdvisorMembershipPage({ base, token, user, embedded = false, onMembershipChange }) {
+  const enhanced = useEnhanced();
   const [advisors, setAdvisors] = useState([]);
   const [query, setQuery] = useState('');
   const [advisorsLoading, setAdvisorsLoading] = useState(true);
@@ -86,6 +89,26 @@ export default function AdvisorMembershipPage({ base, token, user, embedded = fa
 
   const successToast = feedback?.ok ? <LoginSuccessToast key={feedback.message} message={feedback.message} onDismiss={dismissSuccess} dismissLabel="Dismiss advisor membership notification"/> : null;
   const busy = busyEmail !== '';
+  const memberOf = item => typeof item.isAdvisingAdvisor === 'boolean' ? item.isAdvisingAdvisor : null;
+  const confirmDialog = confirmation !== null && <AccountStatusConfirmation
+      message={`Are you sure you want to ${confirmation.adding ? 'add' : 'remove'} ${name(confirmation.advisor)} ${confirmation.adding ? 'to' : 'from'} the advising system?`}
+      dismissLabel="Close advisor confirmation" onCancel={() => setConfirmation(null)}
+      onConfirm={() => { const { advisor, adding } = confirmation; setConfirmation(null); changeMembership(advisor, adding); }}/>;
+
+  if (enhanced) return <section className="eh-page advisor-membership-page">
+    {successToast && createPortal(successToast, document.body)}
+    {confirmDialog}
+    <SearchBar value={query} onChange={setQuery} ariaLabel="Search advisors" placeholder="Search by advisor name or GUC email"/>
+    <Directory label="Advisors" head={`${visible.length} ${visible.length === 1 ? 'advisor' : 'advisors'}`} loading={advisorsLoading} loadingLabel="Loading advisors…" error={loadError} onRetry={() => setReloadKey(value => value + 1)}
+      empty={advisors.length ? 'No advisors match your search.' : 'No advisors were found.'} columns={['Advisor', 'GUC email', 'Status', 'Actions']} template="minmax(230px, 1.3fr) minmax(220px, 1.2fr) minmax(130px, .7fr) minmax(190px, .9fr)"
+      rows={visible.map(item => { const member = memberOf(item); return { id: item.id || item.email, name: name(item), sub: item.email, cells: [item.email], badge: [member === true ? 'Assigned' : member === false ? 'Not assigned' : 'Unknown', member === true ? 'green' : member === false ? 'amber' : 'neutral'],
+        extra: <span className="eh-row-actions">
+          <button type="button" className="eh-approve" disabled={busy || member === true} aria-label={`Add ${name(item)} to the advising system`} onClick={() => setConfirmation({ advisor: item, adding: true })}>Add</button>
+          <button type="button" className="eh-reject" disabled={busy || member === false} aria-label={`Remove ${name(item)} from the advising system`} onClick={() => setConfirmation({ advisor: item, adding: false })}>Remove</button>
+        </span> }; })}/>
+    {feedback && !feedback.ok && <ErrorDialog message={feedback.message} onClose={() => setFeedback(null)}/>}
+  </section>;
+
   return <section className="feature-view advisor-membership-page">
     {!embedded && <div className="feature-view-head"><div><h1>Advisor membership</h1></div></div>}
     {embedded && successToast ? createPortal(successToast, document.body) : successToast}

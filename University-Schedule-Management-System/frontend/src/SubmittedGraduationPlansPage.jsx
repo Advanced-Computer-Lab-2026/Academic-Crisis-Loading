@@ -1,3 +1,5 @@
+import { Directory, DetailHead, DetailSection, PageHead, useEnhanced } from './Enhanced.jsx';
+import { scheduleStatusTone } from './scheduleStatus.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
@@ -7,6 +9,7 @@ const fmtDate = (value) => (value ? new Date(value).toLocaleDateString() : '—'
 const fmtDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 
 export default function GraduationPlansPage({ base, token, user }) {
+  const enhanced = useEnhanced();
   const API = `${String(base || '').replace(/\/$/, '')}/api/graduation-plans`;
   const isCoordinator = String(user?.role || '').replace(/_/g, '-') === 'coordinator';
 
@@ -59,6 +62,87 @@ export default function GraduationPlansPage({ base, token, user }) {
   );
 
   const selected = plans.find((p) => String(p.id) === String(selectedId));
+
+  if (enhanced) return (
+    <section className="eh eh-page">
+      <PageHead title="Submitted graduation plans"/>
+      <SearchBar value={filters.search} onChange={val => setFilters(old => ({ ...old, search: val }))} placeholder="Search…" ariaLabel="Search graduation plans" activeCount={activeFilterCount} filterIconOnly>
+          <label className="form-field"><span>Status</span>
+            <select data-native-select value={filters.status} onChange={setFilter('status')}>
+              <option value="">All statuses</option>
+              {!isCoordinator && <option value="draft">Draft (private)</option>}
+              <option value="submitted">Submitted</option>
+              <option value="approved">Approved</option>
+            </select>
+          </label>
+          {isCoordinator && (
+            <label className="form-field"><span>Advisor</span>
+              <select data-native-select value={filters.advisorId} onChange={setFilter('advisorId')}>
+                <option value="">All advisors</option>
+                {advisors.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.email})</option>)}
+              </select>
+            </label>
+          )}
+          <label className="form-field"><span>Submitted from</span>
+            <input type="date" value={filters.fromDate} onChange={setFilter('fromDate')} />
+          </label>
+          <label className="form-field"><span>Submitted to</span>
+            <input type="date" value={filters.toDate} onChange={setFilter('toDate')} />
+          </label>
+        <ClearButton className="secondary-button" disabled={!Object.values(filters).some(Boolean)} onClear={() => setFilters(EMPTY)}>Clear</ClearButton>
+      </SearchBar>
+      <Directory label="Graduation plans" head={`${plans.length} ${plans.length === 1 ? 'plan' : 'plans'}`} loading={loading} loadingLabel="Loading plans…" error={error && `We couldn’t load the plans. ${error}`} onRetry={() => load()}
+        actions={<button type="button" className="secondary-button" onClick={() => load()} disabled={loading}>Refresh</button>} empty="There are no plans matching your search and filters."
+        columns={['Student', 'Student ID', ...(isCoordinator ? ['Advisor'] : []), 'Submitted', 'Terms', 'Credit hours', 'Status']} template={`minmax(220px, 1.4fr) minmax(120px, .8fr) ${isCoordinator ? 'minmax(150px, 1fr) ' : ''}minmax(120px, .7fr) minmax(70px, .4fr) minmax(100px, .5fr) minmax(120px, .6fr)`}
+        rows={plans.map(p => ({ id: p.id, name: p.student?.fullName || 'Unknown student', sub: p.student?.studentId || '—', cells: [p.student?.studentId || '—', ...(isCoordinator ? [p.advisor?.fullName || '—'] : []), fmtDate(p.submittedAt), p.termCount, p.totalCreditHours], badge: [p.statusLabel, scheduleStatusTone(p.statusLabel)] }))}
+        selectedId={selectedId} onSelect={row => setSelectedId(String(row.id) === String(selectedId) ? null : row.id)} detailLabel="Graduation plan details"
+        detail={selected && <>
+          <DetailHead name={selected.student?.fullName || 'Unknown student'} kicker="GRADUATION PLAN" sub={`${selected.student?.studentId || '—'} · ${selected.student?.major || '—'} · semester ${selected.student?.currentSemester ?? '—'}${selected.advisor ? ` · Advisor: ${selected.advisor.fullName}` : ''}`} onClose={() => setSelectedId(null)}/>
+          <div className="admin-directory-content">
+            <DetailSection title="Status" fields={[['Status', selected.statusLabel], ['Submitted', fmtDateTime(selected.submittedAt)], ['Last update', fmtDateTime(selected.updatedAt)]]}/>
+            <DetailSection title="Plan summary" fields={[['Terms', selected.termCount], ['Courses', selected.courseCount], ['Total credit hours', selected.totalCreditHours]]}/>
+            {(selected.decidedAt || selected.decisionNote) && <DetailSection title="Latest decision" fields={[['Decided', fmtDateTime(selected.decidedAt)], ['By', selected.decidedBy], ['Note', selected.decisionNote]]}/>}
+            {selected.exitExam && <DetailSection title="Exit exam" fields={[['Course', `${selected.exitExam.course.code} – ${selected.exitExam.course.name}`]]}/>}
+            <DetailSection title="Planned terms">
+            {selected.terms.length === 0 && <p className="muted">No terms in this plan yet.</p>}
+            {selected.terms.map((t, i) => (
+              <div key={`${t.academicYear}-${t.season}-${i}`} style={{ marginBottom: 14 }}>
+                <div className="result-heading">
+                  <h3>{t.season} {t.academicYear}</h3>
+                  <span>{t.courses.length} courses · {t.totalCreditHours} hours</span>
+                </div>
+                <div className="data-table-wrap">
+                  <table className="data-table">
+                    <thead><tr><th>Code</th><th>Course</th><th>Credit hours</th></tr></thead>
+                    <tbody>
+                      {t.courses.map((c) => (
+                        <tr key={c.code}><td>{c.code}</td><td>{c.name}</td><td>{c.creditHours}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+            </DetailSection>
+            {selected.decisionHistory.length > 0 && <DetailSection title="Decision history">
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead><tr><th>Decision</th><th>Note</th><th>By</th><th>Decided</th></tr></thead>
+                  <tbody>
+                    {selected.decisionHistory.map((h, i) => (
+                      <tr key={i}>
+                        <td>{h.decision === 'accepted' ? 'Approved' : h.decision === 'rejected' ? 'Returned' : h.decision}</td>
+                        <td>{h.note || '—'}</td><td>{h.decidedBy || '—'}</td><td>{fmtDateTime(h.decidedAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </DetailSection>}
+          </div>
+        </>}/>
+    </section>
+  );
 
   return (
     <section className="feature-view">

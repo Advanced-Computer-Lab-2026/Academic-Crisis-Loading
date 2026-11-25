@@ -1,8 +1,10 @@
+import { Directory, PageHead, useEnhanced } from './Enhanced.jsx';
 import SearchBar from './SearchBar.jsx';
 import { useEffect, useRef, useState } from 'react';
 import AdvisingSummaryDetailsDialog from './AdvisingSummaryDetailsDialog.jsx';
 
 export default function AdvisingSummaryPage({ base, token }) {
+  const enhanced = useEnhanced();
   const API = `${String(base || '').replace(/\/$/, '')}/api/advising-summary`;
   const [students, setStudents] = useState([]);
   const [search, setSearch] = useState('');
@@ -39,6 +41,18 @@ export default function AdvisingSummaryPage({ base, token }) {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, API, token]);
+
+  if (enhanced) return (
+    <section className="eh-page">
+      <PageHead title="Advising summary"/>
+      <SearchBar value={search} onChange={value => { setSearch(value); setSelected(null); }} onSubmit={value => load(value)} ariaLabel="Search advising students" placeholder="Student ID, full name or GUC email"/>
+      <Directory label="Advising students" head={`${students.length} ${students.length === 1 ? 'student' : 'students'}`} loading={loading} loadingLabel="Loading students…" error={error && `We couldn’t load the summary. ${error}`} onRetry={() => load()}
+        empty="No advising students found. Try a different search." columns={['Student', 'Student ID', 'Advising reason', 'Details']} template="minmax(240px, 1.4fr) minmax(120px, .8fr) minmax(180px, 1.2fr) minmax(90px, .5fr)"
+        rows={students.map(s => ({ id: s.id, student: s, name: s.fullName, sub: s.studentId, cells: [s.studentId, s.advisingReason || '—'], extra: <span className="eh-row-link">View</span>, label: `View the advising summary of ${s.fullName}` }))}
+        selectedId={selected?.id} onSelect={row => setSelected(row.student)}/>
+      {selected && <AdvisingSummaryDetailsDialog selected={selected} onClose={() => setSelected(null)}/>}
+    </section>
+  );
 
   return (
     <section className="feature-view">

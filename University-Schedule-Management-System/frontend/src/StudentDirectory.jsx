@@ -1,3 +1,5 @@
+import { PageHead, useEnhanced } from './Enhanced.jsx';
+import AdministratorStudentDirectory from './AdministratorStudentDirectory.jsx';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import {useEffect, useMemo, useRef, useState} from 'react';
@@ -12,7 +14,11 @@ const uniq=(list,key)=>[...new Set(list.map(s=>s[key]).filter(v=>v!==null&&v!==u
 const merge=(fixed,list)=>[...new Set([...fixed,...list])].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
 const cap=v=>String(v).replace(/\b\w/g,c=>c.toUpperCase());
 
-export default function StudentDirectory({base,token,onBackToDashboard}){
+export default function StudentDirectory(props){
+ return useEnhanced()?<section className="eh eh-page"><PageHead title="Student directory"/><AdministratorStudentDirectory base={props.base} token={props.token} embedded expandable/></section>:<PreviousStudentDirectory {...props}/>;
+}
+
+function PreviousStudentDirectory({base,token,onBackToDashboard}){
  const [filters,setFilters]=useState(EMPTY);const [all,setAll]=useState([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');
  const [selected,setSelected]=useState(null);const [details,setDetails]=useState(null);const [detailError,setDetailError]=useState('');const cache=useRef(new Map());const selId=useRef(null);const [showMore,setShowMore]=useState(false);
  const [detailLoading,setDetailLoading]=useState(false);const [showDetails,setShowDetails]=useState(false);

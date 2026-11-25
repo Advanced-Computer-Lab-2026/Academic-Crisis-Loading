@@ -22,6 +22,9 @@ const GROUPS = [
   { key: 'courses', label: 'Courses & terms', icon: 'book', ids: ['16', '19', '23', '128'] }
 ];
 
+// Groups of the advising student that are one link: their pages are the tabs of the page it opens.
+const FLAT_GROUPS = { schedule: { label: 'Scheduling', flat: true }, academics: { label: 'Academic records', flat: true } };
+
 const hidden = (item, role) => {
   const id = String(item.id);
   return id === '5' || id === '49' || (role === 'advisor' && ['51', '52', '53'].includes(id));
@@ -32,7 +35,7 @@ let lastGroupKey = '';
 
 // Sidebar structure: plain items first, then the dropdown groups (a group with one page is shown as a plain item).
 export function buildNav(features, role) {
-  const visible = features.filter(item => !hidden(item, role)).map(item => role === 'normal-student' && String(item.id) === '33' ? { ...item, title: 'My registered courses' } : item);
+  const visible = features.filter(item => !hidden(item, role)).map(item => ['normal-student', 'advising-student'].includes(role) && String(item.id) === '33' ? { ...item, title: 'My registered courses' } : item);
   const find = id => visible.find(f => String(f.id) === id);
   const claimed = new Set();
   const groups = [];
@@ -50,13 +53,13 @@ export function buildNav(features, role) {
     }
     const share = g.share || [];
     const items = g.ids
-      .filter(id => !(role === 'normal-student' && g.key === 'schedule' && id === '33'))
+      .filter(id => !(['normal-student', 'advising-student'].includes(role) && g.key === 'schedule' && id === '33'))
       .filter(id => share.includes(id) || !claimed.has(id))
       .map(find).filter(Boolean)
       .map(f => (g.titles?.[f.id] ? { ...f, title: g.titles[f.id] } : f));
     items.forEach(f => claimed.add(String(f.id)));
     (g.absorb || []).forEach(id => claimed.add(id));
-    if (items.length) groups.push({ ...g, items });
+    if (items.length) groups.push({ ...g, ...(role === 'advising-student' ? FLAT_GROUPS[g.key] : null), items });
   }
   const plain = visible.filter(f => !claimed.has(String(f.id)));
   return [
@@ -150,11 +153,11 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, o
   // Accordion: moving to another page closes whatever was opened by hand, so only the active page's group stays open.
   useEffect(() => { setOpenKey(undefined); }, [active]);
   const expanded = !collapsed || hovered || keyboardFocus;
-  const compactSearch = role === 'normal-student' || role === 'administrator';
+  const compactSearch = ['normal-student', 'advising-student', 'administrator'].includes(role);
   const nav = buildNav(features, role);
 
   function featureLink(item, icon, extraClass = '', groupKey = '', hint = '') {
-    const chosen = sameId(active, item);
+    const chosen = sameId(active, item) || (String(item.id).startsWith('hub:') && String(active).startsWith(`${item.id}:`));
     return (
       <button type="button" key={String(item.id)} className={`side-link ${extraClass} ${chosen ? 'chosen' : ''}`}
         onClick={() => { lastGroupKey = groupKey; setQuery(''); onNavigate(String(item.id)); }} aria-label={item.title} aria-current={chosen ? 'page' : undefined} title={item.title}>
@@ -177,7 +180,10 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, o
       results.push({ item, icon, groupKey, groupLabel });
     };
     if ('overview'.includes(q)) results.push({ item: { id: 'home', title: 'Overview' }, icon: 'home', groupKey: '', groupLabel: '' });
-    nav.forEach(e => (e.type === 'item' ? add(e.item, e.icon, '', '') : e.items.forEach(i => add(i, undefined, e.key, e.label))));
+    nav.forEach(e => {
+      if (e.type === 'item') add(e.item, e.icon, '', '');
+      else e.items.forEach(i => add(e.flat ? { ...i, id: `hub:${e.key}:${i.id}` } : i, undefined, e.key, e.label));
+    });
   }
   const openResult = r => { lastGroupKey = r.groupKey; setQuery(''); onNavigate(String(r.item.id)); };
 
@@ -242,13 +248,16 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, o
 
         {nav.map(entry => {
           if (entry.type === 'item') return featureLink(entry.item, entry.icon);
-          const containsActive = entry.items.some(i => sameId(active, i)) && (entry.key === lastGroupKey || !nav.some(e => e.type === 'group' && e.key === lastGroupKey && e.items.some(i => sameId(active, i))));
+          // A group whose pages are only the tabs of its own page.
+          if (entry.flat) return featureLink({ id: `hub:${entry.key}`, title: entry.label }, entry.icon, '', entry.key);
+          const onGroupPage = active === `hub:${entry.key}` || String(active).startsWith(`hub:${entry.key}:`);
+          const containsActive = onGroupPage || entry.items.some(i => sameId(active, i)) && (entry.key === lastGroupKey || !nav.some(e => e.type === 'group' && e.key === lastGroupKey && e.items.some(i => sameId(active, i))));
           const open = openKey === undefined ? containsActive : openKey === entry.key;
           const menuId = `nav-group-${entry.key}`;
           return (
             <div className="scheduling-nav-group" key={entry.key}>
               <button type="button" className={`side-link scheduling-toggle ${containsActive ? 'chosen' : ''}`}
-                onClick={() => setOpenKey(open ? '' : entry.key)} aria-label={entry.label} aria-expanded={open} aria-controls={menuId} title={entry.label}>
+                onClick={() => { if (onGroupPage) { setOpenKey(open ? '' : entry.key); return; } lastGroupKey = entry.key; onNavigate(`hub:${entry.key}`); }} aria-label={entry.label} aria-expanded={open} aria-controls={menuId} title={entry.label}>
                 <span className="nav-icon" aria-hidden="true"><NavIcon name={entry.icon} /></span>
                 <span className="sidebar-label">{entry.label}</span>
                 <svg className="scheduling-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">

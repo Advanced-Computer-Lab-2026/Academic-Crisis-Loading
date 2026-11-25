@@ -1,0 +1,43 @@
+/* Calendar sync of the student's schedule: the button beside its actions and the window it opens (CalendarSyncPanel.jsx). */
+.cs-dot { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgb(74 222 128 / .28); }
+.cs-alone { display: flex; justify-content: flex-end; margin-top: 16px; }
+.cs-alone .secondary-button { display: inline-flex; align-items: center; gap: 9px; }
+
+dialog.ed-dialog.cs-dialog { width: min(760px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 40px); color: var(--md-on-surface); font-family: Manrope, Arial, sans-serif; }
+.cs-body { display: grid; gap: 16px; padding: 24px; overflow-y: auto; background: var(--t-inset); }
+.cs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.cs-card { --brand: linear-gradient(90deg, #4285f4 0 25%, #34a853 0 50%, #fbbc04 0 75%, #ea4335 0); --glow: #4285f4; position: relative; display: grid; justify-items: center; overflow: hidden; padding: 32px 22px 22px; border: 1px solid var(--md-outline-v); border-radius: 20px; background: var(--t-card); text-align: center; transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease; }
+.cs-card.is-outlook { --brand: linear-gradient(90deg, #0a4f9e, #0f78d4, #28a8ea); --glow: #0f78d4; }
+.cs-card::before { position: absolute; inset: 0 0 auto; height: 5px; background: var(--brand); content: ''; }
+.cs-card:hover { border-color: color-mix(in srgb, var(--glow) 45%, var(--md-outline-v)); transform: translateY(-4px); box-shadow: 0 16px 34px color-mix(in srgb, var(--glow) 17%, transparent); }
+.cs-logo { display: grid; place-items: center; width: 78px; height: 78px; border: 1px solid #e6e3f2; border-radius: 22px; background: #fff; box-shadow: 0 10px 24px rgb(var(--t-shadow) / .1); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.cs-card:hover .cs-logo { transform: scale(1.06) rotate(-3deg); }
+.cs-logo img { display: block; width: 46px; height: 46px; object-fit: contain; }
+.cs-card h3 { margin: 18px 0 9px; color: var(--md-on-surface); font: 800 1rem/1.35 Manrope, sans-serif; }
+.cs-status { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 22px; padding: 6px 14px; border-radius: 999px; background: var(--md-surface-ch); color: var(--md-on-surface-v); font-size: .7rem; font-weight: 700; }
+.cs-status i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .65; }
+.is-connected .cs-status { background: var(--status-green-bg); color: var(--status-green-text); }
+.is-connected .cs-status i { background: var(--status-green-bar); box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-green-bar) 28%, transparent); opacity: 1; }
+.cs-card button { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 16px; border: 1.5px solid transparent; border-radius: 14px; font: 700 .8rem/1.3 Manrope, sans-serif; cursor: pointer; transition: transform .16s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.cs-connect { background: var(--violet-gradient); color: #fff; }
+.cs-connect svg { transition: transform .22s ease; }
+.cs-connect:hover:not(:disabled) { box-shadow: 0 10px 24px rgb(67 42 130 / .3); transform: translateY(-1px); }
+.cs-connect:hover:not(:disabled) svg { transform: translateX(4px); }
+.cs-card .cs-remove { border-color: color-mix(in srgb, var(--status-red-bar) 50%, transparent); background: transparent; color: var(--status-red-text); }
+.cs-card .cs-remove:hover:not(:disabled) { border-color: transparent; background: var(--status-red-bar); color: #fff; transform: translateY(-1px); box-shadow: 0 10px 22px color-mix(in srgb, var(--status-red-bar) 32%, transparent); }
+.cs-card button:disabled { opacity: .5; cursor: not-allowed; }
+.cs-error { display: flex; align-items: center; gap: 13px; padding: 14px 16px; border-radius: 14px; background: var(--status-red-bg); color: var(--status-red-text); font-size: .78rem; font-weight: 600; }
+.cs-error svg { flex: none; }
+.cs-error p { flex: 1; min-width: 0; margin: 0; }
+.cs-error button { flex: none; padding: 9px 15px; border: 0; border-radius: 10px; background: var(--t-card); color: var(--status-red-text); font: 700 .74rem Manrope, sans-serif; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .cs-card { animation: cs-up .38s cubic-bezier(.2, .7, .2, 1) backwards; }
+  .cs-card:nth-child(2) { animation-delay: .08s; }
+}
+@media (prefers-reduced-motion: reduce) { .cs-card, .cs-card *, .cs-card:hover, .cs-card:hover .cs-logo { transform: none; transition: none; } }
+@keyframes cs-up { from { opacity: 0; transform: translateY(14px); } }
+@media (max-width: 620px) {
+  .cs-grid { grid-template-columns: minmax(0, 1fr); }
+  .cs-body { padding: 18px; }
+  .cs-error { flex-wrap: wrap; }
+}

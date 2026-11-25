@@ -1,3 +1,4 @@
+import { Segments, useEnhanced } from './Enhanced.jsx';
 import { useId, useRef, useState } from 'react';
 import AdvisorAssignments from './AdvisorAssignments.jsx';
 import AdvisorMembershipPage from './AdvisorMembershipPage.jsx';
@@ -9,6 +10,7 @@ const tabs = [
 ];
 
 export default function AdvisorManagementPage({ base, token, user }) {
+  const enhanced = useEnhanced();
   const [tab, setTab] = useState('assignments');
   const [studentCount, setStudentCount] = useState('Loading students…');
   const [membershipRevision, setMembershipRevision] = useState(0);
@@ -26,6 +28,12 @@ export default function AdvisorManagementPage({ base, token, user }) {
     setTab(tabs[next].id);
     tabRefs.current[next]?.focus();
   }
+
+  if (enhanced) return <section className="eh-page" aria-label="Advisor management">
+    <Segments label="Advisor management" value={tab} onChange={setTab} options={tabs.map(item => [item.id, item.label])}/>
+    <div hidden={tab !== 'assignments'}><AdvisorAssignments base={base} token={token} embedded onCountChange={setStudentCount} membershipRevision={membershipRevision}/></div>
+    <div hidden={tab !== 'membership'}><AdvisorMembershipPage base={base} token={token} user={user} embedded onMembershipChange={() => setMembershipRevision(value => value + 1)}/></div>
+  </section>;
 
   return <section className="advisor-management-page" aria-labelledby={`${id}-title`}>
     <div className="feature-view-head student-directory-header"><div className="student-directory-title-row">

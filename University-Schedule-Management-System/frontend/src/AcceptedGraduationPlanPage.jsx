@@ -1,4 +1,7 @@
+import { Loading, PageHead, useEnhanced } from './Enhanced.jsx';
 import { useEffect, useState } from 'react';
+import { SeasonTile, seasonTone } from './CourseHubParts.jsx';
+import { AcBanner, AcCourse, AcEmpty, AcError, AcNote, AcTiles } from './AcademicParts.jsx';
 import './AcceptedGraduationPlanPage.css';
 
 function dateLabel(value) {
@@ -10,6 +13,7 @@ function dateLabel(value) {
 }
 
 export default function AcceptedGraduationPlanPage({ base, token }) {
+  const enhanced = useEnhanced();
   const [state, setState] = useState({ loading: true, plan: null, error: '' });
   const [refresh, setRefresh] = useState(0);
 
@@ -36,18 +40,42 @@ export default function AcceptedGraduationPlanPage({ base, token }) {
   }, [base, token, refresh]);
 
   const { loading, plan, error } = state;
+  if (enhanced) {
+    const again = () => setRefresh(value => value + 1);
+    const hours = value => `${value ?? '—'} credit ${value === 1 ? 'hour' : 'hours'}`;
+    return <section className="accepted-plan-page eh-page">
+      {loading && <Loading label="Loading your graduation plan..."/>}
+      {error && <AcError title="We couldn't load your graduation plan" onRetry={again}>{error}</AcError>}
+      {!loading && !error && !plan && <div className="ac-page">
+        <AcBanner icon="cap" kicker="GRADUATION PLAN" title="My accepted graduation plan"/>
+        <AcEmpty icon="cap" title="No accepted graduation plan yet">Your plan will appear here after the Coordinator accepts it.</AcEmpty>
+      </div>}
+      {!loading && !error && plan && <article className="ac-page">
+        <AcBanner icon="cap" kicker="GRADUATION PLAN" title="Accepted by the Coordinator" sub={`Accepted on ${dateLabel(plan.acceptedAt)}`}>
+          <span className="ac-pill"><i aria-hidden="true"/>Accepted</span>
+        </AcBanner>
+        <AcTiles items={[['users', 'Advisor', plan.advisor?.name || plan.advisor?.email || 'Not available', 'violet'], ['calendar', 'Planned terms', plan.terms.length, 'blue'], ['book', 'Planned courses', plan.coursesCount, 'green'], ['clock', 'Planned credit hours', plan.totalCreditHours, 'amber']]}/>
+        {plan.acceptanceNote && <AcNote title="Coordinator's note"><p>{plan.acceptanceNote}</p></AcNote>}
+        {plan.terms.length ? <div className="ac-terms">{plan.terms.map((term, index) => <section className={`ac-term is-${seasonTone(term.season)}`} key={`${term.season}-${term.academicYear}-${index}`}>
+          <header><SeasonTile season={term.season}/><h3>{term.season || 'Term'} {term.academicYear}</h3><span>{hours(term.totalCreditHours)}</span></header>
+          {term.courses.length ? <div className="ac-courses">{term.courses.map((course, courseIndex) => <AcCourse key={`${course.code}-${courseIndex}`} code={course.code || '—'} name={course.name || '—'} credits={hours(course.creditHours)}/>)}</div> : <p>No courses listed for this term.</p>}
+        </section>)}</div> : <AcEmpty icon="calendar" title="No terms are listed in this accepted plan."/>}
+        {plan.exitExam && <AcNote icon="edit" tone="amber" title="Exit exam"><p><b>{plan.exitExam.course.code}</b> {plan.exitExam.course.name}</p><p>{plan.exitExam.course.creditHours ?? '—'} credit hours, represented by an exit exam rather than a planned term.</p></AcNote>}
+      </article>}
+    </section>;
+  }
   return (
     <section className="accepted-plan-page">
-      <div className="feature-view-head">
+      {enhanced ? <PageHead actions={<button type="button" className="secondary-button" disabled={loading} onClick={() => setRefresh(value => value + 1)}>Refresh</button>}/> : <div className="feature-view-head">
         <div>
           <div className="breadcrumb">University services &rsaquo; Graduation plan</div>
           <h1>My accepted graduation plan</h1>
 
         </div>
         <button type="button" className="secondary-button" disabled={loading} onClick={() => setRefresh(value => value + 1)}>Refresh</button>
-      </div>
+      </div>}
 
-      {loading && <div className="gp-loading" role="status"><span className="transcript-spinner" />Loading your graduation plan...</div>}
+      {loading && <Loading label="Loading your graduation plan..."><div className="gp-loading" role="status"><span className="transcript-spinner" />Loading your graduation plan...</div></Loading>}
       {error && <div className="notice error-notice" role="alert"><div>
         <b>We couldn't load your graduation plan</b><p>{error}</p>
         <button type="button" className="secondary-button" onClick={() => setRefresh(value => value + 1)}>Try again</button>

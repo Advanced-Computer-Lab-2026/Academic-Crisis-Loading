@@ -1,3 +1,4 @@
+import { Loading, useEnhanced } from './Enhanced.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './ApprovedExtraHoursPage.css';
@@ -48,6 +49,7 @@ function PaymentWindow({ title, children, onClose, busy = false, confirmation = 
 }
 
 export default function ApprovedExtraHoursPage({ base, token }) {
+  const enhanced = useEnhanced();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -139,8 +141,8 @@ export default function ApprovedExtraHoursPage({ base, token }) {
     : <LoginSuccessToast key={toast.id} topLayer message={toast.message} dismissLabel="Dismiss payment notification" onDismiss={() => setToast(null)} />);
 
   return <section className="approved-extra-hours-page">
-    <div className="feature-view-head"><div><div className="breadcrumb">University services › Extra hours</div><h1>Extra hours</h1></div></div>
-    {loading ? <div className="wallet-loading" role="status"><span className="transcript-spinner" />Loading approved extra-hours requests…</div>
+    {!enhanced && <div className="feature-view-head"><div><div className="breadcrumb">University services › Extra hours</div><h1>Extra hours</h1></div></div>}
+    {loading ? <Loading label="Loading approved extra-hours requests…"><div className="wallet-loading" role="status"><span className="transcript-spinner" />Loading approved extra-hours requests…</div></Loading>
       : loadError ? <button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)}>Try again</button>
       : !requests.length ? <div className="approved-extra-hours-empty"><span>EGP</span><b>No approved extra-hours requests yet</b><p>Approved charges appear here, grouped by semester.</p></div>
       : <div className="approved-extra-hours-list">{semestersFor(requests).map(semester => <article className="approved-extra-hours-card" key={semester.key}>

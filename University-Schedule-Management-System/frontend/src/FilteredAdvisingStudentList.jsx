@@ -1,3 +1,5 @@
+import { Directory, DetailHead, DetailSection, PageHead, useEnhanced } from './Enhanced.jsx';
+import { scheduleStatusTone } from './scheduleStatus.js';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -85,6 +87,7 @@ function PreferencesSummary({ preferences }) {
 }
 
 export default function FilteredAdvisingStudentList({ base, token }) {
+  const enhanced = useEnhanced();
   const [students, setStudents] = useState([]);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [filterOptions, setFilterOptions] = useState({});
@@ -238,6 +241,51 @@ export default function FilteredAdvisingStudentList({ base, token }) {
     <PreferencesSummary preferences={d?.schedulingPreferences} />
   </>;
 
+  const fullDialog = showDetailsModal && d && (
+      <dialog ref={detailsDialogRef} className="student-details-dialog advising-student-full-dialog" aria-labelledby="advising-student-dialog-title"
+        onCancel={event => { event.preventDefault(); setShowDetailsModal(false); }}>
+        <header className="student-details-heading">
+          <span className="student-details-avatar" aria-hidden="true">{initials(personal.name || personal.fullName || selected?.fullName)}</span>
+          <div><span className="student-details-kicker">STUDENT PROFILE</span><h2 id="advising-student-dialog-title">{personal.name || personal.fullName || selected?.fullName}</h2><p>{personal.studentId || selected?.studentId || 'Student details'}</p></div>
+          <button type="button" className="student-details-close" aria-label="Close student details" onClick={() => setShowDetailsModal(false)}>×</button>
+        </header>
+        <div className="student-details-body">{fullDetails}</div>
+        <footer className="advising-student-dialog-footer">
+          <button type="button" className="quiet-button" onClick={() => setShowDetailsModal(false)}>Close</button>
+        </footer>
+      </dialog>
+    );
+
+  if (enhanced) return <section className="eh-page">
+    <PageHead title="Advising students"/>
+    <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search students" placeholder="Search by student ID, full name or GUC email" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length} filterIconOnly>
+      {['advisor', 'major', 'reason', 'scheduleStatus', 'requestType'].map(key => { const [label, any, options] = dropdowns[key]; return <label key={key} className="form-field"><span>{label}</span><select data-native-select value={filters[key]} onChange={setFilter(key)}><option value="">{any}</option>{options}</select></label>; })}
+      <ClearButton className="secondary-button" onClear={clearFilters} disabled={loading}>Clear</ClearButton>
+    </SearchBar>
+    <Directory label="Advising students" head={`${students.length} student${students.length === 1 ? '' : 's'}`} loading={loading} loadingLabel="Loading students…" error={error} onRetry={() => load()} empty="No students match these filters."
+      actions={filterOptions.currentAdvisorId && <label className="eh-check"><input type="checkbox" checked={filters.advisor === 'me'} disabled={loading} onChange={event => setFilters({ ...filters, advisor: event.target.checked ? 'me' : '' })}/>My assigned students</label>}
+      columns={['Student', 'Student ID', 'Major', 'Advisor', 'Schedule status']} template="minmax(230px, 1.5fr) minmax(120px, .8fr) minmax(90px, .5fr) minmax(150px, 1fr) minmax(150px, 1fr)"
+      rows={students.map((student, index) => ({ id: student.id || index, student, name: student.fullName, sub: student.studentId || student.studentEmail, cells: [student.studentId || student.studentEmail, valueOrDash(student.major), advisorName(student.assignedAdvisor) || 'Unassigned'], badge: [valueOrDash(student.scheduleStatus), scheduleStatusTone(student.scheduleStatus)] }))}
+      selectedId={selected?.id} onSelect={row => choose(row.student)} detailLabel="Student details"
+      detail={selected && <>
+        <DetailHead name={personal.name || personal.fullName || selected.fullName} kicker="STUDENT DETAILS" sub={personal.email || selected.studentEmail} onClose={() => { selKey.current = null; setSelected(null); setDetails(null); setDetailError(''); }}
+          actions={<button type="button" className="secondary-button" aria-haspopup="dialog" disabled={!details} onClick={() => setShowDetailsModal(true)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>Expand</button>}/>
+        {detailError && <p role="alert">{detailError}</p>}
+        <div className="admin-directory-content">
+          <DetailSection title="Student information" fields={facts.slice(0, 7)}/>
+          <DetailSection title="Advising & scheduling" fields={facts.slice(7)}/>
+          <DetailSection title="Assigned advisor" aside={assigned ? 'Current' : ''}>{assigned ? <div className="advisor-identity"><span className="advisor-avatar">{initials(advisorName(assigned))}</span><div><b>{advisorName(assigned)}</b>{advisorEmail(assigned) && <a href={`mailto:${advisorEmail(assigned)}`}>{advisorEmail(assigned)}</a>}</div></div> : <p className="muted">No advisor is currently assigned to this student.</p>}</DetailSection>
+          <div className="eh-cards">
+            <CourseList title="Failed mandatory candidates" courses={academic.failedCourses}/>
+            <CourseList title="Unattended mandatory candidates" courses={academic.unattendedCourses}/>
+            <PreferencesSummary preferences={d?.schedulingPreferences}/>
+          </div>
+        </div>
+      </>}/>
+    {fullDialog}
+  </section>;
+
   return <section className="advisor-workflow">
     <div className="feature-view-head"><div>
       <div className="breadcrumb">University services <span>&gt;</span> Advising students</div>
@@ -310,19 +358,6 @@ export default function FilteredAdvisingStudentList({ base, token }) {
         </>}
       </section>
     </div>
-    {showDetailsModal && d && (
-      <dialog ref={detailsDialogRef} className="student-details-dialog advising-student-full-dialog" aria-labelledby="advising-student-dialog-title"
-        onCancel={event => { event.preventDefault(); setShowDetailsModal(false); }}>
-        <header className="student-details-heading">
-          <span className="student-details-avatar" aria-hidden="true">{initials(personal.name || personal.fullName || selected?.fullName)}</span>
-          <div><span className="student-details-kicker">STUDENT PROFILE</span><h2 id="advising-student-dialog-title">{personal.name || personal.fullName || selected?.fullName}</h2><p>{personal.studentId || selected?.studentId || 'Student details'}</p></div>
-          <button type="button" className="student-details-close" aria-label="Close student details" onClick={() => setShowDetailsModal(false)}>×</button>
-        </header>
-        <div className="student-details-body">{fullDetails}</div>
-        <footer className="advising-student-dialog-footer">
-          <button type="button" className="quiet-button" onClick={() => setShowDetailsModal(false)}>Close</button>
-        </footer>
-      </dialog>
-    )}
+    {fullDialog}
   </section>;
 }

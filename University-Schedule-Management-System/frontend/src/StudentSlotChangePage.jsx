@@ -1,8 +1,12 @@
+import { Directory, Loading, PageHead, initialsOf, markOf, useEnhanced } from './Enhanced.jsx';
+import { scheduleStatusTone } from './scheduleStatus.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import ErrorToast from './ErrorToast.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import WeeklyTimetable from './WeeklyTimetable.jsx';
+import { Icon } from './CourseHubParts.jsx';
+import { SlotCard, submitSlotChange } from './SlotChangeWindow.jsx';
 import './student-slot-change.css';
 
 function formatDate(value) {
@@ -30,7 +34,42 @@ function displayRole(role) {
     .replace(/\b\w/g, character => character.toUpperCase());
 }
 
-export default function StudentSlotChangePage({ base, token, user }) {
+// Details of one request on the enhanced page.
+function SlotChangeDetails({ request, busy, onWithdraw, onClose }) {
+  const response = request.response || {};
+  const tone = scheduleStatusTone(request.status);
+  const replacement = request.status === 'Approved' && request.replacementSlot;
+  return <div className="sc-details">
+    <header className="sc-hero">
+      <span className="sc-mark" aria-hidden="true">{markOf(request.courseCode)}</span>
+      <div><span>SLOT-CHANGE REQUEST</span><h2>{request.courseCode}{request.courseName ? ` · ${request.courseName}` : ''}</h2><p>Term: {[request.season, request.academicYear].filter(Boolean).join(' ') || '—'}</p></div>
+      <button type="button" className="frd-close" aria-label="Close details" onClick={onClose}><Icon name="close" size={20}/></button>
+    </header>
+    <div className="sc-details-body">
+      <dl className="sc-facts">
+        <div className={`is-status is-${tone}`}><dt>Status</dt><dd><i aria-hidden="true"/>{request.status || '—'}</dd></div>
+        <div><dt>Submitted</dt><dd>{formatDate(request.createdAt)}</dd></div>
+      </dl>
+      <div className={`sc-move${replacement ? ' has-replacement' : ''}`}>
+        <SlotCard title="Current slot" type={request.componentType} group={request.currentSlot?.groupNumber} slot={request.currentSlot || {}}/>
+        {replacement && <><span className="sc-move-arrow" aria-hidden="true"><Icon name="arrow" size={20}/></span><SlotCard approved title="Approved replacement slot" type={request.componentType} group={replacement.groupNumber} slot={replacement}/></>}
+      </div>
+      {request.preferenceNote && <section className="sc-block"><h3>Your preference</h3><blockquote>{request.preferenceNote}</blockquote></section>}
+      <section className="sc-block"><h3>Advisor or Coordinator response</h3>
+        <div className={`sc-response is-${tone}`}>
+          {response.responderName && <header><span aria-hidden="true">{initialsOf(response.responderName)}</span><div><b>{response.responderName}</b>{response.responderRole && <small>{displayRole(response.responderRole)}</small>}</div></header>}
+          <p>{response.message || 'No response has been added yet.'}</p>
+        </div>
+      </section>
+    </div>
+    {request.status === 'Pending' && <div className="sc-details-foot">
+      <button type="button" className="sc-withdraw" disabled={Boolean(busy)} onClick={onWithdraw}><Icon name="undo" size={18}/>{busy === request.id ? 'Withdrawing…' : 'Withdraw request'}</button>
+    </div>}
+  </div>;
+}
+
+export default function StudentSlotChangePage({ base, token, user, onOpenSchedule }) {
+  const enhanced = useEnhanced();
   const [schedule, setSchedule] = useState(null);
   const [scheduleLoading, setScheduleLoading] = useState(true);
   const [scheduleError, setScheduleError] = useState('');
@@ -38,6 +77,7 @@ export default function StudentSlotChangePage({ base, token, user }) {
   const [requestsLoading, setRequestsLoading] = useState(true);
   const [requestsError, setRequestsError] = useState('');
   const [reload, setReload] = useState(0);
+  const [openId, setOpenId] = useState(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [selectedSession, setSelectedSession] = useState(null);
   const [preferenceNote, setPreferenceNote] = useState('');
@@ -142,25 +182,7 @@ export default function StudentSlotChangePage({ base, token, user }) {
     setBusyAction('submit');
     setFormError('');
     try {
-      const response = await fetch(`${base.replace(/\/$/, '')}/api/schedule-changes`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...authHeaders
-        },
-        body: JSON.stringify({
-          courseCode: selectedSession.courseCode,
-          componentType: String(selectedSession.type || '').trim().toLowerCase(),
-          groupNumber: Number(selectedSession.groupNumber),
-          day: selectedSession.day,
-          startTime: selectedSession.startTime,
-          endTime: selectedSession.endTime,
-          room: selectedSession.room || '',
-          preferenceNote
-        })
-      });
-      const body = await response.json();
-      if (!response.ok) throw Error(body.message || 'Could not submit your slot-change request.');
+      const body = await submitSlotChange({ base, headers: authHeaders, session: selectedSession, preferenceNote });
       setSuccess(body.message || 'Your slot-change request was submitted successfully.');
       setSelectedSession(null);
       setScheduleOpen(false);
@@ -201,7 +223,7 @@ export default function StudentSlotChangePage({ base, token, user }) {
 
   return (
     <section className="student-slot-change-page">
-      <header className="feature-view-head slot-change-page-header">
+      {enhanced ? <PageHead intro={<>Review your requests or ask for a change to an assigned lecture, tutorial, or lab slot in <button type="button" className="sc-link" onClick={onOpenSchedule}>My schedule</button>.</>}/> : <header className="feature-view-head slot-change-page-header">
         <div>
           <div className="breadcrumb">University services › Scheduling › Slot-Change request</div>
           <h1>Slot-Change request</h1>
@@ -216,10 +238,10 @@ export default function StudentSlotChangePage({ base, token, user }) {
         >
           + Request for a slot change
         </button>
-      </header>
+      </header>}
 
       {(scheduleLoading || requestsLoading) && (
-        <div className="wallet-loading">
+        enhanced ? null : <div className="wallet-loading">
           <span className="transcript-spinner" />
           Loading your schedule and requests…
         </div>
@@ -236,7 +258,12 @@ export default function StudentSlotChangePage({ base, token, user }) {
       {!requestsLoading && !requestsError && requestInfo && !requestInfo.eligible && requestInfo.message && (
         <div className="schedule-change-info" role="status">{requestInfo.message}</div>
       )}
-      <section className="slot-change-request-section" aria-labelledby="slot-change-request-list-title">
+      {enhanced ? <Directory label="Your requests" head="Your requests" note={requestsLoading ? 'Loading…' : `${requests.length} ${requests.length === 1 ? 'request' : 'requests'} · See each request’s current status and any Advisor or Coordinator response.`} loading={requestsLoading} loadingLabel="Loading your requests…" error={requestsError && `Requests could not be loaded. ${requestsError}`} onRetry={() => setReload(value => value + 1)}
+        empty="No slot-change requests yet. Requests you submit will appear here with their status and any Advisor or Coordinator response."
+        columns={['Course', 'Term', 'Component', 'Submitted', 'Status']} template="minmax(240px, 1.6fr) minmax(140px, .9fr) minmax(140px, .9fr) minmax(120px, .7fr) minmax(110px, .6fr)"
+        rows={requests.map(request => ({ id: request.id, name: `${request.courseCode}${request.courseName ? ` · ${request.courseName}` : ''}`, mark: markOf(request.courseCode), sub: [request.season, request.academicYear].filter(Boolean).join(' ') || '—', cells: [[request.season, request.academicYear].filter(Boolean).join(' ') || '—', `${displayRole(request.componentType) || '—'} · Group ${request.currentSlot?.groupNumber || '—'}`, formatDate(request.createdAt)], badge: [request.status, scheduleStatusTone(request.status)] }))}
+        selectedId={openId} onSelect={row => setOpenId(openId === row.id ? null : row.id)} detailLabel="Slot-change request"
+        detail={(() => { const request = requests.find(item => item.id === openId); return request && <SlotChangeDetails key={request.id} request={request} busy={busyAction} onWithdraw={() => setConfirmation({ kind: 'withdraw', request })} onClose={() => setOpenId(null)}/>; })()}/> : <section className="slot-change-request-section" aria-labelledby="slot-change-request-list-title">
         <div className="slot-change-list-heading">
           <div>
             <h2 id="slot-change-request-list-title">Your requests</h2>
@@ -246,7 +273,7 @@ export default function StudentSlotChangePage({ base, token, user }) {
         </div>
 
         {requestsLoading ? (
-          <div className="schedule-request-empty"><span>Loading your requests…</span></div>
+          <Loading label="Loading your requests…"><div className="schedule-request-empty"><span>Loading your requests…</span></div></Loading>
         ) : requestsError ? (
           <div className="schedule-request-empty" role="status">
             <b>Requests could not be loaded</b>
@@ -307,7 +334,7 @@ export default function StudentSlotChangePage({ base, token, user }) {
             ))}
           </div>
         )}
-      </section>
+      </section>}
 
       {scheduleOpen && (
         <div className="schedule-change-backdrop" onClick={() => !busyAction && setScheduleOpen(false)}>

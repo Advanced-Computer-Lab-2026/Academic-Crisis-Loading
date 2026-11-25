@@ -1,5 +1,8 @@
+import { Directory, DetailHead, Loading, PageHead, initialsOf, useEnhanced } from './Enhanced.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
+import { Icon } from './CourseHubParts.jsx';
+import { AcBanner, AcCourse, AcEmpty, AcError, AcPerson, AcTiles } from './AcademicParts.jsx';
 
 const EMPTY_HISTORY = {
   completedCourses: [],
@@ -93,7 +96,38 @@ function HistorySection({ title, description, courses, type, collapsible = false
   );
 }
 
+// The record on the enhanced pages: who, the numbers, and one group of courses at a time.
+function AcademicRecord({ history, selfView }) {
+  const groups = [
+    ['Completed', 'Completed courses', history.completedCourses, 'check', 'green'],
+    ['Current', 'Current courses', history.currentCourses, 'clock', 'blue'],
+    ['Remaining', 'Remaining courses', history.remainingCourses, 'layers', 'amber']
+  ];
+  const [type, setType] = useState('Completed');
+  const count = courses => `${courses.length} ${courses.length === 1 ? 'course' : 'courses'} · ${courses.reduce((sum, course) => sum + (Number(course.creditHours) || 0), 0)} credits`;
+  const [, title, courses] = groups.find(group => group[0] === type);
+  const advisor = history.advisor?.name || history.advisor?.fullName;
+  const person = <AcPerson label="ADVISOR" name={advisor || 'Not assigned'} email={history.advisor?.email}/>;
+  return <div className="ac-page">
+    {selfView ? <AcBanner mark={initialsOf(history.student?.name || history.student?.fullName)} kicker="ADVISING STUDENT" title={history.student?.name || history.student?.fullName || 'Student'}
+      sub={<>{history.student?.studentId || 'Student ID unavailable'}{history.student?.email ? ` · ${history.student.email}` : ''}</>}>{person}</AcBanner>
+      : <AcBanner mark={initialsOf(advisor || 'Not assigned')} kicker="ADVISOR" title={advisor || 'Not assigned'} sub={history.advisor?.email}/>}
+    <AcTiles label="Academic summary" items={[['cap', 'Major', history.major || 'Not specified', 'violet'], ['chart', 'GPA', history.gpa ?? '—', 'blue'], ['clock', 'Completed hours', history.completedHours ?? 0, 'green'], ['calendar', 'Current semester', history.currentSemester || 'Not specified', 'amber']]}/>
+    <div className="ac-choices" role="group" aria-label="Courses">{groups.map(([key, name, list, icon, tone]) => <button type="button" key={key} className={`ac-choice is-${tone}`} aria-pressed={type === key} onClick={() => setType(key)}>
+      <span aria-hidden="true"><Icon name={icon} size={21}/></span><div><b>{name}</b><small>{count(list)}</small></div>
+    </button>)}</div>
+    <section className="ac-panel" key={type} aria-label={title}>
+      <header className="ac-panel-head"><h3>{title}</h3><span>{count(courses)}</span></header>
+      {courses.length ? <div className="ac-courses">{courses.map((course, index) => <AcCourse key={`${courseCode(course)}-${index}`} code={courseCode(course)} name={courseTitle(course)} credits={`${courseCredits(course)} credits`}
+        grade={type === 'Completed' ? course.grade || '' : undefined}
+        facts={type === 'Remaining' ? [['layers', 'Prerequisites', Array.isArray(course.prerequisites) && course.prerequisites.length ? course.prerequisites.join(', ') : 'None listed'], ['calendar', 'Offering season', course.offeringSeason || 'Not specified']] : []}/>)}</div>
+        : <AcEmpty icon="book" title={`No ${type.toLowerCase()} courses to display.`}/>}
+    </section>
+  </div>;
+}
+
 export default function AcademicHistoryPage({ base, token, user, selfView = false }) {
+  const enhanced = useEnhanced();
   const root = String(base || '').replace(/\/$/, '');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   const [history, setHistory] = useState(null);
@@ -186,10 +220,10 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
 
   const details = <>
     {loading && (
-      <div className="history-loading" role="status">
+      <Loading label={`Loading ${selfView ? 'your ' : ''}academic history…`}><div className="history-loading" role="status">
         <span className="transcript-spinner" />
         Loading {selfView ? 'your ' : ''}academic history…
-      </div>
+      </div></Loading>
     )}
 
     {error && (
@@ -253,6 +287,27 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
       </div>
     )}
   </>;
+
+  const record = <>
+    {loading && <Loading label={`Loading ${selfView ? 'your ' : ''}academic history…`}/>}
+    {error && <AcError onRetry={selfView && user?.id ? () => loadHistory(user.id) : selected ? () => loadHistory(selected.studentId) : undefined}>{error}</AcError>}
+    {history && <AcademicRecord history={history} selfView={selfView}/>}
+  </>;
+  if (enhanced && selfView) return <section className="academic-history-page eh-page">{record}</section>;
+  if (enhanced) return (
+    <section className="academic-history-page eh-page">
+      <PageHead title="Academic history"/>
+      <SearchBar value={query} onChange={setQuery} ariaLabel="Search students" placeholder="Search by student name, GUC email or ID"/>
+      <Directory label="Students" head={`${visible.length} ${visible.length === 1 ? 'student' : 'students'}`} loading={studentsLoading} loadingLabel="Loading students…" error={studentsError}
+        empty={students.length ? 'No students match your search.' : 'No advising students were found.'} columns={['Student', 'Student ID', 'GUC email']} template="minmax(240px, 1.3fr) minmax(120px, .7fr) minmax(220px, 1.3fr)"
+        rows={visible.map(s => ({ id: s.studentId, student: s, name: name(s), sub: s.studentId, cells: [s.studentId, s.email || '—'], label: `View academic history of ${name(s)}` }))}
+        selectedId={selected?.studentId} onSelect={row => openStudent(row.student)} detailLabel="Academic history"
+        detail={selected && <>
+          <DetailHead name={name(selected)} kicker="ACADEMIC HISTORY" sub={`${selected.studentId} · ${selected.email || '—'}`} onClose={closePanel}/>
+          <div className="admin-directory-content" aria-busy={loading}>{record}</div>
+        </>}/>
+    </section>
+  );
 
   return (
     <section className="academic-history-page">

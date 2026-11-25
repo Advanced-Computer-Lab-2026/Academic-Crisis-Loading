@@ -1,3 +1,4 @@
+import { Directory, DetailHead, Loading, PageHead, useEnhanced } from './Enhanced.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import './mandatory-courses-page.css';
@@ -18,6 +19,7 @@ async function request(base, path, token, options = {}) {
 }
 
 export default function MandatoryCoursesPage({ base, token }) {
+  const enhanced = useEnhanced();
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(true);
   const [studentsError, setStudentsError] = useState('');
@@ -80,7 +82,7 @@ export default function MandatoryCoursesPage({ base, token }) {
 
   const details = <>
             {error && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
-    {loading && <div className="workflow-state"><span className="transcript-spinner" /> Loading mandatory courses…</div>}
+    {loading && <Loading label="Loading mandatory courses…"><div className="workflow-state"><span className="transcript-spinner" /> Loading mandatory courses…</div></Loading>}
     {!loading && !error && courses.length === 0 && <div className="workflow-state">No mandatory course candidates found for this student.</div>}
 
     {courses.length > 0 && (
@@ -109,6 +111,21 @@ export default function MandatoryCoursesPage({ base, token }) {
       </section>
     )}
   </>;
+
+  if (enhanced) return (
+    <section className="mandatory-courses-page eh-page">
+      <PageHead title="Mandatory course candidates"/>
+      <SearchBar value={query} onChange={setQuery} ariaLabel="Search students" placeholder="Search by student name, GUC email or ID"/>
+      <Directory label="Students" head={`${visible.length} ${visible.length === 1 ? 'student' : 'students'}`} loading={studentsLoading} loadingLabel="Loading students…" error={studentsError}
+        empty={students.length ? 'No students match your search.' : 'No advising students were found.'} columns={['Student', 'Student ID', 'GUC email']} template="minmax(240px, 1.3fr) minmax(120px, .7fr) minmax(220px, 1.3fr)"
+        rows={visible.map(s => ({ id: s.studentId, student: s, name: name(s), sub: s.studentId, cells: [s.studentId, s.email || '—'], label: `View mandatory courses of ${name(s)}` }))}
+        selectedId={selected?.studentId} onSelect={row => openStudent(row.student)} detailLabel="Mandatory courses"
+        detail={selected && <>
+          <DetailHead name={name(selected)} kicker="MANDATORY COURSES" sub={`${selected.studentId} · ${selected.email || '—'}`} onClose={closePanel}/>
+          <div className="admin-directory-content" aria-busy={loading}>{details}</div>
+        </>}/>
+    </section>
+  );
 
   return (
     <section className="mandatory-courses-page">

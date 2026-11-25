@@ -1,3 +1,4 @@
+import { PageHead, useEnhanced } from './Enhanced.jsx';
 import {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
@@ -54,6 +55,7 @@ function PageHelp() {
 }
 
 export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDashboard}) {
+  const enhanced = useEnhanced();
   const [filters, setFilters] = useState(EMPTY);
   const [pendingOnly, setPendingOnly] = useState(false); // "Pending" groups two statuses, so it is filtered here
   const [sort, setSort] = useState('newest');
@@ -171,10 +173,10 @@ export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDas
   const activeFilters = [filters.dateFrom, filters.dateTo, filters.settlementOption, statusValue].filter(Boolean).length;
 
   return <section className="financial-records-page">
-    <div className="feature-view-head">
+    {enhanced ? <PageHead actions={<PageHelp/>}/> : <div className="feature-view-head">
       <div><div className="breadcrumb">University services <span>›</span> Financial Records</div><PageTitleBack onBack={onBackToDashboard}><h1>Financial Records</h1></PageTitleBack></div>
       <PageHelp/>
-    </div>
+    </div>}
 
     <div className="admin-directory">
       <SearchBar value={filters.q} onChange={value => set('q', value)} onSubmit={refresh} ariaLabel="Search financial records" placeholder="Search by student ID, request ID, transaction reference or deferred-charge reference" inputProps={{maxLength: 100}} activeCount={activeFilters} filterIconOnly>

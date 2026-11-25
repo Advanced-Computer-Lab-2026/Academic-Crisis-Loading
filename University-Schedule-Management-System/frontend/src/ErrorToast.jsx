@@ -1,9 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import ErrorDialog from './ErrorDialog.jsx';
+import { useEnhanced } from './Enhanced.jsx';
 import './workspace-feedback.css';
 
 const DURATION = 5000;
 
-export default function ErrorToast({ message, children, onDismiss, dismissLabel = 'Dismiss error', className = '' }) {
+// Enhanced pages show the message as a window in the middle of the page, without a timer.
+export default function ErrorToast(props) {
+  const enhanced = useEnhanced();
+  return enhanced ? <ErrorDialog message={props.message} onClose={props.onDismiss}>{props.children}</ErrorDialog> : <TimedErrorToast {...props}/>;
+}
+
+function TimedErrorToast({ message, children, onDismiss, dismissLabel = 'Dismiss error', className = '' }) {
   const ref = useRef(null);
   const dismissRef = useRef(onDismiss);
 

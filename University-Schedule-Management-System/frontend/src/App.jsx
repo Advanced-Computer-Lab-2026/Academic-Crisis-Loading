@@ -57,6 +57,9 @@ import ExtraHoursPage from './ExtraHoursPage.jsx';
 import BachelorProjectPage from './BachelorProjectPage.jsx';
 
 import LoginStage from './LoginStage.jsx';
+import EnhancedHub from './EnhancedHub.jsx';
+import { EnhancedContext, useEnhanced } from './Enhanced.jsx';
+import { STANDALONE, enhancedAddress, hubAddress, parseHub } from './hubs.js';
 import OtpInput, {OTP_LENGTH} from './OtpInput.jsx';
 
 // Clear credentials saved before sign-in became scoped to each browser tab.
@@ -509,7 +512,7 @@ const [capsOn,setCapsOn]=useState(false);
  const [recovery,setRecovery]=useState(false);const [resetEmail,setResetEmail]=useState('');const [resetOtp,setResetOtp]=useState('');const [newPassword,setNewPassword]=useState('');const [resetSent,setResetSent]=useState(false);const [resetMessage,setResetMessage]=useState('');const [resetCode,setResetCode]=useState('');const [resetError,setResetError]=useState(false);
  const [active, setActive] = useState(() =>
   new URLSearchParams(window.location.search).has('calendar')
-    ? '31'
+    ? enhancedAddress(normalizeRole(savedUser()?.role), '31')
     : new URLSearchParams(window.location.search).has('extraHoursPayment') ? '90' : 'home'
  );
 
@@ -522,6 +525,8 @@ const [capsOn,setCapsOn]=useState(false);
  const requestsTab = role === 'coordinator' ? { 61: 'candidates', 65: 'removal' }[String(active)] : undefined;
  const workspaceActive = requestsTab ? '61' : role === 'coordinator' && String(active) === '14' ? '11' : role === 'coordinator' && String(active) === '29' ? '28' : role === 'administrator' && String(active) === '17' ? '16' : role === 'administrator' && ['18', '20', '21'].includes(String(active)) ? '19' : role === 'administrator' && ['22', '25', '26'].includes(String(active)) ? '23' : active;
  const selected = features.find(item => String(item.id) === String(workspaceActive));
+ const hub = parseHub(active, role);
+ const standalone = useMemo(() => ({ onBack: () => { setRemovalSelection(null); setActive('home'); } }), []);
  function openRecovery() {
    const enteredEmail = email.trim().toLowerCase();
    setResetEmail(enteredEmail);
@@ -718,46 +723,9 @@ if (!user) return (
    </LoginStage>
  );
 
-return (
-  <div className="app-shell" data-workspace-role={role}>
-    <ClearActionProvider role={role}>
-    {showLoginSuccess && <LoginSuccessToast onDismiss={dismissLoginSuccess} />}
-    {showSignOutConfirmation && <SignOutConfirmation onCancel={()=>setShowSignOutConfirmation(false)} onConfirm={()=>{setShowSignOutConfirmation(false);signOut();}} />}
-    <header className="top-header">
-      <div className="logo">
-        <span>US</span>
-        <div>
-          <b>University Schedule</b>
-          <small>Student and academic services</small>
-        </div>
-      </div>
-
-      <WorkspaceAccountControls user={user} active={workspaceActive} unreadCount={unreadCount}
-        onNavigate={navigateFeature} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
-    </header>
-
-    <div className="page-layout">
-      <WorkspaceSidebar features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : role === 'administrator' && ['19', '23', '128'].includes(String(workspaceActive)) ? '16' : workspaceActive} onNavigate={navigateFeature} role={role} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
-
-      <main className="workspace">
-        {active === 'home' ? (
-          <OverviewPage user={user} role={role} features={features} onNavigate={navigateFeature} base={base} token={token} />
-        ) : active === 'profile' || (selected && selected.id === 4) ? (
-          <ProfilePage
-            user={user}
-            token={token}
-            base={base}
-            onBackToDashboard={() => navigateFeature('home')}
-          />
-        ) : selected && selected.id === 5 ? (
-          <NotificationsPage
-            base={base}
-            token={token}
-            user={user}
-            onUnreadCountChange={updateUnreadCount}
-            onBackToDashboard={() => navigateFeature('home')}
-          />
-        ) : selected && role === 'administrator' && selected.id === 10 ? (
+ // The page of one service. The same component is used from the sidebar and inside the page of its group.
+ const renderPage = (selected, active) => (
+        selected && role === 'administrator' && selected.id === 10 ? (
           <AccountManagementPage key={token} base={base} token={token} onBackToDashboard={() => navigateFeature('home')} />
         ) : selected && role === 'administrator' && [16, 19, 23, 128].includes(selected.id) ? (
           <CoursesTermsPage key={token} base={base} token={token} active={selected.id} onNavigate={navigateFeature} onBackToDashboard={() => navigateFeature('home')} />
@@ -793,7 +761,7 @@ return (
           ]} />
         ) : selected && role === 'normal-student' && [31, 34].includes(selected.id) ? (
           <TabHub key={selected.id} title="Scheduling" onBackToDashboard={() => navigateFeature('home')} initialTab={selected.id === 34 ? 'swap' : 'schedule'} help={<ol>
-            <li><b>My Schedule:</b> View, print, or download your timetable. Scroll down to sync your calendar.</li>
+            <li><b>My Schedule:</b> View, print, download or sync your timetable.</li>
             <li><b>Schedule Swap:</b> Request or complete a swap; track it under My requests.</li>
             <li>After a swap, check your updated timetable in <b>My Schedule</b>.</li>
           </ol>} tabs={[
@@ -899,7 +867,7 @@ return (
         ) : selected &&
           selected.id === 64 &&
           ['advisor', 'coordinator'].includes(role) ? (
-          <AdvisingScheduleBuilderPage base={base} token={token} user={user} onOpenRemovalRequest={selection => { setRemovalSelection(selection); setActive('65'); }} />
+          <AdvisingScheduleBuilderPage base={base} token={token} user={user} onOpenRemovalRequest={selection => { setRemovalSelection(selection); setActive(hub ? hubAddress(hub.key, '61') : '65'); }} />
         ) : selected &&
           selected.id === 66 &&
           ['advisor', 'coordinator', 'administrator'].includes(role) ? (
@@ -926,7 +894,54 @@ return (
               Back to overview
             </button>
           </section>
-        )}
+        )
+ );
+
+return (
+  <div className="app-shell" data-workspace-role={role}>
+    <ClearActionProvider role={role}>
+    {showLoginSuccess && <LoginSuccessToast onDismiss={dismissLoginSuccess} />}
+    {showSignOutConfirmation && <SignOutConfirmation onCancel={()=>setShowSignOutConfirmation(false)} onConfirm={()=>{setShowSignOutConfirmation(false);signOut();}} />}
+    <header className="top-header">
+      <div className="logo">
+        <span>US</span>
+        <div>
+          <b>University Schedule</b>
+          <small>Student and academic services</small>
+        </div>
+      </div>
+
+      <WorkspaceAccountControls user={user} active={workspaceActive} unreadCount={unreadCount}
+        onNavigate={navigateFeature} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
+    </header>
+
+    <div className="page-layout">
+      <WorkspaceSidebar features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : role === 'administrator' && ['19', '23', '128'].includes(String(workspaceActive)) ? '16' : workspaceActive} onNavigate={navigateFeature} role={role} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
+
+      <main className="workspace">
+        {active === 'home' ? (
+          <OverviewPage user={user} role={role} features={features} onNavigate={id => navigateFeature(enhancedAddress(role, id))} base={base} token={token} />
+        ) : active === 'profile' || (selected && selected.id === 4) ? (
+          <ProfilePage
+            user={user}
+            token={token}
+            base={base}
+            onBackToDashboard={() => navigateFeature('home')}
+          />
+        ) : selected && selected.id === 5 ? (
+          <NotificationsPage
+            base={base}
+            token={token}
+            user={user}
+            onUnreadCountChange={updateUnreadCount}
+            onBackToDashboard={() => navigateFeature('home')}
+          />
+        ) : hub ? (
+          <EnhancedHub hub={hub} role={role} base={base} token={token} user={user} removalSelection={removalSelection} onNavigate={navigateFeature}
+            renderPage={id => renderPage(features.find(item => String(item.id) === id), id)} />
+        ) : selected && STANDALONE[role]?.includes(String(selected.id)) ? (
+          <EnhancedContext.Provider value={standalone}>{renderPage(selected, active)}</EnhancedContext.Provider>
+        ) : renderPage(selected, active)}
 
         <footer>
           University Schedule Management System <span>·</span>{' '}
@@ -939,6 +954,7 @@ return (
 );}
 
 function FeatureView({ item, user, token, base }) {
+  const enhanced = useEnhanced();
   const [clearStamp, setClearStamp] = useState(null);
 
   if (!item) {
@@ -978,7 +994,7 @@ function FeatureView({ item, user, token, base }) {
 
   return (
     <section className="feature-view">
-      <div className="feature-view-head">
+      {!enhanced && <div className="feature-view-head">
         <div>
           <div className="breadcrumb">University services › {item.title}</div>
           <h1>{item.title}</h1>
@@ -993,7 +1009,7 @@ function FeatureView({ item, user, token, base }) {
             ? 'Available'
             : 'Unavailable'}
         </span>
-      </div>
+      </div>}
       {actions.length ? (
         <div className="action-stack">
           {actions.map((action, index) => (

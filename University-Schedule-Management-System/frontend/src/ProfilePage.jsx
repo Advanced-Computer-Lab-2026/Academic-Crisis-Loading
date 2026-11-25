@@ -123,6 +123,7 @@ function shouldShowField(profile, key) {
   if (key === 'faculty' && normalizeRole(profile?.role) === 'advisor') return false;
   if (key === 'isAdvisingAdvisor') return normalizeRole(profile?.role) === 'advisor';
   if (key === 'assignedAdvisorName' || key === 'assignedAdvisorEmail') return isAdvisingStudentProfile(profile);
+  if (key === 'calendarConnections' && isAdvisingStudentProfile(profile)) return false;
   if (key === 'scheduleStatus') return isStudentProfile(profile);
   return true;
 }
@@ -197,7 +198,7 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
   })).filter(group => group.fields.length);
 
   return (
-    <section className="profile-page" aria-labelledby="full-profile-title">
+    <section className="profile-page" data-enhanced aria-labelledby="full-profile-title">
       <header className="overview-heading">
         <div className="eyebrow">YOUR ACCOUNT</div>
         <PageTitleBack onBack={onBackToDashboard}><h1 id="full-profile-title">My profile</h1></PageTitleBack>

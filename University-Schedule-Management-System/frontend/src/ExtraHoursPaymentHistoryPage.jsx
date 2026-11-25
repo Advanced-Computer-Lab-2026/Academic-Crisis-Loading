@@ -1,3 +1,4 @@
+import { DetailHead, DetailSection, Directory, Loading, PageHead, markOf, useEnhanced } from './Enhanced.jsx';
 import ClearButton from './ClearButton.jsx';
 import SearchBar from './SearchBar.jsx';
 import { useEffect, useState } from 'react';
@@ -25,10 +26,12 @@ const date = value => value && Number.isFinite(new Date(value).getTime())
   : '—';
 
 export default function ExtraHoursPaymentHistoryPage({ base, token }) {
+  const enhanced = useEnhanced();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [openId, setOpenId] = useState(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -58,9 +61,35 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
   const records = data?.records || [];
   const visible = status ? records.filter(record => record.status === status) : records;
 
+  if (enhanced) {
+    const TONES = { awaiting: 'amber', paid: 'green', deferred: 'orange', failed: 'red', refunded: 'blue' };
+    const termOf = record => [record.term?.season, record.term?.academicYear].filter(Boolean).join(' ') || 'Academic term unavailable';
+    const coursesOf = record => record.courses.map(course => course.code).join(' · ') || 'Course unavailable';
+    const statusOf = record => statuses[record.status] || { label: record.status, tone: 'awaiting' };
+    const hoursOf = record => `${record.totalHours} ${record.totalHours === 1 ? 'hour' : 'hours'}`;
+    const open = visible.find(record => record.id === openId);
+    return <section className="eh-page extra-hours-payment-history" aria-label="Extra-hours payment history">
+      {data && <dl className="eh-metrics eh-rise" aria-label="Payment history totals">{[['Total records', data.summary.total, 'violet'], ['Paid', data.summary.paid, 'green'], ['Deferred', data.summary.deferred, 'amber']].map(([label, count, tone]) => <div className={`eh-metric is-${tone}`} key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>}
+      <Directory label="Payment records" head="Payment records" note={loading ? 'Loading…' : `Showing ${visible.length} of ${records.length} records`} loading={loading} loadingLabel="Loading your payment history…" error={error && `Could not load your payment history. ${error}`} onRetry={() => setReload(value => value + 1)}
+        empty={records.length ? 'No records match this status. Choose another status to view your records.' : 'No extra-hours payment records yet. Your payment and deferred-charge history will appear here when charges are recorded.'}
+        actions={<>
+          <select data-native-select aria-label="Payment status" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{Object.entries(statuses).map(([value, details]) => <option key={value} value={value}>{details.label}</option>)}</select>
+          {status && <ClearButton className="secondary-button" onClear={() => setStatus('')}>Clear</ClearButton>}
+          <button type="button" className="secondary-button" disabled={loading} onClick={() => setReload(value => value + 1)}>Refresh</button>
+        </>}
+        columns={['Term', 'Courses', 'Extra credit hours', 'Amount', 'Record date', 'Status']} template="minmax(200px, 1.2fr) minmax(130px, .9fr) minmax(120px, .7fr) minmax(130px, .8fr) minmax(120px, .7fr) minmax(150px, .8fr)"
+        rows={visible.map(record => ({ id: record.id, name: termOf(record), mark: markOf(termOf(record)), sub: coursesOf(record), cells: [coursesOf(record), hoursOf(record), <b>{money(record)}</b>, date(record.date)], badge: [statusOf(record).label, TONES[statusOf(record).tone]] }))}
+        selectedId={openId} onSelect={row => setOpenId(openId === row.id ? null : row.id)} detailLabel="Payment record"
+        detail={open && <>
+          <DetailHead name={termOf(open)} mark={markOf(termOf(open))} kicker="PAYMENT RECORD" sub={coursesOf(open)} onClose={() => setOpenId(null)}/>
+          <div className="admin-directory-content"><DetailSection title="Payment" fields={[['Extra credit hours', hoursOf(open)], ['Amount', money(open)], ['Settlement option', settlementLabel(open.settlementOption)], ['Record date', date(open.date)], ['Status', statusOf(open).label]]}/></div>
+        </>}/>
+    </section>;
+  }
+
   return (
-    <section className="extra-hours-payment-history" aria-labelledby="payment-history-title">
-      <div className="feature-view-head">
+    <section className="extra-hours-payment-history" aria-labelledby={enhanced ? undefined : "payment-history-title"} aria-label={enhanced ? "Extra-hours payment history" : undefined}>
+      {enhanced ? <PageHead actions={<button type="button" className="secondary-button" disabled={loading} onClick={() => setReload(value => value + 1)}>Refresh</button>}/> : <div className="feature-view-head">
         <div>
           <div className="breadcrumb">University services › Extra hours</div>
           <h1 id="payment-history-title">Extra-Hours Payment History</h1>
@@ -69,10 +98,10 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
         <button type="button" className="quiet-button" disabled={loading} onClick={() => setReload(value => value + 1)}>
           Refresh
         </button>
-      </div>
+      </div>}
 
       {loading ? (
-        <div className="wallet-loading" role="status"><span className="transcript-spinner" />Loading your payment history…</div>
+        <Loading label="Loading your payment history…"><div className="wallet-loading" role="status"><span className="transcript-spinner" />Loading your payment history…</div></Loading>
       ) : error ? (
         <div className="notice error-notice payment-history-error" role="alert">
           <div><b>Could not load your payment history</b><p>{error}</p>

@@ -32,59 +32,6 @@ function Icon({ title }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
 }
 
-const css = `
-.dash{display:grid;gap:20px}
-.dash h2{margin:0;font-size:1.05rem;color:var(--md-on-surface)}
-.dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
-.dash-stat,.dash-card{background:var(--md-surface-c);border:1px solid var(--md-outline-v);border-radius:var(--md-radius-card)}
-.dash{--c0-bg:var(--status-blue-bg);--c0-on:var(--status-blue-text);--c0-ac:var(--status-blue-bar);--c1-bg:var(--status-green-bg);--c1-on:var(--status-green-text);--c1-ac:var(--status-green-bar);--c2-bg:var(--status-amber-bg);--c2-on:var(--status-amber-text);--c2-ac:var(--status-amber-bar);--c3-bg:var(--status-red-bg);--c3-on:var(--status-red-text);--c3-ac:var(--status-red-bar);--c4-bg:var(--status-violet-bg);--c4-on:var(--status-violet-text);--c4-ac:var(--status-violet-bar)}
-.a0{--ac:var(--c0-ac);--acc:var(--c0-bg);--on:var(--c0-on)}
-.a1{--ac:var(--c1-ac);--acc:var(--c1-bg);--on:var(--c1-on)}
-.a2{--ac:var(--c2-ac);--acc:var(--c2-bg);--on:var(--c2-on)}
-.a3{--ac:var(--c3-ac);--acc:var(--c3-bg);--on:var(--c3-on)}
-.a4{--ac:var(--c4-ac);--acc:var(--c4-bg);--on:var(--c4-on)}
-.dash-stat{padding:9px 12px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 12px;border:0}
-.dash-stat.dash-card{background:var(--acc)}
-.dash-ico{grid-row:span 3;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--md-surface) 62%,transparent);color:var(--on)}
-.dash-stat span{color:var(--on);opacity:.85;font-size:.78rem;line-height:1.2}
-.dash-stat b{font-size:1.25rem;color:var(--on)}
-.dash-stat small{grid-column:2;color:var(--on);opacity:.75;font-size:.72rem;line-height:1.2}
-.dash-card{padding:16px;display:grid;gap:12px}
-.overview-hero{border-radius:var(--md-radius-card,15px)}.overview-hero h1{margin:8px 0 6px;overflow-wrap:anywhere;font:700 1.625rem/1.35 Manrope,sans-serif;color:inherit}
-.dash-bars{display:grid;gap:8px}
-.dash-bar{display:grid;grid-template-columns:130px 1fr 40px;align-items:center;gap:10px;font-size:.85rem;color:var(--md-on-surface-v)}
-.dash-bar i{display:block;height:10px;border-radius:6px;background:color-mix(in srgb,var(--ac) 45%,var(--md-surface));min-width:3px}
-.dash-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.dash-shortcut{all:unset;box-sizing:border-box;cursor:pointer;padding:16px;border-radius:var(--md-radius-card);background:var(--acc);color:var(--on);font-weight:600;display:flex;align-items:center;gap:12px;transition:transform .15s,box-shadow .15s}
-.dash-shortcut.a0,.dash-shortcut.a1,.dash-shortcut.a2{--acc:var(--violet-200);--on:var(--violet-800);--ac:var(--violet-600)}
-:root[data-theme="dark"] .dash-shortcut.a0,:root[data-theme="dark"] .dash-shortcut.a1,:root[data-theme="dark"] .dash-shortcut.a2{--acc:var(--md-primary-c);--on:var(--md-on-primary-c);--ac:var(--md-primary)}
-.dash-shortcut .dash-ico{width:44px;height:44px}
-.dash-shortcut em{margin-left:auto;font-style:normal;color:var(--on);opacity:.7}
-.dash-shortcut:hover,.dash-shortcut:focus-visible{transform:translateY(-2px);box-shadow:0 6px 16px color-mix(in srgb,var(--ac) 28%,transparent)}
-.dash-notes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.dash-note{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--md-surface-ch);border-left:3px solid transparent;transition:background .15s}
-.dash-note.unread{border-left-color:var(--md-primary);background:var(--md-primary-c)}
-.dash-note.is-read{background:var(--t-card);border:1px solid var(--md-outline-v);gap:6px}
-.dash-note.is-read:hover,.dash-note.is-read:focus-visible{background:var(--t-inset)}
-.dash-note-read-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.dash-note-read-head .dash-note-type{font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-.dash-note-read-head time{font-size:.7rem;color:var(--md-on-surface-v)}
-.dash-note:hover,.dash-note:focus-visible{background:var(--c0-bg)}
-.dash-note b{color:var(--md-on-surface)}
-.dash-note span,.dash-note small{color:var(--md-on-surface-v)}
-.dash-card h2{display:flex;align-items:center;gap:8px}
-.dash-card h2 svg{color:var(--c0-ac)}
-.dash-note small,.dash-empty{color:var(--md-on-surface-v)}
-.dash-link{all:unset;cursor:pointer;color:var(--c0-ac);font-weight:600;justify-self:start}
-.dash-swap-chart{gap:16px}
-.dash-swap-chart p{margin:0;color:var(--md-on-surface-v);font-size:.875rem}
-.dash-swap-track{display:flex;overflow:hidden;height:18px;border-radius:999px;background:var(--md-surface-ch)}
-.dash-swap-segment{height:100%;min-width:0}
-.dash-swap-legend{display:flex;flex-wrap:wrap;gap:12px 22px;margin:0;padding:0;list-style:none;color:var(--md-on-surface);font-size:.8125rem}
-.dash-swap-legend li{display:flex;align-items:center;gap:7px}
-.dash-swap-dot{width:11px;height:11px;border-radius:3px}
-`;
-
 const SWAP_OUTCOMES = [
   { key: 'Completed', tone: 'green', color: 'var(--status-green-bar)' },
   { key: 'Withdrawn', tone: 'red', color: 'var(--status-red-bar)' },
@@ -211,8 +158,6 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
   }, [features, role]);
 
   const notificationsFeature = features.find(f => /notification/i.test(f.title));
-  const chartRows = stats.filter(s => s.chart && Number.isFinite(Number(s.value)));
-  const max = Math.max(1, ...chartRows.map(s => Number(s.value)));
 
   const initials = name.split(/\s+/).filter(w => !/^(dr|eng|prof)\.?$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
   const openNote = n => { setNoteError(''); setSelectedId(n.id); };
@@ -221,74 +166,10 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
       busy={busy} error={noteError} onClose={() => { setSelectedId(null); setNoteError(''); }} onMarkRead={() => markRead(selected)} />
   );
 
-  if (role === 'administrator' || role === 'normal-student') return (
+  return (
     <OverviewDashboard name={name} initials={initials} accountType={accountType} role={role} stats={stats} swapRequests={swapRequests} swapOutcomes={SWAP_OUTCOMES}
       shortcuts={shortcuts} notes={notes} notesRef={notesRef} notificationsFeature={notificationsFeature} onOpenNote={openNote} onNavigate={onNavigate} formatTime={fmtTime} Icon={Icon}>
       {noteDialog}
     </OverviewDashboard>
-  );
-
-  return (
-    <section className="overview-page dash" aria-labelledby="overview-title">
-      <header className="profile-hero overview-hero">
-        <span className="profile-hero-avatar" aria-hidden="true">{initials}</span>
-        <div className="profile-hero-identity">
-          <span className="overview-profile-kicker">MY ACCOUNT</span>
-          <h1 id="overview-title">Welcome, {name}</h1>
-          <div className="profile-hero-badges"><span className="profile-role-badge">{accountType}</span></div>
-        </div>
-        <button type="button" className="overview-profile-link" onClick={() => onNavigate('profile')}>Go to profile</button>
-      </header>
-      <style>{css}</style>
-
-      <section aria-labelledby="dash-stats-title" className="dash">
-        <h2 id="dash-stats-title">Statistics</h2>
-        {role !== 'normal-student' && <div className="dash-stats">
-          {stats.length === 0 && <p className="dash-empty">Loading…</p>}
-          {stats.map((s, i) => <div className={`dash-stat dash-card a${i % 5}`} key={s.label}><span className="dash-ico"><Icon title={s.label}/></span><span>{s.label}</span><b>{s.value ?? '—'}</b>{s.note ? <small>{s.note}</small> : null}</div>)}
-        </div>}
-        {role === 'normal-student' ? <div className="dash-card dash-swap-chart">
-          <h2>Swap requests</h2>
-          {swapRequests === null ? <p role="status">Loading swap requests…</p> : swapRequests === false ? <p>Swap requests are unavailable.</p> : <>
-            <p>{swapRequests.length ? `Your ${swapRequests.length} ${swapRequests.length === 1 ? 'request' : 'requests'} by status` : 'You have no swap requests yet.'}</p>
-            <div className="dash-swap-track" role="img" aria-label={SWAP_OUTCOMES.map(({key}) => `${key}: ${swapRequests.filter(request => request.status === key).length}`).join(', ')}>
-              {SWAP_OUTCOMES.map(({key, color}) => { const count = swapRequests.filter(request => request.status === key).length; return count > 0 ? <span key={key} className="dash-swap-segment" style={{background: color, width: `${count / swapRequests.length * 100}%`}} /> : null; })}
-            </div>
-            <ul className="dash-swap-legend">{SWAP_OUTCOMES.map(({key, color}) => <li key={key}><span className="dash-swap-dot" style={{background: color}} aria-hidden="true" />{key} {swapRequests.filter(request => request.status === key).length}</li>)}</ul>
-          </>}
-        </div> : chartRows.length > 1 && (
-          <div className="dash-card dash-bars" role="img" aria-label="Bar chart of the statistics above">
-            {chartRows.map((s, i) => (
-              <div className={`dash-bar a${i % 5}`} key={s.label}><span>{s.label}</span><i style={{ width: `${(Number(s.value) / max) * 100}%` }} /><b>{s.value}</b></div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section aria-labelledby="dash-shortcuts-title" className="dash">
-        <h2 id="dash-shortcuts-title">Shortcuts</h2>
-        <div className="dash-shortcuts">
-          {shortcuts.map((f, i) => <button type="button" className={`dash-shortcut a${i % 4}`} key={String(f.id)} onClick={() => onNavigate(String(f.id))}><span className="dash-ico"><Icon title={f.title}/></span>{f.title}<em aria-hidden="true">↗</em></button>)}
-        </div>
-      </section>
-
-      <section aria-labelledby="dash-notes-title" className="dash-card">
-        <h2 id="dash-notes-title"><Icon title="notification"/>Recent notifications</h2>
-        {notes === null ? <p className="dash-empty">Loading…</p> : notes.length === 0 ? <p className="dash-empty">No notifications yet.</p> : (
-          <ul className="dash-notes" ref={notesRef}>
-            {notes.map(n => (
-              <li key={n.id}>
-                <button type="button" className={`dash-note${n.isRead ? ' is-read' : ' unread'}`} aria-haspopup="dialog" aria-label={`View notification: ${n.title || 'Notification'}`} onClick={() => openNote(n)}>
-                  {n.isRead && <span className="dash-note-read-head"><span className="dash-note-type">{(n.type || 'general').replace(/[_-]+/g, ' ')}</span><time dateTime={n.createdAt}>{fmtTime(n.createdAt)}</time></span>}
-                  <b>{n.title}</b><span>{n.message}</span><small>{n.isRead ? 'Read · View notification' : fmtTime(n.createdAt)}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {notificationsFeature && <button type="button" className="dash-link" onClick={() => onNavigate(String(notificationsFeature.id))}>View all notifications</button>}
-      </section>
-      {noteDialog}
-    </section>
   );
 }

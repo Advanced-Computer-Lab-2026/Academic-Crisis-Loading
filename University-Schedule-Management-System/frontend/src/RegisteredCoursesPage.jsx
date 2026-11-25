@@ -1,6 +1,10 @@
+import { useEnhanced } from './Enhanced.jsx';
 import ListSkeleton from './ListSkeleton.jsx';
 import { useEffect, useRef, useState } from 'react';
 import PageTitleBack from './PageTitleBack.jsx';
+import { Icon } from './CourseHubParts.jsx';
+import './course-editor.css';
+import './course-schedule.css';
 import './registered-courses.css';
 
 async function getData(url, token, signal) {
@@ -13,7 +17,7 @@ async function getData(url, token, signal) {
   return data;
 }
 
-const SLOT_LABELS = [['lecture', 'Lecture'], ['tutorial', 'Tutorial'], ['lab', 'Lab']];
+const SLOT_LABELS = [['lecture', 'Lecture', 'cap'], ['tutorial', 'Tutorial', 'users'], ['lab', 'Lab', 'flask']];
 
 function CourseScheduleDialog({ course, base, token, onClose }) {
   const dialogRef = useRef(null);
@@ -62,35 +66,31 @@ function CourseScheduleDialog({ course, base, token, onClose }) {
   }
 
   return (
-    <dialog ref={dialogRef} className="registered-schedule-dialog" aria-labelledby="registered-schedule-title"
+    <dialog ref={dialogRef} className="ed-dialog rc-dialog" aria-labelledby="registered-schedule-title"
       onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={handleKeyDown}>
-      <header className="registered-schedule-head">
-        <div>
-          <span className="registered-schedule-eyebrow">Course schedule · {course.code}</span>
-          <h2 id="registered-schedule-title">{course.name}</h2>
-        </div>
-        <button type="button" className="registered-schedule-close" aria-label="Close course schedule" onClick={onClose}>
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-        </button>
+      <header className="ed-head">
+        <span className="ed-head-icon"><Icon name="book" size={24} /></span>
+        <div><span>Course schedule · {course.code}</span><h2 id="registered-schedule-title">{course.name}</h2></div>
+        <button type="button" className="frd-close" aria-label="Close course schedule" onClick={onClose}><Icon name="close" size={20} /></button>
       </header>
-      <div className="registered-schedule-body">
-        {!details && !error && <div className="registered-schedule-loading" role="status"><span className="transcript-spinner" />Loading course schedule…</div>}
-        {error && <div className="registered-schedule-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
+      <div className="rc-body">
+        {!details && !error && <ListSkeleton inset rows={3} label="Loading course schedule…" />}
+        {error && <div className="rc-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
         {details && <>
-          <div className="registered-schedule-meta">
-            <span>{[details.term, details.academicYear].filter(Boolean).join(' · ') || 'Course schedule'}</span>
-            <span>{course.creditHours} credit {course.creditHours === 1 ? 'hour' : 'hours'}</span>
+          <div className="rc-meta">
+            <span><Icon name="calendar" size={17} />{[details.term, details.academicYear].filter(Boolean).join(' · ') || 'Course schedule'}</span>
+            <span><Icon name="clock" size={17} />{course.creditHours} credit {course.creditHours === 1 ? 'hour' : 'hours'}</span>
           </div>
-          <div className="registered-schedule-sessions">
-            {SLOT_LABELS.map(([key, label]) => {
+          <div className="rc-sessions">
+            {SLOT_LABELS.map(([key, label, icon]) => {
               const slot = details[key];
-              return <section className={`registered-session registered-session-${key}${slot ? '' : ' is-unassigned'}`} key={key}>
-                <header><span className="registered-session-marker" aria-hidden="true" /><h3>{label}</h3>{slot?.groupNumber != null && <span className="registered-session-group">Group {slot.groupNumber}</span>}</header>
-                {slot ? <>
-                  <p className="registered-session-day">{slot.day || 'Day not assigned'}</p>
-                  <p className="registered-session-time">{slot.startTime && slot.endTime ? <><time>{slot.startTime}</time><span aria-hidden="true"> – </span><time>{slot.endTime}</time></> : 'Time not assigned'}</p>
-                  <dl><div><dt>Room</dt><dd>{slot.room || 'Not assigned'}</dd></div></dl>
-                </> : <p className="registered-session-empty">Not assigned</p>}
+              return <section className={`rc-session${slot ? '' : ' is-unassigned'}`} data-type={key} key={key}>
+                <header><span className="rc-session-icon" aria-hidden="true"><Icon name={icon} size={20} /></span><h3>{label}</h3>{slot?.groupNumber != null && <span className="rc-group">Group {slot.groupNumber}</span>}</header>
+                {slot ? <div className="rc-session-body">
+                  <p className="rc-day">{slot.day || 'Day not assigned'}</p>
+                  <p className="rc-time">{slot.startTime && slot.endTime ? <><time>{slot.startTime}</time><i aria-hidden="true">–</i><time>{slot.endTime}</time></> : <small>Time not assigned</small>}</p>
+                  <dl><dt><Icon name="pin" size={17} />Room</dt><dd>{slot.room || 'Not assigned'}</dd></dl>
+                </div> : <p className="rc-empty">Not assigned</p>}
               </section>;
             })}
           </div>
@@ -101,6 +101,7 @@ function CourseScheduleDialog({ course, base, token, onClose }) {
 }
 
 export default function RegisteredCoursesPage({ base, token, itemId, role, onBackToDashboard }) {
+  const enhanced = useEnhanced();
   const [courses, setCourses] = useState([]);
   const [totalCreditHours, setTotalCreditHours] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -129,7 +130,7 @@ export default function RegisteredCoursesPage({ base, token, itemId, role, onBac
 
   const detailsView = itemId === 33;
 
-  if (role === 'normal-student') {
+  if (role === 'normal-student' || enhanced) {
     const colors = ['var(--violet-600)', 'var(--violet-400)', 'var(--violet-200)', 'var(--violet-800)', 'var(--violet-300)', 'var(--violet-500)'];
     let previous = 0;
     const slices = courses.map((course, index) => {
@@ -137,10 +138,10 @@ export default function RegisteredCoursesPage({ base, token, itemId, role, onBac
       previous += totalCreditHours ? Number(course.creditHours || 0) / totalCreditHours * 100 : 0;
       return `${colors[index % colors.length]} ${start}% ${previous}%`;
     });
-    return <section className="registered-courses-page normal-courses-page">
-      <header className="normal-courses-heading">
+    return <section className={`registered-courses-page normal-courses-page${enhanced?.onBack ? ' eh' : ''}`}>
+      {(!enhanced || enhanced.onBack) && <header className="normal-courses-heading">
         <PageTitleBack onBack={onBackToDashboard}><h1>My registered courses</h1></PageTitleBack>
-      </header>
+      </header>}
       {error && <div className="notice error-notice registered-courses-error" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
       {loading ? <ListSkeleton label="Loading your courses…" /> : !error && <div className="normal-courses-layout">
         <section className="normal-courses-main" aria-labelledby="normal-courses-title">

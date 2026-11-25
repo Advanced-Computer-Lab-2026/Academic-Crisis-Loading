@@ -219,8 +219,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
     setSuccess('');
     setDismissedError('');
     const fail = (message) => setResult({ok: false, status: 0, data: message});
-    if (!ready) return fail('Choose the academic year, term, major and semester first.');
-    if (!studyGroup) return fail(update ? 'Choose the study group to update.' : 'Enter a study group.');
+    if (!ready || !studyGroup) return; // every missing field says so itself
     if (groupInvalid) return fail(GROUP_MSG);
     const complete = rows.filter((r) => r.courseCode && r.activityType && r.groupNumber !== '');
     if (complete.length !== rows.length) return fail('Finish or remove the incomplete session rows.');

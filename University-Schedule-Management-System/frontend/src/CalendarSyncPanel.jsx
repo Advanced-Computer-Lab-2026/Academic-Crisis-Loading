@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import ErrorToast from './ErrorToast.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import { createPortal } from 'react-dom';
+import ErrorDialog from './ErrorDialog.jsx';
+import { Icon } from './CourseHubParts.jsx';
 import './CalendarSyncPanel.css';
+import './course-editor.css';
+import './calendar-sync.css';
 import googleCalendarLogo from './assets/calendar/google-calendar.png';
 import outlookCalendarLogo from './assets/calendar/outlook-calendar.png';
 
@@ -19,7 +24,8 @@ const RESULT_MESSAGES = {
   error: 'We couldn’t update your calendar. Please try again.'
 };
 
-export default function CalendarSyncPanel({ base, token }) {
+// Connections of the student's calendars and the actions on them, shared by the card and the window below.
+function useCalendarSync({ base, token }) {
   const [connections, setConnections] = useState({ google: false, outlook: false });
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusError, setStatusError] = useState(false);
@@ -27,10 +33,12 @@ export default function CalendarSyncPanel({ base, token }) {
   const [confirmation, setConfirmation] = useState(null);
   const [toast, setToast] = useState(null);
   const dismissToast = useCallback(() => setToast(null), []);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let active = true;
     async function loadStatus() {
+      setStatusLoading(true);
       try {
         const response = await fetch(`${base.replace(/\/$/, '')}/api/calendar/status`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
@@ -51,7 +59,7 @@ export default function CalendarSyncPanel({ base, token }) {
       } catch (error) {
         if (active) {
           setStatusError(true);
-          setToast({ kind: 'error', message: error.message });
+          setToast({ kind: 'error', status: true, message: error.message });
         }
       } finally {
         if (active) setStatusLoading(false);
@@ -81,7 +89,7 @@ export default function CalendarSyncPanel({ base, token }) {
     }
 
     return () => { active = false; };
-  }, [base, token]);
+  }, [base, token, reload]);
 
   function requestCalendarAction(provider, action) {
     if (statusLoading || statusError || busyProvider) return;
@@ -107,6 +115,78 @@ export default function CalendarSyncPanel({ base, token }) {
     }
   }
 
+  return { connections, statusLoading, statusError, busyProvider, confirmation, setConfirmation, toast, dismissToast, requestCalendarAction, startCalendarAction, retry: () => { setToast(null); setReload(count => count + 1); } };
+}
+
+function Confirmation({ confirmation, setConfirmation, startCalendarAction }) {
+  return <AccountStatusConfirmation
+    message={`Are you sure you want to ${confirmation.action === 'remove' ? 'remove' : 'add'} your schedule ${confirmation.action === 'remove' ? 'from' : 'to'} ${PROVIDERS.find((provider) => provider.key === confirmation.provider).label}?`}
+    dismissLabel="Close calendar sync confirmation"
+    onCancel={() => setConfirmation(null)}
+    onConfirm={() => {
+      const target = confirmation;
+      setConfirmation(null);
+      startCalendarAction(target.provider, target.action);
+    }}
+  />;
+}
+
+// Button beside the actions of the schedule; the calendars are managed in its window, over the schedule.
+export function CalendarSyncButton({ base, token, className = 'quiet-button' }) {
+  const sync = useCalendarSync({ base, token });
+  const { connections, statusLoading, statusError, busyProvider, toast } = sync;
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const titleId = useId();
+  const connected = PROVIDERS.filter(provider => connections[provider.key]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const previous = document.activeElement;
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => { dialog.close(); if (previous?.isConnected) previous.focus({ preventScroll: true }); };
+  }, [open]);
+
+  return <>
+    <button type="button" className={className} title="Calendar sync" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Icon name="sync" size={18} /><span className="schedule-action-label">Calendar sync</span>{connected.length > 0 && <i className="cs-dot" title={`Connected: ${connected.map(provider => provider.label).join(', ')}`} />}
+    </button>
+    {createPortal(<>
+      {open && <dialog ref={ref} className="ed-dialog cs-dialog" aria-labelledby={titleId} onCancel={event => { if (event.target !== ref.current) return; event.preventDefault(); setOpen(false); }}>
+        <header className="ed-head">
+          <span className="ed-head-icon"><Icon name="sync" size={24} /></span>
+          <div><span>My schedule</span><h2 id={titleId}>Calendar sync</h2></div>
+          <button type="button" className="frd-close" aria-label="Close calendar sync" onClick={() => setOpen(false)}><Icon name="close" size={20} /></button>
+        </header>
+        <div className="cs-body">
+          {statusError && <div className="cs-error" role="alert"><Icon name="alert" size={20} /><p>{toast?.status ? toast.message : 'Could not load calendar connection status.'}</p><button type="button" onClick={sync.retry}>Try again</button></div>}
+          <div className="cs-grid">{PROVIDERS.map(provider => {
+            const isConnected = Boolean(connections[provider.key]);
+            const isBusy = busyProvider === provider.key;
+            const unavailable = statusLoading || statusError || Boolean(busyProvider);
+            return <article className={`cs-card is-${provider.key}${isConnected ? ' is-connected' : ''}`} key={provider.key}>
+              <span className="cs-logo"><img src={provider.logo} alt="" /></span>
+              <h3>{provider.label}</h3>
+              <span className="cs-status"><i aria-hidden="true" />{statusLoading ? 'Loading…' : isConnected ? 'Connected and ready' : 'Not connected'}</span>
+              {isConnected
+                ? <button type="button" className="cs-remove" disabled={unavailable} title={`Remove this schedule from ${provider.label}`} onClick={() => sync.requestCalendarAction(provider.key, 'remove')}><Icon name="trash" size={17} />{isBusy ? 'Opening…' : 'Remove'}</button>
+                : <button type="button" className="cs-connect" disabled={unavailable} onClick={() => sync.requestCalendarAction(provider.key, 'sync')}>{isBusy ? `Opening ${provider.key === 'google' ? 'Google' : 'Outlook'}…` : <>Connect {provider.label}<Icon name="arrow" size={17} /></>}</button>}
+            </article>;
+          })}</div>
+        </div>
+      </dialog>}
+      {toast?.kind === 'success' && <LoginSuccessToast key={toast.message} topLayer message={toast.message} onDismiss={sync.dismissToast} dismissLabel="Dismiss calendar notification" />}
+      {toast?.kind === 'error' && !toast.status && <ErrorDialog key={toast.message} message={toast.message} onClose={sync.dismissToast} />}
+      {sync.confirmation && <Confirmation {...sync} />}
+    </>, document.body)}
+  </>;
+}
+
+export default function CalendarSyncPanel({ base, token }) {
+  const sync = useCalendarSync({ base, token });
+  const { connections, statusLoading, statusError, busyProvider, confirmation, toast, dismissToast, requestCalendarAction } = sync;
+
   return (
     <>
       {toast?.kind === 'success' && (
@@ -126,18 +206,7 @@ export default function CalendarSyncPanel({ base, token }) {
           dismissLabel="Dismiss calendar error"
         />
       )}
-      {confirmation && (
-        <AccountStatusConfirmation
-          message={`Are you sure you want to ${confirmation.action === 'remove' ? 'remove' : 'add'} your schedule to ${PROVIDERS.find((provider) => provider.key === confirmation.provider).label}?`}
-          dismissLabel="Close calendar sync confirmation"
-          onCancel={() => setConfirmation(null)}
-          onConfirm={() => {
-            const target = confirmation;
-            setConfirmation(null);
-            startCalendarAction(target.provider, target.action);
-          }}
-        />
-      )}
+      {confirmation && <Confirmation {...sync} />}
 
       <section className="calendar-sync-card">
         <div className="calendar-sync-header">

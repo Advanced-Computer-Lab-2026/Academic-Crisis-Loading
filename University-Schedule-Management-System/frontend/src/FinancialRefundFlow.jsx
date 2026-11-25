@@ -1,3 +1,4 @@
+import { FieldError } from './Enhanced.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
@@ -13,11 +14,12 @@ const REVERSAL_REASONS = ['Request was cancelled', 'Duplicate charge', 'Charged 
 
 const Check = ({ size = 18 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path className="refund-flow-check-path" d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
 
-function ReasonField({ label, value, onChange, disabled, suggestions, placeholder }) {
+function ReasonField({ label, value, onChange, disabled, suggestions, placeholder, missing }) {
   const hintId = useId();
   return <div className="refund-flow-reason">
     <label><span>{label} <b>(required)</b></span>
-      <textarea rows={3} maxLength={MAX_REASON} disabled={disabled} value={value} placeholder={placeholder} aria-describedby={hintId} onChange={event => onChange(event.target.value)} />
+      <textarea rows={3} maxLength={MAX_REASON} disabled={disabled} value={value} placeholder={placeholder} aria-describedby={hintId} aria-invalid={missing > 0 || undefined} onChange={event => onChange(event.target.value)} />
+      {missing > 0 && <FieldError key={missing}>{value.trim() ? `At least ${MIN_REASON} characters.` : 'This field is required'}</FieldError>}
     </label>
     <div className="refund-flow-reason-meta" id={hintId}><span>{value.trim().length < MIN_REASON ? `At least ${MIN_REASON} characters.` : 'Saved with the record.'}</span><span>{value.length}/{MAX_REASON}</span></div>
     <div className="refund-flow-suggestions" role="group" aria-label="Suggested reasons">{suggestions.map(text => <button type="button" key={text} disabled={disabled} aria-pressed={value === text} onClick={() => onChange(text)}>{text}</button>)}</div>
@@ -35,6 +37,7 @@ export default function FinancialRefundFlow({ base, token, details, onDetails, o
   const [phase, setPhase] = useState('idle'); // idle -> busy -> done -> leaving -> idle (next step)
   const [reason, setReason] = useState('');
   const [understood, setUnderstood] = useState(false);
+  const [attempts, setAttempts] = useState(0); // tries with something required missing
   const [confirmation, setConfirmation] = useState(null);
   const [otherCharges, setOtherCharges] = useState([]);
   const dialogRef = useRef(null);
@@ -195,7 +198,7 @@ export default function FinancialRefundFlow({ base, token, details, onDetails, o
             <h3 ref={headingRef} tabIndex={-1}>Cancel the approved request</h3>
             <p className="refund-flow-lead">The request must be cancelled before its charge can be {refund ? 'refunded' : 'cancelled'}. No money moves in this step.</p>
             {charge}
-            <ReasonField label="Cancellation reason" value={reason} onChange={setReason} disabled={busy} suggestions={CANCEL_REASONS} placeholder="Why is this request being cancelled?" />
+            <ReasonField label="Cancellation reason" value={reason} onChange={setReason} disabled={busy} suggestions={CANCEL_REASONS} placeholder="Why is this request being cancelled?" missing={reasonReady ? 0 : attempts} />
             {otherCharges.length > 0 && <p className="refund-flow-note is-amber">This request has {otherCharges.length} other {otherCharges.length === 1 ? 'charge' : 'charges'}. Cancelling affects the whole request, and each charge is then reversed separately.</p>}
             {laterProblem && <p className="refund-flow-note is-red">After cancelling, this charge still cannot be reversed: {laterProblem}</p>}
           </>}
@@ -216,8 +219,9 @@ export default function FinancialRefundFlow({ base, token, details, onDetails, o
                 <li>{refund ? <><b>{money(details.amount)}</b> is credited to the student's wallet, once only.</> : <>The wallet is <b>not</b> credited, because nothing was paid.</>}</li>
                 <li>The related extra hours and unapplied schedule additions are removed.</li>
               </ul>
-              <ReasonField label={refund ? 'Refund reason' : 'Reason'} value={reason} onChange={setReason} disabled={busy} suggestions={REVERSAL_REASONS} placeholder="Why is this charge being reversed?" />
+              <ReasonField label={refund ? 'Refund reason' : 'Reason'} value={reason} onChange={setReason} disabled={busy} suggestions={REVERSAL_REASONS} placeholder="Why is this charge being reversed?" missing={reasonReady ? 0 : attempts} />
               <label className="refund-flow-understood"><input type="checkbox" checked={understood} disabled={busy} onChange={event => setUnderstood(event.target.checked)} /><span>I understand this {refund ? 'refund' : 'cancellation'} cannot be undone.</span></label>
+              {attempts > 0 && !understood && <FieldError key={attempts}>This field is required</FieldError>}
             </>}
           </>}
 
@@ -238,7 +242,7 @@ export default function FinancialRefundFlow({ base, token, details, onDetails, o
           <button type="button" className="primary-button" onClick={onClose}>Back to records</button>
         </> : <>
           <button type="button" className="secondary-button" disabled={busy} onClick={requestClose}>{step === 1 ? 'Keep request' : 'Not now'}</button>
-          <button type="button" className="danger-button" disabled={!canSubmit} onClick={submit}>{phase === 'busy' && <span className="refund-flow-spinner" aria-hidden="true" />}{submitLabel}</button>
+          <button type="button" className="danger-button" disabled={busy || (step === 2 && !resuming && Boolean(blockedReason))} onClick={event => { if (!canSubmit) { setAttempts(count => count + 1); return; } setAttempts(0); submit(event); }}>{phase === 'busy' && <span className="refund-flow-spinner" aria-hidden="true" />}{submitLabel}</button>
         </>}
       </footer>
       {children}

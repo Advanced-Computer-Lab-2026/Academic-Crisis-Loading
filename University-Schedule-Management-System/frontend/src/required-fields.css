@@ -1,0 +1,15 @@
+/* Message under a required or badly filled field: the same everywhere, as on the login page (.recovery-field-error). */
+html body :is(small, span, p, em, div):is(.field-error, .advising-field-error, .schedule-template-field-error, .assign-group-field-error, .catalogue-field-error, .academic-term-field-error, .offering-required-error, .schedule-picker-field-error, .advisor-membership-field-error) {
+  display: flex; align-items: center; gap: 8px; width: auto; min-height: 0; margin: 2px 0 0; padding: 0; border: 0; background: none;
+  color: var(--md-error); font-family: 'DM Sans', sans-serif; font-size: .75rem; font-weight: 600; line-height: 1.4; letter-spacing: normal; text-align: left; text-transform: none;
+}
+html body :is(small, span, p, em, div):is(.field-error, .advising-field-error, .schedule-template-field-error, .assign-group-field-error, .catalogue-field-error, .academic-term-field-error, .offering-required-error, .schedule-picker-field-error, .advisor-membership-field-error)::before {
+  content: "!"; display: grid; place-items: center; flex: none; width: 18px; height: 18px; margin: 0; border-radius: 50%; background: var(--md-error); color: var(--md-on-error); font: 800 12px/1 Manrope, sans-serif;
+}
+:is(input, select, textarea)[data-field-error], label:has(> :is(.field-error, .advising-field-error, .schedule-template-field-error)) > :is(input, select, textarea), .ss-native[data-field-error] + .ss input, label:has(> .field-error) > .ss input { border-color: var(--md-error) !important; }
+:is(input, select, textarea)[data-field-error]:focus, .ss-native[data-field-error] + .ss input:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-error) 14%, transparent) !important; }
+
+@keyframes field-error-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+@media (prefers-reduced-motion: no-preference) {
+  html body :is(small, span, p, em, div):is(.field-error, .advising-field-error, .schedule-template-field-error, .assign-group-field-error, .catalogue-field-error, .academic-term-field-error, .offering-required-error, .schedule-picker-field-error, .advisor-membership-field-error) { animation: field-error-shake .42s ease; }
+}
