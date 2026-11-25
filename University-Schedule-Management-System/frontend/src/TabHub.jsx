@@ -4,9 +4,10 @@ import './tab-hub.css';
 import PageTitleBack from './PageTitleBack.jsx';
 
 // Shared layout for pages that merge several services into one page, one tab each.
-// tabs: [[key, label, render()], ...]
-export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb = false, onBackToDashboard }) {
-  const [tab, setTab] = useState(tabs.some(t => t[0] === initialTab) ? initialTab : tabs[0][0]);
+// tabs: [[key, label, render()], ...]. Pass activeTab and onTabChange to control the open tab from outside.
+export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb = false, onBackToDashboard, activeTab, onTabChange }) {
+  const [ownTab, setOwnTab] = useState(tabs.some(t => t[0] === initialTab) ? initialTab : tabs[0][0]);
+  const tab = activeTab ?? ownTab;
   const [helpOpen, setHelpOpen] = useState(false);
   const helpId = useId();
   const current = tabs.find(t => t[0] === tab) || tabs[0];
@@ -26,7 +27,7 @@ export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb =
       </div>
       <div className="asb-tabs" role="tablist">
         {tabs.map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={current[0] === key} className={current[0] === key ? 'is-active' : ''} onClick={() => setTab(key)}>{label}</button>
+          <button key={key} type="button" role="tab" aria-selected={current[0] === key} className={current[0] === key ? 'is-active' : ''} onClick={() => onTabChange ? onTabChange(key) : setOwnTab(key)}>{label}</button>
         ))}
       </div>
       <div role="tabpanel">{current[2]()}</div>

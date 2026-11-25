@@ -1,0 +1,29 @@
+/* Academic term drop-down (TermSelect.jsx). Same look as the app's searchable drop-downs. */
+.term-select-box { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; min-height: 66px; padding: 10px 16px 10px 13px; border: 1px solid var(--md-outline-v); border-radius: 13px; background: var(--t-card); color: var(--md-on-surface); font: 500 .8rem/1.4 Manrope, sans-serif; text-align: left; cursor: pointer; transition: border-color .18s ease, box-shadow .18s ease; }
+.term-select-box:hover:enabled { border-color: var(--violet-300); }
+.ct-page .term-select-box:is(:focus-visible, .is-open) { border-color: var(--md-primary); outline: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-primary) 14%, transparent); }
+.term-select-box:disabled { opacity: .55; cursor: not-allowed; }
+.term-select-value { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.term-select-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--tone-bg); color: var(--tone-text); }
+.term-select-icon.is-empty { background: var(--md-primary-c); color: var(--md-primary); }
+.term-select-name { min-width: 0; color: var(--md-on-surface-v); }
+.term-select-name b { color: var(--md-on-surface); font-weight: 700; }
+.term-select-placeholder { color: var(--md-on-surface-v); }
+.term-select-chevron { display: grid; flex: none; color: var(--md-primary); transition: transform .25s ease; }
+.is-open > .term-select-chevron { transform: rotate(180deg); }
+
+.term-select-list { position: fixed; inset: auto; z-index: 9999; box-sizing: border-box; margin: 0; padding: 7px; overflow: hidden auto; overscroll-behavior: contain; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); color: var(--md-on-surface); font: 500 .78rem/1.4 Manrope, sans-serif; list-style: none; box-shadow: 0 18px 46px rgb(var(--t-shadow) / .2); scrollbar-width: thin; animation: term-select-down .18s cubic-bezier(.2, .7, .2, 1); }
+.term-select-list[data-up="true"] { animation-name: term-select-up; }
+.term-select-list::backdrop { display: none; }
+.term-select-list li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 5px 12px 5px 7px; border-radius: 11px; cursor: pointer; }
+.term-select-list li + li { margin-top: 2px; }
+.term-select-list li.is-none { min-height: 38px; padding-left: 12px; font-size: .72rem; }
+.term-select-list li.is-active { background: var(--md-primary-c); }
+.term-select-list li.is-active :is(.term-select-name, .term-select-placeholder) { color: var(--md-on-primary-c); }
+.term-select-list li.is-active .term-select-name b { color: inherit; }
+.term-select-list li[aria-selected="true"] .term-select-name { font-weight: 700; }
+.term-select-list .term-select-icon { width: 36px; height: 36px; }
+.term-select-check { display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-left: auto; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); }
+@keyframes term-select-down { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes term-select-up { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .term-select-list { animation: none; } .term-select-chevron { transition: none; } }

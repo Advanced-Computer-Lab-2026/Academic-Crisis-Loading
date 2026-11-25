@@ -6,12 +6,6 @@ section.swap-page { width: 100%; max-width: none; min-width: 0; }
 .swap-open-request-row > button { flex-shrink: 0; margin-left: auto; white-space: nowrap; }
 .swap-page .weekly-timetable-heading { margin-top: 8px; }
 .swap-page .weekly-timetable-scroll { max-height: 720px; }
-.swap-page .weekly-timetable-grid { --weekly-slot-height: 24px; }
-.swap-page .weekly-timetable-session { gap: 4px; padding: 8px; }
-.swap-page .weekly-session-course { font-size: .7rem; }
-.swap-page .weekly-session-name { font-size: .625rem; }
-.swap-page .weekly-session-time { font-size: .625rem; }
-.swap-page .weekly-session-meta { font-size: .5625rem; }
 .swap-page .swap-btn { cursor: pointer; }
 .swap-action-progress { padding: 10px 0; color: #526581; font-size: .75rem; }
 .swap-page .swap-btn:focus-visible, .swap-page .swap-choice:focus-within, .swap-page .weekly-timetable-scroll:focus-visible { outline: 2px solid #6785d2; outline-offset: 3px; }

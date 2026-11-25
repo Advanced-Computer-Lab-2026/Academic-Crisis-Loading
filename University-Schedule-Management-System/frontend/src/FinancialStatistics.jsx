@@ -4,11 +4,11 @@ import './financial-statistics.css';
 
 // Chart colours match the status badges of the list. Refunded has its own blue, used by no other status.
 const GROUPS = [
-  ['Paid', '#3bb982', r => r.status === 'Paid'],
-  ['Refunded', '#4f7df0', r => r.status === 'Refunded'],
+  ['Paid', 'var(--status-green-bar)', r => r.status === 'Paid'],
+  ['Refunded', 'var(--status-blue-bar)', r => r.status === 'Refunded'],
   ['Cancelled', '#98a3b8', r => r.status === 'Cancelled'],
-  ['Pending', '#ebb22b', r => PENDING_STATUSES.includes(r.status)],
-  ['Failed', '#ed654d', r => r.status === 'Failed']
+  ['Pending', 'var(--status-amber-bar)', r => PENDING_STATUSES.includes(r.status)],
+  ['Failed', 'var(--status-red-bar)', r => r.status === 'Failed']
 ];
 const RADIUS = 86;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -78,9 +78,9 @@ export default function FinancialStatistics({ records, selectedStatus, onSelect 
         <div className="fin-stats-donut">
           <svg viewBox="0 0 220 220" role="group" aria-label={`${money(total.amount)} across ${recordCount}`}>
             <circle className="fin-stats-track" cx="110" cy="110" r={RADIUS} fill="none" strokeWidth="27" />
-            {segments.map((segment, index) => <circle key={segment.name} className={`fin-stats-segment${selected ? segment.name === selectedStatus ? ' is-selected' : ' is-dimmed' : ''}`} style={{ '--i': index }} role="button" tabIndex={segment.count ? 0 : -1} aria-pressed={segment.name === selectedStatus} aria-label={`${segment.name}: ${segment.count} records, ${money(segment.amount)}`}
+            {segments.map((segment, index) => <circle key={segment.name} className={`fin-stats-segment${selected ? segment.name === selectedStatus ? ' is-selected' : ' is-dimmed' : ''}`} style={{ '--i': index, stroke: segment.color }} role="button" tabIndex={segment.count ? 0 : -1} aria-pressed={segment.name === selectedStatus} aria-label={`${segment.name}: ${segment.count} records, ${money(segment.amount)}`}
               onClick={() => onSelect(segment.name)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(segment.name); } }}
-              cx="110" cy="110" r={RADIUS} fill="none" stroke={segment.color} strokeWidth="27" strokeDasharray={`${segment.dash} ${CIRCUMFERENCE - segment.dash}`} strokeDashoffset={-segment.offset} transform="rotate(-90 110 110)" />)}
+              cx="110" cy="110" r={RADIUS} fill="none" strokeWidth="27" strokeDasharray={`${segment.dash} ${CIRCUMFERENCE - segment.dash}`} strokeDashoffset={-segment.offset} transform="rotate(-90 110 110)" />)}
           </svg>
           <button type="button" className="fin-stats-center" onClick={() => onSelect(null)} aria-label="Show all financial records">{mode === 'amount' ? <><small>EGP</small><strong>{plain(total.amount)}</strong><span>{recordCount}</span></> : <><small>RECORDS</small><strong>{total.count}</strong><span>{money(total.amount)}</span></>}</button>
         </div>

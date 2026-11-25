@@ -6,34 +6,57 @@ import ClearButton from './ClearButton.jsx';
 import OfferingDialog from './OfferingDialog.jsx';
 import OfferingForm from './OfferingForm.jsx';
 import OfferingErrorToast from './OfferingErrorToast.jsx';
-import { OFFERING_HOURS, OFFERING_TERMS, capitalise, displayOfferingValue as show, normalYear, offeringCode, offeringLabel, offeringName, sortedMeetings, termOrder } from './offeringUi.js';
+import OfferingTermActions, { DuplicateResultDialog } from './OfferingTermActions.jsx';
+import { Callout, Chips, DetailPanel, Facts, Icon, Section, Skeleton, State } from './CourseHubParts.jsx';
+import { OFFERING_HOURS, OFFERING_TERMS, OFFERING_TYPES, capitalise, displayOfferingValue as show, normalYear, offeringCode, offeringLabel, offeringName, sortedMeetings, termOrder } from './offeringUi.js';
 import './course-catalogues.css';
 import './course-offerings.css';
 
 const emptyFilters = { search: '', year: '', term: '', status: '' };
-const termActionTabs = [
-  { id: 'publication', label: 'Publish or unpublish a term' },
-  { id: 'duplication', label: 'Duplicate a season' }
-];
-const Chevron = () => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>;
 const requestError = (data, fallback) => data.message || data.error || fallback;
+const instructorNames = offering => (offering.instructors || []).map(instructor => typeof instructor === 'object' ? instructor.name : instructor);
+const statusText = offering => offering.status === 'published' ? 'Published' : 'Draft';
+const statusTone = offering => offering.status === 'published' ? 'green' : 'amber';
+const meetingCount = offering => `${offering.slots?.length || 0} meeting${offering.slots?.length === 1 ? '' : 's'}`;
 
-function OfferingFacts({ offering }) {
-  const dateText = value => new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const sources = { curriculum_hours: 'Curriculum', request: 'Offering setting', course: 'Course catalogue' };
-  const facts = [['Academic year', offering.academicYear], ['Term', offering.term], ['Publication status', offering.status === 'published' ? 'Published' : 'Draft'],
-    ['Assigned instructors', (offering.instructors || []).map(instructor => typeof instructor === 'object' ? instructor.name : instructor).join(', ') || 'None assigned'],
-    ['Eligible groups', (offering.eligibleGroups || []).map(group => `${group.major} · Semester ${group.semester}`).join(', ') || 'None'],
-    ['Assigned students', show(offering.assignedStudentCount)], ['Total capacity', show(offering.totalCapacity)], ['Remaining capacity', show(offering.remainingCapacity)],
-    ...OFFERING_HOURS.map(([key, label]) => { const meetings = offering.sessionsPerWeek?.[key.replace('Hours', '')]; return [label, `${show(offering[key])}${offering[key] != null && meetings != null ? ` · ${meetings} meeting${meetings === 1 ? '' : 's'}/week` : ''}`]; })];
-  if (offering.hoursSource) facts.push(['Teaching hours source', Object.entries(offering.hoursSource).map(([type, source]) => `${capitalise(type)}: ${sources[source] || 'Not provided'}`).join(' · ')]);
-  for (const [key, label] of [['publishedAt', 'Published at'], ['createdAt', 'Created'], ['updatedAt', 'Last updated']]) if (offering[key]) facts.push([label, dateText(offering[key])]);
-  return <dl className="catalogue-details-grid offering-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
+const initials = name => String(name || '?').replace(/^(dr|eng|prof|mr|mrs|ms)\.?\s+/i, '').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+
+function Capacity({ assigned, total, remaining, totalLabel, ring = false }) {
+  const share = Number(total) > 0 ? Math.min(100, Number(assigned || 0) / Number(total) * 100) : 0;
+  const facts = <dl><div><dt>Assigned students</dt><dd>{show(assigned)}</dd></div><div><dt>{totalLabel}</dt><dd>{show(total)}</dd></div><div><dt>Remaining capacity</dt><dd>{show(remaining)}</dd></div></dl>;
+  if (!ring) return <div className="ct-capacity">{facts}<span className="ct-meter" aria-hidden="true"><i style={{ width: `${share}%` }}/></span></div>;
+  return <div className="ct-capacity cd-capacity">
+    <svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34"/><circle className="is-value" cx="42" cy="42" r="34" pathLength="100" strokeDasharray={`${share} 100`} transform="rotate(-90 42 42)"/></svg>
+    {facts}
+  </div>;
 }
 
-function MeetingFacts({ slot }) {
-  const facts = [['Type', capitalise(slot.type)], ['Group number', slot.groupNumber], ['Lecture group', slot.parentGroup ?? 'Not applicable'], ['Day', slot.day], ['Start time', slot.startTime], ['End time', slot.endTime], ['Room', slot.room], ['Maximum capacity', slot.maxCapacity], ['Assigned students', slot.assignedCount], ['Remaining capacity', slot.remainingCapacity]];
-  return <dl className="offering-meeting-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{show(value)}</dd></div>)}</dl>;
+function OfferingDetails({ offering, warnings }) {
+  const dateText = value => new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const sources = { curriculum_hours: 'Curriculum', request: 'Offering setting', course: 'Course catalogue' };
+  const problems = offering.status !== 'published' ? offering.publishReadiness?.problems || [] : [];
+  const dates = [['publishedAt', 'Published at'], ['createdAt', 'Created'], ['updatedAt', 'Last updated']].filter(([key]) => offering[key]).map(([key, label]) => [label, dateText(offering[key])]);
+  const meetings = sortedMeetings(offering.slots);
+  return <>
+    {problems.length > 0 && <Callout key={`p-${problems.join('|')}`} title="Before publishing" items={problems} closeLabel="Close publishing warnings"/>}
+    {warnings?.length > 0 && <Callout key={`w-${warnings.join('|')}`} items={warnings} closeLabel="Close warnings"/>}
+    <Section title="Capacity" icon="users"><Capacity ring assigned={offering.assignedStudentCount} total={offering.totalCapacity} remaining={offering.remainingCapacity} totalLabel="Total capacity"/></Section>
+    <Section title="Teaching hours" icon="clock"><dl className="ct-hours">{OFFERING_HOURS.map(([key, label]) => { const type = key.replace('Hours', ''); const weekly = offering.sessionsPerWeek?.[type]; return <div key={key} className={`is-${type}`}><dt>{label}</dt><dd>{show(offering[key])}</dd>{offering[key] != null && weekly != null && <small>{weekly} meeting{weekly === 1 ? '' : 's'}/week</small>}</div>; })}</dl>
+      {offering.hoursSource && <Facts items={[['Teaching hours source', Object.entries(offering.hoursSource).map(([type, source]) => `${capitalise(type)}: ${sources[source] || 'Not provided'}`).join(' · ')]]}/>}</Section>
+    <Section title="People and groups" icon="cap">
+      <span className="cd-label">Assigned instructors</span>
+      {instructorNames(offering).length ? <ul className="cd-people">{instructorNames(offering).map((name, index) => <li key={`${name}-${index}`}><span className="admin-directory-avatar" aria-hidden="true">{initials(name)}</span>{name}</li>)}</ul> : <span className="ct-none">None assigned</span>}
+      <span className="cd-label is-next">Eligible groups</span>
+      <Chips items={(offering.eligibleGroups || []).map(group => `${group.major} · Semester ${group.semester}`)} empty="None"/>
+    </Section>
+    <Section title="Lecture, tutorial and lab meetings" icon="calendar" aside={meetingCount(offering)}>
+      {meetings.length ? [...OFFERING_TYPES, ...new Set(meetings.map(slot => slot.type).filter(type => !OFFERING_TYPES.includes(type)))].filter(type => meetings.some(slot => slot.type === type)).map(type => <div className={`cd-meetings is-${type}`} key={type}>{meetings.filter(slot => slot.type === type).map(slot => <article className={`ct-meeting is-${type}`} key={slot.id} aria-label={`${capitalise(slot.type)} group ${slot.groupNumber} ${slot.day}`}>
+        <div className="cd-when"><b>{show(slot.day)}</b><span>{show(slot.startTime)}–{show(slot.endTime)}</span><small><Icon name="pin" size={14}/><span className="admin-directory-sr">Room </span>{show(slot.room)}</small></div>
+        <div className="cd-what"><header><b>{capitalise(slot.type)} · Group {show(slot.groupNumber)}</b><small>Lecture group: {slot.parentGroup ?? 'Not applicable'}</small></header><Capacity assigned={slot.assignedCount} total={slot.maxCapacity} remaining={slot.remainingCapacity} totalLabel="Maximum capacity"/></div>
+      </article>)}</div>) : <span className="ct-none">No meetings have been added.</span>}
+    </Section>
+    {dates.length > 0 && <dl className="cd-record">{dates.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+  </>;
 }
 
 export default function CourseOfferingsPage({ base, token }) {
@@ -44,11 +67,11 @@ export default function CourseOfferingsPage({ base, token }) {
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
   const [filters, setFilters] = useState(emptyFilters);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [termActionTab, setTermActionTab] = useState('publication');
-  const [offeringDialog, setOfferingDialog] = useState(null);
+  const [termTool, setTermTool] = useState('');
+  const [selectedId, setSelectedId] = useState(null);
+  const [editor, setEditor] = useState(null); // offering open in the edit window
   const [detailsLoading, setDetailsLoading] = useState({});
-  const [dialog, setDialog] = useState(null);
+  const [creating, setCreating] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -65,14 +88,14 @@ export default function CourseOfferingsPage({ base, token }) {
   const mounted = useRef(false);
   const version = useRef(0);
   const requests = useRef(new Map());
-  const termActionTabRefs = useRef([]);
+  const selectedButton = useRef(null);
   const id = useId();
   const dismissSuccess = useCallback(() => setSuccess(''), []);
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; requests.current.forEach(controller => controller.abort()); }; }, []);
   useEffect(() => {
-    if (!bulkResult) return;
+    if (!bulkResult || bulkResult.kind === 'duplicateTerm') return; // a duplication result stays until closed
     const timer = window.setTimeout(() => setBulkResult(null), 5000);
     return () => window.clearTimeout(timer);
   }, [bulkResult]);
@@ -98,7 +121,8 @@ export default function CourseOfferingsPage({ base, token }) {
   const visible = useMemo(() => offerings.filter(offering => (!filters.search || `${offeringCode(offering)} ${offeringName(offering)}`.toLowerCase().includes(filters.search.trim().toLowerCase())) && (!filters.year || normalYear(offering.academicYear) === normalYear(filters.year)) && (!filters.term || offering.term === filters.term) && (!filters.status || offering.status === filters.status)), [offerings, filters]);
   const years = [...new Set([...offerings, ...references.terms].map(item => normalYear(item.academicYear)).filter(Boolean))].sort().reverse();
   const filtered = Object.values(filters).some(Boolean);
-  const locked = busy || preparing || Boolean(offeringDialog);
+  const locked = busy || preparing || Boolean(editor);
+  const selected = visible.find(offering => offering.id === selectedId);
   const sourceTerms = references.terms.filter(term => ['Winter', 'Spring', 'Summer'].includes(term.season));
   const publicationTerm = references.terms.find(term => term.id === publicationTermId);
   const termOfferings = publicationTerm ? offerings.filter(offering => normalYear(offering.academicYear) === normalYear(publicationTerm.academicYear) && offering.term === publicationTerm.season) : [];
@@ -108,6 +132,8 @@ export default function CourseOfferingsPage({ base, token }) {
     ? references.terms.filter(term => termOrder(term.academicYear, term.season) > termOrder(duplicateSourceTerm.academicYear, duplicateSourceTerm.season))
     : [];
   function replace(offering) { setOfferings(current => { const found = current.some(item => item.id === offering.id); return found ? current.map(item => item.id === offering.id ? offering : item) : [offering, ...current]; }); }
+
+  useEffect(() => { if (selectedId && !loading && !selected) setSelectedId(null); }, [selectedId, loading, selected]);
 
   async function refresh(offering) {
     requests.current.get(offering.id)?.abort();
@@ -124,37 +150,23 @@ export default function CourseOfferingsPage({ base, token }) {
     finally { if (mounted.current && requests.current.get(offering.id) === controller) { requests.current.delete(offering.id); setDetailsLoading(current => ({ ...current, [offering.id]: false })); } }
   }
 
-  async function toggle(offering) {
-    if (offeringDialog?.offering.id === offering.id && offeringDialog.mode === 'view') { setOfferingDialog(null); return; }
-    if (offeringDialog || preparingAction.current) return;
+  function select(offering) {
+    if (preparingAction.current) return;
     setError(null);
-    const fresh = await refresh(offering);
-    if (fresh && mounted.current) setOfferingDialog({ offering: fresh, mode: 'view' });
+    setSelectedId(offering.id);
+    if (offering.id !== selectedId) refresh(offering);
   }
   async function startEdit(offering) {
     if (preparingAction.current) return;
     preparingAction.current = true; setPreparing(true);
     setError(null);
     const fresh = await refresh(offering);
-    if (fresh) setOfferingDialog({ offering: fresh, mode: 'edit' });
+    if (fresh && mounted.current) setEditor(fresh);
     preparingAction.current = false; if (mounted.current) setPreparing(false);
   }
   function request(target) { setError(null); setBulkError(null); setBulkResult(null); setConfirmation(target); }
-  function selectTermActionTab(tab) {
-    setTermActionTab(tab); setBulkError(null); setBulkResult(null);
-  }
-  function navigateTermActionTabs(event, index) {
-    let next;
-    if (event.key === 'ArrowRight') next = (index + 1) % termActionTabs.length;
-    else if (event.key === 'ArrowLeft') next = (index + termActionTabs.length - 1) % termActionTabs.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = termActionTabs.length - 1;
-    else return;
-    event.preventDefault();
-    if (busy || preparing) return;
-    selectTermActionTab(termActionTabs[next].id);
-    termActionTabRefs.current[next]?.focus();
-  }
+  const clearBulk = () => { setBulkError(null); setBulkResult(null); };
+  function openTermTool(tool) { if (busy || preparing) return; setTermTool(tool); clearBulk(); }
 
   async function mutate(target) {
     if (pending.current) return;
@@ -176,10 +188,8 @@ export default function CourseOfferingsPage({ base, token }) {
       version.current += 1;
       if (target.kind === 'delete') {
         setOfferings(current => current.filter(item => item.id !== target.offering.id));
-        setOfferingDialog(current => current?.offering.id === target.offering.id ? null : current);
       } else if (target.kind === 'publishTerm' || target.kind === 'unpublishTerm') {
         setOfferings(data.offerings || []);
-        setOfferingDialog(null);
         setBulkResult({ kind: target.kind, data });
         const count = data.publishedCount ?? data.unpublishedCount ?? 0;
         setSuccess(`${count} offering${count === 1 ? '' : 's'} ${target.kind === 'publishTerm' ? 'published' : 'unpublished'} for ${target.term.season} ${target.term.academicYear}.`);
@@ -191,14 +201,11 @@ export default function CourseOfferingsPage({ base, token }) {
         setSuccess(`${data.summary?.copied || 0} offering${data.summary?.copied === 1 ? '' : 's'} copied as drafts to ${data.target?.season} ${data.target?.academicYear}.`);
       } else if (data.offering) {
         replace(data.offering);
-        setOfferingDialog(current => current?.offering.id === data.offering.id
-          ? { offering: data.offering, mode: target.kind === 'update' ? 'view' : current.mode }
-          : current);
         refresh(data.offering);
       }
       else setReload(current => current + 1);
-      if (target.kind === 'create') { setDialog(null); setFilters(emptyFilters); setSuccess('Course offering added successfully.'); }
-      if (target.kind === 'update') setSuccess('Course offering updated successfully.');
+      if (target.kind === 'create') { setCreating(false); setFilters(emptyFilters); setSuccess('Course offering added successfully.'); }
+      if (target.kind === 'update') { setEditor(null); if (data.offering) setSelectedId(data.offering.id); setSuccess('Course offering updated successfully.'); }
       if (target.kind === 'delete') setSuccess('Course offering deleted successfully.');
       if (data.warnings?.length) setWarnings({ id: target.offering?.id || data.offering?.id, messages: data.warnings });
     } catch (failure) {
@@ -218,101 +225,63 @@ export default function CourseOfferingsPage({ base, token }) {
     if (target.kind === 'duplicateTerm') return `Are you sure you want to duplicate all course offerings from ${target.source.season} ${target.source.academicYear} to ${target.targetTerm.season} ${target.targetTerm.academicYear}?`;
     return `Are you sure you want to delete ${offeringLabel(target.offering)}?`;
   }
-  const closeOfferingDialog = () => { setOfferingDialog(null); setError(null); };
+  function submitDuplication() {
+    const source = sourceTerms.find(term => term.id === duplicateSourceTermId);
+    const targetTerm = duplicateTargetTerms.find(term => term.id === duplicateTargetTermId);
+    if (!source || !targetTerm) return;
+    request({ kind: 'duplicateTerm', source, targetTerm, payload: { sourceAcademicYear: source.academicYear, sourceSeason: source.season, targetTermId: targetTerm.id } });
+  }
   const formReferences = { courses: references.courses, terms: references.terms, instructors: references.instructors, instructorError: references.instructorError };
-  const confirmationDialog = confirmation && <AccountStatusConfirmation className="offering-confirmation-dialog" message={confirmationText(confirmation)} dismissLabel="Close offering confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); mutate(target); }}/>;
-  const successToast = success && <LoginSuccessToast key={success} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss offering notification"/>;
 
-  return <section className="course-catalogues-page course-offerings-page" aria-labelledby={`${id}-title`}>
-    <div className="feature-view-head catalogue-page-heading"><h1 id={`${id}-title`}>Course Offerings</h1><button type="button" className="primary-button catalogue-add-button" disabled={loading || locked} onClick={() => { setError(null); setDialog({ kind: 'create' }); }}><span aria-hidden="true">+</span> Add a new course offering</button></div>
-    {!dialog && !offeringDialog && successToast}
-    <section className="offering-term-actions" aria-label="Term-wide actions">
-      <div className="offering-term-tabs" role="tablist" aria-label="Term-wide actions">
-        {termActionTabs.map((tab, index) => <button key={tab.id} ref={element => { termActionTabRefs.current[index] = element; }} type="button" role="tab"
-          id={`${id}-${tab.id}-tab`} aria-selected={termActionTab === tab.id} aria-controls={`${id}-${tab.id}-panel`} tabIndex={termActionTab === tab.id ? 0 : -1}
-          disabled={busy || preparing} onClick={() => selectTermActionTab(tab.id)} onKeyDown={event => navigateTermActionTabs(event, index)}>{tab.label}</button>)}
-      </div>
-      {references.termError && <div className="notice error-notice offering-term-notice" role="alert">{references.termError} Reload the page to try again.</div>}
-      {!references.termError && !references.terms.length && !loading && <p className="offering-term-empty">No academic terms available.</p>}
-      <div className="offering-term-panels">
-        <article className="offering-term-action-card" role="tabpanel" id={`${id}-publication-panel`} aria-labelledby={`${id}-publication-tab`} hidden={termActionTab !== 'publication'} tabIndex={0}>
-          <div className="offering-term-card-heading"><h3>Publish or unpublish a term</h3></div>
-          <label className="catalogue-field"><span>Academic term</span><select data-native-select required disabled={loading || Boolean(references.termError) || locked} value={publicationTermId} onChange={event => { setPublicationTermId(event.target.value); setBulkError(null); setBulkResult(null); }}><option value="">Choose a term</option>{references.terms.map(term => <option key={term.id} value={term.id}>{term.season} {term.academicYear}</option>)}</select></label>
-          {publicationTerm && <p className="offering-term-count" role="status">{loadError ? 'Offering counts unavailable; the server will validate this action.' : `${termOfferings.length} offering${termOfferings.length === 1 ? '' : 's'} · ${termOfferings.filter(offering => offering.status === 'published').length} published · ${termOfferings.filter(offering => offering.status !== 'published').length} draft`}</p>}
-          <div className="offering-term-buttons">
-            <button type="button" className="primary-button" disabled={!publicationTerm || (!loadError && !termOfferings.some(offering => offering.status !== 'published')) || loading || locked} onClick={() => request({ kind: 'publishTerm', term: publicationTerm })}>Publish all drafts</button>
-            <button type="button" className="offering-secondary-action" disabled={!publicationTerm || (!loadError && !termOfferings.some(offering => offering.status === 'published')) || loading || locked} onClick={() => request({ kind: 'unpublishTerm', term: publicationTerm })}>Unpublish all</button>
-          </div>
+  return <section className="ct-page course-catalogues-page course-offerings-page" aria-label="Course Offerings">
+    {success && <LoginSuccessToast key={success} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss offering notification"/>}
+    <SearchBar value={filters.search} disabled={locked} onChange={value => setFilters(current => ({ ...current, search: value }))} ariaLabel="Search offerings by course code or name" placeholder="Search by course code or name" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length} filterIconOnly>
+      <label className="form-field"><span>Academic year</span><select data-native-select name="filterYear" disabled={locked} value={filters.year} onChange={event => setFilters(current => ({ ...current, year: event.target.value }))}><option value="">All academic years</option>{years.map(year => <option key={year}>{year}</option>)}</select></label>
+      <label className="form-field"><span>Term</span><select data-native-select name="filterTerm" disabled={locked} value={filters.term} onChange={event => setFilters(current => ({ ...current, term: event.target.value }))}><option value="">All terms</option>{OFFERING_TERMS.map(term => <option key={term}>{term}</option>)}</select></label>
+      <label className="form-field"><span>Publication status</span><select data-native-select name="filterStatus" disabled={locked} value={filters.status} onChange={event => setFilters(current => ({ ...current, status: event.target.value }))}><option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option></select></label>
+      <ClearButton className="secondary-button" disabled={locked || !filtered} onClear={() => setFilters(emptyFilters)}/>
+    </SearchBar>
 
-        </article>
-        <article className="offering-term-action-card" role="tabpanel" id={`${id}-duplication-panel`} aria-labelledby={`${id}-duplication-tab`} hidden={termActionTab !== 'duplication'} tabIndex={0}>
-          <div className="offering-term-card-heading"><h3>Duplicate a season</h3></div>
-          <form className="offering-term-duplicate-form" onSubmit={event => {
-            event.preventDefault();
-            const source = sourceTerms.find(term => term.id === duplicateSourceTermId);
-            const targetTerm = duplicateTargetTerms.find(term => term.id === duplicateTargetTermId);
-            if (!source || !targetTerm) return;
-            request({ kind: 'duplicateTerm', source, targetTerm, payload: { sourceAcademicYear: source.academicYear, sourceSeason: source.season, targetTermId: targetTerm.id } });
-          }}>
-            <label className="catalogue-field"><span>Source term</span><select data-native-select required disabled={loading || Boolean(references.termError) || locked} value={duplicateSourceTermId} onChange={event => { setDuplicateSourceTermId(event.target.value); setDuplicateTargetTermId(''); setBulkError(null); setBulkResult(null); }}><option value="">Choose a source season</option>{sourceTerms.map(term => <option key={term.id} value={term.id}>{term.season} {term.academicYear}</option>)}</select></label>
-            <label className="catalogue-field"><span>Existing target term</span><select data-native-select required disabled={!duplicateSourceTerm || !duplicateTargetTerms.length || locked} value={duplicateTargetTermId} onChange={event => { setDuplicateTargetTermId(event.target.value); setBulkError(null); setBulkResult(null); }}><option value="">Choose a later term</option>{duplicateTargetTerms.map(term => <option key={term.id} value={term.id}>{term.season} {term.academicYear}</option>)}</select></label>
-            {duplicateSourceTerm && !loadError && <p className="offering-term-help">{duplicateSourceOfferings.length} offering{duplicateSourceOfferings.length === 1 ? '' : 's'} will be considered for copying.</p>}
-            {duplicateSourceTerm && !duplicateTargetTerms.length && <p className="offering-term-help">No later academic terms available.</p>}
-            <button type="submit" className="primary-button" disabled={!duplicateSourceTerm || !duplicateTargetTermId || loading || locked}>Duplicate all offerings</button>
-          </form>
+    <OfferingTermActions open={termTool} onOpen={openTermTool} loading={loading} locked={locked} loadError={loadError} references={references} result={bulkResult}
+      publication={{ termId: publicationTermId, term: publicationTerm, offerings: termOfferings, onChange: value => { setPublicationTermId(value); clearBulk(); }, onPublish: () => request({ kind: 'publishTerm', term: publicationTerm }), onUnpublish: () => request({ kind: 'unpublishTerm', term: publicationTerm }) }}
+      duplication={{ sourceId: duplicateSourceTermId, source: duplicateSourceTerm, sourceTerms, sourceOfferings: duplicateSourceOfferings, targetId: duplicateTargetTermId, targetTerms: duplicateTargetTerms, onSource: value => { setDuplicateSourceTermId(value); setDuplicateTargetTermId(''); clearBulk(); }, onTarget: value => { setDuplicateTargetTermId(value); clearBulk(); }, onSubmit: submitDuplication }}/>
 
-        </article>
-      </div>
-      {bulkError && <OfferingErrorToast message={bulkError.message} onDismiss={() => setBulkError(null)}>{bulkError.errors.length > 0 && <ul>{bulkError.errors.map((item, index) => <li key={`${item.offeringId || item.courseCode || index}`}><strong>{item.courseCode || 'Offering'}:</strong> {(item.problems || []).join(' · ')}</li>)}</ul>}</OfferingErrorToast>}
-      {bulkResult?.kind === 'publishTerm' && <div className="notice success-notice offering-bulk-result" role="status">{bulkResult.data.publishedCount} offering{bulkResult.data.publishedCount === 1 ? '' : 's'} published; {bulkResult.data.alreadyPublishedCount || 0} already published.</div>}
-      {bulkResult?.kind === 'unpublishTerm' && <div className="notice success-notice offering-bulk-result" role="status">{bulkResult.data.unpublishedCount} offering{bulkResult.data.unpublishedCount === 1 ? '' : 's'} unpublished.</div>}
-      {bulkResult?.kind === 'duplicateTerm' && <div className="offering-bulk-result offering-duplicate-result">
-        <div className={`notice ${bulkResult.data.summary.copied ? 'success-notice' : 'error-notice'}`} role="status">
-          <div><strong>{bulkResult.data.summary.copied} draft offering{bulkResult.data.summary.copied === 1 ? '' : 's'} created for {bulkResult.data.target.season} {bulkResult.data.target.academicYear}.</strong><p>{bulkResult.data.summary.skipped} skipped · {bulkResult.data.summary.withConflicts} with conflicts.</p></div>
+    <div className={`admin-directory-layout${selected ? ' has-detail' : ''}`}>
+      <section className="admin-directory-list ct-list is-offering" aria-labelledby={`${id}-count`}>
+        <div className="admin-directory-list-head ct-list-head">
+          <h2 id={`${id}-count`} role="status" aria-live="polite">{loading ? 'Loading course offerings…' : loadError ? 'Course offerings unavailable' : `${visible.length}${filtered ? ` of ${offerings.length}` : ''} course offering${visible.length === 1 ? '' : 's'}`}</h2>
+          <div className="ct-list-actions"><button type="button" aria-label="Add a new course offering" className="primary-button ct-button" disabled={loading || locked} onClick={() => { setError(null); setCreating(true); }}><Icon name="plus" size={17}/>Add</button></div>
         </div>
-        {bulkResult.data.copied.length > 0 && <div className="offering-duplicate-result-list" aria-label="Copied offerings">{bulkResult.data.copied.map(item => <div className="offering-duplicate-result-row" key={item.id}><strong>{item.courseCode}</strong><span>Draft</span>{item.conflicts.length > 0 && <ul>{item.conflicts.map((conflict, index) => <li key={index}>{conflict}</li>)}</ul>}</div>)}</div>}
-        {bulkResult.data.skipped.length > 0 && <div className="offering-duplicate-skipped-list" aria-label="Skipped offerings">{bulkResult.data.skipped.map((item, index) => <p key={`${item.courseCode}-${index}`}><strong>{item.courseCode}</strong> was skipped: {item.reason}</p>)}</div>}
-      </div>}
-    </section>
-    <div className="catalogue-toolbar sb-host"><SearchBar value={filters.search} disabled={locked} onChange={value => setFilters(current => ({ ...current, search: value }))} ariaLabel="Search offerings by course code or name" placeholder="Search by course code or name" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>
-      <div className="catalogue-filters offering-filters" id={`${id}-filters`}><label className="catalogue-field"><span>Academic year</span><select data-native-select name="filterYear" disabled={locked} value={filters.year} onChange={event => setFilters(current => ({ ...current, year: event.target.value }))}><option value="">All academic years</option>{years.map(year => <option key={year}>{year}</option>)}</select></label><label className="catalogue-field"><span>Term</span><select data-native-select name="filterTerm" disabled={locked} value={filters.term} onChange={event => setFilters(current => ({ ...current, term: event.target.value }))}><option value="">All terms</option>{OFFERING_TERMS.map(term => <option key={term}>{term}</option>)}</select></label><label className="catalogue-field"><span>Publication status</span><select data-native-select name="filterStatus" disabled={locked} value={filters.status} onChange={event => setFilters(current => ({ ...current, status: event.target.value }))}><option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option></select></label><ClearButton className="secondary-button catalogue-clear" disabled={locked || !filtered} onClear={() => setFilters(emptyFilters)}/></div>
-      </SearchBar>
+        {loadError ? <State icon="alert" alert><p>{loadError}</p><button type="button" className="secondary-button" onClick={() => setReload(current => current + 1)}>Try again</button></State>
+          : loading ? <Skeleton rows={6} label="Loading course offerings…"/>
+          : !visible.length ? <State><p>{offerings.length ? 'No course offerings match your filters.' : 'No course offerings yet.'}</p></State>
+          : <div className="admin-directory-table">
+            <div className="admin-directory-columns ct-columns" aria-hidden="true"><span>Course</span><span>Term</span><span>Meetings</span><span>Instructors</span><span>Status</span></div>
+            <div className="admin-directory-rows">{visible.map(offering => <div key={offering.id} className={`ct-row${selectedId === offering.id ? ' is-selected' : ''}`}>
+              <button type="button" className="ct-row-main" aria-pressed={selectedId === offering.id} aria-label={`Show details for ${offeringLabel(offering)}`} disabled={locked} onClick={event => { selectedButton.current = event.currentTarget; select(offering); }}>
+                <span className="ct-row-course"><span className="ct-code">{offeringCode(offering)}</span><span className="ct-row-copy"><b>{offeringName(offering)}</b><small>{offering.term} {offering.academicYear} · {meetingCount(offering)}</small></span></span>
+                <span className="ct-cell">{offering.term} {offering.academicYear}</span>
+                <span className="ct-cell">{meetingCount(offering)}</span>
+                <span className="ct-cell">{instructorNames(offering).join(', ') || 'No instructors assigned'}</span>
+                <span><span className={`ct-chip is-${statusTone(offering)}`}>{statusText(offering)}</span></span>
+              </button>
+              <div className="ct-row-actions"><button type="button" className="ct-icon-button" aria-label={`Edit ${offeringLabel(offering)}`} title="Edit" disabled={locked || detailsLoading[offering.id]} onClick={() => startEdit(offering)}><Icon name="edit" size={16}/></button><button type="button" className="ct-icon-button is-danger" aria-label={`Delete ${offeringLabel(offering)}`} title="Delete" disabled={locked || detailsLoading[offering.id]} onClick={() => request({ kind: 'delete', offering })}><Icon name="trash" size={16}/></button></div>
+            </div>)}</div>
+          </div>}
+      </section>
+
+      <section className="admin-directory-detail" aria-label="Course offering details" aria-hidden={!selected}>{selected && <DetailPanel id={selectedId} tile={offeringCode(selected)} title={offeringName(selected) || offeringCode(selected)} subtitle={`${selected.term} ${selected.academicYear}`} busy={Boolean(detailsLoading[selected.id])} closeLabel="Close course offering details" onClose={() => { setSelectedId(null); selectedButton.current?.focus(); }}
+        badges={<span className={`ct-chip is-large is-${statusTone(selected)}`}>{statusText(selected)}</span>}
+        actions={<><button type="button" className="ct-hero-button" disabled={locked || detailsLoading[selected.id]} onClick={() => startEdit(selected)}><Icon name="edit" size={16}/>Edit</button><button type="button" className="ct-hero-button is-ghost" disabled={locked || detailsLoading[selected.id]} onClick={() => request({ kind: 'delete', offering: selected })}><Icon name="trash" size={16}/>Delete</button></>}>
+        <OfferingDetails offering={selected} warnings={warnings?.id === selected.id ? warnings.messages : null}/>
+      </DetailPanel>}</section>
     </div>
-    <p className="catalogue-count" role="status" aria-live="polite">{loading ? 'Loading course offerings…' : loadError ? 'Course offerings unavailable' : `${visible.length}${filtered ? ` of ${offerings.length}` : ''} course offering${visible.length === 1 ? '' : 's'}`}</p>
-    {loadError ? <div className="catalogue-state" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={() => setReload(current => current + 1)}>Try again</button></div> : loading ? <div className="catalogue-state">Loading course offerings…</div> : !visible.length ? <div className="catalogue-state">{offerings.length ? 'No course offerings match your filters.' : 'No course offerings yet.'}</div> : <div className="catalogue-list">{visible.map(offering => {
-      const viewingOpen = offeringDialog?.offering.id === offering.id;
-      return <article className="catalogue-card offering-card" key={offering.id} aria-label={offeringLabel(offering)}>
-        <header className="catalogue-card-header"><div className="catalogue-card-identity"><div className="offering-identity-badges"><span className="catalogue-code">{offeringCode(offering)}</span><span className={`offering-status ${offering.status}`}>{offering.status === 'published' ? 'Published' : 'Draft'}</span></div><h2>{offeringName(offering)}</h2><div className="catalogue-snippet"><span>{offering.term} {offering.academicYear}</span><span>{offering.slots?.length || 0} meeting{offering.slots?.length === 1 ? '' : 's'}</span><span>{(offering.instructors || []).map(instructor => typeof instructor === 'object' ? instructor.name : instructor).join(', ') || 'No instructors assigned'}</span></div></div>
-          <div className="catalogue-card-actions offering-card-actions">
-            <button type="button" className="catalogue-edit" aria-label={`Edit ${offeringLabel(offering)}`} disabled={locked || detailsLoading[offering.id]} onClick={() => startEdit(offering)}>Edit</button>
-            <button type="button" className="catalogue-delete" aria-label={`Delete ${offeringLabel(offering)}`} disabled={locked || detailsLoading[offering.id]} onClick={() => request({ kind: 'delete', offering })}>Delete</button>
-            <button type="button" className="catalogue-toggle" aria-label={`${viewingOpen ? 'Hide' : 'Show'} details for ${offeringLabel(offering)}`} aria-haspopup="dialog" aria-expanded={viewingOpen} disabled={locked || detailsLoading[offering.id]} onClick={() => toggle(offering)}><Chevron/></button>
-          </div>
-        </header>
-      </article>;
-    })}</div>}
-    {offeringDialog && <OfferingDialog title={offeringName(offeringDialog.offering) || offeringCode(offeringDialog.offering)} variant="offering-details-dialog" busy={busy} onClose={closeOfferingDialog}>
-      <div className="offering-detail-content">
-        {offeringDialog.mode === 'edit' ? <OfferingForm key={`edit-${offeringDialog.offering.id}`} offering={offeringDialog.offering} {...formReferences} busy={busy} error={error?.id === offeringDialog.offering.id ? error.message : ''} onChange={() => setError(null)} onCancel={() => { setError(null); setOfferingDialog(current => current ? { ...current, mode: 'view' } : current); }} onRequestSave={payload => request({ kind: 'update', offering: offeringDialog.offering, payload })}/> : <>
-          <div className="offering-detail-actions">
-            <button type="button" className="catalogue-edit" disabled={busy} onClick={() => setOfferingDialog(current => current ? { ...current, mode: 'edit' } : current)}>Edit</button>
-            <button type="button" className="catalogue-delete" disabled={busy} onClick={() => request({ kind: 'delete', offering: offeringDialog.offering })}>Delete</button>
-          </div>
-          <OfferingFacts offering={offeringDialog.offering}/>
-          {offeringDialog.offering.status !== 'published' && offeringDialog.offering.publishReadiness?.problems?.length > 0 && <div className="offering-readiness"><strong>Before publishing</strong><ul>{offeringDialog.offering.publishReadiness.problems.map((problem, index) => <li key={index}>{problem}</li>)}</ul></div>}
-          {warnings?.id === offeringDialog.offering.id && <div className="offering-readiness" role="status"><ul>{warnings.messages.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}
-          <section className="offering-meetings-section"><div className="offering-section-heading"><h3>Lecture, tutorial and lab meetings</h3><span>{offeringDialog.offering.slots?.length || 0} meeting{offeringDialog.offering.slots?.length === 1 ? '' : 's'}</span></div>
-            <div className="offering-meeting-list">{sortedMeetings(offeringDialog.offering.slots).map(slot => <article className="offering-meeting-card" key={slot.id} aria-label={`${capitalise(slot.type)} group ${slot.groupNumber} ${slot.day}`}><header><div><h4>{capitalise(slot.type)} · Group {slot.groupNumber}</h4><span>{slot.day} · {slot.startTime}–{slot.endTime}</span></div></header><MeetingFacts slot={slot}/></article>)}</div>
-            {!offeringDialog.offering.slots?.length && <p className="offering-detail-loading">No meetings have been added.</p>}
-          </section>
-        </>}
-      </div>
-      {offeringDialog.mode === 'view' && error && <OfferingErrorToast message={error.message} onDismiss={() => setError(null)}/>}
-      {successToast}
-      {confirmationDialog}
-    </OfferingDialog>}
-    {dialog && <OfferingDialog title="Add a new course offering" variant="offering-blue-heading" busy={busy} onClose={() => { setDialog(null); setError(null); }}><OfferingForm {...formReferences} busy={busy} error={!error?.id ? error?.message : ''} onChange={() => setError(null)} onCancel={() => { setDialog(null); setError(null); }} onRequestSave={payload => request({ kind: 'create', payload })}/>{successToast}{confirmationDialog}</OfferingDialog>}
-    {!dialog && !offeringDialog && error && <OfferingErrorToast message={error.message} onDismiss={() => setError(null)}/>}
-    {!dialog && !offeringDialog && confirmationDialog}
+
+    {editor && <OfferingDialog title={`Edit ${offeringName(editor) || offeringCode(editor)}`} busy={busy} onClose={() => { setEditor(null); setError(null); }}><OfferingForm key={`edit-${editor.id}`} offering={editor} {...formReferences} busy={busy} onChange={() => setError(null)} onCancel={() => { setError(null); setEditor(null); }} onRequestSave={payload => request({ kind: 'update', offering: editor, payload })}/></OfferingDialog>}
+    {creating && <OfferingDialog title="Add a new course offering" busy={busy} onClose={() => { setCreating(false); setError(null); }}><OfferingForm {...formReferences} busy={busy} onChange={() => setError(null)} onCancel={() => { setCreating(false); setError(null); }} onRequestSave={payload => request({ kind: 'create', payload })}/></OfferingDialog>}
+    {bulkResult?.kind === 'duplicateTerm' && <DuplicateResultDialog data={bulkResult.data} onClose={() => setBulkResult(null)}/>}
+    {confirmation && <AccountStatusConfirmation className="offering-confirmation-dialog" message={confirmationText(confirmation)} dismissLabel="Close offering confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); mutate(target); }}/>}
+    {bulkError && <OfferingErrorToast message={bulkError.message} onDismiss={() => setBulkError(null)}>{bulkError.errors.length > 0 && <ul>{bulkError.errors.map((item, index) => <li key={`${item.offeringId || item.courseCode || index}`}><strong>{item.courseCode || 'Offering'}:</strong> {(item.problems || []).join(' · ')}</li>)}</ul>}</OfferingErrorToast>}
+    {error && <OfferingErrorToast message={error.message} onDismiss={() => setError(null)}/>}
   </section>;
 }

@@ -1,11 +1,15 @@
 import { useId, useRef, useState } from 'react';
 import { academicYearBounds, validateTermDates } from './termDates.js';
+import { ChoiceCards, FormSection } from './EditorDialog.jsx';
+import ErrorDialog from './ErrorDialog.jsx';
+import { Icon, TermTimeline, seasonTone } from './CourseHubParts.jsx';
 
 export const TERM_DATE_LABELS = [
   ['termStart', 'Term starts'], ['termEnd', 'Term ends'],
   ['teachingStart', 'Teaching starts'], ['teachingEnd', 'Teaching ends'],
   ['advisingDeadline', 'Advising deadline'], ['swapDeadline', 'Swap deadline']
 ];
+const LABELS = Object.fromEntries(TERM_DATE_LABELS);
 
 export function termFormValues(term = {}) {
   return {
@@ -14,7 +18,7 @@ export function termFormValues(term = {}) {
   };
 }
 
-export default function AcademicTermForm({ term, busy, error, onRequestSave, onCancel, onChange }) {
+export default function AcademicTermForm({ term, busy, onRequestSave, onCancel, onChange }) {
   const [initial] = useState(() => termFormValues(term));
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState({});
@@ -51,31 +55,39 @@ export default function AcademicTermForm({ term, busy, error, onRequestSave, onC
   function fieldError(key) {
     return errors[key] ? <span id={`${id}-${key}-error`} className="academic-term-field-error" role="alert">{errors[key]}</span> : null;
   }
+  const described = key => errors[key] ? `${id}-${key}-error` : undefined;
+  const date = (key, className = '') => <label className={`academic-term-field ${className}`}><span>{LABELS[key]}</span>
+    <input name={key} type="date" required min={bounds?.min} max={bounds?.max} value={values[key]} onChange={event => change(key, event.target.value)} aria-invalid={Boolean(errors[key])} aria-describedby={described(key)}/>
+    {fieldError(key)}
+  </label>;
+  const range = (from, to) => <div className="ed-range">{date(from)}<span className="ed-range-arrow" aria-hidden="true"><Icon name="arrow" size={22}/></span>{date(to)}</div>;
 
   return <form ref={formRef} className="academic-term-form" noValidate onSubmit={submit}>
     <fieldset disabled={busy}>
       <legend className="header-sr-only">Academic term details</legend>
-      <div className="academic-term-field-grid">
-        <label className="academic-term-field"><span>Academic year</span>
-          <input name="academicYear" type="text" required placeholder="e.g. 2026-2027" value={values.academicYear} onChange={event => change('academicYear', event.target.value)} aria-invalid={Boolean(errors.academicYear)} aria-describedby={errors.academicYear ? `${id}-academicYear-error` : undefined}/>
-          {fieldError('academicYear')}
-        </label>
-        <label className="academic-term-field"><span>Season</span>
-          <select name="season" data-native-select required value={values.season} onChange={event => change('season', event.target.value)} aria-invalid={Boolean(errors.season)} aria-describedby={errors.season ? `${id}-season-error` : undefined}>
-            <option value="">Choose a season</option>{['Winter', 'Spring', 'Summer', 'Fall'].map(season => <option key={season}>{season}</option>)}
-          </select>
-          {fieldError('season')}
-        </label>
-        {TERM_DATE_LABELS.map(([key, label]) => <label key={key} className="academic-term-field"><span>{label}</span>
-          <input name={key} type="date" required min={bounds?.min} max={bounds?.max} value={values[key]} onChange={event => change(key, event.target.value)} aria-invalid={Boolean(errors[key])} aria-describedby={errors[key] ? `${id}-${key}-error` : undefined}/>
-          {fieldError(key)}
-        </label>)}
-      </div>
+      <FormSection title="Academic term" icon="calendar">
+        <div className="ed-grid">
+          <label className="academic-term-field is-wide"><span>Academic year</span>
+            <input name="academicYear" type="text" required placeholder="e.g. 2026-2027" value={values.academicYear} onChange={event => change('academicYear', event.target.value)} aria-invalid={Boolean(errors.academicYear)} aria-describedby={described('academicYear')}/>
+            {fieldError('academicYear')}
+          </label>
+          <div className="is-wide"><span className="ed-label">Season</span>
+            <ChoiceCards name="season" label="Season" value={values.season} invalid={Boolean(errors.season)} describedBy={described('season')} onChange={value => change('season', value)} options={['Winter', 'Spring', 'Summer', 'Fall'].map(season => ({ value: season, label: season, icon: season, tone: seasonTone(season) }))}/>
+            {fieldError('season')}
+          </div>
+        </div>
+      </FormSection>
+      <FormSection title="Term period" icon="layers">
+        {range('termStart', 'termEnd')}
+        <div className={`ed-preview ct-term-tone is-${seasonTone(values.season)}`}><TermTimeline term={values}/></div>
+      </FormSection>
+      <FormSection title="Teaching period" icon="book">{range('teachingStart', 'teachingEnd')}</FormSection>
+      <FormSection title="Deadlines" icon="clock"><div className="ed-grid">{date('advisingDeadline', 'ed-deadline is-advisingDeadline')}{date('swapDeadline', 'ed-deadline is-swapDeadline')}</div></FormSection>
     </fieldset>
-    {(dateError || error) && <div className="notice error-notice academic-term-save-error" role="alert">{dateError || error}</div>}
     <div className="academic-term-form-actions">
       <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>Cancel</button>
-      <button type="submit" className="primary-button" disabled={busy || Boolean(term && !changed)}>{busy ? 'Saving…' : term ? 'Save changes' : 'Create'}</button>
+      <button type="submit" className="primary-button" disabled={busy || Boolean(term && !changed)}>{busy ? 'Saving…' : term ? 'Save changes' : 'Add'}</button>
     </div>
+    {dateError && <ErrorDialog message={dateError} onClose={() => setDateError('')}/>}
   </form>;
 }

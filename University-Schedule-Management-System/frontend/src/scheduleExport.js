@@ -1,6 +1,10 @@
 import './schedule-export.css';
+import {requiredSlotHeight} from './timetableLayout.js';
 
 const EXPORT_WIDTH = 1440;
+const MAX_EXPORT_WIDTH = 2600;
+const MIN_SLOT_HEIGHT = 14;
+const TEXT_SCALES = [1.4, 1.3, 1.2, 1.1, 1];
 const PAGE_WIDTH_MM = 297;
 const PAGE_HEIGHT_MM = 210;
 const MARGIN_MM = 8;
@@ -25,6 +29,8 @@ function normalizeModernColors(clonedDocument) {
   // export clone; the live page and browser print remain untouched.
   clonedDocument.querySelectorAll('*').forEach(element => {
     const computed = clonedDocument.defaultView.getComputedStyle(element);
+    // Icons are drawn as separate images, so currentColor must be written on each one.
+    if (element.tagName.toLowerCase() === 'svg') element.style.color = computed.color;
     for (let index = 0; index < computed.length; index += 1) {
       const property = computed[index];
       const value = computed.getPropertyValue(property);
@@ -33,7 +39,38 @@ function normalizeModernColors(clonedDocument) {
   });
 }
 
-function createSurface(source) {
+// Shapes the copy to the page: the largest text that fits an A4 landscape sheet is used and the rows grow
+// to fill it, or the sheet widens (and is scaled down) when the week needs more room. Nothing is cut.
+function fitToPage(surface, ratio) {
+  const grid = surface.querySelector('.weekly-timetable-grid');
+  const slots = grid ? Number(grid.style.getPropertyValue('--weekly-slot-count')) : 0;
+  let width = EXPORT_WIDTH;
+  let slot = MIN_SLOT_HEIGHT;
+  const layout = () => {
+    surface.style.width = `${width}px`;
+    if (grid) {
+      slot = Math.max(MIN_SLOT_HEIGHT, requiredSlotHeight(grid));
+      grid.style.setProperty('--weekly-slot-height', `${slot}px`);
+    }
+    return Math.ceil(surface.offsetHeight / ratio);
+  };
+  for (const scale of TEXT_SCALES) {
+    surface.style.setProperty('--sheet-scale', scale);
+    if (layout() <= width) break;
+  }
+  for (let pass = 0; pass < 8; pass += 1) {
+    const needed = layout();
+    if (needed <= width || width >= MAX_EXPORT_WIDTH) break;
+    width = Math.min(MAX_EXPORT_WIDTH, needed);
+  }
+  const spare = width * ratio - surface.offsetHeight;
+  if (grid && slots && spare > slots) {
+    grid.style.setProperty('--weekly-slot-height', `${Math.floor((slot + (spare - 2) / slots) * 10) / 10}px`);
+  }
+  return {width, height: Math.ceil(surface.offsetHeight)};
+}
+
+function createSurface(source, ratio) {
   if (!source) throw new Error('The weekly timetable is unavailable.');
   const host = document.createElement('div');
   host.className = 'schedule-export-staging';
@@ -41,7 +78,6 @@ function createSurface(source) {
   const isScheduleDocument = source.matches?.('.schedule-document');
   const surface = isScheduleDocument ? source.cloneNode(false) : source.cloneNode(true);
   surface.classList.add('schedule-export-surface');
-  surface.style.width = `${EXPORT_WIDTH}px`;
   if (isScheduleDocument) {
     const printableSections = [
       source.querySelector('.schedule-banner'),
@@ -51,25 +87,26 @@ function createSurface(source) {
     ];
     printableSections.filter(Boolean).forEach(section => surface.append(section.cloneNode(true)));
   }
+  surface.querySelectorAll('.is-dim, .is-today').forEach(element => element.classList.remove('is-dim', 'is-today'));
   surface.querySelectorAll('button, [data-export-ignore]').forEach(element => element.remove());
   surface.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
   host.append(surface);
   document.body.append(host);
-  const height = Math.ceil(surface.getBoundingClientRect().height);
-  return {host, surface, height};
+  return {host, surface, ...fitToPage(surface, ratio)};
 }
 
 function createPrintSheet(source, { offscreen = false } = {}) {
-  const {host, surface, height} = createSurface(source);
+  // A small height allowance avoids an extra page from fractional printer pixels.
+  const pageWidth = (PAGE_WIDTH_MM - 2 * MARGIN_MM) * PIXELS_PER_MM;
+  const pageHeight = (PAGE_HEIGHT_MM - 2 * MARGIN_MM - 1) * PIXELS_PER_MM;
+  const {host, surface, width, height} = createSurface(source, pageHeight / pageWidth);
   const sheet = document.createElement('div');
   sheet.className = 'student-schedule-print-sheet';
   sheet.setAttribute('aria-hidden', 'true');
-  // A small height allowance avoids an extra page from fractional printer pixels.
-  const width = (PAGE_WIDTH_MM - 2 * MARGIN_MM) * PIXELS_PER_MM;
-  const pageHeight = (PAGE_HEIGHT_MM - 2 * MARGIN_MM - 1) * PIXELS_PER_MM;
-  const scale = Math.min(width / EXPORT_WIDTH, pageHeight / Math.max(1, height));
+  const scale = Math.min(pageWidth / width, pageHeight / Math.max(1, height));
   surface.style.transform = `scale(${scale})`;
   surface.style.transformOrigin = 'top left';
+  surface.style.marginLeft = `${Math.max(0, (pageWidth - width * scale) / 2)}px`;
   sheet.style.display = 'block';
   sheet.style.width = `${PAGE_WIDTH_MM - 2 * MARGIN_MM}mm`;
   sheet.style.height = `${PAGE_HEIGHT_MM - 2 * MARGIN_MM - 1}mm`;

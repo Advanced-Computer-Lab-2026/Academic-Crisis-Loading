@@ -1,22 +1,50 @@
+/* The sheet used for both Download PDF and Print. It is a copy of the schedule on screen.
+   Sizes are fixed in px so the file and the printed page are identical on every device. */
 .schedule-export-staging { position: fixed; top: 0; left: -100000px; pointer-events: none; }
-.schedule-export-surface { display: flow-root; box-sizing: border-box; margin: 0; padding: 0; background: #fff; color: #35445c; }
-.schedule-export-surface.schedule-document { max-width: none; padding: 0 25px 17px; border-radius: 0; box-shadow: none; }
+.schedule-export-surface, .schedule-export-surface * { animation: none !important; transition: none !important; }
+.schedule-export-surface { display: flow-root; box-sizing: border-box; margin: 0; padding: 0; background: #fff; color: var(--md-on-surface); font-family: Manrope, Arial, sans-serif; }
+.schedule-export-surface.schedule-document { max-width: none; margin: 0; padding: 0 24px 14px; border: 1px solid var(--md-outline-v); border-radius: 22px; overflow: visible; box-shadow: none; font-variant-numeric: normal; }
+.schedule-export-surface :is(.weekly-session-time, .weekly-timetable-time) { font-variant-numeric: normal; }
 .schedule-export-surface .schedule-toolbar { display: none !important; }
-.schedule-export-surface .schedule-print-student-details { display: grid; }
-.schedule-export-surface .schedule-timetable { overflow: visible; }
-.schedule-export-surface .weekly-timetable-heading { flex-direction: row; align-items: center; margin: 0 0 14px; }
-.schedule-export-surface .weekly-timetable-scroll { max-height: none; overflow: visible; border: 1px solid #e1e7f0; border-radius: 12px; }
-.schedule-export-surface .weekly-timetable-grid { --weekly-slot-height: 18px; grid-template-columns: 66px repeat(var(--weekly-day-count), minmax(126px, 1fr)); min-width: 0; }
-.schedule-export-surface .weekly-timetable-corner,
-.schedule-export-surface .weekly-timetable-day-heading,
-.schedule-export-surface .weekly-timetable-time { position: static; }
-.schedule-export-surface .weekly-timetable-day-off { background-image: linear-gradient(135deg, #fafbfd 25%, #f7f9fc 25%, #f7f9fc 50%, #fafbfd 50%, #fafbfd 75%, #f7f9fc 75%); background-size: 34px 34px; }
-.schedule-export-surface .weekly-timetable-session { margin: 2px 4px; padding: 5px 7px; box-shadow: none; break-inside: avoid; }
-.schedule-export-surface .weekly-session-time { font-size: .5625rem; }
-.schedule-export-surface .weekly-session-course { font-size: .625rem; }
-.schedule-export-surface .weekly-session-name { font-size: .5625rem; }
-.schedule-export-surface .weekly-session-meta { font-size: .5rem; }
+
+.schedule-export-surface.schedule-document .schedule-banner { flex-wrap: nowrap; margin: 0 -24px; padding: 20px 28px; border-radius: 21px 21px 0 0; }
+.schedule-export-surface.schedule-document .schedule-banner-title { flex: 1 1 auto; gap: 18px; }
+.schedule-export-surface.schedule-document .schedule-banner-side { width: auto; }
+.schedule-export-surface.schedule-document .schedule-banner-icon { width: 58px; height: 58px; }
+.schedule-export-surface.schedule-document .schedule-banner .transcript-kicker { font-size: calc(12px * var(--sheet-scale, 1)); }
+.schedule-export-surface.schedule-document .schedule-banner h2 { font-size: calc(30px * var(--sheet-scale, 1)); }
+.schedule-export-surface.schedule-document .schedule-banner .transcript-year-badge { width: auto; padding: 11px 18px; }
+.schedule-export-surface.schedule-document .schedule-banner .transcript-year-badge span { font-size: calc(11px * var(--sheet-scale, 1)); }
+.schedule-export-surface.schedule-document .schedule-banner .transcript-year-badge b { font-size: calc(17px * var(--sheet-scale, 1)); }
+.schedule-export-surface.schedule-document .schedule-student { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 0 0; }
+.schedule-export-surface.schedule-document .schedule-student > div { padding: 11px 15px; }
+.schedule-export-surface.schedule-document .schedule-student span { font-size: calc(10.5px * var(--sheet-scale, 1)); }
+.schedule-export-surface.schedule-document .schedule-student b { font-size: calc(15px * var(--sheet-scale, 1)); }
+.schedule-export-surface.schedule-document .schedule-timetable { overflow: visible; }
+.schedule-export-surface .weekly-timetable-heading { flex-direction: row; align-items: center; justify-content: space-between; margin: 16px 0 14px; }
+.schedule-export-surface .weekly-timetable-heading > div:first-child { display: block; }
+.schedule-export-surface .weekly-timetable-heading h3 { font-size: calc(18px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-timetable-heading > div:first-child > span { font-size: calc(12.5px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-timetable-legend span { padding: 6px 13px; font-size: calc(13px * var(--sheet-scale, 1)); }
+.schedule-export-surface .schedule-student + .schedule-timetable > .weekly-timetable-scroll:first-child { margin-top: 16px; }
+.schedule-export-surface .weekly-timetable-scroll { max-height: none; overflow: hidden; border: 1px solid var(--md-outline-v); }
+.schedule-export-surface .weekly-timetable-grid { --weekly-time-width: 70px; --weekly-day-width: 100px; --weekly-off-width: 84px; min-width: 0; }
+.schedule-export-surface :is(.weekly-timetable-corner, .weekly-timetable-day-heading, .weekly-timetable-time) { position: static; }
+.schedule-export-surface :is(.weekly-timetable-corner, .weekly-timetable-day-heading) { min-height: 50px; }
+.schedule-export-surface .weekly-timetable-corner { font-size: calc(11.5px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-timetable-day-heading b { font-size: calc(14.5px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-timetable-day-heading span { font-size: calc(11px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-timetable-time { font-size: calc(12.5px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-timetable-day-off span { font-size: calc(13px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-timetable-session { margin-top: 2px; margin-bottom: 2px; padding: 7px 10px; opacity: 1; box-shadow: none; transform: none; break-inside: avoid; }
+.schedule-export-surface .weekly-session-time { font-size: calc(12.5px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-session-type { font-size: calc(10.5px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-session-course { font-size: calc(16px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-session-name { font-size: calc(13px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-session-meta { font-size: calc(12.5px * var(--sheet-scale, 1)); }
+.schedule-export-surface .weekly-session-room svg { width: calc(12px * var(--sheet-scale, 1)); height: calc(12px * var(--sheet-scale, 1)); }
 .schedule-export-surface .weekly-session-request { display: none; }
+.schedule-export-surface.schedule-document .schedule-footer { display: flex; justify-content: space-between; margin: 14px 0 0; padding: 10px 0 0; border-top: 1px solid var(--md-outline-v); color: var(--md-on-surface-v); font-size: calc(11.5px * var(--sheet-scale, 1)); }
 .student-schedule-print-sheet { display: none; }
 
 @media print {

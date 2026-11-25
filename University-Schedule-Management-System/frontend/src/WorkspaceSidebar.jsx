@@ -11,12 +11,14 @@ const GROUPS = [
   { key: 'exit-graduation', label: 'Exit and graduation plan', icon: 'cap', roles: ['coordinator'], anchor: ['111'], ids: ['111', '109'] },
   { key: 'advisors-coord', label: 'Advisors', icon: 'userbadge', roles: ['coordinator'], anchor: ['11'], ids: ['11', '83', '66'], titles: { 11: 'Advisor management', 83: 'Advisor requests', 66: 'Advising summary' } },
   { key: 'student-directory-admin', label: 'Student directory', icon: 'people', roles: ['administrator'], anchor: ['6'], absorb: ['31', '66', '123'], ids: ['6'], titles: { 6: 'Student directory' } },
+  { key: 'accounts-admin', label: "Accounts' Management", icon: 'usershield', roles: ['administrator'], anchor: ['10'], ids: ['10'] },
   { key: 'student-directory', label: 'Student directory', icon: 'people', roles: ['coordinator'], anchor: ['6'], absorb: ['83', '11', '10', '31', '66', '61', '58', '123'], ids: ['6'], titles: { 6: 'Student directory' } },
   { key: 'schedule-hub', label: 'Student schedules', icon: 'calendar', roles: ['advisor'], anchor: ['31'], absorb: ['123'], ids: ['31'], titles: { 31: 'Student schedules' } },
   { key: 'schedule', label: 'Schedule', icon: 'calendar', ids: ['31', '34', '119', '33', '57', '63', '61', '60', '65', '123'] },
   { key: 'people', label: 'People', icon: 'people', ids: ['6', '50', '103', '83', '11', '15', '13', '10', '66'] },
   { key: 'academics', label: 'Academics', icon: 'cap', ids: ['54', '55', '56', 'accepted-graduation-plan', 'my-exit-exam-requests', '110', '111', '109', '112'] },
   { key: 'finance', label: 'Finance', icon: 'wallet', ids: ['89', '90', '84', 'extra-hours-payment-history', 'extra-hours-request-history', '98'] },
+  { key: 'courses-admin', label: 'Courses & terms', icon: 'book', roles: ['administrator'], anchor: ['16'], absorb: ['19', '23', '128'], ids: ['16'], titles: { 16: 'Courses & terms' } },
   { key: 'courses', label: 'Courses & terms', icon: 'book', ids: ['16', '19', '23', '128'] }
 ];
 
@@ -87,6 +89,7 @@ const PATHS = {
   chart: <path d="M4 20h16M7 20v-6M12 20V6M17 20v-9" />,
   inbox: <path d="m3 13 3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 13h5l1 3h6l1-3h5" />,
   userbadge: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1M16 11l2 2 4-4" /></>,
+  usershield: <><circle cx="9.5" cy="7.5" r="3.8" /><path d="M2.5 20.5a7 7 0 0 1 8.6-6.8" /><path d="m17.2 12.2 4.3 1.6v3c0 2.6-1.8 4.3-4.3 5.2-2.5-.9-4.3-2.6-4.3-5.2v-3Z" /></>,
   coins: <><circle cx="9" cy="9" r="6" /><path d="M15.5 9.8A6 6 0 1 1 9.8 15.5M9 6.5v5M7.2 8.2h3.6" /></>,
   grid: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M3 9h18M9 9v12" /></>,
   folder: <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />,
@@ -102,7 +105,8 @@ const ICON_RULES = [
   [/wallet|payment|financial/, 'wallet'], [/extra|credit/, 'coins'], [/template/, 'grid'],
   [/advisor requests/, 'inbox'], [/advisor|membership/, 'userbadge'],
   [/course|catalogue|offering|import/, 'book'], [/schedule|timetable|calendar|term/, 'calendar'],
-  [/student|account|assign|directory|advis/, 'people'], [/search|filter/, 'search'], [/request/, 'inbox']
+  [/account/, 'usershield'],
+  [/student|assign|directory|advis/, 'people'], [/search|filter/, 'search'], [/request/, 'inbox']
 ];
 
 export function NavIcon({ name, title = '' }) {
@@ -137,7 +141,7 @@ export function GroupTabs({ features, active, onNavigate, role }) {
   );
 }
 
-export default function WorkspaceSidebar({ features, active, onNavigate, role }) {
+export default function WorkspaceSidebar({ features, active, onNavigate, role, onSignOut, busy }) {
   const [collapsed, setCollapsed] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
@@ -275,6 +279,10 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
           </svg>
           {!collapsed && <span className="sidebar-label">{compactSearch ? 'Collapse' : 'Collapse sidebar'}</span>}
         </button>
+        {compactSearch && onSignOut && <button type="button" className="sidebar-toggle sidebar-signout" disabled={busy} onClick={onSignOut} aria-label="Sign out" aria-haspopup="dialog" title="Sign out">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 8l4 4-4 4M8 12h13" /></svg>
+          <span className="sidebar-label">Sign out</span>
+        </button>}
       </div>
     </aside>
   );

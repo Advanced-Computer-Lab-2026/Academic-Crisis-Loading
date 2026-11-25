@@ -3,6 +3,7 @@ import WeeklyTimetable from './WeeklyTimetable.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import ErrorToast from './ErrorToast.jsx';
+import ListSkeleton from './ListSkeleton.jsx';
 import './schedule-swap.css';
 
 const TABS = [
@@ -298,7 +299,7 @@ export default function SwapPage({base, token, user, embedded = false}) {
       {flash?.kind === 'success' && <LoginSuccessToast message={flash.text} onDismiss={dismissFlash} dismissLabel="Dismiss swap notification" topLayer />}
       {flash?.kind === 'error' && <ErrorToast message={flash.text} onDismiss={dismissFlash} dismissLabel="Dismiss swap error" />}
       {busy && <div className="swap-action-progress" role="status">{busy === 'submit' ? 'Submitting swap request…' : busy.startsWith('w') ? 'Withdrawing swap request…' : 'Completing schedule swap…'}</div>}
-      {loading && !schedule && !mine.length && <div className="swap-empty">Loading…</div>}
+      {loading && !schedule && !mine.length && <ListSkeleton label="Loading…" />}
 
       {/* ---------------- tab: eligible destination groups ---------------- */}
       {tab === 'groups' && (
@@ -377,7 +378,7 @@ export default function SwapPage({base, token, user, embedded = false}) {
       {tab === 'mine' && (
         <div className="swap-panel">
           {mineError && <Note>{mineError}</Note>}
-          {!mineError && !mine.length && <div className="swap-empty">You have no swap requests.</div>}
+          {!loading && !mineError && !mine.length && <div className="swap-empty">You have no swap requests.</div>}
           {mine.map((r) => (
             <article key={`${r.id}-${r.role}`} className="swap-card">
               <header>

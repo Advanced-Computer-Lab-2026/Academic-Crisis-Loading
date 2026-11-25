@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { roleNames } from './features.js';
 import NotificationDetailsDialog from './NotificationDetailsDialog.jsx';
+import OverviewDashboard from './OverviewDashboard.jsx';
 import './workspace-feedback.css';
 
 // Rule 18: statistics, then shortcuts, then recent notifications.
@@ -20,7 +21,12 @@ function Icon({ title }) {
   else if (/wallet|payment|financial|credit|balance|extra.hours/i.test(title)) path = <><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M17 13h4v4h-4a2 2 0 0 1 0-4Z"/></>;
   else if (/pending/i.test(title)) path = <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>;
   else if (/graduation/i.test(title)) path = <path d="m2 9 10-5 10 5-10 5ZM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>;
+  else if (/^courses & terms$/i.test(title)) path = <path d="M12 5C8 2 3 4 3 4v15s5-2 9 1c4-3 9-1 9-1V4s-5-2-9 1ZM12 5v15"/>;
   else if (/schedule|calendar|slot|preference|term/i.test(title)) path = <><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 11h18M8 15h2M14 15h2"/></>;
+  else if (/^deactivated/i.test(title)) path = <><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0M17 9l4.5 4.5M21.5 9 17 13.5"/></>;
+  else if (/^active/i.test(title)) path = <><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0M16.5 11l2 2 4-4"/></>;
+  else if (/without advisor/i.test(title)) path = <><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0M18.8 7.5v5M18.8 16h.01"/></>;
+  else if (/accounts.? management/i.test(title)) path = <><circle cx="9.5" cy="7.5" r="3.8" /><path d="M2.5 20.5a7 7 0 0 1 8.6-6.8" /><path d="m17.2 12.2 4.3 1.6v3c0 2.6-1.8 4.3-4.3 5.2-2.5-.9-4.3-2.6-4.3-5.2v-3Z" /></>;
   else if (/student|advisor|advising|account|active|deactivated/i.test(title)) path = <><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M21 21v-2a6 6 0 0 0-4-5.65"/></>;
   else if (/course|offering|catalogue|credit/i.test(title)) path = <path d="M12 5C8 2 3 4 3 4v15s5-2 9 1c4-3 9-1 9-1V4s-5-2-9 1ZM12 5v15"/>;
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
@@ -80,10 +86,10 @@ const css = `
 `;
 
 const SWAP_OUTCOMES = [
-  { key: 'Completed', color: 'var(--status-green-bar)' },
-  { key: 'Withdrawn', color: 'var(--status-red-bar)' },
-  { key: 'Expired', color: 'var(--status-amber-bar)' },
-  { key: 'Open', color: 'var(--violet-300)' }
+  { key: 'Completed', tone: 'green', color: 'var(--status-green-bar)' },
+  { key: 'Withdrawn', tone: 'red', color: 'var(--status-red-bar)' },
+  { key: 'Expired', tone: 'amber', color: 'var(--status-amber-bar)' },
+  { key: 'Open', tone: 'violet', color: 'var(--status-violet-bar)' }
 ];
 
 const fmtTime = value => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); };
@@ -197,6 +203,8 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
         if (index >= 0) picked[index] = shortcut;
         else picked.push(shortcut);
       }
+      const directory = picked.findIndex(f => String(f.id) === '6');
+      if (directory >= 0) picked[directory] = { ...picked[directory], title: 'Student directory' };
     }
     pool.forEach(f => { if (picked.length < 3 && !picked.includes(f)) picked.push(f); });
     return picked.slice(0, 3);
@@ -206,10 +214,24 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
   const chartRows = stats.filter(s => s.chart && Number.isFinite(Number(s.value)));
   const max = Math.max(1, ...chartRows.map(s => Number(s.value)));
 
+  const initials = name.split(/\s+/).filter(w => !/^(dr|eng|prof)\.?$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+  const openNote = n => { setNoteError(''); setSelectedId(n.id); };
+  const noteDialog = selected && (
+    <NotificationDetailsDialog notification={selected} formattedTime={fmtTime(selected.createdAt)} returnFocusRef={notesRef}
+      busy={busy} error={noteError} onClose={() => { setSelectedId(null); setNoteError(''); }} onMarkRead={() => markRead(selected)} />
+  );
+
+  if (role === 'administrator' || role === 'normal-student') return (
+    <OverviewDashboard name={name} initials={initials} accountType={accountType} role={role} stats={stats} swapRequests={swapRequests} swapOutcomes={SWAP_OUTCOMES}
+      shortcuts={shortcuts} notes={notes} notesRef={notesRef} notificationsFeature={notificationsFeature} onOpenNote={openNote} onNavigate={onNavigate} formatTime={fmtTime} Icon={Icon}>
+      {noteDialog}
+    </OverviewDashboard>
+  );
+
   return (
     <section className="overview-page dash" aria-labelledby="overview-title">
       <header className="profile-hero overview-hero">
-        <span className="profile-hero-avatar" aria-hidden="true">{name.split(/\s+/).filter(w => !/^(dr|eng|prof)\.?$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'}</span>
+        <span className="profile-hero-avatar" aria-hidden="true">{initials}</span>
         <div className="profile-hero-identity">
           <span className="overview-profile-kicker">MY ACCOUNT</span>
           <h1 id="overview-title">Welcome, {name}</h1>
@@ -256,7 +278,7 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
           <ul className="dash-notes" ref={notesRef}>
             {notes.map(n => (
               <li key={n.id}>
-                <button type="button" className={`dash-note${n.isRead ? ' is-read' : ' unread'}`} aria-haspopup="dialog" aria-label={`View notification: ${n.title || 'Notification'}`} onClick={() => { setNoteError(''); setSelectedId(n.id); }}>
+                <button type="button" className={`dash-note${n.isRead ? ' is-read' : ' unread'}`} aria-haspopup="dialog" aria-label={`View notification: ${n.title || 'Notification'}`} onClick={() => openNote(n)}>
                   {n.isRead && <span className="dash-note-read-head"><span className="dash-note-type">{(n.type || 'general').replace(/[_-]+/g, ' ')}</span><time dateTime={n.createdAt}>{fmtTime(n.createdAt)}</time></span>}
                   <b>{n.title}</b><span>{n.message}</span><small>{n.isRead ? 'Read · View notification' : fmtTime(n.createdAt)}</small>
                 </button>
@@ -266,10 +288,7 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
         )}
         {notificationsFeature && <button type="button" className="dash-link" onClick={() => onNavigate(String(notificationsFeature.id))}>View all notifications</button>}
       </section>
-      {selected && (
-        <NotificationDetailsDialog notification={selected} formattedTime={fmtTime(selected.createdAt)} returnFocusRef={notesRef}
-          busy={busy} error={noteError} onClose={() => { setSelectedId(null); setNoteError(''); }} onMarkRead={() => markRead(selected)} />
-      )}
+      {noteDialog}
     </section>
   );
 }

@@ -1,0 +1,10 @@
+/* Loading placeholder shared by every list (ListSkeleton.jsx) and the Overview page. */
+.list-skeleton { display: grid; gap: 8px; width: 100%; }
+.list-skeleton.is-inset { box-sizing: border-box; padding: 6px 14px 14px; }
+.list-skeleton > i, .ovd-skeleton { display: block; background: linear-gradient(100deg, var(--skeleton, var(--t-card)) 35%, var(--md-surface-ch) 50%, var(--skeleton, var(--t-card)) 65%) 0 0 / 250% 100%; animation: list-skeleton-shimmer 1.3s linear infinite; }
+.list-skeleton > i { min-height: 76px; border-radius: 15px; }
+/* Inside a white card the blocks are tinted, so they stay visible between two sweeps. */
+.list-skeleton.is-inset, .ovd-notes, .ovd-swap { --skeleton: var(--t-inset); }
+.list-skeleton-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes list-skeleton-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .list-skeleton > i, .ovd-skeleton { animation: none; } }

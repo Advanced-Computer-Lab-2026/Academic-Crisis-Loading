@@ -4,6 +4,7 @@ import ClearButton from './ClearButton.jsx';
 import PageTitleBack from './PageTitleBack.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import ErrorDialog from './ErrorDialog.jsx';
+import ListSkeleton from './ListSkeleton.jsx';
 import FinancialRecordDetails from './FinancialRecordDetails.jsx';
 import FinancialRefundFlow from './FinancialRefundFlow.jsx';
 import FinancialStatistics from './FinancialStatistics.jsx';
@@ -188,12 +189,12 @@ export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDas
 
       <div className={`admin-directory-layout${record ? ' has-detail' : ''}`}>
         <section className="admin-directory-list" aria-label="Financial records" aria-busy={loading}>
-          <div className="admin-directory-list-head"><div><h2>{visible.length} {visible.length === 1 ? 'record' : 'records'}</h2><small role="status">{loading ? 'Updating…' : `Total ${money(visibleTotal)}`}</small></div>
+          <div className="admin-directory-list-head"><div><h2>{loading && !visible.length ? 'Loading records…' : `${visible.length} ${visible.length === 1 ? 'record' : 'records'}`}</h2><small role="status">{loading ? 'Updating…' : `Total ${money(visibleTotal)}`}</small></div>
             <div className="financial-list-actions"><label><span className="admin-directory-sr">Sort records</span><select data-native-select value={sort} onChange={event => setSort(event.target.value)}>{Object.entries(SORTS).map(([key, [label]]) => <option key={key} value={key}>Sort: {label}</option>)}</select></label>
               <button type="button" className="schedule-history-export-button" disabled={exporting || loading || !visible.length} onClick={exportCsv}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg>{exporting ? 'Exporting…' : 'Export CSV'}</button></div>
           </div>
           {error ? <div className="financial-record-state"><p>Financial records could not be loaded.</p><button type="button" className="secondary-button" onClick={refresh}>Try again</button></div>
-            : !visible.length ? <p>{loading ? 'Loading records…' : 'No financial records match these filters.'}</p>
+            : !visible.length ? loading ? <ListSkeleton inset rows={6} label="Loading records…"/> : <p>No financial records match these filters.</p>
               : <div className="admin-directory-table"><div className="admin-directory-columns" aria-hidden="true"><span>Student</span><span>Reference</span><span>Date</span><span>Amount</span><span>Status</span></div>
                 <div className="admin-directory-rows">{visible.map(r => <button type="button" key={r.id} className={`admin-directory-row${selectedId === r.id ? ' is-selected' : ''}`} aria-pressed={selectedId === r.id} onClick={event => { selectedButton.current = event.currentTarget; setSelectedId(r.id); }}>
                   <span className="admin-directory-person"><span className="admin-directory-avatar" aria-hidden="true">{initials(studentLabel(r))}</span><span className="admin-directory-person-copy"><b>{studentLabel(r)}</b><small>{r.studentId}<span className="financial-compact-only"> · {money(r.amount)}</span></small></span></span>

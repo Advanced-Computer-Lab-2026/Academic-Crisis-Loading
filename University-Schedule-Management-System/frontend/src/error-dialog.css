@@ -4,6 +4,11 @@ dialog.error-dialog[open] { animation: error-dialog-enter .2s ease-out; }
 .error-dialog-icon { display: grid; place-items: center; width: 60px; height: 60px; margin: 0 auto 18px; border-radius: 50%; background: var(--md-error-c); color: var(--md-error); }
 .error-dialog h2 { margin: 0 0 10px; font: 700 1.125rem/1.4 Manrope, sans-serif; }
 .error-dialog p { margin: 0; color: var(--md-on-surface-v); font-size: .8125rem; line-height: 1.6; overflow-wrap: anywhere; }
+.error-dialog-details { max-height: 38vh; margin-top: 16px; padding: 12px 16px; overflow-y: auto; border-radius: 12px; background: var(--md-error-c); color: var(--md-on-error-c); font-size: .75rem; line-height: 1.6; text-align: left; overflow-wrap: anywhere; }
+.error-dialog-details p { color: inherit; font-size: inherit; }
+.error-dialog-details ul { margin: 0; padding-left: 18px; }
+.error-dialog-details li + li { margin-top: 6px; }
+.error-dialog:has(.error-dialog-details) { width: min(580px, calc(100% - 32px)); }
 .error-dialog-close { min-width: 130px; min-height: 42px; margin-top: 24px; padding: 9px 22px; border: 0; border-radius: 10px; background: var(--md-error); color: var(--md-on-error); font-size: .8rem; font-weight: 700; cursor: pointer; }
 .error-dialog-close:hover { filter: brightness(1.12); }
 .error-dialog-close:focus-visible { outline: 2px solid var(--md-error); outline-offset: 3px; }

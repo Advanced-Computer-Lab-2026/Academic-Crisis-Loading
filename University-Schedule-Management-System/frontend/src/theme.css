@@ -776,34 +776,6 @@ button.advising-filter-toggle{border-color:var(--md-primary);color:var(--md-prim
 .schedule-student-results-state{color:var(--md-outline)}
 .schedule-student-results-state.error, .schedule-picker-field-error{color:var(--md-error)}
 .schedule-picker-hint{color:var(--md-outline)}
-.weekly-timetable-heading h3{color:var(--md-on-surface)}
-.weekly-timetable-heading > div:first-child > span{color:var(--md-outline)}
-.weekly-timetable-legend span{color:var(--md-on-surface-v)}
-.weekly-timetable-legend span::before{background-color:var(--md-primary)}
-.weekly-timetable-legend [data-type="tutorial"]::before{background-color:var(--md-secondary)}
-.weekly-timetable-legend [data-type="lab"]::before{background-color:var(--md-primary)}
-.weekly-timetable-scroll{border-color:var(--md-outline-v);background-color:var(--t-card);scrollbar-color:var(--md-outline) var(--t-inset)}
-.weekly-timetable-grid{background-color:var(--t-card)}
-.weekly-timetable-corner, .weekly-timetable-day-heading{border-bottom-color:var(--md-outline-v);background-color:var(--t-inset);color:var(--md-on-surface-v)}
-.weekly-timetable-corner{color:var(--md-outline)}
-.weekly-timetable-day-heading{border-left-color:var(--md-outline-v)}
-.weekly-timetable-day-heading b{color:var(--md-on-surface-v)}
-.weekly-timetable-day-heading span{color:var(--md-outline)}
-.weekly-timetable-time{background-color:var(--t-card);color:var(--md-outline)}
-.weekly-timetable-day-track{border-left-color:var(--md-outline-v);background-image:linear-gradient(to bottom, var(--md-surface-ch) 1px, transparent 1px)}
-.weekly-timetable-day-off{background-image:repeating-linear-gradient(135deg, var(--t-card), var(--t-card) 12px, var(--t-inset) 12px, var(--t-inset) 24px)}
-.weekly-timetable-day-off span{border-color:var(--md-outline-v);background-color:var(--t-card);color:var(--md-outline)}
-.weekly-timetable-session{border-color:var(--md-outline-v);border-left-color:var(--md-primary);background-color:var(--md-primary-c);color:var(--md-on-primary-c);box-shadow:0 2px 5px rgb(var(--t-shadow) / 0.039)}
-.weekly-timetable-session[data-type="tutorial"]{border-color:color-mix(in srgb, var(--md-success) 38%, var(--t-card));border-left-color:var(--md-secondary);background-color:var(--md-success-c);color:var(--md-on-secondary-c)}
-.weekly-timetable-session[data-type="lab"]{border-color:var(--md-outline-v);border-left-color:var(--md-primary);background-color:var(--md-primary-c);color:var(--md-on-surface-v)}
-.weekly-session-time{color:var(--md-primary)}
-.weekly-timetable-session[data-type="tutorial"] .weekly-session-time{color:var(--md-secondary)}
-.weekly-timetable-session[data-type="lab"] .weekly-session-time{color:var(--md-primary)}
-.weekly-session-course{color:inherit}
-.weekly-session-meta{color:var(--md-outline)}
-.weekly-session-request{border-color:var(--md-outline-v);background-color:var(--t-card);color:var(--md-primary)}
-.weekly-session-request:hover{background-color:var(--t-card)}
-.weekly-untimed-sessions{border-color:color-mix(in srgb, var(--t-warn) 38%, var(--t-card));background-color:var(--md-tertiary-c);color:var(--md-on-tertiary-c)}
 .swap-action-progress{color:var(--md-on-surface-v)}
 .swap-page .swap-btn:focus-visible, .swap-page .swap-choice:focus-within, .swap-page .weekly-timetable-scroll:focus-visible{outline-color:var(--md-primary)}
 .swap-schedule-dropdown{border-color:var(--md-outline-v);background-color:var(--t-card)}
@@ -981,9 +953,6 @@ dialog.eh-request-dialog::backdrop{background-color:color-mix(in srgb, var(--t-s
 .eh-decision-confirmation p{color:var(--md-on-surface-v)}
 .eh-request-dialog .ehr-detail{border-top-color:var(--md-outline-v);box-shadow:none}
 .schedule-export-surface{background-color:var(--t-card);color:var(--md-on-surface)}
-.schedule-export-surface .weekly-timetable-scroll{border-color:var(--md-outline-v)}
-.schedule-export-surface .weekly-timetable-day-off{background-image:linear-gradient(135deg, var(--t-card) 25%, var(--t-inset) 25%, var(--t-inset) 50%, var(--t-card) 50%, var(--t-card) 75%, var(--t-inset) 75%)}
-.schedule-export-surface .weekly-timetable-session{box-shadow:none}
 .calendar-sync-card .calendar-provider-icon{border-color:var(--md-outline-v);background-color:var(--t-card)}
 .sync-button:focus-visible{outline-color:var(--md-primary)}
 .sync-button-danger:disabled{background-color:var(--t-inset);color:var(--md-outline)}
@@ -1435,15 +1404,8 @@ footer{color:var(--md-outline)}
 .schedule-student-picker label{color:var(--md-on-surface-v)}
 .schedule-student-picker input{border-color:var(--md-outline-v);color:var(--md-on-surface)}
 .schedule-student-picker input:focus{outline-color:color-mix(in srgb, var(--md-primary) 20%, transparent);border-color:var(--md-primary)}
-.schedule-document{border-color:var(--md-outline-v);background-color:var(--t-card);box-shadow:0 7px 24px rgb(var(--t-shadow) / 0.031)}
-.schedule-toolbar{border-bottom-color:var(--md-outline-v);background-color:var(--t-inset)}
-.schedule-toolbar b{color:var(--md-on-surface)}
-.schedule-toolbar small{color:var(--md-outline)}
 .schedule-banner{background-image:none;background-color:var(--md-primary);color:var(--md-on-primary)}
 .schedule-banner p{color:var(--md-on-primary)}
-.schedule-student{border-bottom-color:var(--md-outline-v)}
-.schedule-student span{color:var(--md-outline)}
-.schedule-student b{color:var(--md-on-surface)}
 .schedule-table .day-off-row td{background-color:var(--t-card);color:var(--md-outline)}
 .advising-workspace p{color:var(--md-on-surface-v)}
 .advising-form{background-color:var(--t-card);border-color:var(--md-outline-v)}
@@ -1824,15 +1786,6 @@ tr[style*="rgba(0, 0, 0, 0.04)"] { background-color: color-mix(in srgb, var(--md
 @media print { :root[data-theme="dark"] .ss input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234D4866' stroke-width='1.5'/%3E%3C/svg%3E"); } }
 
 /* ---- Session types: lecture / tutorial / lab = purple / teal / amber, same soft-tint recipe ---- */
-.weekly-timetable-legend span::before { background: var(--md-primary); }
-.weekly-timetable-legend [data-type="tutorial"]::before { background: var(--md-secondary); }
-.weekly-timetable-legend [data-type="lab"]::before { background: var(--md-tertiary); }
-.weekly-timetable-session { border-color: color-mix(in srgb, var(--md-primary) 28%, var(--t-card)); border-left-color: var(--md-primary); background-color: color-mix(in srgb, var(--md-primary) 16%, var(--t-card)); color: var(--md-on-surface); }
-.weekly-timetable-session[data-type="tutorial"] { border-color: color-mix(in srgb, var(--md-secondary) 28%, var(--t-card)); border-left-color: var(--md-secondary); background-color: color-mix(in srgb, var(--md-secondary) 16%, var(--t-card)); color: var(--md-on-surface); }
-.weekly-timetable-session[data-type="lab"] { border-color: color-mix(in srgb, var(--md-tertiary) 34%, var(--t-card)); border-left-color: var(--md-tertiary); background-color: color-mix(in srgb, var(--md-tertiary) 20%, var(--t-card)); color: var(--md-on-surface); }
-.weekly-session-time { color: color-mix(in srgb, var(--md-primary) 50%, var(--md-on-surface)); }
-.weekly-timetable-session[data-type="tutorial"] .weekly-session-time { color: color-mix(in srgb, var(--md-secondary) 50%, var(--md-on-surface)); }
-.weekly-timetable-session[data-type="lab"] .weekly-session-time { color: color-mix(in srgb, var(--md-tertiary) 50%, var(--md-on-surface)); }
 .registered-session { --session-color: var(--md-primary); background-color: color-mix(in srgb, var(--md-primary) 8%, var(--t-card)); }
 .registered-session-tutorial { --session-color: var(--md-secondary); background-color: color-mix(in srgb, var(--md-secondary) 8%, var(--t-card)); }
 .registered-session-lab { --session-color: var(--md-tertiary); background-color: color-mix(in srgb, var(--md-tertiary) 8%, var(--t-card)); }

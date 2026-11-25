@@ -1,3 +1,4 @@
+import ListSkeleton from './ListSkeleton.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
@@ -51,8 +52,11 @@ const css = `
 .ssl-panel-head p{margin:2px 0 0;color:var(--md-on-surface-v,#5d687b);font-size:.75rem}
 .ssl-close{all:unset;cursor:pointer;margin-left:auto;flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--md-on-surface-v,#5d687b)}
 .ssl-close:hover,.ssl-close:focus-visible{background:var(--md-surface-ch,#f1f4fa)}
+.ssl-panel{position:static;max-height:none;overflow:visible;padding:0;border:0;background:none;box-shadow:none}
+.ssl-panel-head{align-items:center;gap:15px;padding:16px 20px;border:1px solid var(--md-outline-v);border-radius:18px;background:var(--t-card)}
+.ssl-panel-avatar{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:16px;background:var(--violet-gradient);color:#fff;font-size:.9rem;font-weight:800}
 .ssl-panel .schedule-page{padding:0;margin:0;min-width:0}
-.ssl-panel .schedule-document{max-width:100%;overflow-x:auto}
+.ssl-panel .schedule-page .schedule-document{max-width:100%;margin-top:0}
 @media(max-width:1000px){.ssl-layout.has-panel{grid-template-columns:minmax(0,1fr)}.ssl-panel{position:static;max-height:none}}
 @media print{.feature-view-head,.ssl-search,.ssl-results,.ssl-panel-head{display:none!important}.ssl-layout,.ssl-layout.has-panel{display:block}.ssl-panel{position:static;max-height:none;overflow:visible;border:0;padding:0;animation:none}}
 `;
@@ -163,7 +167,7 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
           {listError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{listError}</div></div>}
           <section className="ssl-directory" aria-label="Students">
             <div className="ssl-directory-head"><h2>{loadingList ? 'Loading students…' : `${visible.length} ${visible.length === 1 ? 'student' : 'students'}`}</h2><label><span className="ssl-sr-only">Sort students</span><select data-native-select value={sort} onChange={event => setSort(event.target.value)}><option value="name">Sort: Name</option><option value="id">Sort: Student ID</option></select></label></div>
-            {listError ? <div className="ssl-state" role="alert">{listError}</div> : !loadingList && visible.length === 0 ? <div className="ssl-state">{students.length ? 'No students match these filters.' : 'No students were found.'}</div> : <div className="ssl-directory-scroll">
+            {listError ? <div className="ssl-state" role="alert">{listError}</div> : loadingList ? <ListSkeleton inset rows={6} label="Loading students…"/> : visible.length === 0 ? <div className="ssl-state">{students.length ? 'No students match these filters.' : 'No students were found.'}</div> : <div className="ssl-directory-scroll">
               <div className="ssl-directory-columns" aria-hidden="true"><span>Student</span><span>Type</span><span>Advisor</span><span>Workflow status</span></div>
               {visible.map(s => <button type="button" key={s.id || s.studentId} className="ssl-directory-row" aria-label={`View weekly schedule of ${studentName(s)}`} onClick={event => openStudent(s, event.currentTarget)}>
                 <span className="ssl-directory-student"><span className="ssl-directory-avatar">{studentInitials(s)}</span><span className="ssl-directory-student-copy"><b>{studentName(s)}</b><small>{s.studentId}</small></span></span>
@@ -179,6 +183,7 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
           <aside className="ssl-panel" ref={panelRef} aria-label={`Weekly schedule of ${studentName(selected)}`}
             onKeyDown={(event) => { if (event.key === 'Escape') closePanel(); }}>
             <div className="ssl-panel-head">
+              <span className="ssl-panel-avatar" aria-hidden="true">{studentInitials(selected)}</span>
               <div>
                 <h2>{studentName(selected)}</h2>
                 <p>{selected.studentId} · {selected.email || '—'}</p>

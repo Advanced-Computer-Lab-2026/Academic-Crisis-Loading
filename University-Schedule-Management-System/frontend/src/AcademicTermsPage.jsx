@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import AcademicTermForm, { TERM_DATE_LABELS } from './AcademicTermForm.jsx';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { TERM_DATE_LABELS } from './AcademicTermForm.jsx';
 import CreateAcademicTermDialog from './CreateAcademicTermDialog.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
+import ErrorDialog from './ErrorDialog.jsx';
+import { Icon, SeasonTile, Skeleton, State, TermTimeline, seasonTone } from './CourseHubParts.jsx';
 import './academic-terms.css';
 
 const termKey = term => String(term.id || term._id || `${term.academicYear}-${term.season}`);
@@ -16,7 +18,6 @@ export default function AcademicTermsPage({ base, token }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
-  const [openTerms, setOpenTerms] = useState(() => new Set());
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
@@ -25,7 +26,6 @@ export default function AcademicTermsPage({ base, token }) {
   const [success, setSuccess] = useState('');
   const mutationPending = useRef(false);
   const mounted = useRef(false);
-  const id = useId();
   const api = String(base || '').replace(/\/$/, '');
   const dismissSuccess = useCallback(() => setSuccess(''), []);
 
@@ -52,16 +52,6 @@ export default function AcademicTermsPage({ base, token }) {
     return () => controller.abort();
   }, [api, token, reload]);
 
-  function toggle(key) {
-    setOpenTerms(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
-  }
-
-  function edit(term) {
-    setSaveError('');
-    setEditing(term);
-    setOpenTerms(current => new Set(current).add(termKey(term)));
-  }
-
   async function save(target) {
     if (!target || mutationPending.current) return;
     mutationPending.current = true;
@@ -79,10 +69,8 @@ export default function AcademicTermsPage({ base, token }) {
       if (!mounted.current) return;
       if (data.term) setTerms(current => [...current.filter(term => termKey(term) !== termKey(data.term) && (!target.term || termKey(term) !== termKey(target.term))), data.term].sort((a, b) => new Date(b.termStart) - new Date(a.termStart)));
       if (!data.term || loadError) setReload(value => value + 1);
-      if (target.term) {
-        setEditing(null);
-        if (data.term) setOpenTerms(current => new Set(current).add(termKey(data.term)));
-      } else setCreating(false);
+      if (target.term) setEditing(null);
+      else setCreating(false);
       setSuccess(target.term ? 'Academic term updated successfully.' : 'Academic term created successfully.');
     } catch (error) {
       if (mounted.current) setSaveError(error.message);
@@ -92,43 +80,35 @@ export default function AcademicTermsPage({ base, token }) {
     }
   }
 
-  return <section className="academic-terms-page" aria-labelledby={`${id}-title`}>
-    <div className="feature-view-head academic-terms-heading">
-      <h1 id={`${id}-title`}>Academic Terms</h1>
-      <button type="button" className="primary-button academic-term-create-button" disabled={loading || busy || Boolean(editing)} onClick={() => { setSaveError(''); setCreating(true); }}><span aria-hidden="true">+</span> Create new academic term</button>
-    </div>
-    {success && <LoginSuccessToast key={success} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss academic term notification"/>}
-    <p className="academic-terms-count" role="status" aria-live="polite">{loading ? 'Loading academic terms…' : loadError ? 'Academic terms unavailable' : `${terms.length} academic term${terms.length === 1 ? '' : 's'}`}</p>
-    {loadError ? <div className="academic-terms-state" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>
-      : loading ? <div className="academic-terms-state">Loading academic terms…</div>
-      : !terms.length ? <div className="academic-terms-state">No academic terms yet.</div>
-      : <div className="academic-terms-list">{terms.map((term, index) => {
-        const key = termKey(term);
-        const expanded = openTerms.has(key);
-        const isEditing = editing && termKey(editing) === key;
-        const detailsId = `${id}-term-${index}`;
-        return <article className="academic-term-card" key={key} aria-label={`${term.season} ${term.academicYear}`}>
-          <header className="academic-term-card-header">
-            <div className="academic-term-identity"><span className="academic-term-season">{term.season}</span><h2>{term.academicYear}</h2></div>
-            <div className="academic-term-card-actions">
-              <button type="button" className="academic-term-edit" aria-label={`Edit ${term.season} ${term.academicYear}`} disabled={busy || Boolean(editing)} onClick={() => edit(term)}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6L16 3Z M14 5l5 5"/></svg>{isEditing ? 'Editing' : 'Edit'}
-              </button>
-              <button type="button" className="academic-term-toggle" aria-label={`${expanded ? 'Hide' : 'Show'} dates for ${term.season} ${term.academicYear}`} aria-expanded={expanded} aria-controls={detailsId} disabled={busy} onClick={() => toggle(key)}>
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-              </button>
-            </div>
-          </header>
-          <div id={detailsId} className="academic-term-card-details" hidden={!expanded}>
-            {isEditing ? <AcademicTermForm key={key} term={editing} busy={busy} error={saveError} onChange={() => setSaveError('')}
-              onCancel={() => { setEditing(null); setSaveError(''); }} onRequestSave={draft => { setSaveError(''); setConfirmation({ ...draft, term: editing }); }}/>
-              : <dl className="academic-term-dates">{TERM_DATE_LABELS.map(([field, label]) => <div key={field}><dt>{label}</dt><dd>{dateText(term[field])}</dd></div>)}</dl>}
-          </div>
-        </article>;
-      })}</div>}
+  const years = [...new Set(terms.map(term => term.academicYear))];
 
-    {creating && <CreateAcademicTermDialog busy={busy} error={saveError} onChange={() => setSaveError('')} onClose={() => { setCreating(false); setSaveError(''); }} onRequestSave={draft => { setSaveError(''); setConfirmation({ ...draft, term: null }); }}/>}
+  return <section className="ct-page academic-terms-page" aria-label="Academic Terms">
+    {success && <LoginSuccessToast key={success} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss academic term notification"/>}
+    <div className="ct-toolbar">
+      <p className="ct-count" role="status" aria-live="polite">{loading ? 'Loading academic terms…' : loadError ? 'Academic terms unavailable' : `${terms.length} academic term${terms.length === 1 ? '' : 's'}`}</p>
+      <button type="button" className="primary-button ct-button" aria-label="Add an academic term" disabled={loading || busy || Boolean(editing)} onClick={() => { setSaveError(''); setCreating(true); }}><Icon name="plus" size={17}/>Add</button>
+    </div>
+
+    {loadError ? <State icon="alert" alert><p>{loadError}</p><button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)}>Try again</button></State>
+      : loading ? <Skeleton inset={false} rows={4} label="Loading academic terms…"/>
+      : !terms.length ? <State icon="calendar"><p>No academic terms yet.</p></State>
+      : years.map(year => <section className="ct-year" key={year} aria-label={`Academic year ${year}`}>
+        <h2><span>{year}</span></h2>
+        <div className="ct-term-grid">{terms.filter(term => term.academicYear === year).map(term => <article className={`ct-term-card ct-term-tone is-${seasonTone(term.season)}`} key={termKey(term)} aria-label={`${term.season} ${term.academicYear}`}>
+          <header>
+            <SeasonTile season={term.season}/>
+            <div><h3>{term.season}</h3><span>{term.academicYear}</span></div>
+          </header>
+          <div className="ct-term-body"><TermTimeline term={term}/>
+          <dl className="ct-term-dates">{TERM_DATE_LABELS.map(([field, label]) => <div key={field} className={`is-${field}`}><dt>{label}</dt><dd>{dateText(term[field])}</dd></div>)}</dl></div>
+            <button type="button" className="ct-icon-button has-label" aria-label={`Edit ${term.season} ${term.academicYear}`} disabled={busy || Boolean(editing)} onClick={() => { setSaveError(''); setEditing(term); }}><Icon name="edit" size={16}/>Edit</button>
+        </article>)}</div>
+      </section>)}
+
+    {creating && <CreateAcademicTermDialog busy={busy} onChange={() => setSaveError('')} onClose={() => { setCreating(false); setSaveError(''); }} onRequestSave={draft => { setSaveError(''); setConfirmation({ ...draft, term: null }); }}/>}
+    {editing && <CreateAcademicTermDialog key={termKey(editing)} term={editing} busy={busy} onChange={() => setSaveError('')} onClose={() => { setEditing(null); setSaveError(''); }} onRequestSave={draft => { setSaveError(''); setConfirmation({ ...draft, term: editing }); }}/>}
     {confirmation && <AccountStatusConfirmation message={confirmation.term ? 'Are you sure you want to update this academic term?' : 'Are you sure you want to create this academic term?'} dismissLabel="Close academic term confirmation"
       onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>}
+    {saveError && <ErrorDialog message={saveError} onClose={() => setSaveError('')}/>}
   </section>;
 }

@@ -1,3 +1,4 @@
+import ListSkeleton from './ListSkeleton.jsx';
 import { useEffect, useRef, useState } from 'react';
 import PageTitleBack from './PageTitleBack.jsx';
 import './registered-courses.css';
@@ -141,7 +142,7 @@ export default function RegisteredCoursesPage({ base, token, itemId, role, onBac
         <PageTitleBack onBack={onBackToDashboard}><h1>My registered courses</h1></PageTitleBack>
       </header>
       {error && <div className="notice error-notice registered-courses-error" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
-      {loading ? <div className="registered-courses-loading" role="status"><span className="transcript-spinner" />Loading your courses…</div> : !error && <div className="normal-courses-layout">
+      {loading ? <ListSkeleton label="Loading your courses…" /> : !error && <div className="normal-courses-layout">
         <section className="normal-courses-main" aria-labelledby="normal-courses-title">
           <div className="normal-courses-list-heading"><h2 id="normal-courses-title">Courses</h2><span>{courses.length} {courses.length === 1 ? 'course' : 'courses'}</span></div>
           {courses.length ? <div className="normal-courses-list">{courses.map(course => <article className="normal-course-card" key={course.id || course.code}>
@@ -175,7 +176,7 @@ export default function RegisteredCoursesPage({ base, token, itemId, role, onBac
       </div>
       {error && <div className="notice error-notice registered-courses-error" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
       {loading ? (
-        <div className="registered-courses-loading" role="status"><span className="transcript-spinner" />Loading your courses…</div>
+        <ListSkeleton label="Loading your courses…" />
       ) : !error && <>
         <section className="registered-courses-card">
           {courses.length ? (

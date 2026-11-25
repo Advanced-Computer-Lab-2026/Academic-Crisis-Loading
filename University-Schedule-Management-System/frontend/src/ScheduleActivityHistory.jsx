@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
+import ListSkeleton from './ListSkeleton.jsx';
 import './schedule-activity-history.css';
 
 // Requirements 123-126 (Coordinator / Administrator).
@@ -528,14 +529,14 @@ export default function ScheduleActivityHistory({
             </details>
           ))}
         </div>
+      ) : loading ? (
+        <ListSkeleton label="Loading history…" />
       ) : (
         <div
           className="workflow-state"
           style={{ marginTop: 10 }}
         >
-          {loading
-            ? 'Loading history…'
-            : hasFilters
+          {hasFilters
             ? 'No schedule activity matches your search or filters.'
             : studentId
             ? "This student's schedule has not been processed or reopened yet."

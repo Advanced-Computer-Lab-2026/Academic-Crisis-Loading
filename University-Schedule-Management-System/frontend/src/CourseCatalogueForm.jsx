@@ -1,4 +1,6 @@
 import { useId, useRef, useState } from 'react';
+import { ChoiceCards, FormSection } from './EditorDialog.jsx';
+import { Icon } from './CourseHubParts.jsx';
 
 export const COURSE_TYPES = ['core', 'elective', 'huma'];
 export const COURSE_SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
@@ -24,7 +26,7 @@ function payloadFrom(values) {
   };
 }
 
-export default function CourseCatalogueForm({ course, courses, busy, error, onChange, onCancel, onRequestSave }) {
+export default function CourseCatalogueForm({ course, courses, busy, onChange, onCancel, onRequestSave, extra }) {
   const [initial] = useState(() => formValues(course));
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState({});
@@ -85,34 +87,31 @@ export default function CourseCatalogueForm({ course, courses, busy, error, onCh
   return <form ref={formRef} className="catalogue-form" noValidate onSubmit={submit}>
     <fieldset disabled={busy} className="catalogue-form-fields">
       <legend className="header-sr-only">Course catalogue details</legend>
-      <div className="catalogue-field-grid">
+      <FormSection title="Course" icon="book"><div className="ed-grid">
         {input('code', 'Course code', { readOnly: Boolean(course), maxLength: 20, placeholder: 'e.g. CSEN 102' })}
         {input('name', 'Course name', { maxLength: 150, placeholder: 'e.g. Introduction to Computer Science' })}
         {input('creditHours', 'Credit hours', { type: 'number' })}
-        <label className="catalogue-field"><span>Course type</span><select name="courseType" data-native-select required value={values.courseType} onChange={event => change('courseType', event.target.value)} aria-invalid={Boolean(errors.courseType)} aria-describedby={described('courseType')}>
-          <option value="">Choose a course type</option>{[...new Set([...COURSE_TYPES, initial.courseType].filter(Boolean))].map(type => <option key={type} value={type}>{title(type)}</option>)}
-        </select>{errorText('courseType')}</label>
         <label className="catalogue-field"><span>Faculty</span><select name="faculty" data-native-select required value={values.faculty} onChange={event => change('faculty', event.target.value)} aria-invalid={Boolean(errors.faculty)} aria-describedby={described('faculty')}>
           <option value="">Choose a faculty</option>{[...new Set(['MET', initial.faculty].filter(Boolean))].map(faculty => <option key={faculty}>{faculty}</option>)}
         </select>{errorText('faculty')}</label>
-        <label className="catalogue-field"><span>Recommended semester</span><select name="recommendedSemester" data-native-select required value={values.recommendedSemester} onChange={event => change('recommendedSemester', event.target.value)} aria-invalid={Boolean(errors.recommendedSemester)} aria-describedby={described('recommendedSemester')}>
-          <option value="">Choose a semester</option>{Array.from({ length: 10 }, (_, index) => index + 1).map(semester => <option key={semester} value={semester}>{semester}</option>)}
-        </select>{errorText('recommendedSemester')}</label>
-      </div>
-      <section className="catalogue-form-section" aria-labelledby={`${id}-hours`}><h3 id={`${id}-hours`}>Teaching hours</h3>
-        <div className="catalogue-hours-grid">{hourFields.map(([key, label]) => <div key={key}>{input(key, label, { type: 'number', optional: true })}</div>)}</div>
-      </section>
-      <section className="catalogue-form-section" aria-labelledby={`${id}-curriculum`}><h3 id={`${id}-curriculum`}>Curriculum</h3>
-        <div className="catalogue-field-grid">
+        <div className="is-wide"><span className="ed-label">Course type</span><ChoiceCards name="courseType" label="Course type" value={values.courseType} invalid={Boolean(errors.courseType)} describedBy={described('courseType')} onChange={value => change('courseType', value)} options={[...new Set([...COURSE_TYPES, initial.courseType].filter(Boolean))].map(type => ({ value: type, label: title(type), tone: { elective: 'teal', huma: 'orange' }[type] }))}/>{errorText('courseType')}</div>
+        <div className="is-wide"><span className="ed-label">Recommended semester</span><ChoiceCards className="is-numbers" name="recommendedSemester" label="Recommended semester" value={values.recommendedSemester} invalid={Boolean(errors.recommendedSemester)} describedBy={described('recommendedSemester')} onChange={value => change('recommendedSemester', value)} options={Array.from({ length: 10 }, (_, index) => ({ value: String(index + 1), label: index + 1 }))}/>{errorText('recommendedSemester')}</div>
+        {extra && <div className="is-wide">{extra}</div>}
+      </div></FormSection>
+      <FormSection title="Teaching hours" icon="clock">
+        <div className="ed-hours">{hourFields.map(([key, label]) => <div key={key}>{input(key, label, { type: 'number', optional: true })}</div>)}</div>
+      </FormSection>
+      <FormSection title="Curriculum" icon="layers">
+        <div className="ed-grid">
           <fieldset className="catalogue-choice-group"><legend>Majors <small>Optional</small></legend><div className="catalogue-choices">{[...new Set(['CSEN', 'DMET', ...initial.majors])].map(major => <label key={major}><input name="majors" type="checkbox" checked={values.majors.includes(major)} onChange={event => toggle('majors', major, event.target.checked)}/><span>{major}</span></label>)}</div></fieldset>
           <fieldset className="catalogue-choice-group"><legend>Offering seasons</legend><div className="catalogue-choices">{[...new Set([...COURSE_SEASONS, ...initial.offeringSeasons])].map(season => <label key={season}><input name="offeringSeasons" type="checkbox" checked={values.offeringSeasons.includes(season)} onChange={event => toggle('offeringSeasons', season, event.target.checked)} aria-invalid={Boolean(errors.offeringSeasons)} aria-describedby={described('offeringSeasons')}/><span>{season}</span></label>)}</div>{errorText('offeringSeasons')}</fieldset>
-          <label className="catalogue-field catalogue-field-wide"><span>Prerequisites <small>Optional</small></span><input name="prerequisites" type="text" list={`${id}-prerequisites`} placeholder="Course codes, separated by commas" value={values.prerequisites} onChange={event => change('prerequisites', event.target.value)} aria-invalid={Boolean(errors.prerequisites)} aria-describedby={described('prerequisites')}/>
+          <label className="catalogue-field is-wide"><span>Prerequisites <small>Optional</small></span><input name="prerequisites" type="text" list={`${id}-prerequisites`} placeholder="Course codes, separated by commas" value={values.prerequisites} onChange={event => change('prerequisites', event.target.value)} aria-invalid={Boolean(errors.prerequisites)} aria-describedby={described('prerequisites')}/>
             <datalist id={`${id}-prerequisites`}>{courses.filter(item => item.code !== values.code).map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</datalist>{errorText('prerequisites')}
+            {splitCodes(values.prerequisites).length > 0 && <span className="ed-chips">{splitCodes(values.prerequisites).map((code, index, codes) => <span key={`${code}-${index}`}>{code}<button type="button" aria-label={`Remove prerequisite ${code}`} onClick={event => { event.preventDefault(); change('prerequisites', codes.filter((_, i) => i !== index).join(', ')); }}><Icon name="close" size={13}/></button></span>)}</span>}
           </label>
         </div>
-      </section>
+      </FormSection>
     </fieldset>
-    {error && <div className="notice error-notice catalogue-save-error" role="alert">{error}</div>}
     <div className="catalogue-form-actions"><button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button><button type="submit" className="primary-button" disabled={busy || Boolean(course && !changed)}>{busy ? 'Saving…' : course ? 'Save changes' : 'Add'}</button></div>
   </form>;
 }

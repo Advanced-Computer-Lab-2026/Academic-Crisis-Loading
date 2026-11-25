@@ -478,3 +478,10 @@
 /* Sidebar flush to the left edge: don't centre the app in a max-width box on wide screens. */
 .app-shell > .page-layout { max-width: none; margin: 0; }
 .app-shell > .top-header { padding-inline: 20px; }
+
+/* Sign out, under Collapse (administrator and normal student). */
+.sidebar-footer:has(.sidebar-signout) { display: grid; gap: 8px; }
+.workspace-sidebar .sidebar-footer .sidebar-signout { border-color: transparent; background-color: color-mix(in srgb, #ff8f8f 12%, transparent); color: #ffc9c9; cursor: pointer; transition: background-color .18s ease, color .18s ease; }
+.workspace-sidebar .sidebar-footer .sidebar-signout:hover:enabled { border-color: transparent; background-color: #c8453f; color: #fff; }
+.workspace-sidebar .sidebar-footer .sidebar-signout:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 800px) { .sidebar-footer:has(.sidebar-signout) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

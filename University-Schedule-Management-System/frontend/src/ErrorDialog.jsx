@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import './error-dialog.css';
 
 // Error window in the middle of the page. It has no timer: it stays until the user closes it.
-export default function ErrorDialog({ message, title = 'Something went wrong', onClose, closeLabel = 'OK' }) {
+export default function ErrorDialog({ message, children, title = 'Something went wrong', onClose, closeLabel = 'OK' }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
   const titleId = useId();
@@ -23,7 +23,7 @@ export default function ErrorDialog({ message, title = 'Something went wrong', o
   function onKeyDown(event) {
     event.stopPropagation();
     if (event.key === 'Escape') { event.preventDefault(); onClose(); }
-    if (event.key === 'Tab') { event.preventDefault(); closeRef.current?.focus(); }
+    if (event.key === 'Tab') { event.preventDefault(); (event.target === closeRef.current && dialogRef.current.querySelector('.error-dialog-details') || closeRef.current)?.focus(); }
   }
 
   return createPortal(<dialog ref={dialogRef} role="alertdialog" className="error-dialog" aria-labelledby={titleId} aria-describedby={messageId}
@@ -33,6 +33,7 @@ export default function ErrorDialog({ message, title = 'Something went wrong', o
     </span>
     <h2 id={titleId}>{title}</h2>
     <p id={messageId}>{message}</p>
+    {children && <div className="error-dialog-details" tabIndex={0}>{children}</div>}
     <button ref={closeRef} type="button" className="error-dialog-close" onClick={onClose}>{closeLabel}</button>
   </dialog>, document.body);
 }

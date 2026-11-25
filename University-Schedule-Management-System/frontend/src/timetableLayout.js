@@ -33,3 +33,18 @@ export function layoutTimetableSessions(sessions) {
   }
   return result;
 }
+
+// Height one quarter-hour row needs so the text of every session fits.
+export function requiredSlotHeight(container) {
+  let minimum = 0;
+  container.querySelectorAll('.weekly-timetable-session').forEach(entry => {
+    const style = getComputedStyle(entry);
+    const children = [...entry.children].filter(child => child.offsetHeight);
+    const content = children.reduce((total, child) => total + child.offsetHeight, 0);
+    const gaps = Math.max(0, children.length - 1) * (parseFloat(style.rowGap) || 0);
+    const spacing = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth', 'marginTop', 'marginBottom']
+      .reduce((total, key) => total + (parseFloat(style[key]) || 0), 0);
+    minimum = Math.max(minimum, (content + gaps + spacing + 5) / Number(entry.dataset.slotDuration || 1));
+  });
+  return Math.ceil(minimum * 10) / 10;
+}

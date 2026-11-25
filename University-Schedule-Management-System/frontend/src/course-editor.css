@@ -1,0 +1,121 @@
+/* Shared add / edit window (EditorDialog.jsx). Same size for terms, catalogues and offerings. */
+dialog.ed-dialog { box-sizing: border-box; width: min(1080px, calc(100vw - 32px)); max-width: none; height: min(780px, calc(100dvh - 40px)); max-height: none; margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 22px; background: var(--t-card); color: var(--md-on-surface); font-family: Manrope, Arial, sans-serif; box-shadow: 0 28px 90px rgb(var(--t-shadow) / .3); }
+dialog.ed-dialog[open] { display: flex; flex-direction: column; animation: ed-open .24s cubic-bezier(.2, .7, .2, 1); }
+.ed-dialog::backdrop { background: color-mix(in srgb, var(--t-scrim) 48%, transparent); backdrop-filter: blur(5px); }
+.ed-head { position: relative; display: flex; flex: none; align-items: center; gap: 16px; overflow: hidden; isolation: isolate; padding: 20px 24px; background: var(--violet-gradient); color: #fff; }
+.ed-head::after { position: absolute; z-index: -1; top: -90px; right: 60px; width: 220px; height: 220px; border: 32px solid rgb(255 255 255 / .06); border-radius: 50%; content: ''; }
+.ed-head-icon { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border: 1px solid rgb(255 255 255 / .3); border-radius: 15px; background: rgb(255 255 255 / .14); }
+.ed-head > div { flex: 1; min-width: 0; }
+.ed-head > div > span { color: rgb(255 255 255 / .8); font-size: .64rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.ed-head h2 { margin: 3px 0 0; color: #fff; font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; }
+.ed-head .frd-close { align-self: center; }
+.ed-main { display: grid; flex: 1; grid-template-columns: 218px minmax(0, 1fr); min-height: 0; }
+
+/* side rail */
+.ed-rail { display: flex; flex-direction: column; gap: 4px; padding: 20px 14px; overflow-y: auto; border-right: 1px solid var(--md-outline-v); background: var(--t-card); }
+.ed-rail button { position: relative; display: flex; align-items: center; gap: 11px; padding: 11px 13px; border: 0; border-radius: 12px; background: transparent; color: var(--md-on-surface-v); font: 600 .73rem/1.35 Manrope, sans-serif; text-align: left; cursor: pointer; transition: background .2s ease, color .2s ease; }
+.ed-rail button svg { flex: none; }
+.ed-rail button:hover { background: var(--t-inset); color: var(--md-on-surface); }
+.ed-rail button.is-active { background: var(--md-primary-c); color: var(--md-on-primary-c); font-weight: 700; }
+.ed-rail button.is-active::before { position: absolute; top: 10px; bottom: 10px; left: 0; width: 3px; border-radius: 3px; background: var(--md-primary); content: ''; }
+
+/* fields */
+.ed-body { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; background: var(--t-inset); scrollbar-width: thin; }
+.ed-body > form { display: flex; flex-direction: column; min-height: 100%; }
+.ed-body > form > fieldset { display: grid; flex: 1; align-content: start; gap: 16px; min-width: 0; margin: 0; padding: 20px 22px; border: 0; }
+.ed-section { min-width: 0; margin: 0; padding: 18px 20px 20px; border: 1px solid var(--md-outline-v); border-radius: 17px; background: var(--t-card); transition: border-color .2s ease, box-shadow .2s ease; }
+.ed-section:focus-within { border-color: var(--violet-300); box-shadow: 0 8px 26px rgb(var(--t-shadow) / .07); }
+.ed-section > header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.ed-section > header h3 { margin: 0; font-size: .9rem; }
+.ed-section > header small { margin-left: auto; color: var(--md-on-surface-v); font-size: .66rem; }
+.ed-section-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--md-primary-c); color: var(--md-primary); }
+.ed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; }
+.ed-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ed-grid > .is-wide { grid-column: 1 / -1; }
+.ed-label { display: block; margin-bottom: 9px; color: var(--md-on-surface-v); font-size: .75rem; font-weight: 600; }
+.ed-label small { margin-left: 7px; font-size: .64rem; font-weight: 400; }
+.ed-body :is(.catalogue-field, .academic-term-field) :is(input, select) { min-height: 46px; border-radius: 12px; transition: border-color .15s ease, box-shadow .15s ease; }
+.ed-body :is(.catalogue-field, .academic-term-field) :is(input, select):focus { border-color: var(--md-primary); outline: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-primary) 16%, transparent); }
+.ed-body input[readonly] { border-style: dashed; }
+
+/* choices */
+.ed-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.ed-choices label { --tone: var(--md-primary); --tone-bg: var(--md-primary-c); position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 8px 12px; border: 1.5px solid var(--md-outline-v); border-radius: 13px; background: var(--t-card); color: var(--md-on-surface-v); font-size: .74rem; font-weight: 700; cursor: pointer; transition: border-color .18s ease, background .18s ease, color .18s ease, transform .18s ease; }
+.ed-choices label.is-blue { --tone: var(--status-blue-bar); --tone-bg: var(--status-blue-bg); }
+.ed-choices label.is-green { --tone: var(--status-green-bar); --tone-bg: var(--status-green-bg); }
+.ed-choices label.is-amber { --tone: var(--status-amber-bar); --tone-bg: var(--status-amber-bg); }
+.ed-choices label.is-orange { --tone: var(--status-orange-bar); --tone-bg: var(--status-orange-bg); }
+.ed-choices label.is-teal { --tone: var(--status-teal-bar); --tone-bg: var(--status-teal-bg); }
+.ed-choices label:hover { border-color: var(--tone); }
+.ed-choices label.is-checked { border-color: var(--tone); background: var(--tone-bg); color: var(--md-on-surface); }
+.ed-choices label.is-checked svg { color: var(--tone); }
+.ed-choices label:has(input:focus-visible) { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.ed-choices input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ed-choices[aria-invalid="true"] label { border-color: var(--md-error); }
+.ed-choices.is-numbers { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 7px; }
+.ed-choices.is-numbers label { min-height: 44px; padding: 4px; border-radius: 11px; }
+.ed-choices.is-numbers label.is-checked { background: var(--md-primary); color: var(--md-on-primary); }
+.ed-body .catalogue-choices label { min-height: 44px; padding: 9px 10px; border-radius: 12px; font-size: .72rem; font-weight: 600; }
+.ed-body .catalogue-choices { gap: 7px; }
+.ed-body .catalogue-choices input { width: 16px; height: 16px; accent-color: var(--md-primary); }
+.ed-body .catalogue-choice-group legend { padding: 0; }
+
+/* academic terms */
+.ed-preview { padding: 2px 4px 0; }
+.ed-preview .ct-timeline { margin: 6px 6px 0; }
+.ed-range { display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); align-items: start; gap: 10px; }
+.ed-range > .ed-range-arrow { display: grid; place-items: center; width: 40px; height: 46px; margin-top: 27px; color: var(--md-primary); }
+.ed-deadline { padding-left: 14px; border-left: 4px solid var(--pin, var(--md-outline-v)); }
+
+/* teaching hours */
+.ed-hours { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ed-hours > * { --type-bg: var(--status-blue-bg); --type: var(--status-blue-bar); padding: 14px; border-radius: 14px; border-top: 4px solid var(--type); background: var(--type-bg); }
+.ed-hours > :nth-child(2) { --type-bg: var(--status-green-bg); --type: var(--status-green-bar); }
+.ed-hours > :nth-child(3) { --type-bg: var(--status-amber-bg); --type: var(--status-amber-bar); }
+.ed-hours .catalogue-field > span:first-child, .ed-hours .catalogue-field small { color: var(--md-on-surface); }
+.ed-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+.ed-chips > span { display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .7rem; font-weight: 700; }
+.ed-chips button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--md-primary) 16%, transparent); color: inherit; cursor: pointer; }
+.ed-chips button:hover { background: var(--md-error); color: var(--md-on-error); }
+
+/* offerings */
+.ed-body .offering-system-field { justify-content: center; padding: 10px 14px; border: 1px dashed var(--md-outline-v); border-radius: 12px; background: var(--t-inset); }
+.ed-body .offering-system-field > strong { padding: 0; }
+.ed-body .offering-system-field { gap: 3px; }
+.ed-body .offering-eligible-row { padding: 12px 14px; border-radius: 13px; background: var(--t-inset); }
+.ed-body .offering-row-remove { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; border-radius: 11px; }
+.ed-body .offering-secondary-action { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; border-style: dashed; border-radius: 12px; border-color: var(--violet-300); }
+.ed-body .offering-draft-meeting { --type: var(--status-blue-bar); --type-bg: var(--status-blue-bg); --type-text: var(--status-blue-text); padding: 0; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 15px; background: var(--t-card); }
+.ed-body .offering-draft-meeting.is-tutorial { --type: var(--status-green-bar); --type-bg: var(--status-green-bg); --type-text: var(--status-green-text); }
+.ed-body .offering-draft-meeting.is-lab { --type: var(--status-amber-bar); --type-bg: var(--status-amber-bg); --type-text: var(--status-amber-text); }
+.ed-body .offering-draft-meeting > header { margin: 0; padding: 10px 16px; border-left: 5px solid var(--type); background: var(--type-bg); }
+.ed-body .offering-draft-meeting h4 { color: var(--type-text); }
+.ed-body .offering-draft-meeting .offering-row-remove { min-height: 36px; background: var(--t-card); }
+.ed-body .offering-meeting-fields { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 15px 16px; padding: 16px; }
+.ed-body .offering-meeting-fields > * { grid-column: span 2; }
+.ed-body .offering-meeting-fields > :nth-child(n + 7) { grid-column: span 3; }
+
+/* buttons stay visible */
+.ed-body :is(.catalogue-form-actions, .academic-term-form-actions) { position: sticky; z-index: 3; bottom: -2px; display: flex; flex: none; justify-content: flex-end; gap: 10px; margin: 0; padding: 14px 22px 16px; border-top: 1px solid var(--md-outline-v); background: var(--t-card); }
+.ed-body :is(.catalogue-form-actions, .academic-term-form-actions) > button { flex: none; min-width: 120px; min-height: 44px; padding: 9px 20px; border-radius: 12px; font: 700 .76rem/1.3 Manrope, sans-serif; }
+.ed-dialog button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.ed-head button:focus-visible { outline-color: #fff; }
+
+@keyframes ed-open { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+@media (max-width: 860px) {
+  .ed-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .ed-rail { flex-direction: row; padding: 10px 14px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--md-outline-v); }
+  .ed-rail button { flex: none; padding: 9px 12px; white-space: nowrap; }
+  .ed-rail button.is-active::before { display: none; }
+}
+@media (max-width: 620px) {
+  .ed-body > form > fieldset { padding: 14px; }
+  .ed-section { padding: 15px; }
+  .ed-body .offering-meeting-fields > *, .ed-body .offering-meeting-fields > :nth-child(n + 7) { grid-column: 1 / -1; }
+  .ed-grid, .ed-grid.is-three, .ed-hours { grid-template-columns: minmax(0, 1fr); }
+  .ed-range { grid-template-columns: minmax(0, 1fr); }
+  .ed-range > .ed-range-arrow { display: none; }
+  .ed-choices.is-numbers { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .ed-body :is(.catalogue-form-actions, .academic-term-form-actions) > button { flex: 1; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { dialog.ed-dialog[open] { animation: none; } .ed-dialog * { transition: none !important; } }

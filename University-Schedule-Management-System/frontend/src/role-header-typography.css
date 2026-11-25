@@ -1,7 +1,17 @@
 .app-shell[data-workspace-role="normal-student"] .workspace h1,
 .app-shell[data-workspace-role="administrator"] .workspace h1 {
+  font-family: Manrope, 'DM Sans', sans-serif;
   font-size: 1.6875rem;
+  font-weight: 700;
   line-height: 1.35;
+  letter-spacing: normal;
+}
+
+/* Every page title sits at the same height. */
+.app-shell[data-workspace-role="normal-student"] .workspace .page-title-back-row h1,
+.app-shell:is([data-workspace-role="normal-student"], [data-workspace-role="administrator"]) .workspace .notifications-title-row h1,
+.app-shell[data-workspace-role="administrator"] .workspace .page-title-back-row h1 {
+  margin-block: 0;
 }
 
 .app-shell[data-workspace-role="normal-student"] .workspace :is(th, .admin-directory-columns, .ssl-directory-columns),
@@ -15,3 +25,8 @@
     font-size: 1.4375rem;
   }
 }
+
+/* Same distance from the title to its divider, and from the divider to the page. */
+.app-shell:is([data-workspace-role="normal-student"], [data-workspace-role="administrator"]) .workspace .feature-view-head:has(.page-title-back-row) { padding-bottom: 22px; }
+.app-shell:is([data-workspace-role="normal-student"], [data-workspace-role="administrator"]) .workspace .notifications-page .feature-view-head { align-items: flex-start; margin-bottom: 0; padding-bottom: 22px; }
+.app-shell:is([data-workspace-role="normal-student"], [data-workspace-role="administrator"]) .workspace .feature-view-head + .sb { margin-top: 22px; }

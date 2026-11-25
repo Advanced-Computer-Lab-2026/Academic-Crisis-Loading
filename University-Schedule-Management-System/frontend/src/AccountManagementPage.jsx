@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeRole, roleNames } from './features.js';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
+import ListSkeleton from './ListSkeleton.jsx';
 import './account-management.css';
 import PageTitleBack from './PageTitleBack.jsx';
 
@@ -129,7 +130,7 @@ export default function AccountManagementPage({ base, token, onBackToDashboard }
           <label className="account-management-sort"><span className="account-management-sr">Sort accounts</span><select data-native-select value={sort} onChange={event => setSort(event.target.value)}><option value="name">Sort: Name</option><option value="email">Sort: Email</option></select></label>
         </div>
         {loadError ? <div className="account-management-empty" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>
-          : loading ? <p className="account-management-empty" role="status">Loading accounts…</p>
+          : loading ? <ListSkeleton inset rows={6} label="Loading accounts…"/>
             : !filtered.length ? <p className="account-management-empty">{users.length ? 'No accounts match your search or status filter.' : 'No accounts available.'}</p>
               : <div className="account-management-list-table">
                 <div className="account-management-columns" aria-hidden="true"><span>Full name</span><span>Email</span><span>Role</span><span>Account status</span><span>Actions</span></div>

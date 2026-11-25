@@ -9,7 +9,7 @@ import { ClearActionProvider } from './ClearButton.jsx';
 import OverviewPage from './OverviewPage.jsx';
 import AccountManagementPage from './AccountManagementPage.jsx';
 import AdvisorManagementPage from './AdvisorManagementPage.jsx';
-import AcademicTermsPage from './AcademicTermsPage.jsx';
+import CoursesTermsPage from './CoursesTermsPage.jsx';
 import {termDateFields,academicYearBounds,validateTermDates} from './termDates.js';
 import workspaceFeatures from './workspaceFeatures.js';
 import {commonFeatures,dashboards,normalizeRole,roleNames} from './features.js';
@@ -26,7 +26,6 @@ import AcceptedGraduationPlanPage from './AcceptedGraduationPlanPage.jsx';
 import MyExitExamRequestsPage from './MyExitExamRequestsPage.jsx';
 import SwapPage from './SwapPage.jsx';
 import AssignedAdvisorPage from './AssignedAdvisorPage.jsx';
-import CourseOfferingsPage from './CourseOfferingsPage.jsx';
 import StudentDirectory from './StudentDirectory.jsx';
 import AdministratorStudentDirectory from './AdministratorStudentDirectory.jsx';
 import ScheduleTemplatesPage from './ScheduleTemplatesPage.jsx';
@@ -35,7 +34,6 @@ import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
 import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
 import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
 import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
-import CourseCataloguePage from './CourseCataloguePage.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import ExtraHoursFinancialRecordsPage from './Extrahoursfinancialrecordspage.jsx';
 import ScheduleActivityHistoryPage from './ScheduleActivityHistoryPage.jsx';
@@ -690,7 +688,7 @@ return (
     </header>
 
     <div className="page-layout">
-      <WorkspaceSidebar features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : workspaceActive} onNavigate={navigateFeature} role={role} />
+      <WorkspaceSidebar features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : role === 'administrator' && ['19', '23', '128'].includes(String(workspaceActive)) ? '16' : workspaceActive} onNavigate={navigateFeature} role={role} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
 
       <main className="workspace">
         {active === 'home' ? (
@@ -712,8 +710,8 @@ return (
           />
         ) : selected && role === 'administrator' && selected.id === 10 ? (
           <AccountManagementPage key={token} base={base} token={token} onBackToDashboard={() => navigateFeature('home')} />
-        ) : selected && role === 'administrator' && selected.id === 16 ? (
-          <AcademicTermsPage key={token} base={base} token={token}/>
+        ) : selected && role === 'administrator' && [16, 19, 23, 128].includes(selected.id) ? (
+          <CoursesTermsPage key={token} base={base} token={token} active={selected.id} onNavigate={navigateFeature} onBackToDashboard={() => navigateFeature('home')} />
         ) : selected && role === 'coordinator' && selected.id === 11 ? (
           <AdvisorManagementPage key={token} base={base} token={token} user={user} />
         ) : selected &&
@@ -771,12 +769,6 @@ return (
           selected.id === 58 &&
           ['advisor', 'coordinator'].includes(role) ? (
           <SubmittedPreferencesPage base={base} token={token} />
-        ) : selected &&
-          role === 'administrator' &&
-          selected.id === 23 ? (
-          <CourseOfferingsPage key={token} base={base} token={token} />
-        ) : selected && role === 'administrator' && selected.id === 19 ? (
-          <CourseCataloguePage key={token} base={base} token={token} />
         ) : selected &&
           role === 'advisor' &&
           selected.id === 50 ? (

@@ -1,3 +1,4 @@
+import ListSkeleton from './ListSkeleton.jsx';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import NotificationDetailsDialog from './NotificationDetailsDialog.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
@@ -224,7 +225,7 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
       )}
 
       {loading ? (
-        <div className="empty-feature">Loading notifications...</div>
+        <ListSkeleton label="Loading notifications..." />
       ) : visibleNotifications.length ? (
         <div className="notification-list" ref={listRef}>
           {visibleNotifications.map((notification) => {

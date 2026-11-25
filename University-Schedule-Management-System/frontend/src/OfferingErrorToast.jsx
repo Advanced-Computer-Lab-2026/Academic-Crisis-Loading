@@ -1,5 +1,6 @@
-import ErrorToast from './ErrorToast.jsx';
+import ErrorDialog from './ErrorDialog.jsx';
 
+// Offering errors open as a window in the middle of the page and stay until closed.
 export default function OfferingErrorToast({ message, children, onDismiss }) {
-  return <ErrorToast className="offering-error-toast" message={message} onDismiss={onDismiss} dismissLabel="Dismiss offering error">{children}</ErrorToast>;
+  return <ErrorDialog message={message} onClose={onDismiss}>{children}</ErrorDialog>;
 }

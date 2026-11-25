@@ -1,3 +1,4 @@
+import ListSkeleton from './ListSkeleton.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import WeeklyTimetable from './WeeklyTimetable.jsx';
 import { downloadTimetablePdf, enableTimetablePrinting } from './scheduleExport.js';
@@ -224,6 +225,29 @@ export default function ProcessedSchedulePage({
     }
   }
 
+  const scheduleActions = (
+            <div className="schedule-actions">
+              <button
+                type="button"
+                className="quiet-button"
+                onClick={handleDownload}
+                disabled={!canExport || downloading}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16" /></svg>
+                {downloading ? 'Creating PDF…' : 'Download PDF'}
+              </button>
+              <button
+                type="button"
+                className="action-submit schedule-print"
+                onClick={handlePrint}
+                disabled={!canExport}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" /><path d="M17 11h.01" /></svg>
+                Print
+              </button>
+            </div>
+  );
+
   return (
     <section className="schedule-page">
       {!embedded && (
@@ -322,7 +346,7 @@ export default function ProcessedSchedulePage({
             {studentPickerOpen && (
               <div className="schedule-student-results" id={`${studentPickerId}-options`} role="listbox" aria-label="Students">
                 {studentsLoading ? (
-                  <div className="schedule-student-results-state">Loading students…</div>
+                  <ListSkeleton inset rows={3} label="Loading students…" />
                 ) : studentsError ? (
                   <div className="schedule-student-results-state error">{studentsError}</div>
                 ) : !filteredStudents.length ? (
@@ -361,10 +385,7 @@ export default function ProcessedSchedulePage({
       )}
 
       {loading && (
-        <div className="wallet-loading">
-          <span className="transcript-spinner" />
-          Loading {allowStudentSelection ? 'student' : 'your'} schedule…
-        </div>
+        <ListSkeleton rows={5} label={`Loading ${allowStudentSelection ? 'student' : 'your'} schedule…`} />
       )}
 
       {!loading && error && (
@@ -386,41 +407,29 @@ export default function ProcessedSchedulePage({
 
       {!loading && available && (
         <article ref={scheduleDocumentRef} className="schedule-document">
-          <div className={`schedule-toolbar${hideReadySummary ? ' schedule-toolbar-compact' : ''}`}>
-            {!hideReadySummary && <div>
+          {!hideReadySummary && <div className="schedule-toolbar">
+            <div>
               <b>{hasSessions ? readyText : 'No sessions yet'}</b>
               <small>{scheduleSummary}</small>
-            </div>}
-            <div className="schedule-actions">
-              <button
-                type="button"
-                className="quiet-button"
-                onClick={handleDownload}
-                disabled={!canExport || downloading}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16" /></svg>
-                {downloading ? 'Creating PDF…' : 'Download PDF'}
-              </button>
-              <button
-                type="button"
-                className="action-submit schedule-print"
-                onClick={handlePrint}
-                disabled={!canExport}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" /><path d="M17 11h.01" /></svg>
-                Print
-              </button>
             </div>
-          </div>
+            {scheduleActions}
+          </div>}
 
           <header className="schedule-banner">
-            <div>
-              <div className="transcript-kicker">UNIVERSITY SCHEDULE</div>
-              <h2>Weekly Schedule</h2>
+            <span className="schedule-banner-ring" aria-hidden="true" /><span className="schedule-banner-ring is-small" aria-hidden="true" />
+            <div className="schedule-banner-title">
+              <span className="schedule-banner-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M8 3v4M16 3v4M3.5 10.5h17M8 14.5h3M13 14.5h3M8 17.5h3" /></svg></span>
+              <div>
+                <div className="transcript-kicker">UNIVERSITY SCHEDULE</div>
+                <h2>Weekly Schedule</h2>
+              </div>
             </div>
-            <div className="transcript-year-badge">
-              <span>STATUS</span>
-              <b>{data.status || '—'}</b>
+            <div className="schedule-banner-side">
+              <div className="transcript-year-badge">
+                <span>STATUS</span>
+                <b><i className="schedule-status-dot" aria-hidden="true" />{data.status || '—'}</b>
+              </div>
+              {hideReadySummary && <div data-export-ignore>{scheduleActions}</div>}
             </div>
           </header>
 
@@ -454,7 +463,6 @@ export default function ProcessedSchedulePage({
             <div ref={timetableRef} className={`schedule-timetable${compactStudentView ? ' schedule-timetable--fit' : ''}`}>
               <WeeklyTimetable
                 week={data.week}
-                fitEntries={compactStudentView}
                 showHeading={!hideScheduleSummary}
               />
             </div>
