@@ -60,6 +60,20 @@ function RoleIcon({ role }) {
   return <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ROLE_ICONS[role] || FALLBACK_ROLE_ICON}</svg>;
 }
 
+// Faint pattern behind the greeting: small suns by day, small moons and stars in the evening.
+const SPOTS = [[24, 30], [96, 18], [168, 38], [240, 20], [312, 36], [384, 22], [60, 94], [132, 86], [204, 104], [276, 84], [348, 100], [24, 160], [96, 148], [168, 166], [240, 150], [312, 164], [384, 146]];
+const SUN = <><circle r="4.5"/><path d="M0-10v2.5M0 7.5V10M-10 0h2.5M7.5 0H10M-7-7l1.8 1.8M5.2 5.2 7 7M-7 7l1.8-1.8M5.2-5.2 7-7"/></>;
+const MOON = <path d="M2-8a8.5 8.5 0 1 0 6 12A7 7 0 0 1 2-8Z"/>;
+const STAR = <path d="M0-6 1.5-1.5 6 0 1.5 1.5 0 6-1.5 1.5-6 0-1.5-1.5Z"/>;
+
+function Pattern({ time }) {
+  return <svg className={`ovd-pattern is-${time}`} viewBox="0 0 408 190" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+    {SPOTS.map(([x, y], i) => <g key={`${x}-${y}`} transform={`translate(${x} ${y})`}>
+      <g className="ovd-mark" style={{ '--i': i }}>{time !== 'evening' ? SUN : i % 2 ? STAR : MOON}</g>
+    </g>)}
+  </svg>;
+}
+
 function Hero({ name, role, accountType }) {
   const [hour, setHour] = useState(() => new Date().getHours());
   useEffect(() => {
@@ -67,11 +81,15 @@ function Hero({ name, role, accountType }) {
     return () => clearInterval(timer);
   }, []);
   const [greeting, emoji] = greetingFor(hour);
+  const time = greeting.split(' ')[1]; // morning | afternoon | evening
   return <header className="ovd-hero" onPointerMove={followPointer}>
     <span className="ovd-blob is-one" aria-hidden="true"/><span className="ovd-blob is-two" aria-hidden="true"/><span className="ovd-blob is-three" aria-hidden="true"/>
+    <Pattern time={time}/>
     <span className="ovd-avatar" aria-hidden="true"><RoleIcon role={role}/></span>
     <div className="ovd-identity">
-      <h1 id="overview-title">{greeting}, {name} <span className="ovd-emoji" aria-hidden="true">{emoji}</span></h1>
+      <h1 id="overview-title">{greeting}, {name} <span className="ovd-emoji" aria-hidden="true">{time === 'evening'
+        ? <svg width="1.1em" height="1.1em" viewBox="2 2 20 20" fill="#fff" style={{ verticalAlign: '-0.15em' }}><path d="M13 2a10 10 0 1 0 8.5 15.3A8.5 8.5 0 0 1 13 2Z"/></svg>
+        : emoji}</span></h1>
       <span className="ovd-role">{accountType}</span>
     </div>
   </header>;

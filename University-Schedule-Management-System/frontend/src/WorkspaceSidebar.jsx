@@ -147,15 +147,11 @@ export function GroupTabs({ features, active, onNavigate, role }) {
   );
 }
 
-export default function WorkspaceSidebar({ features, active, onNavigate, role }) {
-  const [hovered, setHovered] = useState(false);
-  const [keyboardFocus, setKeyboardFocus] = useState(false);
+export default function WorkspaceSidebar({ features, active, onNavigate, role, isOpen }) {
   const [openKey, setOpenKey] = useState(undefined); // undefined = follow the active page; '' = all closed; otherwise the one open group
   const [query, setQuery] = useState('');
   // Accordion: moving to another page closes whatever was opened by hand, so only the active page's group stays open.
   useEffect(() => { setOpenKey(undefined); }, [active]);
-  // Always a slim icon rail; it opens while the pointer is over it (or keyboard focus is inside) and closes by itself.
-  const expanded = hovered || keyboardFocus;
   const nav = buildNav(features, role);
 
   function featureLink(item, icon, extraClass = '', groupKey = '', hint = '') {
@@ -190,27 +186,8 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role })
   const openResult = r => { lastGroupKey = r.groupKey; setQuery(''); onNavigate(String(r.item.id)); };
 
   return (
-    <aside
-      className={`sidebar workspace-sidebar compact-search-sidebar${expanded ? '' : ' is-collapsed'}`}
-      onPointerEnter={event => {
-        if (event.pointerType !== 'touch') setHovered(true);
-      }}
-      onPointerLeave={() => setHovered(false)}
-      onPointerCancel={() => setHovered(false)}
-      onFocusCapture={event => {
-        if (event.target.matches(':focus-visible')) setKeyboardFocus(true);
-      }}
-      onBlurCapture={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocus(false);
-      }}
-      onKeyDown={event => {
-        if (event.key === 'Escape') {
-          setHovered(false);
-          setKeyboardFocus(false);
-          document.activeElement?.blur?.();
-        }
-      }}
-    >
+    // Opened and closed by the menu button in the top bar.
+    <aside id="workspace-sidebar" className={`sidebar workspace-sidebar compact-search-sidebar${isOpen ? '' : ' is-hidden'}`}>
       <div className="sidebar-search" role="search">
         <span className="nav-icon" aria-hidden="true"><NavIcon name="search" /></span>
         <input type="text" value={query} placeholder="Search menu" aria-label="Search menu" autoComplete="off"

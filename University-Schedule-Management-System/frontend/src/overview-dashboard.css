@@ -7,7 +7,7 @@
 .ovd-muted { margin: 5px 0 0; color: var(--md-on-surface-v); font-size: .78rem; }
 
 /* ---------- hero ---------- */
-.ovd-hero { position: relative; isolation: isolate; display: flex; align-items: center; gap: 26px; min-height: 190px; padding: 34px 36px; overflow: hidden; border-radius: 24px; background: linear-gradient(120deg, #33206f, #4d2fa0 48%, #6b46c7); background-size: 180% 180%; color: #fff; box-shadow: 0 20px 50px rgb(67 42 130 / .28); animation: ovd-rise .6s cubic-bezier(.2, .7, .2, 1) backwards, ovd-gradient 14s ease-in-out infinite alternate; }
+.ovd-hero { position: relative; isolation: isolate; display: flex; align-items: center; gap: 26px; min-height: 190px; padding: 34px 36px; overflow: hidden; border-radius: 24px; background: linear-gradient(120deg, #422c86, #5b3cb0 48%, #7a57d1); background-size: 180% 180%; color: #fff; box-shadow: 0 20px 50px rgb(67 42 130 / .28); animation: ovd-rise .6s cubic-bezier(.2, .7, .2, 1) backwards, ovd-gradient 14s ease-in-out infinite alternate; }
 .ovd-hero::before { position: absolute; z-index: -1; inset: 0; background-image: radial-gradient(rgb(255 255 255 / .16) 1.2px, transparent 1.3px); background-size: 24px 24px; mask-image: linear-gradient(100deg, transparent 35%, #000); content: ''; }
 .ovd-hero::after { position: absolute; z-index: -1; inset: 0; background: radial-gradient(340px circle at var(--x, 75%) var(--y, 20%), rgb(255 255 255 / .16), transparent 70%); opacity: 0; transition: opacity .3s ease; content: ''; }
 .ovd-hero:hover::after { opacity: 1; }
@@ -22,6 +22,13 @@
 .ovd-kicker { color: rgb(255 255 255 / .85); font-size: .68rem; font-weight: 700; letter-spacing: .14em; }
 .app-shell .workspace .ovd-hero h1 { margin: 6px 0 12px; color: #fff; overflow-wrap: anywhere; }
 .ovd-role { display: inline-block; padding: 7px 14px; border: 1px solid rgb(255 255 255 / .28); border-radius: 999px; background: rgb(255 255 255 / .14); font-size: .7rem; font-weight: 700; }
+
+/* ---------- pattern behind the greeting ---------- */
+.ovd-pattern { position: absolute; z-index: -1; top: 0; right: 0; width: min(520px, 75%); height: 100%; pointer-events: none; fill: none; stroke: #fff; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; mask-image: linear-gradient(90deg, transparent, #000 45%); }
+.ovd-pattern.is-morning { stroke: #ffe2a3; }
+.ovd-pattern.is-afternoon { stroke: #ffc59a; }
+.ovd-mark { opacity: .24; animation: ovd-breathe 7s calc(var(--i) * -1.3s) ease-in-out infinite; }
+@keyframes ovd-breathe { 50% { opacity: .09; } }
 
 /* ---------- layout ---------- */
 .ovd-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); align-items: stretch; gap: 26px; }
