@@ -1,35 +1,12 @@
-import { Loading, useEnhanced } from './Enhanced.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './ApprovedExtraHoursPage.css';
 import ExtraHoursReceiptDialog from './ExtraHoursReceiptDialog.jsx';
 import ErrorToast from './ErrorToast.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
+import { money, semestersFor, settleSemester, settled, termLabel, usePaymentReturn } from './semesterPayment.js';
 
-const money = (value, currency = 'EGP') => new Intl.NumberFormat('en-EG', { style: 'currency', currency, minimumFractionDigits: 2 }).format(Number(value) || 0);
 const date = value => value && Number.isFinite(new Date(value).getTime()) ? new Intl.DateTimeFormat('en-EG', { dateStyle: 'medium' }).format(new Date(value)) : '—';
-const termLabel = term => [term?.season || 'Academic term', term?.academicYear].filter(Boolean).join(' ');
-const settled = course => ['paid', 'deferred'].includes(course.settlement?.status);
-
-function semestersFor(requests) {
-  const groups = new Map();
-  for (const request of requests) {
-    const key = request.term?.season && request.term?.academicYear ? request.term.academicYear + ':' + request.term.season : request.id;
-    if (!groups.has(key)) groups.set(key, { key, requestId: request.id, term: request.term, currency: request.currency || 'EGP', courses: [], responses: [], approvedAt: request.approvedAt });
-    const group = groups.get(key);
-    request.courses.forEach((course, courseIndex) => group.courses.push({ ...course, requestId: request.id, courseIndex }));
-    if (request.response) group.responses.push(request.response);
-  }
-  return [...groups.values()].map(group => {
-    const totalPiasters = group.courses.reduce((sum, course) => sum + Math.round(course.subtotal * 100), 0);
-    const duePiasters = group.courses.filter(course => !settled(course)).reduce((sum, course) => sum + Math.round(course.subtotal * 100), 0);
-    const paid = group.courses.some(course => course.settlement?.status === 'paid');
-    const deferred = group.courses.some(course => course.settlement?.status === 'deferred');
-    return { ...group, totalCost: totalPiasters / 100, duePiasters,
-      status: duePiasters ? (paid || deferred ? 'Partially settled' : 'Awaiting payment') : paid && deferred ? 'Paid / Added to next installment' : paid ? 'Paid' : 'Added to next installment' };
-  });
-}
-
 function PaymentWindow({ title, children, onClose, busy = false, confirmation = false }) {
   const dialogRef = useRef(null);
   useEffect(() => {
@@ -49,7 +26,6 @@ function PaymentWindow({ title, children, onClose, busy = false, confirmation = 
 }
 
 export default function ApprovedExtraHoursPage({ base, token }) {
-  const enhanced = useEnhanced();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -60,7 +36,6 @@ export default function ApprovedExtraHoursPage({ base, token }) {
   const [settling, setSettling] = useState(false);
   const [toast, setToast] = useState(null);
   const [receipt, setReceipt] = useState(null);
-  const handledReturn = useRef(false);
   const toastId = useRef(0);
   const submitting = useRef(false);
   const root = base.replace(/\/$/, '') + '/api/extra-hours-requests';
@@ -83,48 +58,20 @@ export default function ApprovedExtraHoursPage({ base, token }) {
     return () => controller.abort();
   }, [root, headers, reload, notify]);
 
-  useEffect(() => {
-    if (handledReturn.current) return;
-    const params = new URLSearchParams(window.location.search);
-    const result = params.get('extraHoursPayment');
-    if (!result) return;
-    handledReturn.current = true;
-    const paymentId = params.get('semesterPaymentId');
-    const requestId = params.get('requestId'), courseIndex = params.get('courseIndex');
-    const sessionId = params.get('session_id');
-    const endpoint = result === 'success' && sessionId ? 'stripe-confirm' : result === 'cancelled' ? 'stripe-cancel' : null;
-    const target = paymentId ? '/semester-payments/' + encodeURIComponent(paymentId) : requestId && /^\d+$/.test(courseIndex || '') ? '/' + encodeURIComponent(requestId) + '/courses/' + courseIndex : null;
-    (async () => {
-      try {
-        if (!endpoint || !target) throw Error('The payment return link is incomplete. Refresh to check its status before retrying.');
-        const response = await fetch(root + target + '/' + endpoint, { method: 'POST', headers: headers(), body: JSON.stringify({ sessionId }) });
-        const body = await response.json();
-        if (!response.ok) throw Error(body.message || 'Could not verify the card payment.');
-        notify('success', body.paid || body.settlement?.status === 'paid' ? 'Your semester payment was confirmed.' : 'Card checkout was cancelled. No payment was taken.');
-        setReload(value => value + 1);
-        ['extraHoursPayment', 'semesterPaymentId', 'requestId', 'courseIndex', 'session_id'].forEach(key => params.delete(key));
-        const query = params.toString();
-        window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
-      } catch (error) { notify('error', error.message + ' Refresh this page to retry verification.'); handledReturn.current = false; }
-    })();
-  }, [root, headers, notify]);
+  usePaymentReturn({ base, token, notify, onDone: () => setReload(value => value + 1) });
 
   async function settle(method) {
     if (!payment || submitting.current) return;
     submitting.current = true; setSettling(true);
     try {
-      const endpoint = { wallet: 'pay-wallet', card: 'stripe-checkout', defer: 'next-installment' }[method];
-      const response = await fetch(root + '/' + encodeURIComponent(payment.requestId) + '/' + endpoint,
-        { method: 'POST', headers: headers(), body: JSON.stringify({ expectedAmountPiasters: payment.duePiasters }) });
-      const body = await response.json();
-      if (!response.ok) throw Error(body.message || 'The semester payment could not be completed.');
-      if (body.checkoutUrl) {
+      const { checkoutUrl, message } = await settleSemester({ base, token, payment, method });
+      if (checkoutUrl) {
         notify('success', 'Opening card checkout for the semester balance.');
-        window.location.assign(body.checkoutUrl);
+        window.location.assign(checkoutUrl);
         return;
       }
       setPayment(null); setMethodChoice(false); setReload(value => value + 1);
-      notify('success', body.message || (body.settlement?.status === 'deferred' ? 'The semester balance was added to your next installment.' : 'The semester payment was completed.'));
+      notify('success', message);
     } catch (error) { notify('error', error.message || 'The semester payment could not be completed.'); }
     finally { submitting.current = false; setSettling(false); }
   }
@@ -141,8 +88,8 @@ export default function ApprovedExtraHoursPage({ base, token }) {
     : <LoginSuccessToast key={toast.id} topLayer message={toast.message} dismissLabel="Dismiss payment notification" onDismiss={() => setToast(null)} />);
 
   return <section className="approved-extra-hours-page">
-    {!enhanced && <div className="feature-view-head"><div><div className="breadcrumb">University services › Extra hours</div><h1>Extra hours</h1></div></div>}
-    {loading ? <Loading label="Loading approved extra-hours requests…"><div className="wallet-loading" role="status"><span className="transcript-spinner" />Loading approved extra-hours requests…</div></Loading>
+    <div className="feature-view-head"><div><div className="breadcrumb">University services › Extra hours</div><h1>Extra hours</h1></div></div>
+    {loading ? <div className="wallet-loading" role="status"><span className="transcript-spinner" />Loading approved extra-hours requests…</div>
       : loadError ? <button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)}>Try again</button>
       : !requests.length ? <div className="approved-extra-hours-empty"><span>EGP</span><b>No approved extra-hours requests yet</b><p>Approved charges appear here, grouped by semester.</p></div>
       : <div className="approved-extra-hours-list">{semestersFor(requests).map(semester => <article className="approved-extra-hours-card" key={semester.key}>

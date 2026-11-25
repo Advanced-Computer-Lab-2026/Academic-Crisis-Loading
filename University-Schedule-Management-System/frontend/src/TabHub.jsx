@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import './advisingschedulebuilder.css';
 import './tab-hub.css';
 import PageTitleBack from './PageTitleBack.jsx';
@@ -11,6 +11,13 @@ export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb =
   const [helpOpen, setHelpOpen] = useState(false);
   const helpId = useId();
   const current = tabs.find(t => t[0] === tab) || tabs[0];
+  const listRef = useRef(null);
+  // Where the tabs scroll sideways (phones), the open one stays in view.
+  useEffect(() => {
+    const list = listRef.current;
+    const button = list?.querySelector('.is-active');
+    if (button && list.scrollWidth > list.clientWidth) list.scrollTo({ left: button.offsetLeft - list.offsetLeft - (list.clientWidth - button.offsetWidth) / 2 });
+  }, [current[0]]);
   return (
     <section className={`schedule-page${className ? ` ${className}` : ''}`}>
       <div className="feature-view-head">
@@ -25,7 +32,7 @@ export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb =
           {helpOpen && <div id={helpId} className="tab-hub-help-panel" role="region" aria-label="How to use this page"><h2>How to use this page</h2>{help}</div>}
         </div>}
       </div>
-      <div className="asb-tabs" role="tablist">
+      <div className="asb-tabs" role="tablist" ref={listRef}>
         {tabs.map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={current[0] === key} className={current[0] === key ? 'is-active' : ''} onClick={() => onTabChange ? onTabChange(key) : setOwnTab(key)}>{label}</button>
         ))}

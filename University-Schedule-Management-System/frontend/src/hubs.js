@@ -3,8 +3,8 @@
 export const HUBS = {
   'advising-student': {
     schedule: { title: 'Scheduling', tabs: [['31', 'My schedule'], ['119', 'Slot-Change request'], ['57', 'Scheduling preferences']], help: [['My schedule', 'View, print, download or sync your timetable. Click a slot to request a change.'], ['Slot-Change request', 'Follow or withdraw your requests.'], ['Scheduling preferences', 'Add or update your preferences before the advising deadline.']] },
-    academics: { title: 'Academic records', tabs: [['54', 'Academic history'], ['55', 'My transcript'], ['accepted-graduation-plan', 'My accepted graduation plan'], ['my-exit-exam-requests', 'My exit-exam requests']] },
-    finance: { title: 'Finance', tabs: [['89', 'My wallet'], ['90', 'Extra hours'], ['84', 'Extra credit-hours requests'], ['extra-hours-payment-history', 'Extra-hours payment history'], ['extra-hours-request-history', 'Extra-hours request history']] }
+    academics: { title: 'Academic records', tabs: [['54', 'Academic history'], ['55', 'My transcript'], ['accepted-graduation-plan', 'My accepted graduation plan'], ['my-exit-exam-requests', 'My exit-exam requests'], ['90', 'Extra hours']] },
+    finance: { title: 'Finance', tabs: [['89', 'My wallet'], ['extra-hours-payment-history', 'Extra-hours payment history']] }
   },
   advisor: {
     'build-advising': { title: 'Build advising schedule', tabs: [['64', 'Build advising schedule'], ['60', 'Add bachelor project'], ['58', 'Submitted scheduling preferences'], ['61', 'Mandatory course candidates'], ['63', 'Slot change requests']] },

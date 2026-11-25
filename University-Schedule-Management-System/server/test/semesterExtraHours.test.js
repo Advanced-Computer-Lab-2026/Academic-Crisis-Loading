@@ -33,7 +33,7 @@ function apply(row, update) {
 }
 const query = resolve => ({ select() { return this; }, sort() { return this; },
   lean: async () => clone(resolve()), then: (yes, no) => Promise.resolve(clone(resolve())).then(yes, no) });
-let server, base, users, requests, records, payments, wallets, serial, stripeCalls, stripeSession, oldKey;
+let server, base, users, requests, records, payments, wallets, serial, stripeCalls, stripeSession, refuseAppearance, oldKey;
 const token = who => jwt.sign({ id: who }, process.env.JWT_SECRET || 'supersecretkey123');
 
 async function call(action = 'pay-wallet', { who = id('1'), requestId = id('3'), expected = 460000, body = {}, paymentId } = {}) {
@@ -69,7 +69,7 @@ describe('Extra-hours payments cover the semester balance', () => {
         { code: 'CSEN 102', kind: 'new', hours: 2, ratePerHour: 800, amount: 1600 },
         { code: 'MATH 101', kind: 'repeated', hours: 3, ratePerHour: 1000, amount: 3000 }
       ] } }];
-    records = []; payments = []; stripeCalls = [];
+    records = []; payments = []; stripeCalls = []; refuseAppearance = false;
     stripeSession = { id: 'cs_test_semester', url: 'https://checkout.stripe.test/semester', status: 'open', payment_status: 'unpaid' };
     wallets = [{ _id: id('8'), student: id('1'), balancePiasters: 1000000, transactions: [] }];
     mock.method(User, 'findById', key => query(() => users.find(row => row._id === String(key)) || null));
@@ -105,8 +105,14 @@ describe('Extra-hours payments cover the semester balance', () => {
     mock.method(Finance, 'deleteMany', async filter => { records = records.filter(row => !matches(row, filter)); });
     const originalFetch = globalThis.fetch;
     mock.method(globalThis, 'fetch', async (url, options) => {
+      if (String(url).startsWith('https://files.stripe.com/')) {
+        return { ok: true, json: async () => ({ links: { data: [{ url: 'https://files.stripe.test/' + options.body.get('file').name }] } }) };
+      }
       if (!String(url).startsWith('https://api.stripe.com/')) return originalFetch(url, options);
       stripeCalls.push({ url: String(url), options });
+      if (refuseAppearance && String(options?.body || '').includes('branding_settings')) {
+        return { ok: false, json: async () => ({ error: { type: 'invalid_request_error', message: 'Received unknown parameter: branding_settings' } }) };
+      }
       return { ok: true, json: async () => clone(stripeSession) };
     });
   });
@@ -312,7 +318,15 @@ describe('Extra-hours payments cover the semester balance', () => {
     const result = await call('stripe-checkout');
     assert.equal(result.status, 200);
     const params = new URLSearchParams(stripeCalls[0].options.body);
-    assert.equal(params.get('line_items[0][price_data][unit_amount]'), '460000');
+    const line = (index, field) => params.get(`line_items[${index}][price_data]${field}`);
+    assert.equal(params.get('line_items[0][quantity]'), '1');
+    assert.equal(Number(line(0, '[unit_amount]')) + Number(line(1, '[unit_amount]')), 460000);
+    assert.equal(line(2, '[unit_amount]'), null);
+    assert.equal(line(0, '[product_data][name]'), 'Extra hours: CSEN 102');
+    assert.ok(line(0, '[product_data][description]').endsWith('New course · 2 credit hours × EGP 800 per hour'));
+    assert.ok(line(1, '[product_data][description]').endsWith('Repeated course · 3 credit hours × EGP 1,000 per hour'));
+    assert.equal(line(1, '[product_data][images][0]'), 'https://files.stripe.test/repeated-course.png');
+    assert.equal(params.get('branding_settings[icon][url]'), 'https://files.stripe.test/icon.png');
     assert.equal(params.get('metadata[semesterPaymentId]'), result.body.semesterPaymentId);
     assert.equal(stripeCalls[0].options.headers['Idempotency-Key'], 'extra-hours-semester-' + result.body.semesterPaymentId);
     assert.ok(params.get('success_url').includes('semesterPaymentId='));
@@ -320,6 +334,41 @@ describe('Extra-hours payments cover the semester balance', () => {
     assert.equal(stripeCalls.filter(row => row.options.method === 'POST').length, 1);
     assert.equal((await call()).status, 409);
     assert.equal(wallets[0].transactions.length, 0);
+  });
+
+  it('opens the same charge without its appearance when the card provider refuses it', async () => {
+    refuseAppearance = true;
+    const result = await call('stripe-checkout');
+    assert.equal(result.status, 200);
+    const [styled, plain] = stripeCalls.map(row => new URLSearchParams(row.options.body));
+    assert.equal(plain.get('branding_settings[button_color]'), null);
+    for (const field of ['line_items[0][price_data][unit_amount]', 'line_items[1][price_data][unit_amount]', 'metadata[semesterPaymentId]', 'success_url']) {
+      assert.equal(plain.get(field), styled.get(field));
+    }
+    assert.equal(stripeCalls[1].options.headers['Idempotency-Key'], 'extra-hours-semester-' + result.body.semesterPaymentId + '-plain');
+  });
+
+  it('opens the card fields on our own page only when it asks for them and the public key is set', async () => {
+    const oldPublic = process.env.STRIPE_PUBLISHABLE_KEY;
+    process.env.STRIPE_PUBLISHABLE_KEY = 'pk_test_local_only';
+    stripeSession = { id: 'cs_test_semester', client_secret: 'cs_test_semester_secret_x', url: null, status: 'open', payment_status: 'unpaid' };
+    try {
+      const body = { expectedAmountPiasters: 460000, inPage: true };
+      const result = await call('stripe-checkout', { body });
+      assert.equal(result.status, 200);
+      assert.deepEqual([result.body.clientSecret, result.body.publishableKey, result.body.sessionId, result.body.checkoutUrl],
+        ['cs_test_semester_secret_x', 'pk_test_local_only', 'cs_test_semester', undefined]);
+      const params = new URLSearchParams(stripeCalls[0].options.body);
+      assert.equal(params.get('ui_mode'), 'elements');
+      assert.ok(params.get('return_url').includes('extraHoursPayment=success'));
+      for (const field of ['success_url', 'cancel_url', 'branding_settings[button_color]', 'line_items[0][price_data][product_data][images][0]']) assert.equal(params.get(field), null);
+      assert.equal(stripeCalls[0].options.headers['Idempotency-Key'], 'extra-hours-semester-' + result.body.semesterPaymentId + '-page');
+      assert.equal((await call('stripe-checkout', { body })).body.clientSecret, 'cs_test_semester_secret_x');
+      assert.equal((await call('stripe-checkout')).status, 409);
+      assert.equal(stripeCalls.filter(row => row.options.method === 'POST').length, 1);
+    } finally {
+      if (oldPublic === undefined) delete process.env.STRIPE_PUBLISHABLE_KEY; else process.env.STRIPE_PUBLISHABLE_KEY = oldPublic;
+    }
   });
 
   it('marks every course paid only after verifying the exact card total, student and semester payment', async () => {

@@ -305,7 +305,7 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
         method: 'PATCH', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify({ decision, note })
       });
       const reply = await response.json().catch(() => ({}));
-      if (!response.ok) return { ok: false, message: [decisionError(response.status, reply.message), ...(Array.isArray(reply.problems) ? reply.problems : [])].join(' ') };
+      if (!response.ok) return { ok: false, message: decisionError(response.status, reply.message), problems: Array.isArray(reply.problems) ? reply.problems : [] };
       onDecided(reply);
       return { ok: true };
     } catch { return { ok: false, message: 'We could not reach the server. Check your connection and try again.' }; }

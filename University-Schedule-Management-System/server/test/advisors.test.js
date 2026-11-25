@@ -297,13 +297,15 @@ describe('Requirement 11 advisor API and its authentication dependency', () => {
 
 import {extraHoursPolicy,validatePlan} from '../src/services/advisorPolicy.js';
 test('extra hours boundaries and fees',()=>{
- const s={standardCreditHours:20};
- assert.deepEqual(extraHoursPolicy(s,[{hours:2,repeated:true},{hours:1,repeated:false}],3,20),{totalHours:23,feeEGP:2800});
- assert.throws(()=>extraHoursPolicy(s,[{hours:4}],4,20));
- assert.throws(()=>extraHoursPolicy({...s,academicStanding:'Probation'},[{hours:1}],1,20));
- assert.equal(extraHoursPolicy({...s,graduatingWithinOneYear:true},[{hours:14}],14,20).totalHours,34);
- assert.throws(()=>extraHoursPolicy({...s,graduatingWithinOneYear:true},[{hours:15}],15,20));
- assert.throws(()=>extraHoursPolicy(s,[{hours:2}],3,20));
+ const s={academicStanding:'Good Academic Standing',gpa:2,standardAllowance:20,graduatingWithinOneYear:false};
+ const {totalHours,feeEGP}=extraHoursPolicy(s,[{hours:2,repeated:true},{hours:1,repeated:false}],3);
+ assert.deepEqual({totalHours,feeEGP},{totalHours:23,feeEGP:2800});
+ assert.throws(()=>extraHoursPolicy(s,[{hours:4}],4));
+ assert.throws(()=>extraHoursPolicy({...s,academicStanding:'Probation'},[{hours:1}],1));
+ assert.throws(()=>extraHoursPolicy({...s,gpa:3.7},[{hours:1}],1));
+ assert.equal(extraHoursPolicy({...s,graduatingWithinOneYear:true},[{hours:14}],14).totalHours,34);
+ assert.throws(()=>extraHoursPolicy({...s,graduatingWithinOneYear:true},[{hours:15}],15));
+ assert.throws(()=>extraHoursPolicy(s,[{hours:2}],3));
 });
 test('plans enforce coverage, seasons, prerequisites, limits and exit exception',()=>{
  const terms=[{_id:'w',season:'Winter'},{_id:'s',season:'Spring'}];

@@ -6,7 +6,7 @@ import Request from '../models/ExtraHoursRequest.js';
 import Finance from '../models/Extrahoursfinancialrecord.js';
 import Payment from '../models/ExtraHoursSemesterPayment.js';
 import { confirmedSettlementStatus, settledCourseIndexes } from '../utils/extraHoursSettlement.js';
-import { createSemesterStripeCheckoutSession, getStripeCheckoutSession, expireStripeCheckoutSession, StripeCheckoutError } from '../services/stripeCheckoutService.js';
+import { createSemesterStripeCheckoutSession, getStripeCheckoutSession, expireStripeCheckoutSession, inPageCheckoutKey, StripeCheckoutError } from '../services/stripeCheckoutService.js';
 import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
 
 class PaymentError extends Error {
@@ -316,17 +316,26 @@ export const deferSemester = handle(async (req, res, setLocked) => {
   res.status(201).json({ ...await finish(payment, null, `DEF-SEMESTER-${payment._id}`, true), message: 'The semester balance was added to your next installment.' });
 });
 
+// Where the student enters the card: our own page when it can show the card fields, otherwise the provider's page.
+function cardCheckout(payment, session, key) {
+  const opened = { semesterPaymentId: String(payment._id) };
+  if (session.url) return { ...opened, checkoutUrl: session.url };
+  return session.client_secret && key ? { ...opened, sessionId: session.id, clientSecret: session.client_secret, publishableKey: key } : null;
+}
+
 export const startSemesterCardCheckout = handle(async (req, res, setLocked) => {
   const { payment, alreadySettled, completed } = await prepare(req, setLocked);
   if (completed) return res.json(completed);
   if (alreadySettled) return res.json({ alreadySettled: true, message: 'This semester is already settled.' });
   if ((await walletPayment(payment)).transaction) return res.json(await finish(payment, 'wallet', ledgerReference(payment)));
   await chooseMethod(payment, 'gateway');
+  const key = req.body?.inPage === true ? inPageCheckoutKey() : null;
   if (payment.gatewayCheckoutSessionId) {
     const session = await getStripeCheckoutSession(payment.gatewayCheckoutSessionId);
     if (session.id !== payment.gatewayCheckoutSessionId) fail(502, 'The card checkout could not be verified. Please retry.');
     if (session.payment_status === 'paid') return res.json(await finalizeCard(payment, session));
-    if (session.status === 'open' && session.url) return res.json({ checkoutUrl: session.url, semesterPaymentId: String(payment._id) });
+    const opened = session.status === 'open' && cardCheckout(payment, session, key);
+    if (opened) return res.json(opened);
     if (session.status === 'expired') {
       await rememberAttempt(payment, 'Cancelled', 'Semester card checkout expired without a payment.', 'card');
       await releaseReservations(payment._id);
@@ -335,11 +344,12 @@ export const startSemesterCardCheckout = handle(async (req, res, setLocked) => {
     }
     fail(409, 'This card checkout has expired. Cancel it and retry payment.');
   }
-  const session = await createSemesterStripeCheckoutSession(payment);
-  if (!session.id || !session.url) fail(502, 'The card provider did not return a checkout link.');
+  const session = await createSemesterStripeCheckoutSession(payment, { inPage: Boolean(key) });
+  const opened = session.id && cardCheckout(payment, session, key);
+  if (!opened) fail(502, 'The card provider did not return a checkout link.');
   await Payment.updateOne({ _id: payment._id, status: 'pending' }, { $set: { paymentMethod: 'gateway', gatewayCheckoutSessionId: session.id } });
   await Finance.updateMany({ semesterPaymentId: payment._id, status: 'Awaiting Payment Choice' }, { $set: { paymentMethod: 'gateway', gatewayCheckoutSessionId: session.id } });
-  res.json({ checkoutUrl: session.url, semesterPaymentId: String(payment._id) });
+  res.json(opened);
 });
 
 async function ownedPayment(req) {

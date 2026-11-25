@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createReceiptPdf, receiptRows } from '../src/receiptDocument.js';
+import { SYMBOLS, barcodeBars, barcodeCodes } from '../src/barcode.js';
 
 const paid = {
   type: 'paid-receipt', title: 'Payment receipt', status: 'Paid',
@@ -71,14 +72,24 @@ describe('Payment document display and PDF', () => {
     }
   });
 
-  it('exports the supplied receipt element and paginates long content', async () => {
-    const element = { getBoundingClientRect: () => ({ width: 760, top: 0 }), querySelectorAll: () => [] };
+  it('exports the supplied receipt element on one page of exactly its size', async () => {
+    const element = { getBoundingClientRect: () => ({ width: 560, top: 0 }) };
     const pdf = await createReceiptPdf(paid, element, async actual => {
       assert.equal(actual, element);
-      return { ...await capture(), height: 2500 };
+      return { ...await capture(), width: 1680, height: 2700 };
     });
-    assert.equal(pdf.getNumberOfPages(), 3);
+    assert.equal(pdf.getNumberOfPages(), 1);
+    assert.ok(Math.abs(pdf.internal.pageSize.getWidth() - 560 * 25.4 / 96) < .01);
+    assert.ok(Math.abs(pdf.internal.pageSize.getHeight() - 900 * 25.4 / 96) < .01);
     assert.match(pdf.output(), /3 Tr/); // Searchable text is invisible; the image supplies the visual layout.
+  });
+
+  it('draws a valid barcode of the request reference', () => {
+    assert.equal(SYMBOLS.length, 106);
+    assert.equal(new Set(SYMBOLS).size, 106);
+    for (const symbol of SYMBOLS) assert.equal([...symbol].reduce((sum, size) => sum + Number(size), 0), 11, symbol);
+    assert.deepEqual(barcodeCodes('PJJ123C'), [104, 48, 42, 42, 17, 18, 19, 35, 55]);
+    assert.equal(barcodeBars('PJJ123C').width, 9 * 11 + 13);
   });
 
   it('propagates capture failures instead of producing a different-looking PDF', async () => {

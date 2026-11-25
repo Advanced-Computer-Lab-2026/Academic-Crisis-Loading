@@ -1,5 +1,8 @@
 import { Loading, useEnhanced } from './Enhanced.jsx';
 import {useCallback, useEffect, useState} from 'react';
+import { Icon } from './CourseHubParts.jsx';
+import { AcEmpty, AcError, AcTiles } from './AcademicParts.jsx';
+import './finance.css';
 
 const money=value=>new Intl.NumberFormat('en-EG',{style:'currency',currency:'EGP',minimumFractionDigits:2}).format(Number(value)||0);
 const dateTime=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':new Intl.DateTimeFormat('en-EG',{dateStyle:'medium',timeStyle:'short'}).format(date);};
@@ -17,6 +20,34 @@ export default function WalletPage({base,token,user}){
  },[base,token,user?.email]);
  useEffect(()=>{loadWallet();},[loadWallet,reload]);
  const transactions=wallet?.transactions||[];
+ const [opened,setOpened]=useState(false); // the wallet opens once per visit, not again on Refresh
+ const opening=!opened;
+ if(enhanced) return <section className="wallet-page eh-page">
+  {error&&<AcError title="We couldn’t load your wallet" onRetry={()=>setReload(value=>value+1)}>{error}</AcError>}
+  {loading?<Loading label="Loading your wallet…"/>:wallet&&<div className={`ac-page fx-wallet-page${opening?' is-opening':''}`}>
+   <div className="fx-wallet">
+    <div className="fx-purse">
+    <section className="fx-card" aria-label="Available balance">
+     <div className="fx-card-top"><span>AVAILABLE BALANCE</span><i aria-hidden="true"><Icon name="wallet" size={26}/></i></div>
+     <strong>{money(wallet.balance)}</strong>
+     <div className="fx-card-owner"><b>{wallet.student?.name||user?.name||'Advising student'}</b><span>{wallet.student?.email||user?.email}</span></div>
+    </section>
+    {opening&&<><span className="fx-purse-pocket" aria-hidden="true" onAnimationEnd={()=>setOpened(true)}/><span className="fx-purse-flap" aria-hidden="true"><i/></span></>}
+    </div>
+    <AcTiles items={[['coins','Account currency',wallet.currency||'EGP','violet'],['swap','Recorded activity',`${transactions.length} ${transactions.length===1?'transaction':'transactions'}`,'blue']]}/>
+   </div>
+   <section className="ac-panel" aria-labelledby="wallet-history-title">
+    <header className="ac-panel-head"><div><span className="fx-kicker">ACCOUNT ACTIVITY</span><h3 id="wallet-history-title">Transaction history</h3></div><button type="button" className="fx-refresh" onClick={()=>setReload(value=>value+1)}><Icon name="sync" size={16}/>Refresh</button></header>
+    {transactions.length?<ul className="fx-moves">{transactions.map((transaction,index)=>{const credit=transaction.direction==='credit';return <li key={transaction.id||index} className={credit?'is-credit':undefined}>
+     <span className="fx-move-icon" aria-hidden="true"><Icon name={credit?'incoming':'outgoing'} size={21}/></span>
+     <div><b>{niceType(transaction.type)}</b><small>{transaction.relatedRequest?`Request ${transaction.relatedRequest}`:transaction.relatedPayment?`Payment ${transaction.relatedPayment}`:'Wallet activity'}</small></div>
+     <time>{dateTime(transaction.date)}</time>
+     <span className="fx-amount">{credit?'+':'−'}{money(transaction.amount)}</span>
+     <div className="fx-after"><small>Balance after</small><b>{money(transaction.resultingBalance)}</b></div>
+    </li>;})}</ul>:<AcEmpty icon="wallet" title="No transactions yet"/>}
+   </section>
+  </div>}
+ </section>;
  return <section className="wallet-page">
   {!enhanced&&<div className="feature-view-head"><div><div className="breadcrumb">University services <span>›</span> Student wallet</div><h1>My wallet</h1></div><span className="status-chip">Read only</span></div>}
   {error&&<div className="notice error-notice wallet-error" role="alert"><span className="notice-icon">!</span><div><b>We couldn’t load your wallet</b><p>{error}</p><button type="button" className="quiet-button" onClick={()=>setReload(value=>value+1)}>Try again</button></div></div>}

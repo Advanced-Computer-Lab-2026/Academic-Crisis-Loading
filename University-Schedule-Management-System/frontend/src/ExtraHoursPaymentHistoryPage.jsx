@@ -1,6 +1,11 @@
-import { DetailHead, DetailSection, Directory, Loading, PageHead, markOf, useEnhanced } from './Enhanced.jsx';
+import { Directory, Loading, PageHead, markOf, useEnhanced } from './Enhanced.jsx';
+import { Icon } from './CourseHubParts.jsx';
+import { AcError, AcTiles } from './AcademicParts.jsx';
+import './slot-change.css';
+import './finance.css';
 import ClearButton from './ClearButton.jsx';
 import SearchBar from './SearchBar.jsx';
+import ExtraHoursReceiptDialog from './ExtraHoursReceiptDialog.jsx';
 import { useEffect, useState } from 'react';
 import './advising-slot-change-requests.css';
 import './course-catalogues.css';
@@ -33,6 +38,8 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
   const [status, setStatus] = useState('');
   const [openId, setOpenId] = useState(null);
   const [reload, setReload] = useState(0);
+  const [approved, setApproved] = useState([]); // tells which payment covered a record
+  const [receipt, setReceipt] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,6 +65,24 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
     return () => controller.abort();
   }, [base, token, reload]);
 
+  useEffect(() => {
+    if (!enhanced) return undefined;
+    const controller = new AbortController();
+    fetch(`${base.replace(/\/$/, '')}/api/extra-hours-requests/me`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : { requests: [] })
+      .then(body => { if (!controller.signal.aborted) setApproved(body.requests || []); })
+      .catch(() => {}); // the receipt of the course itself is still available
+    return () => controller.abort();
+  }, [enhanced, base, token, reload]);
+
+  // The same document as in Extra hours: one receipt per semester payment, or the receipt of the course.
+  const receiptOf = record => {
+    const courses = approved.find(request => request.id === record.requestId)?.courses || [];
+    const courseIndex = record.courseIndex ?? Math.max(0, courses.findIndex(course => course.code === record.courses[0]?.code));
+    const { semesterPaymentId } = courses[courseIndex]?.settlement || {};
+    return semesterPaymentId ? { semesterPaymentId } : { requestId: record.requestId, courseIndex };
+  };
+
   const records = data?.records || [];
   const visible = status ? records.filter(record => record.status === status) : records;
 
@@ -69,21 +94,32 @@ export default function ExtraHoursPaymentHistoryPage({ base, token }) {
     const hoursOf = record => `${record.totalHours} ${record.totalHours === 1 ? 'hour' : 'hours'}`;
     const open = visible.find(record => record.id === openId);
     return <section className="eh-page extra-hours-payment-history" aria-label="Extra-hours payment history">
-      {data && <dl className="eh-metrics eh-rise" aria-label="Payment history totals">{[['Total records', data.summary.total, 'violet'], ['Paid', data.summary.paid, 'green'], ['Deferred', data.summary.deferred, 'amber']].map(([label, count, tone]) => <div className={`eh-metric is-${tone}`} key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>}
-      <Directory label="Payment records" head="Payment records" note={loading ? 'Loading…' : `Showing ${visible.length} of ${records.length} records`} loading={loading} loadingLabel="Loading your payment history…" error={error && `Could not load your payment history. ${error}`} onRetry={() => setReload(value => value + 1)}
+      {data && <div className="ac-page fx-three"><AcTiles label="Payment history totals" items={[['receipt', 'Total records', data.summary.total, 'violet'], ['check', 'Paid', data.summary.paid, 'green'], ['clock', 'Deferred', data.summary.deferred, 'amber']]}/></div>}
+      {error ? <AcError title="Could not load your payment history" onRetry={() => setReload(value => value + 1)}>{error}</AcError> : <Directory className="fx-list" label="Payment records" head="Payment records" loading={loading} loadingLabel="Loading your payment history…"
         empty={records.length ? 'No records match this status. Choose another status to view your records.' : 'No extra-hours payment records yet. Your payment and deferred-charge history will appear here when charges are recorded.'}
         actions={<>
           <select data-native-select aria-label="Payment status" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{Object.entries(statuses).map(([value, details]) => <option key={value} value={value}>{details.label}</option>)}</select>
           {status && <ClearButton className="secondary-button" onClear={() => setStatus('')}>Clear</ClearButton>}
-          <button type="button" className="secondary-button" disabled={loading} onClick={() => setReload(value => value + 1)}>Refresh</button>
         </>}
         columns={['Term', 'Courses', 'Extra credit hours', 'Amount', 'Record date', 'Status']} template="minmax(200px, 1.2fr) minmax(130px, .9fr) minmax(120px, .7fr) minmax(130px, .8fr) minmax(120px, .7fr) minmax(150px, .8fr)"
         rows={visible.map(record => ({ id: record.id, name: termOf(record), mark: markOf(termOf(record)), sub: coursesOf(record), cells: [coursesOf(record), hoursOf(record), <b>{money(record)}</b>, date(record.date)], badge: [statusOf(record).label, TONES[statusOf(record).tone]] }))}
         selectedId={openId} onSelect={row => setOpenId(openId === row.id ? null : row.id)} detailLabel="Payment record"
-        detail={open && <>
-          <DetailHead name={termOf(open)} mark={markOf(termOf(open))} kicker="PAYMENT RECORD" sub={coursesOf(open)} onClose={() => setOpenId(null)}/>
-          <div className="admin-directory-content"><DetailSection title="Payment" fields={[['Extra credit hours', hoursOf(open)], ['Amount', money(open)], ['Settlement option', settlementLabel(open.settlementOption)], ['Record date', date(open.date)], ['Status', statusOf(open).label]]}/></div>
-        </>}/>
+        detail={open && <div className="sc-details" key={open.id}>
+          <header className="sc-hero"><span className="sc-mark" aria-hidden="true">{markOf(termOf(open))}</span><div><span>PAYMENT RECORD</span><h2>{termOf(open)}</h2><p>{coursesOf(open)}</p></div>
+            {open.status === 'Paid' && <button type="button" className="fx-view-receipt" onClick={() => setReceipt(receiptOf(open))}><Icon name="receipt" size={17}/>View receipt</button>}
+            <button type="button" className="frd-close" aria-label="Close details" onClick={() => setOpenId(null)}><Icon name="close" size={20}/></button></header>
+          <div className="sc-details-body">
+            <div className="fx-figure"><span>Amount</span><b>{money(open)}</b></div>
+            <dl className="sc-facts">
+              <div className={`is-status is-${TONES[statusOf(open).tone] || 'neutral'}`}><dt>Status</dt><dd><i aria-hidden="true"/>{statusOf(open).label}</dd></div>
+              <div><dt>Settlement option</dt><dd>{settlementLabel(open.settlementOption)}</dd></div>
+              <div><dt>Extra credit hours</dt><dd>{hoursOf(open)}</dd></div>
+              <div><dt>Record date</dt><dd>{date(open.date)}</dd></div>
+            </dl>
+            {open.courses.length > 0 && <section className="sc-block"><h3>Courses</h3><div className="fx-chips">{open.courses.map((course, index) => <span key={index}>{course.code}</span>)}</div></section>}
+          </div>
+        </div>}/>}
+      {receipt && <ExtraHoursReceiptDialog base={base} token={token} selection={receipt} onClose={() => setReceipt(null)}/>}
     </section>;
   }
 

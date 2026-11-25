@@ -4,7 +4,7 @@
 
 /* ---------- page ---------- */
 .eh { min-width: 0; font-family: Manrope, Arial, sans-serif; color: var(--md-on-surface); }
-.eh > .asb-tabs { margin-bottom: 24px; }
+.eh > .asb-tabs { margin-bottom: 0; }
 .eh-tab, .eh-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .eh-page.eh { gap: 18px; }
 .eh-page > .sb, .eh-page > .eh-search { margin: 0; }
@@ -19,6 +19,10 @@
 .eh :is(.primary-button, .action-submit) { min-height: 42px; padding: 10px 18px; border: 0; border-radius: 11px; background: var(--violet-gradient); color: #fff; font-size: .78rem; font-weight: 700; }
 .eh :is(.primary-button, .action-submit):disabled, .eh :is(.secondary-button, .quiet-button):disabled { opacity: .55; cursor: not-allowed; }
 .eh .action-submit.danger-button { background: var(--status-red-bar); }
+/* Clear, as on the administrator's pages (violet-theme.css) */
+.eh button.clear-action.clear-action.secondary-button { display: inline-grid; align-items: normal; min-height: auto; height: auto; padding: 0; border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: var(--md-on-surface-v); font-family: 'DM Sans', sans-serif; font-size: .875rem; font-weight: 500; }
+.eh button.clear-action.clear-action.secondary-button:hover:not(:disabled) { background: transparent; color: var(--md-primary); }
+.eh button.clear-action.clear-action.secondary-button:disabled { opacity: .6; cursor: wait; }
 .eh-segments { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-self: start; padding: 5px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card); }
 .eh-segments button { padding: 9px 18px; border: 0; border-radius: 10px; background: transparent; color: var(--md-on-surface-v); font: 700 .76rem Manrope, sans-serif; cursor: pointer; transition: background-color .2s ease, color .2s ease; }
 .eh-segments button:hover { color: var(--md-primary); }

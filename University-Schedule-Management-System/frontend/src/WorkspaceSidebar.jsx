@@ -23,7 +23,10 @@ const GROUPS = [
 ];
 
 // Groups of the advising student that are one link: their pages are the tabs of the page it opens.
-const FLAT_GROUPS = { schedule: { label: 'Scheduling', flat: true }, academics: { label: 'Academic records', flat: true } };
+const FLAT_GROUPS = { schedule: { label: 'Scheduling', flat: true }, academics: { label: 'Academic records', flat: true }, finance: { label: 'Finance', flat: true } };
+
+// Pages the advising student finds in another group than the other roles.
+const EXTRA_IDS = { academics: ['90'] };
 
 const hidden = (item, role) => {
   const id = String(item.id);
@@ -52,7 +55,7 @@ export function buildNav(features, role) {
       continue;
     }
     const share = g.share || [];
-    const items = g.ids
+    const items = (role === 'advising-student' && EXTRA_IDS[g.key] ? [...g.ids, ...EXTRA_IDS[g.key]] : g.ids)
       .filter(id => !(['normal-student', 'advising-student'].includes(role) && g.key === 'schedule' && id === '33'))
       .filter(id => share.includes(id) || !claimed.has(id))
       .map(find).filter(Boolean)

@@ -513,7 +513,7 @@ const [capsOn,setCapsOn]=useState(false);
  const [active, setActive] = useState(() =>
   new URLSearchParams(window.location.search).has('calendar')
     ? enhancedAddress(normalizeRole(savedUser()?.role), '31')
-    : new URLSearchParams(window.location.search).has('extraHoursPayment') ? '90' : 'home'
+    : new URLSearchParams(window.location.search).has('extraHoursPayment') ? enhancedAddress(normalizeRole(savedUser()?.role), '90') : 'home'
  );
 
  const [removalSelection, setRemovalSelection] = useState(null);
@@ -796,7 +796,7 @@ if (!user) return (
           <MandatoryCoursesHubPage key={`${active}-${removalSelection?.requestId || ''}`} base={base} token={token} initialTab={requestsTab || 'candidates'} removalSelection={removalSelection} />
         ) : selected && ['advisor', 'coordinator'].includes(role) && selected.id === 60 ? (
           <BachelorProjectPage base={base} token={token} role={role} />
-        ) : selected && ['coordinator', 'advisor', 'advising-student'].includes(role) && selected.id === 'extra-hours-request-history' ? (
+        ) : selected && ['coordinator', 'advisor'].includes(role) && selected.id === 'extra-hours-request-history' ? (
           <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} />
         ) : selected && role === 'coordinator' && selected.id === 111 ? (
           <GraduationPlansPage base={base} token={token} />
@@ -804,7 +804,7 @@ if (!user) return (
           <ExitExamRequestsPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 84 ? (
           <ExtraHoursPage base={base} token={token} />
-        ) : selected && ['advisor', 'advising-student'].includes(role) && selected.id === 84 ? (
+        ) : selected && role === 'advisor' && selected.id === 84 ? (
           <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} />
         ) : selected && role === 'coordinator' && selected.id === 122 ? (
           <PendingWorkPage base={base} token={token} />

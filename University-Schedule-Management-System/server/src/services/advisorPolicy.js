@@ -1,12 +1,11 @@
+import { evaluateExtraHours } from './extraHoursEligibility.js';
 export const codeKey=value=>String(value||'').toUpperCase().replace(/\s/g,'');
-export function extraHoursPolicy(student,courses,requestedHours,baseHours){
- if(/probation/i.test(student.academicStanding||'')) throw Error('Probation students cannot receive extra hours');
- const allowance=student.standardCreditHours;
- if(!Number.isFinite(allowance)||!Number.isFinite(baseHours)) throw Error('Student standard allowance and registered hours must be recorded');
+// facts: see extraHoursEligibility.js. The same rules are checked again when the Coordinator approves the request.
+export function extraHoursPolicy(facts,courses,requestedHours){
  if(!(requestedHours>0)||courses.reduce((n,c)=>n+c.hours,0)!==requestedHours) throw Error('Requested hours must equal the selected course hours');
- const total=baseHours+requestedHours;
- if(total>34||total>allowance+(student.graduatingWithinOneYear===true?34-allowance:3)) throw Error('Requested hours exceed the permitted allowance');
- return {totalHours:total,feeEGP:courses.reduce((n,c)=>n+c.hours*(c.repeated?1000:800),0)};
+ const result=evaluateExtraHours(facts,requestedHours);
+ if(!result.eligible) throw Error(`These extra hours cannot be requested. ${result.problems.join(' ')}`);
+ return {...result,totalHours:result.totalHoursAfter,feeEGP:courses.reduce((n,c)=>n+c.hours*(c.repeated?1000:800),0)};
 }
 export function validatePlan(assignments,remaining,completed,courses,terms,limits,exitCodes=[]){
  const seen=new Set(),used=new Map(),completedSet=new Set(completed.map(codeKey));

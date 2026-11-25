@@ -4,15 +4,12 @@ import ExtraHoursFinancialRecord from '../models/Extrahoursfinancialrecord.js';
 import { User } from '../models/User.js';
 import { allExtraHoursCoursesSettled } from '../utils/extraHoursSettlement.js';
 import { buildExtraHoursRequestHistory } from '../utils/extraHoursRequestHistory.js';
+import { evaluateExtraHours, extraHoursFacts, studentsWithAcceptedPlan } from '../services/extraHoursEligibility.js';
 
 const DECISIONS = ExtraHoursRequest.schema.path('decision').enumValues;
 const SETTLEMENT_OPTIONS = ['wallet', 'next-installment'];
 const SETTLEMENT_STATUSES = ExtraHoursRequest.schema.path('settlementStatus').enumValues;
 
-// Rules an approval must confirm again (the same rules the Advisor request is checked against).
-const MAX_TOTAL_HOURS = 34;
-const MAX_ABOVE_STANDARD_HOURS = 3;
-const DEFAULT_STANDARD_ALLOWANCE = 30;
 const RATE_PER_HOUR_EGP = { repeated: 1000, new: 800 };
 const MAX_NOTE_LENGTH = 1000;
 
@@ -111,7 +108,7 @@ async function loadUsers(idList) {
   const unique = [...new Map(idList.filter(Boolean).map((id) => [String(id), id])).values()];
   const map = new Map();
   if (!unique.length) return map;
-  const rows = await User.find({ _id: { $in: unique } }).select('name fullName email studentId major gpa academicStanding').lean();
+  const rows = await User.find({ _id: { $in: unique } }).select('name fullName email studentId major gpa academicStanding currentSemester graduatingWithinOneYear').lean();
   rows.forEach((u) => map.set(String(u._id), u));
   return map;
 }
@@ -122,11 +119,15 @@ const person = (live, copy, id) => ({
   email: live?.email ?? copy?.email ?? null
 });
 
-export function shapeRequest(doc, users, financeRecords = []) {
+// facts: the student's current facts. A pending request shows the checks its approval will make now; a decided one keeps what was recorded.
+export function shapeRequest(doc, users, financeRecords = [], facts = null) {
   const live = users.get(String(doc.student)) || {};
   const copy = doc.studentInfo || {};
   const courses = doc.courses || [];
-  const eligibility = doc.eligibility || {};
+  const pending = (doc.decision ?? 'pending') === 'pending';
+  const eligibility = pending && facts
+    ? { ...doc.eligibility, ...evaluateExtraHours(facts, courses.reduce((sum, c) => sum + (Number(c.hours) || 0), 0)) }
+    : doc.eligibility || {};
   const cost = doc.cost || {};
   const items = cost.items || [];
   const decided = doc.decision && doc.decision !== 'pending';
@@ -140,8 +141,8 @@ export function shapeRequest(doc, users, financeRecords = []) {
       ...person(live._id ? live : null, copy, doc.student),
       studentId: live.studentId ?? copy.studentId ?? null,
       major: live.major ?? copy.major ?? null,
-      gpa: copy.gpa ?? live.gpa ?? null,
-      academicStanding: copy.academicStanding ?? live.academicStanding ?? null,
+      gpa: (pending ? live.gpa ?? copy.gpa : copy.gpa ?? live.gpa) ?? null,
+      academicStanding: (pending ? live.academicStanding ?? copy.academicStanding : copy.academicStanding ?? live.academicStanding) ?? null,
       graduatingWithinOneYear: eligibility.graduatingWithinOneYear ?? null
     },
     advisor: person(users.get(String(doc.advisor)), doc.advisorInfo, doc.advisor),
@@ -177,6 +178,11 @@ export function shapeRequest(doc, users, financeRecords = []) {
   };
 }
 
+function factsFor(doc, users, plans) {
+  const student = users.get(String(doc.student));
+  return student ? extraHoursFacts(student, plans.has(String(doc.student))) : null;
+}
+
 // The advisors who have at least one request, for the advisor dropdown.
 async function advisorOptions() {
   const rows = await ExtraHoursRequest.aggregate([{ $group: { _id: '$advisor', copy: { $first: '$advisorInfo' } } }]);
@@ -210,11 +216,12 @@ export async function runList(query) {
     requestRecords.push(record);
     financeByRequest.set(record.requestId, requestRecords);
   }
+  const plans = await studentsWithAcceptedPlan(docs.filter((d) => (d.decision ?? 'pending') === 'pending').map((d) => d.student));
   const narrowed = Object.keys(filter.match).length > 0 || filter.advisorText || filter.studentPattern;
 
   const body = {
     total: docs.length,
-    requests: docs.map((d) => shapeRequest(d, users, financeByRequest.get(String(d._id)) || [])),
+    requests: docs.map((d) => shapeRequest(d, users, financeByRequest.get(String(d._id)) || [], factsFor(d, users, plans))),
     filterOptions: {
       advisors: await advisorOptions(),
       decisions: DECISIONS,
@@ -235,13 +242,15 @@ export async function runDetails(id) {
     requestId: String(doc._id),
     student: doc.student
   }).lean();
-  return { body: shapeRequest(doc, users, financeRecords) };
+  const plans = await studentsWithAcceptedPlan((doc.decision ?? 'pending') === 'pending' ? [doc.student] : []);
+  return { body: shapeRequest(doc, users, financeRecords, factsFor(doc, users, plans)) };
 }
 
 // ───────────── REQ 87: approve or reject ─────────────
-// Approving first CONFIRMS the request again from the stored data (eligibility and itemized cost).
+// Approving first CONFIRMS the request again: its itemized cost, and its eligibility from the student's current facts
+// (the figures stored when it was submitted may be out of date; approval stores the confirmed ones).
 // If anything fails the request is NOT approved and the problems are returned (422).
-export function verifyForApproval(doc, liveStudent) {
+export function verifyForApproval(doc, facts) {
   const problems = [];
   const courses = Array.isArray(doc.courses) ? doc.courses : [];
 
@@ -272,49 +281,18 @@ export function verifyForApproval(doc, liveStudent) {
     problems.push(`The itemized cost does not match the courses (expected EGP ${cost.total.toLocaleString('en-US')}, stored ${stored.total ?? 'none'}).`);
   }
 
-  const input = doc.eligibility || {};
-  const standing = liveStudent?.academicStanding ?? doc.studentInfo?.academicStanding ?? null;
-  const standard = Number(input.standardAllowance ?? DEFAULT_STANDARD_ALLOWANCE);
-  const total = standard + requested;
-  const graduating = input.graduatingWithinOneYear;
-  if (typeof graduating !== 'boolean') problems.push('It is not recorded whether the student graduates within one year.');
-
-  const standingKnown = String(standing ?? '').trim() !== '';
-  const probation = /probation/i.test(String(standing ?? ''));
-  const checks = [
-    {
-      key: 'not-on-probation',
-      label: 'Not on academic probation',
-      passed: standingKnown && !probation,
-      detail: !standingKnown ? 'Academic standing is not recorded' : `Academic standing is ${standing}`
-    },
-    {
-      key: 'within-max-total-hours',
-      label: `Total hours do not exceed ${MAX_TOTAL_HOURS}`,
-      passed: total <= MAX_TOTAL_HOURS,
-      detail: `${standard} standard + ${requested} requested = ${total} of ${MAX_TOTAL_HOURS} maximum`
-    },
-    graduating === true
-      ? {
-          key: 'within-allowed-extra-hours',
-          label: 'Extra hours within the allowed limit',
-          passed: total <= MAX_TOTAL_HOURS,
-          detail: `Graduating within one year: limited only by the ${MAX_TOTAL_HOURS}-hour maximum`
-        }
-      : {
-          key: 'within-allowed-extra-hours',
-          label: `At most ${MAX_ABOVE_STANDARD_HOURS} hours above the standard allowance`,
-          passed: graduating === false && requested <= MAX_ABOVE_STANDARD_HOURS,
-          detail: `Not graduating within one year: ${requested} of ${MAX_ABOVE_STANDARD_HOURS} extra hours allowed`
-        }
-  ];
-  for (const c of checks) if (!c.passed) problems.push(`${c.label}: ${c.detail}.`);
-
-  if (input.requestedHours !== requested || input.totalHoursAfter !== total) {
-    problems.push('The stored eligibility figures do not match the requested courses.');
+  const storedHours = doc.eligibility?.requestedHours;
+  if (storedHours !== undefined && storedHours !== null && storedHours !== requested) {
+    problems.push(`The requested hours (${storedHours}) do not match the requested courses (${requested}).`);
   }
 
-  return { ok: problems.length === 0, problems, checks, cost, requestedHours: requested, totalHoursAfter: total, standing };
+  if (!facts) {
+    problems.push('The student account was not found.');
+    return { ok: false, problems, checks: [], cost, requestedHours: requested };
+  }
+  const { problems: ruleProblems, eligible, ...result } = evaluateExtraHours(facts, requested);
+  problems.push(...ruleProblems);
+  return { ...result, ok: problems.length === 0, problems, cost };
 }
 
 export async function runDecision(id, body, coordinatorRef) {
@@ -340,12 +318,12 @@ export async function runDecision(id, body, coordinatorRef) {
   const set = { decidedBy: coordinatorRef, decidedAt: now, decisionNote: note || null };
 
   if (decision === 'approved') {
-    const student = (await loadUsers([doc.student])).get(String(doc.student));
-    const check = verifyForApproval(doc, student);
+    const users = await loadUsers([doc.student]);
+    const check = verifyForApproval(doc, factsFor(doc, users, await studentsWithAcceptedPlan([doc.student])));
     if (!check.ok) {
       return {
         status: 422,
-        error: `This request cannot be approved. ${check.problems.join(' ')}`,
+        error: 'This request cannot be approved.', // the reasons are listed in details.problems
         details: { problems: check.problems, checks: check.checks, cost: check.cost }
       };
     }
@@ -353,6 +331,15 @@ export async function runDecision(id, body, coordinatorRef) {
       decision: 'approved',
       settlementOption: null,
       settlementStatus: 'awaiting-choice',
+      eligibility: {
+        ...doc.eligibility,
+        eligible: true,
+        standardAllowance: check.standardAllowance,
+        graduatingWithinOneYear: check.graduatingWithinOneYear,
+        requestedHours: check.requestedHours,
+        totalHoursAfter: check.totalHoursAfter,
+        checks: check.checks
+      },
       approvalCheck: { verifiedAt: now, standingAtApproval: check.standing, totalHoursAfter: check.totalHoursAfter, costTotal: check.cost.total }
     });
   } else {

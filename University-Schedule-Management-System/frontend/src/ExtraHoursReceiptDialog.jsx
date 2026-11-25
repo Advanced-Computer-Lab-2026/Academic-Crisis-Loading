@@ -1,38 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { createReceiptPdf, receiptRows } from './receiptDocument.js';
+import { createReceiptPdf } from './receiptDocument.js';
+import ReceiptPaper from './ReceiptPaper.jsx';
 import ErrorToast from './ErrorToast.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
-
-function DownloadConfirmation({ onCancel, onConfirm }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const previousFocus = window.document.activeElement;
-    const modal = ref.current;
-    modal.showModal();
-    modal.querySelector('[data-cancel]')?.focus();
-    return () => { modal.close(); if (previousFocus?.isConnected) previousFocus.focus(); };
-  }, []);
-  return <dialog ref={ref} className="sign-out-dialog" aria-labelledby="receipt-download-confirmation"
-    onCancel={event => { event.preventDefault(); event.stopPropagation(); onCancel(); }}>
-    <button type="button" className="sign-out-close" aria-label="Close confirmation" onClick={onCancel}>&times;</button>
-    <h2 id="receipt-download-confirmation">Download this document?</h2>
-    <p>A PDF matching this receipt will be saved to your device.</p>
-    <div className="sign-out-actions">
-      <button type="button" className="quiet-button" data-cancel onClick={onCancel}>No</button>
-      <button type="button" className="action-submit" onClick={onConfirm}>Yes, download PDF</button>
-    </div>
-  </dialog>;
-}
+import { Icon } from './CourseHubParts.jsx';
+import ListSkeleton from './ListSkeleton.jsx';
+import { AcError } from './AcademicParts.jsx';
 
 export default function ExtraHoursReceiptDialog({ base, token, selection, onClose }) {
   const dialog = useRef(null);
-  const paper = useRef(null);
+  const scene = useRef(null);
   const busy = useRef(false);
   const [document, setDocument] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState(null);
-  const [confirmation, setConfirmation] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [reload, setReload] = useState(0);
 
@@ -77,11 +59,10 @@ export default function ExtraHoursReceiptDialog({ base, token, selection, onClos
   const download = async () => {
     if (busy.current) return;
     busy.current = true;
-    setConfirmation(false);
     setDownloading(true);
     setToast(null);
     try {
-      const pdf = await createReceiptPdf(document, paper.current);
+      const pdf = await createReceiptPdf(document, scene.current);
       await pdf.save(`${document.type}-${selection.semesterPaymentId || document.requestId}-${selection.courseIndex ?? 'semester'}.pdf`, { returnPromise: true });
       setToast({ kind: 'success', message: 'Receipt PDF downloaded successfully.' });
     } catch {
@@ -92,46 +73,23 @@ export default function ExtraHoursReceiptDialog({ base, token, selection, onClos
     }
   };
 
-  const deferred = document?.type === 'deferred-confirmation';
-  const rows = document ? receiptRows(document) : [];
-  const amountLabel = deferred ? 'Amount due' : 'Amount paid';
-  const amount = rows.find(([label]) => label === amountLabel)?.[1];
   return (
-    <dialog ref={dialog} className="extra-hours-receipt-dialog" aria-labelledby="extra-hours-receipt-title"
+    <dialog ref={dialog} className="extra-hours-receipt-dialog rc-dialog" aria-labelledby="extra-hours-receipt-title"
       onCancel={event => { event.preventDefault(); if (!busy.current) onClose(); }}>
       <section className="extra-hours-receipt-content">
-        <button type="button" className="extra-hours-receipt-close" aria-label="Close document" disabled={downloading} onClick={onClose}>&times;</button>
+        <button type="button" className="extra-hours-receipt-close" aria-label="Close document" disabled={downloading} onClick={onClose}><Icon name="close" size={20}/></button>
         <div className="extra-hours-receipt-scroll">
-          <article ref={paper} className="extra-hours-receipt-paper">
-            <header className="extra-hours-receipt-header">
-              <p className="extra-hours-receipt-brand">UNIVERSITY SCHEDULE</p>
-              <h2 id="extra-hours-receipt-title">{document?.title || 'Payment document'}</h2>
-              <p className="extra-hours-receipt-subtitle">Extra credit hours · University payment services</p>
-              {document && <span className={`extra-hours-receipt-status${deferred ? ' is-deferred' : ''}`}>{deferred ? 'Deferred' : 'Paid'}</span>}
-            </header>
-            <div className="extra-hours-receipt-body">
-              {loading && <p role="status">Loading document…</p>}
-              {error && <div role="alert"><p>{error}</p><button type="button" className="quiet-button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
-              {document && <>
-                <div className="extra-hours-receipt-amount"><span>{amountLabel}</span><strong>{amount}</strong></div>
-                <dl className="extra-hours-receipt-details">
-                  {rows.filter(([label]) => label !== amountLabel).map(([label, value]) => (
-                    <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-                  ))}
-                </dl>
-                {document.notice && <p className="extra-hours-receipt-notice">{document.notice}</p>}
-                <p className="extra-hours-receipt-footnote">{deferred ? 'Keep this confirmation for your records. This is not proof of payment.' : 'Payment confirmed. Keep this receipt for your records.'}</p>
-              </>}
-            </div>
-          </article>
+          <ReceiptPaper document={document} titleId="extra-hours-receipt-title" sceneRef={scene}>
+            {loading && <ListSkeleton inset rows={4} label="Loading document…"/>}
+            {error && <AcError onRetry={() => setReload(value => value + 1)}>{error}</AcError>}
+          </ReceiptPaper>
         </div>
         {document && <footer className="extra-hours-receipt-actions">
-          <button type="button" className="action-submit" disabled={downloading} onClick={() => { setToast(null); setConfirmation(true); }}>
-            {downloading ? 'Preparing PDF…' : 'Download PDF'}
+          <button type="button" className="action-submit" disabled={downloading} onClick={download}>
+            <Icon name="download" size={18}/>{downloading ? 'Preparing PDF…' : 'Download PDF'}
           </button>
         </footer>}
       </section>
-      {confirmation && <DownloadConfirmation onCancel={() => setConfirmation(false)} onConfirm={download} />}
       {toast?.kind === 'success' && <LoginSuccessToast topLayer message={toast.message} dismissLabel="Dismiss download notification" onDismiss={() => setToast(null)} />}
       {toast?.kind === 'error' && <ErrorToast message={toast.message} onDismiss={() => setToast(null)} />}
     </dialog>

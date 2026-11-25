@@ -5,6 +5,7 @@ import app from '../src/app.js';
 import { User } from '../src/models/User.js';
 import ExtraHoursRequest from '../src/models/ExtraHoursRequest.js';
 import Finance from '../src/models/Extrahoursfinancialrecord.js';
+import GraduationPlan from '../src/models/GraduationPlan.js';
 
 const id = value => value.repeat(24);
 const secret = process.env.JWT_SECRET || 'supersecretkey123';
@@ -30,7 +31,7 @@ describe('Extra-hours request status and decision history for three roles', () =
   afterEach(() => mock.restoreAll());
   beforeEach(() => {
     users = [
-      { _id: id('1'), role: 'advising_student', name: 'Student One', studentId: '64-10001', academicStanding: 'Good Academic Standing', isActive: true },
+      { _id: id('1'), role: 'advising_student', name: 'Student One', studentId: '64-10001', currentSemester: '5', academicStanding: 'Good Academic Standing', isActive: true },
       { _id: id('2'), role: 'advising-student', name: 'Student Two', isActive: true },
       { _id: id('3'), role: 'advisor', name: 'Advisor One', isActive: true },
       { _id: id('4'), role: 'advisor', name: 'Advisor Two', isActive: true },
@@ -77,6 +78,7 @@ describe('Extra-hours request status and decision history for three roles', () =
       Object.assign(request, update.$set || {});
       return { matchedCount: 1 };
     });
+    mock.method(GraduationPlan, 'find', () => ({ select: () => ({ lean: async () => [] }) }));
     mock.method(Finance, 'find', filter => ({ lean: async () => records.filter(record => matches(record, filter)) }));
   });
 
