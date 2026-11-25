@@ -39,16 +39,41 @@ function followPointer(event) {
   event.currentTarget.style.setProperty('--y', `${event.clientY - box.top}px`);
 }
 
-function Hero({ name, initials, accountType, onProfile }) {
+// Greeting and emoji follow the local time of day.
+function greetingFor(hour) {
+  if (hour >= 5 && hour < 12) return ['Good morning', '☀️'];
+  if (hour >= 12 && hour < 17) return ['Good afternoon', '🌇'];
+  return ['Good evening', '🌙'];
+}
+
+// One icon per kind of account; both student roles share the graduation cap.
+const ROLE_ICONS = {
+  coordinator: <><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9.5 2.5h5v3h-5ZM9 13.5l2 2 4-4"/></>,
+  'normal-student': <path d="m2 9 10-5 10 5-10 5ZM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>,
+  'advising-student': <path d="m2 9 10-5 10 5-10 5ZM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>,
+  advisor: <><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0M14.5 3.5h6a1 1 0 0 1 1 1V9a1 1 0 0 1-1 1H19l-2.5 2.5V10h-2a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/></>,
+  administrator: <><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6Z"/><circle cx="12" cy="10.5" r="2.2"/><path d="M8.5 16.2a3.8 3.8 0 0 1 7 0"/></>
+};
+const FALLBACK_ROLE_ICON = <><circle cx="12" cy="8" r="3.5"/><path d="M5 20.5a7 7 0 0 1 14 0"/></>;
+
+function RoleIcon({ role }) {
+  return <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ROLE_ICONS[role] || FALLBACK_ROLE_ICON}</svg>;
+}
+
+function Hero({ name, role, accountType }) {
+  const [hour, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const timer = setInterval(() => setHour(new Date().getHours()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const [greeting, emoji] = greetingFor(hour);
   return <header className="ovd-hero" onPointerMove={followPointer}>
     <span className="ovd-blob is-one" aria-hidden="true"/><span className="ovd-blob is-two" aria-hidden="true"/><span className="ovd-blob is-three" aria-hidden="true"/>
-    <span className="ovd-avatar" aria-hidden="true">{initials}</span>
+    <span className="ovd-avatar" aria-hidden="true"><RoleIcon role={role}/></span>
     <div className="ovd-identity">
-      <span className="ovd-kicker">MY ACCOUNT</span>
-      <h1 id="overview-title">Welcome, {name}</h1>
+      <h1 id="overview-title">{greeting}, {name} <span className="ovd-emoji" aria-hidden="true">{emoji}</span></h1>
       <span className="ovd-role">{accountType}</span>
     </div>
-    <button type="button" className="ovd-profile" onClick={onProfile}>Go to profile<Arrow/></button>
   </header>;
 }
 
@@ -57,7 +82,7 @@ function AdminStatistics({ stats, Icon, className = '' }) {
   if (!stats.length) return <div className="ovd-stats" role="status"><span className="ovd-sr">Loading…</span><i className="ovd-skeleton"/><i className="ovd-skeleton"/><i className="ovd-skeleton"/></div>;
   const rows = stats.map((stat, index) => ({ ...stat, index })).filter(stat => stat.chart && Number.isFinite(Number(stat.value)) && stat.value !== null);
   const max = Math.max(1, ...rows.map(row => Number(row.value)));
-  return <>
+  return <div className="ovd-stats-layout">
     <div className={`ovd-stats ${className}`}>{stats.map((stat, index) => <article key={stat.label} className={`ovd-stat is-${toneOf(stat.label, index, stat.tone)}${hovered === index ? ' is-hot' : ''}`} style={{ '--i': index }} onPointerMove={followPointer} onPointerEnter={() => setHovered(index)} onPointerLeave={() => setHovered(-1)}>
       <span className="ovd-stat-icon"><Icon title={stat.icon || stat.label}/></span>
       <strong><CountUp value={stat.value}/></strong>
@@ -71,7 +96,7 @@ function AdminStatistics({ stats, Icon, className = '' }) {
         <b>{row.value}</b>
       </div>)}
     </div>}
-  </>;
+  </div>;
 }
 
 // Swap requests of the normal student by status, in the cards and bars of the other overviews.
@@ -82,25 +107,43 @@ function SwapStatistics({ requests, outcomes, Icon }) {
 }
 
 // Overview of every role.
-export default function OverviewDashboard({ name, initials, accountType, role, stats, swapRequests, swapOutcomes, shortcuts, notes, notesRef, notificationsFeature, onOpenNote, onNavigate, formatTime, Icon, children }) {
+// Notifications panel: 'open' | 'closing' (sliding out) | 'closed'.
+function useSidePanel() {
+  const [phase, setPhase] = useState('open');
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const toggle = () => {
+    clearTimeout(timer.current);
+    if (phase === 'open') {
+      if (reducedMotion()) return setPhase('closed');
+      setPhase('closing');
+      timer.current = setTimeout(() => setPhase('closed'), 450);
+    } else setPhase('open');
+  };
+  return [phase, toggle];
+}
+
+export default function OverviewDashboard({ name, accountType, role, stats, swapRequests, swapOutcomes, shortcuts, notes, notesRef, notificationsFeature, onOpenNote, onNavigate, formatTime, Icon, children }) {
+  const [panel, togglePanel] = useSidePanel();
+  const panelOpen = panel !== 'closed';
   return <section className="overview-page ovd" aria-labelledby="overview-title">
-    <Hero name={name} initials={initials} accountType={accountType} onProfile={() => onNavigate('profile')}/>
-    <div className="ovd-grid">
+    <Hero name={name} role={role} accountType={accountType}/>
+    <div className={`ovd-grid${panel === 'closed' ? ' is-notes-hidden' : ''}`}>
       <div className="ovd-main">
-        <section aria-labelledby="ovd-stats-title" className="ovd-section" style={{ '--d': 1 }}>
-          <h2 id="ovd-stats-title">Statistics</h2>
-          {role === 'normal-student' ? <SwapStatistics requests={swapRequests} outcomes={swapOutcomes} Icon={Icon}/> : <AdminStatistics stats={stats} Icon={Icon}/>}
-        </section>
-        <section aria-labelledby="ovd-shortcuts-title" className="ovd-section" style={{ '--d': 2 }}>
+        <section aria-labelledby="ovd-shortcuts-title" className="ovd-section" style={{ '--d': 1 }}>
           <h2 id="ovd-shortcuts-title">Shortcuts</h2>
           <div className="ovd-shortcuts">{shortcuts.map((feature, index) => <button type="button" key={String(feature.id)} className="ovd-shortcut" style={{ '--i': index }} onPointerMove={followPointer} onClick={() => onNavigate(String(feature.id))}>
             <span className="ovd-shortcut-icon"><Icon title={feature.title}/></span><b>{feature.title}</b><span className="ovd-shortcut-go"><Arrow/></span>
           </button>)}</div>
         </section>
+        <section aria-labelledby="ovd-stats-title" className="ovd-section ovd-stats-section" style={{ '--d': 2 }}>
+          <h2 id="ovd-stats-title">Statistics</h2>
+          {role === 'normal-student' ? <SwapStatistics requests={swapRequests} outcomes={swapOutcomes} Icon={Icon}/> : <AdminStatistics stats={stats} Icon={Icon}/>}
+        </section>
       </div>
 
-      <section aria-labelledby="ovd-notes-title" className="ovd-section ovd-notes-section" style={{ '--d': 3 }}>
-        <h2 id="ovd-notes-title"><span className="ovd-bell" aria-hidden="true"><Icon title="notification"/></span>Recent notifications</h2>
+      {panelOpen && <section aria-labelledby="ovd-notes-title" className={`ovd-section ovd-notes-section${panel === 'closing' ? ' is-leaving' : ''}`} style={{ '--d': 3 }}>
+        <h2 id="ovd-notes-title"><button type="button" className="ovd-bell" onClick={togglePanel} aria-expanded="true" aria-label="Hide recent notifications"><Icon title="notification"/></button>Recent notifications</h2>
         <div className="ovd-card ovd-notes">
           {notes === null ? <div role="status"><span className="ovd-sr">Loading…</span><i className="ovd-skeleton"/><i className="ovd-skeleton"/><i className="ovd-skeleton"/></div>
             : notes.length === 0 ? <div className="ovd-empty"><span className="ovd-float"><Icon title="notification"/></span><p>No notifications yet.</p></div>
@@ -116,8 +159,9 @@ export default function OverviewDashboard({ name, initials, accountType, role, s
             </li>)}</ul>}
           {notificationsFeature && <button type="button" className="ovd-all" onClick={() => onNavigate(String(notificationsFeature.id))}>View all notifications<Arrow/></button>}
         </div>
-      </section>
+      </section>}
     </div>
+    {!panelOpen && <button type="button" className="ovd-notes-tab" onClick={togglePanel} aria-expanded="false" aria-label="Show recent notifications"><Icon title="notification"/></button>}
     {children}
   </section>;
 }

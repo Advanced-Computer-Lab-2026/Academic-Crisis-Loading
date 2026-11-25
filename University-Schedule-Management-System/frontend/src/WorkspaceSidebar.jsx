@@ -147,15 +147,15 @@ export function GroupTabs({ features, active, onNavigate, role }) {
   );
 }
 
-export default function WorkspaceSidebar({ features, active, onNavigate, role, onSignOut, busy }) {
-  const [collapsed, setCollapsed] = useState(false);
+export default function WorkspaceSidebar({ features, active, onNavigate, role }) {
   const [hovered, setHovered] = useState(false);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   const [openKey, setOpenKey] = useState(undefined); // undefined = follow the active page; '' = all closed; otherwise the one open group
   const [query, setQuery] = useState('');
   // Accordion: moving to another page closes whatever was opened by hand, so only the active page's group stays open.
   useEffect(() => { setOpenKey(undefined); }, [active]);
-  const expanded = !collapsed || hovered || keyboardFocus;
+  // Always a slim icon rail; it opens while the pointer is over it (or keyboard focus is inside) and closes by itself.
+  const expanded = hovered || keyboardFocus;
   const nav = buildNav(features, role);
 
   function featureLink(item, icon, extraClass = '', groupKey = '', hint = '') {
@@ -189,12 +189,6 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, o
   }
   const openResult = r => { lastGroupKey = r.groupKey; setQuery(''); onNavigate(String(r.item.id)); };
 
-  function toggleSidebar() {
-    setCollapsed(value => !value);
-    setHovered(false);
-    setKeyboardFocus(false);
-  }
-
   return (
     <aside
       className={`sidebar workspace-sidebar compact-search-sidebar${expanded ? '' : ' is-collapsed'}`}
@@ -211,16 +205,12 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, o
       }}
       onKeyDown={event => {
         if (event.key === 'Escape') {
-          setCollapsed(true);
           setHovered(false);
           setKeyboardFocus(false);
+          document.activeElement?.blur?.();
         }
       }}
     >
-      <div className="sidebar-heading">
-        <div className="sidebar-title">Workspace</div>
-      </div>
-
       <div className="sidebar-search" role="search">
         <span className="nav-icon" aria-hidden="true"><NavIcon name="search" /></span>
         <input type="text" value={query} placeholder="Search menu" aria-label="Search menu" autoComplete="off"
@@ -273,27 +263,6 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, o
         })}
         </>}
       </nav>
-
-      <div className="sidebar-footer">
-        <button
-          type="button"
-          className="sidebar-toggle"
-          onClick={toggleSidebar}
-          aria-label={collapsed ? 'Keep sidebar expanded' : 'Collapse sidebar'}
-          title={collapsed ? 'Keep sidebar expanded' : 'Collapse sidebar'}
-          aria-expanded={expanded}
-          aria-controls="workspace-navigation"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d={collapsed ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'} stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {!collapsed && <span className="sidebar-label">Collapse</span>}
-        </button>
-        {onSignOut && <button type="button" className="sidebar-toggle sidebar-signout" disabled={busy} onClick={onSignOut} aria-label="Sign out" aria-haspopup="dialog" title="Sign out">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 8l4 4-4 4M8 12h13" /></svg>
-          <span className="sidebar-label">Sign out</span>
-        </button>}
-      </div>
     </aside>
   );
 }

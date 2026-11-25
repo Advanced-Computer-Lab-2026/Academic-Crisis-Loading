@@ -161,7 +161,6 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
 
   const notificationsFeature = features.find(f => /notification/i.test(f.title));
 
-  const initials = name.split(/\s+/).filter(w => !/^(dr|eng|prof)\.?$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
   const openNote = n => { setNoteError(''); setSelectedId(n.id); };
   const noteDialog = selected && (
     <NotificationDetailsDialog notification={selected} formattedTime={fmtTime(selected.createdAt)} returnFocusRef={notesRef}
@@ -169,7 +168,7 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
   );
 
   return (
-    <OverviewDashboard name={name} initials={initials} accountType={accountType} role={role} stats={stats} swapRequests={swapRequests} swapOutcomes={SWAP_OUTCOMES}
+    <OverviewDashboard name={name} accountType={accountType} role={role} stats={stats} swapRequests={swapRequests} swapOutcomes={SWAP_OUTCOMES}
       shortcuts={shortcuts} notes={notes} notesRef={notesRef} notificationsFeature={notificationsFeature} onOpenNote={openNote} onNavigate={onNavigate} formatTime={fmtTime} Icon={Icon}>
       {noteDialog}
     </OverviewDashboard>

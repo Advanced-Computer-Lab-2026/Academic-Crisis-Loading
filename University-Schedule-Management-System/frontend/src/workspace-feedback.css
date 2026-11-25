@@ -107,8 +107,7 @@
 
 /* Animate the shared grid so the workspace fills the available sidebar space. */
 .app-shell > .page-layout {
-  grid-template-columns: 252px minmax(0, 1fr);
-  transition: grid-template-columns 220ms cubic-bezier(.2, .7, .2, 1);
+  grid-template-columns: 78px minmax(0, 1fr);
 }
 .app-shell > .page-layout:has(> .workspace-sidebar.is-collapsed) {
   grid-template-columns: 78px minmax(0, 1fr);
@@ -481,3 +480,9 @@
 .workspace-sidebar .sidebar-footer .sidebar-signout:hover:enabled { border-color: transparent; background-color: #c8453f; color: #fff; }
 .workspace-sidebar .sidebar-footer .sidebar-signout:disabled { opacity: .55; cursor: not-allowed; }
 @media (max-width: 800px) { .sidebar-footer:has(.sidebar-signout) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Hover sidebar: the page keeps a fixed 78px rail column; the open sidebar floats over the page instead of pushing it. */
+@media (min-width: 801px) {
+  .sidebar.workspace-sidebar { position: sticky; z-index: 30; transition: width 220ms cubic-bezier(.2, .7, .2, 1), box-shadow 220ms ease; }
+  .sidebar.workspace-sidebar:not(.is-collapsed) { width: 252px; box-shadow: 8px 0 28px rgb(0 0 0 / .14); }
+}
