@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import { Icon } from './CourseHubParts.jsx';
 import { AcBanner, AcCourse, AcEmpty, AcError, AcPerson, AcTiles } from './AcademicParts.jsx';
+import { MandatoryCourseCandidates } from './MandatoryCoursesPage.jsx';
 
 const EMPTY_HISTORY = {
   completedCourses: [],
@@ -97,15 +98,18 @@ function HistorySection({ title, description, courses, type, collapsible = false
 }
 
 // The record on the enhanced pages: who, the numbers, and one group of courses at a time.
-function AcademicRecord({ history, selfView }) {
+function AcademicRecord({ history, selfView, base, token, mandatoryStudentCode }) {
   const groups = [
     ['Completed', 'Completed courses', history.completedCourses, 'check', 'green'],
     ['Current', 'Current courses', history.currentCourses, 'clock', 'blue'],
-    ['Remaining', 'Remaining courses', history.remainingCourses, 'layers', 'amber']
+    ['Remaining', 'Remaining courses', history.remainingCourses, 'layers', 'amber'],
+    ...(mandatoryStudentCode ? [['Mandatory', 'Mandatory courses', null, 'book', 'red']] : [])
   ];
   const [type, setType] = useState('Completed');
   const count = courses => `${courses.length} ${courses.length === 1 ? 'course' : 'courses'} · ${courses.reduce((sum, course) => sum + (Number(course.creditHours) || 0), 0)} credits`;
-  const [, title, courses] = groups.find(group => group[0] === type);
+  const [selectedType, title, selectedCourses] = groups.find(group => group[0] === type);
+  const courses = selectedCourses || [];
+  const isMandatory = selectedType === 'Mandatory';
   const advisor = history.advisor?.name || history.advisor?.fullName;
   const person = <AcPerson label="ADVISOR" name={advisor || 'Not assigned'} email={history.advisor?.email}/>;
   return <div className="ac-page">
@@ -113,12 +117,12 @@ function AcademicRecord({ history, selfView }) {
       sub={<>{history.student?.studentId || 'Student ID unavailable'}{history.student?.email ? ` · ${history.student.email}` : ''}</>}>{person}</AcBanner>
       : <AcBanner mark={initialsOf(advisor || 'Not assigned')} kicker="ADVISOR" title={advisor || 'Not assigned'} sub={history.advisor?.email}/>}
     <AcTiles label="Academic summary" items={[['cap', 'Major', history.major || 'Not specified', 'violet'], ['chart', 'GPA', history.gpa ?? '—', 'blue'], ['clock', 'Completed hours', history.completedHours ?? 0, 'green'], ['calendar', 'Current semester', history.currentSemester || 'Not specified', 'amber']]}/>
-    <div className="ac-choices" role="group" aria-label="Courses">{groups.map(([key, name, list, icon, tone]) => <button type="button" key={key} className={`ac-choice is-${tone}`} aria-pressed={type === key} onClick={() => setType(key)}>
-      <span aria-hidden="true"><Icon name={icon} size={21}/></span><div><b>{name}</b><small>{count(list)}</small></div>
+    <div className={`ac-choices${mandatoryStudentCode ? ' has-mandatory' : ''}`} role="group" aria-label="Courses">{groups.map(([key, name, list, icon, tone]) => <button type="button" key={key} className={`ac-choice is-${tone}`} aria-pressed={type === key} onClick={() => setType(key)}>
+      <span aria-hidden="true"><Icon name={icon} size={21}/></span><div><b>{name}</b><small>{key === 'Mandatory' ? 'Mandatory course candidates' : count(list)}</small></div>
     </button>)}</div>
     <section className="ac-panel" key={type} aria-label={title}>
-      <header className="ac-panel-head"><h3>{title}</h3><span>{count(courses)}</span></header>
-      {courses.length ? <div className="ac-courses">{courses.map((course, index) => <AcCourse key={`${courseCode(course)}-${index}`} code={courseCode(course)} name={courseTitle(course)} credits={`${courseCredits(course)} credits`}
+      <header className="ac-panel-head"><h3>{title}</h3><span>{isMandatory ? 'Mandatory course candidates' : count(courses)}</span></header>
+      {isMandatory ? <MandatoryCourseCandidates base={base} token={token} studentCode={mandatoryStudentCode}/> : courses.length ? <div className="ac-courses">{courses.map((course, index) => <AcCourse key={`${courseCode(course)}-${index}`} code={courseCode(course)} name={courseTitle(course)} credits={`${courseCredits(course)} credits`}
         grade={type === 'Completed' ? course.grade || '' : undefined}
         facts={type === 'Remaining' ? [['layers', 'Prerequisites', Array.isArray(course.prerequisites) && course.prerequisites.length ? course.prerequisites.join(', ') : 'None listed'], ['calendar', 'Offering season', course.offeringSeason || 'Not specified']] : []}/>)}</div>
         : <AcEmpty icon="book" title={`No ${type.toLowerCase()} courses to display.`}/>}
@@ -305,7 +309,7 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
   const record = <>
     {loading && <Loading label={`Loading ${selfView ? 'your ' : ''}academic history…`}/>}
     {error && <AcError onRetry={selfView && user?.id ? () => loadHistory(user.id) : selected ? () => loadHistory(selected.studentId) : undefined}>{error}</AcError>}
-    {history && <AcademicRecord history={history} selfView={selfView}/>}
+    {history && <AcademicRecord history={history} selfView={selfView} base={base} token={token} mandatoryStudentCode={selfView ? '' : selectedStudentCode || history.student?.studentId || ''}/>}
   </>;
   if (enhanced && selfView) return <section className="academic-history-page eh-page">{record}</section>;
   if (enhanced && selectedStudentCode) return <section className="academic-history-page eh-page">

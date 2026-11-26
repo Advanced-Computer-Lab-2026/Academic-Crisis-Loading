@@ -1,4 +1,4 @@
-import { DetailHead, DetailSection, Directory, PageHead, useEnhanced } from './Enhanced.jsx';
+import { DetailHead, DetailSection, Directory, useEnhanced } from './Enhanced.jsx';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import ClearButton from './ClearButton.jsx';
@@ -347,6 +347,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
       setSuccess(message);
       refresh();
     }} onClose={() => setCreateOpen(false)}/>;
+  const createAction = <button type="button" className="primary-button" disabled={loading} onClick={() => setCreateOpen(true)}><span aria-hidden="true">+</span> Create template</button>;
   const updateDialog = updatingTemplate && <ScheduleTemplateUpdateDialog template={updatingTemplate} base={base} token={token} onClose={() => setUpdatingTemplate(null)} onUpdated={updated => {
       setUpdatingTemplate(null);
       setSuccessVersion(value => value + 1);
@@ -358,7 +359,6 @@ export default function ScheduleTemplatesPage({ base, token }) {
     const open = filteredTemplates.find(template => templateKey(template) === openKey);
     const sessions = Array.isArray(open?.sessions) ? open.sessions : [];
     return <section className="eh-page schedule-templates-page">
-      <PageHead actions={<button type="button" className="primary-button" disabled={loading} onClick={() => setCreateOpen(true)}><span aria-hidden="true">+</span> Create normal student schedule template</button>}/>
       {success && <LoginSuccessToast key={successVersion} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
       <SearchBar value={search} onChange={setSearch} placeholder="Search…" ariaLabel="Search schedule templates" activeCount={activeFilterCount}>
         <label className="catalogue-field"><span>Academic year</span><select data-native-select value={filters.academicYear} onChange={event => setFilters(current => ({ ...current, academicYear: event.target.value }))}><option value="">All academic years</option>{years.map(year => <option key={year} value={year}>{year}</option>)}</select></label>
@@ -368,7 +368,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
         <label className="catalogue-field"><span>Study group</span><select data-native-select value={filters.studyGroup} onChange={event => setFilters(current => ({ ...current, studyGroup: event.target.value }))}><option value="">All study groups</option>{studyGroups.map(group => <option key={group}>{group}</option>)}</select></label>
         <ClearButton className="secondary-button" disabled={!filtersActive} onClear={() => setFilters(EMPTY_FILTERS)}>Clear</ClearButton>
       </SearchBar>
-      <Directory label="Schedule templates" head={`${filteredTemplates.length}${search || filtersActive ? ` of ${templates.length}` : ''} schedule template${filteredTemplates.length === 1 ? '' : 's'}`} loading={loading} loadingLabel="Loading schedule templates…" error={loadError} onRetry={refresh}
+      <Directory label="Schedule templates" head={`${filteredTemplates.length}${search || filtersActive ? ` of ${templates.length}` : ''} schedule template${filteredTemplates.length === 1 ? '' : 's'}`} actions={createAction} loading={loading} loadingLabel="Loading schedule templates…" error={loadError} onRetry={refresh}
         empty={templates.length ? 'No schedule templates match your search or filters.' : 'No schedule templates have been created yet.'} columns={['Template', 'Term', 'Study group', 'Sessions']} template="minmax(240px, 1.4fr) minmax(170px, 1fr) minmax(120px, .7fr) minmax(110px, .6fr)"
         rows={filteredTemplates.map(template => ({ id: templateKey(template), name: `${displayValue(template.major)} · Semester ${displayValue(template.semester)}`, sub: `${template.term} ${template.academicYear}`, cells: [`${template.term} ${template.academicYear}`, `Study group ${displayValue(template.studyGroup)}`], badge: [`${(template.sessions || []).length} session${(template.sessions || []).length === 1 ? '' : 's'}`, (template.sessions || []).length ? 'violet' : 'neutral'], label: `${template.major} semester ${template.semester}, study group ${template.studyGroup}, ${template.term} ${template.academicYear}` }))}
         selectedId={openKey} onSelect={row => setOpenKey(openKey === row.id ? null : row.id)} detailLabel="Schedule template"
@@ -387,7 +387,6 @@ export default function ScheduleTemplatesPage({ base, token }) {
   return <section className="course-catalogues-page schedule-templates-page" aria-labelledby={`${id}-title`}>
     <div className="feature-view-head catalogue-page-heading">
       <div><h1 id={`${id}-title`}>Normal student schedule template</h1></div>
-      <button type="button" className="primary-button catalogue-add-button" disabled={loading} onClick={() => setCreateOpen(true)}><span aria-hidden="true">+</span> Create normal student schedule template</button>
     </div>
     {success && <LoginSuccessToast key={successVersion} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
     <SearchBar
@@ -405,7 +404,10 @@ export default function ScheduleTemplatesPage({ base, token }) {
         <ClearButton className="secondary-button catalogue-clear" disabled={!filtersActive} onClear={() => setFilters(EMPTY_FILTERS)}/>
       </div>
     </SearchBar>
-    <p className="catalogue-count" role="status" aria-live="polite">{loading ? 'Loading schedule templates…' : loadError ? 'Schedule templates unavailable' : `${filteredTemplates.length}${search || filtersActive ? ` of ${templates.length}` : ''} schedule template${filteredTemplates.length === 1 ? '' : 's'}`}</p>
+    <div className="schedule-template-count-row">
+      <p className="catalogue-count" role="status" aria-live="polite">{loading ? 'Loading schedule templates…' : loadError ? 'Schedule templates unavailable' : `${filteredTemplates.length}${search || filtersActive ? ` of ${templates.length}` : ''} schedule template${filteredTemplates.length === 1 ? '' : 's'}`}</p>
+      {createAction}
+    </div>
     {loadError ? <div className="catalogue-state" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={refresh}>Try again</button></div>
       : loading ? <div className="catalogue-state">Loading schedule templates…</div>
       : !filteredTemplates.length ? <div className="catalogue-state">{templates.length ? 'No schedule templates match your search or filters.' : 'No schedule templates have been created yet.'}</div>

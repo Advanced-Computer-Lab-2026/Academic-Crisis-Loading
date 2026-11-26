@@ -28,8 +28,8 @@
 .eh-segments button:hover { color: var(--md-primary); }
 .eh-segments button[aria-pressed="true"] { background: var(--violet-gradient); color: #fff; }
 .eh-segments button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
-.eh-segments.eh-request-subtabs { display: flex; flex-wrap: wrap; gap: 0; justify-self: stretch; width: 100%; padding: 0 6px; border: 0; border-bottom: 1px solid var(--md-outline-v); border-radius: 0; background: color-mix(in srgb, var(--md-primary) 4%, var(--t-card)); }
-.eh-segments.eh-request-subtabs button { min-height: 34px; padding: 7px 12px; border-radius: 7px 7px 0 0; border-bottom: 2px solid transparent; font: 700 .68rem/1.2 Manrope, sans-serif; white-space: nowrap; }
+.eh-segments.eh-request-subtabs { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; justify-self: stretch; width: 100%; overflow-x: auto; padding: 0 6px; border: 0; border-bottom: 1px solid var(--md-outline-v); border-radius: 0; background: color-mix(in srgb, var(--md-primary) 4%, var(--t-card)); }
+.eh-segments.eh-request-subtabs button { flex: 1 1 0; min-width: 0; min-height: 34px; justify-content: center; padding: 7px 12px; border-radius: 7px 7px 0 0; border-bottom: 2px solid transparent; font: 700 .68rem/1.2 Manrope, sans-serif; text-align: center; white-space: nowrap; }
 .eh-segments.eh-request-subtabs button[aria-pressed="true"] { border-bottom-color: var(--md-primary); border-radius: 7px 7px 0 0; background: color-mix(in srgb, var(--md-primary) 9%, var(--t-card)); color: var(--md-primary); }
 .eh-check { display: inline-flex; align-items: center; gap: 8px; color: var(--md-on-surface); font-size: .72rem; font-weight: 600; cursor: pointer; }
 .eh-check input { width: 17px; height: 17px; accent-color: var(--md-primary); }
@@ -167,6 +167,7 @@
   .eh > .asb-tabs { overflow-x: auto; flex-wrap: nowrap; }
   .eh > .asb-tabs button { flex: none; white-space: nowrap; }
   .eh-segments { display: grid; justify-self: stretch; }
+  .eh-segments.eh-request-subtabs button { flex: 0 0 auto; min-width: 132px; }
   .eh-detail dl:has(> .rr-row), .eh-detail .admin-directory-info-fields { grid-template-columns: minmax(0, 1fr); }
   .eh-directory.has-detail { gap: 16px; }
 }

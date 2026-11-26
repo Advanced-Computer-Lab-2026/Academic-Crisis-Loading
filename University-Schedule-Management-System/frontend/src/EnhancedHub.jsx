@@ -117,7 +117,7 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
     return () => controller.abort();
   }, [scoped, base, token, reload]);
   const chosen = scoped && hub.student ? list.students.find(s => idOf(s) === hub.student) : null;
-  const pickStudent = id => { selectStudent(hub.key, id); onNavigate(hubAddress(hub.key, '64')); }; // a chosen student opens on 'Build advising schedule'
+  const pickStudent = id => { selectStudent(hub.key, id); onNavigate(hubAddress(hub.key, '64')); }; // a chosen student opens on 'Build schedule'
   const selectedStudentCard = studentSelected && chosen && <div className="asb-student eh-selected-student-card">
     <span className="student-avatar">{initialsOf(nameOf(chosen))}</span>
     <div className="asb-student-info">

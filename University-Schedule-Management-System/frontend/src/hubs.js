@@ -17,17 +17,23 @@ export const HUBS = {
     'build-normal': { title: 'Normal Student Schedules', tabs: [['28', 'Schedule template'], ['30', 'Assign / reassign group'], ['31', 'Weekly schedule']] },
     'academics-coord': { title: 'Academics', tabs: [['54', 'Academic history'], ['55', 'Academic transcript']] },
     'advisors-coord': { title: 'Advisor Management', tabs: [['11', 'Student assignments'], ['advisor-memberships', 'Advisor memberships'], ['83', 'Advisor requests']] },
-    'requests-coord': { title: 'Requests', tabs: [['84', 'Extra credit-hours requests'], ['extra-hours-request-history', 'Extra-hours request history'], ['98', 'Financial Records'], ['109', 'Exit exams'], ['111', 'Graduation plans']] },
+    'requests-coord': {
+      title: 'Requests',
+      tabs: [['84', 'Extra Hours'], ['109', 'Exit Exams'], ['111', 'Graduation Plans']],
+      subtabs: {
+        '84': [['84', 'Extra Credit Hours'], ['extra-hours-request-history', 'Request History'], ['98', 'Financial Records']]
+      }
+    },
     // scope: 'student' -> every tab lists all students' data until a student is selected, then shows that student's data.
     // subtabs: a tab ('requests') whose content is a second row of tabs. studentOnlyTabs hide regular tabs until a student is selected; studentTabs are added then.
     'advising-students': {
       title: 'Advising students',
       scope: 'student',
-      tabs: [['6', 'Students'], ['64', 'Build advising schedule'], ['60', 'Add bachelor project'], ['requests', 'Requests'], ['123', 'Schedule activity history']],
+      tabs: [['6', 'Students'], ['64', 'Build schedule'], ['60', 'Add bachelor'], ['requests', 'Requests'], ['123', 'Scheduling history']],
       studentOnlyTabs: ['64'],
       studentTabs: [['54', 'Academic history'], ['55', 'Transcript']],
       subtabs: {
-        requests: [['61', 'Mandatory Course Candidates'], ['65', 'Mandatory Course Removal Request'], ['63', 'Slot changes'], ['84', 'Extra hours'], ['109', 'Exit exams'], ['111', 'Graduation plans']]
+        requests: [['65', 'Course Removal'], ['63', 'Slot changes'], ['84', 'Extra hours'], ['109', 'Exit exams'], ['111', 'Graduation plans']]
       }
     }
   }

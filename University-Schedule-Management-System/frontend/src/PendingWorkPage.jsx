@@ -1,6 +1,7 @@
 import SearchBar from './SearchBar.jsx';
 import { DetailHead, DetailSection, Directory, Loading, PageHead, initialsOf, useEnhanced } from './Enhanced.jsx';
 import './pending-work-dashboard.css';
+import FinancialStatistics from './FinancialStatistics.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 // Req 122: the Coordinator's pending-work dashboard (read-only).
@@ -515,19 +516,28 @@ export default function PendingWorkPage({ base, token }) {
 
   const t = data?.totals;
   const statisticItems = t ? [
-    { key: 'students', label: 'Students', value: t.students, tone: 'violet', note: `${t.advising} advising · ${t.normal} normal` },
-    { key: 'open', label: 'Open', value: t.open, tone: 'blue', note: 'work still in progress' },
-    {
-      key: 'completed',
-      label: 'Completed',
-      value: t.completed,
-      tone: 'green',
-      note: 'nothing pending',
-      width: t.students ? Math.round((t.completed / t.students) * 100) : 0
-    },
-    { key: 'blocked', label: 'Blocked', value: t.blocked, tone: 'amber', note: 'have a blocking step' },
-    { key: 'awaiting', label: 'Awaiting action', value: t.awaitingRequests, tone: 'red', note: `${t.studentsWithRequests} students` }
+    { key: 'students', label: 'Students', value: t.students, tone: 'violet', unit: 'students', color: 'var(--status-violet-bar)' },
+    { key: 'open', label: 'Open', value: t.open, tone: 'blue', unit: 'students', color: 'var(--status-blue-bar)' },
+    { key: 'completed', label: 'Completed', value: t.completed, tone: 'green', unit: 'students', color: 'var(--status-green-bar)' },
+    { key: 'blocked', label: 'Blocked', value: t.blocked, tone: 'amber', unit: 'students', color: 'var(--status-amber-bar)' },
+    { key: 'awaiting', label: 'Awaiting action', value: t.awaitingRequests, tone: 'red', unit: 'requests', color: 'var(--status-red-bar)' }
   ] : [];
+  const statisticsPanel = t ? (
+    <FinancialStatistics
+      metrics={statisticItems}
+      selectedStatus={activeStat}
+      onSelect={selectStatistic}
+      ariaLabel="Pending work statistics"
+      summaryLabel={`${t.students} students · ${t.awaitingRequests} requests awaiting action`}
+      centerLabel="STUDENTS"
+      centerValue={t.students}
+      centerSubtext={`${t.awaitingRequests} requests awaiting action`}
+      insights={[
+        { tone: 'amber', icon: 'clock', title: `${t.awaitingRequests} awaiting action`, body: `${t.studentsWithRequests} students have requests awaiting action.` },
+        { tone: 'red', icon: 'alert', title: `${t.blocked} blocked`, body: `${t.blocked} of ${t.students} students have a blocking step.` }
+      ]}
+    />
+  ) : null;
   const tabCount = (key) => {
     if (!data) return null;
     if (key === 'students') return students.length;
@@ -642,24 +652,6 @@ export default function PendingWorkPage({ base, token }) {
 
         {data && (
           <>
-            <div className="pw-oneline">
-              {statisticItems.map((stat) => (
-                <button
-                  type="button"
-                  className={`pw-ol-item is-${stat.tone} is-link${activeStat === stat.key ? ' is-selected' : ''}`}
-                  key={stat.key}
-                  aria-pressed={activeStat === stat.key}
-                  onClick={() => selectStatistic(stat.key)}
-                >
-                  <span>{stat.label}</span>
-                  <b>{stat.value}</b>
-                  <i style={{ '--w': `${t?.students ? Math.min(100, Math.round((stat.value / t.students) * 100)) : 0}%` }} />
-                </button>
-              ))}
-            </div>
-
-            {filterBar}
-
             <div className="asb-tabs" role="tablist">
               {VIEWS.map(([key, label]) => (
                 <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'is-active' : ''} onClick={() => selectView(key)}>
@@ -667,6 +659,10 @@ export default function PendingWorkPage({ base, token }) {
                 </button>
               ))}
             </div>
+
+            {statisticsPanel}
+
+            {filterBar}
 
             {view === 'students' && (
               <Directory
@@ -809,27 +805,6 @@ export default function PendingWorkPage({ base, token }) {
 
       {data && (
         <>
-          <div className="pw-stats">
-            {statisticItems.map((stat) => (
-              <button
-                type="button"
-                className={`pw-stat tone-${stat.tone}${activeStat === stat.key ? ' is-selected' : ''}`}
-                key={stat.key}
-                aria-pressed={activeStat === stat.key}
-                onClick={() => selectStatistic(stat.key)}
-              >
-                <span>{stat.label}</span>
-                <b>{stat.value}</b>
-                <small>{stat.note}</small>
-                {stat.key === 'completed' && <div className="pw-meter" aria-hidden="true"><i style={{ width: `${stat.width}%` }} /></div>}
-              </button>
-            ))}
-          </div>
-
-          <div className="gp-form pw-filters sb-host">
-            {filterBar}
-          </div>
-
           <div className="pw-tabs" role="tablist">
             {VIEWS.map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
@@ -837,6 +812,12 @@ export default function PendingWorkPage({ base, token }) {
                 {tabCount(key) != null && <em>{tabCount(key)}</em>}
               </button>
             ))}
+          </div>
+
+          {statisticsPanel}
+
+          <div className="gp-form pw-filters sb-host">
+            {filterBar}
           </div>
 
           {view === 'students' &&

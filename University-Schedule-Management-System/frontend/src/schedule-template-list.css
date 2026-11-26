@@ -2,7 +2,10 @@
 .schedule-templates-page .catalogue-page-heading.feature-view-head { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 0; }
 .schedule-templates-page .catalogue-page-heading > div { min-width: 0; }
 .schedule-templates-page .catalogue-page-heading p { margin: 7px 0 0; color: #7e8da5; font-size: .75rem; line-height: 1.6; }
-.schedule-templates-page .catalogue-add-button { justify-self: end; margin-top: 14px; }
+.schedule-template-count-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0 14px; }
+.schedule-template-count-row .catalogue-count { margin: 0; text-align: left; }
+.schedule-template-count-row .primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; white-space: nowrap; }
+.schedule-template-count-row .primary-button > span { font-size: 1.1rem; line-height: 1; }
 .schedule-templates-page .catalogue-search input { font: 500 .8125rem/1.4 Manrope, sans-serif; }
 .schedule-template-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .schedule-template-card .catalogue-card-header { align-items: center; }
@@ -55,7 +58,8 @@
 
 @media (max-width: 600px) {
   .schedule-templates-page .catalogue-page-heading.feature-view-head { align-items: start; }
-  .schedule-templates-page .catalogue-add-button { align-self: auto; max-width: 100%; }
+  .schedule-template-count-row { flex-wrap: wrap; }
+  .schedule-template-count-row .primary-button { margin-left: auto; }
   .schedule-template-filters { grid-template-columns: minmax(0, 1fr); }
   .schedule-template-card .catalogue-card-header { padding: 18px 16px; }
   .schedule-template-session-details { margin-inline: 16px; }
