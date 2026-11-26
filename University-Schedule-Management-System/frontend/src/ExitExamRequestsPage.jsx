@@ -342,7 +342,7 @@ export default function ExitExamRequestsPage({ base, token, studentCode = '' }) 
       <Directory label="Exit-exam requests" head={`${total} ${total === 1 ? 'request' : 'requests'}`} loading={busy || !data && !error} loadingLabel="Loading exit-exam requests…" error={error && `We couldn’t complete that request. ${error}`} onRetry={() => run()}
         empty={data?.message || 'There are no exit-exam requests yet.'} columns={['Student', 'Student ID', 'Course', 'Advisor', 'Submitted', 'Status']} template="minmax(200px, 1.3fr) minmax(110px, .7fr) minmax(180px, 1.2fr) minmax(170px, 1.1fr) minmax(110px, .7fr) minmax(100px, .5fr)"
         rows={requests.map(r => ({ id: r.id, name: r.student.name || '—', sub: `${r.student.studentId || '—'} · ${r.course.code || '—'}`, cells: [r.student.studentId || '—', <><b>{r.course.code || '—'}</b> {r.course.name || ''}</>, <>{r.advisor.name || '—'}<small>{r.advisor.email || ''}</small></>, formatDate(r.submittedAt)], badge: [cap(r.status), TONES[r.status]] }))}
-        selectedId={selectedId} onSelect={row => select(row.id)} detailLabel="Exit-exam request details"
+        selectedId={selectedId} onSelect={row => select(row.id)} onBackToList={closeDetails} detailLabel="Exit-exam request details"
         detail={selectedId && <>
           <DetailHead name={chosen?.student.name || '—'} kicker="EXIT-EXAM REQUEST" sub={chosen ? [chosen.course.code, chosen.course.name].filter(Boolean).join(' · ') : ''} onClose={closeDetails} closeLabel="Close request details"/>
           <div className="admin-directory-content"><Details state={detail} onClose={closeDetails} onDecide={decide}/></div>

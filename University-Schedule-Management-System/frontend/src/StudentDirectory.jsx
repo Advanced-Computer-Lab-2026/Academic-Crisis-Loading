@@ -3,7 +3,6 @@ import AdministratorStudentDirectory from './AdministratorStudentDirectory.jsx';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import {useEffect, useMemo, useRef, useState} from 'react';
-import StudentDetailsDialog from './StudentDetailsDialog.jsx';
 import ScheduleActivityHistory from './ScheduleActivityHistory.jsx';
 import PageTitleBack from './PageTitleBack.jsx';
 
@@ -21,7 +20,6 @@ export default function StudentDirectory(props){
 function PreviousStudentDirectory({base,token,onBackToDashboard}){
  const [filters,setFilters]=useState(EMPTY);const [all,setAll]=useState([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');
  const [selected,setSelected]=useState(null);const [details,setDetails]=useState(null);const [detailError,setDetailError]=useState('');const cache=useRef(new Map());const selId=useRef(null);const [showMore,setShowMore]=useState(false);
- const [detailLoading,setDetailLoading]=useState(false);const [showDetails,setShowDetails]=useState(false);
 
  // Load every student once; filtering then happens in the browser, so changing a filter is instant.
  useEffect(()=>{let alive=true;
@@ -55,7 +53,7 @@ function PreviousStudentDirectory({base,token,onBackToDashboard}){
  const renderDropdown=([key,label])=><label key={key} className="form-field"><span>{label}</span><select value={filters[key]} onChange={e=>set(key,e.target.value)}><option value="">All</option>{options[key].map(o=>{const v=o.value??o;return <option key={v} value={v}>{o.label??(['studentType','accountStatus'].includes(key)||o==='none'?cap(o):o)}</option>;})}</select></label>;
  const set=(key,value)=>setFilters(f=>({...f,[key]:value}));
 
- async function choose(student){selId.current=student.id;setSelected(student);setDetailError('');setDetailLoading(true);setDetails(cache.current.get(student.id)||null);try{const full=await api(base,`/api/students/${encodeURIComponent(student.id)}`,token);cache.current.set(student.id,full);if(selId.current===student.id)setDetails(full);}catch(e){if(selId.current===student.id)setDetailError(e.message);}finally{if(selId.current===student.id)setDetailLoading(false);}}
+ async function choose(student){selId.current=student.id;setSelected(student);setDetailError('');setDetails(cache.current.get(student.id)||null);try{const full=await api(base,`/api/students/${encodeURIComponent(student.id)}`,token);cache.current.set(student.id,full);if(selId.current===student.id)setDetails(full);}catch(e){if(selId.current===student.id)setDetailError(e.message);}}
  const d=details||selected;
  const facts=d?[['Student ID',d.studentId],['Student type',cap(d.studentType||'')],['Major',d.major],['Current semester',d.currentSemester],['Academic standing',d.academicStanding],['Workflow status',d.workflowStatus],['Blocking step',d.blockingStep],['Account status',cap(d.accountStatus||'')],['Assigned advisor',d.assignedAdvisor?.fullName],['Last update',d.lastUpdate?new Date(d.lastUpdate).toLocaleString():null]]:[];
 
@@ -69,8 +67,7 @@ function PreviousStudentDirectory({base,token,onBackToDashboard}){
   </section>
   <div className="advisor-workflow-grid student-directory-grid">
    <section className="student-picker student-directory-list-card">{error?<div className="notice error-notice"><span className="notice-icon">!</span><div>{error}</div></div>:students.length?<div className="student-list" style={{alignContent:'start'}}>{students.map(s=><button key={s.id} className={`student-row ${selected?.id===s.id?'selected':''}`} onClick={()=>choose(s)}><span className="student-avatar">{(s.fullName||'?').split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase()}</span><span className="student-row-info"><b>{s.fullName}</b><small>{s.studentId} · {s.major} · Sem {s.currentSemester}</small></span><span className="assignment-indicator">{s.workflowStatus}</span></button>)}</div>:<div className="workflow-state">{loading?'Loading students…':'No students match these filters.'}</div>}</section>
-   <section className="student-detail-panel student-record-panel">{!selected?<div className="detail-placeholder"><span className="placeholder-icon">◎</span><h2>Select a student</h2><p>Student details will appear here.</p></div>:<><div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{d.fullName}</h2><p>{d.email}</p></div><button type="button" className="student-expand-button" aria-haspopup="dialog" onClick={()=>setShowDetails(true)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>Expand</button></div>{detailError&&<div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{detailError}</div></div>}<div className="student-facts">{facts.map(([k,v])=><div key={k}><span>{k}</span><b>{v===null||v===undefined||v===''?'—':v}</b></div>)}</div>{d.studentType==='advising'&&d.studentId&&<ScheduleActivityHistory key={d.studentId} base={base} token={token} studentId={d.studentId} compact/>}</>}</section>
+   <section className="student-detail-panel student-record-panel">{!selected?<div className="detail-placeholder"><span className="placeholder-icon">◎</span><h2>Select a student</h2><p>Student details will appear here.</p></div>:<><div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{d.fullName}</h2><p>{d.email}</p></div></div>{detailError&&<div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{detailError}</div></div>}<div className="student-facts">{facts.map(([k,v])=><div key={k}><span>{k}</span><b>{v===null||v===undefined||v===''?'—':v}</b></div>)}</div>{d.studentType==='advising'&&d.studentId&&<ScheduleActivityHistory key={d.studentId} base={base} token={token} studentId={d.studentId} compact/>}</>}</section>
   </div>
-  {showDetails&&d&&<StudentDetailsDialog student={d} loading={detailLoading} error={detailError} base={base} token={token} onRetry={()=>choose(selected)} onClose={()=>setShowDetails(false)}/>}
  </section>;
 }

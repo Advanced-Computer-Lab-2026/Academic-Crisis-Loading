@@ -887,7 +887,7 @@ if (!user) return (
         ) : selected && role === 'coordinator' && selected.id === 28 ? (
           <ScheduleTemplatesPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 30 ? (
-          <div className="action-stack"><AssignGroupForm base={base} token={token} ResultPanel={ResultPanel} /></div>
+          <div className="action-stack"><AssignGroupForm base={base} token={token} /></div>
         ) : selected ? (
           <FeatureView
             item={selected}
@@ -996,8 +996,6 @@ function FeatureView({ item, user, token, base }) {
           <AssignGroupForm
             base={base}
             token={token}
-            ResultPanel={ResultPanel}
-            showTitle={false}
           />
         </div>
       </section>

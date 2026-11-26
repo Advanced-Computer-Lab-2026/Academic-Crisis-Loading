@@ -71,7 +71,7 @@ export default function AdvisingStudentsWorkspacePage({ base, token, user }) {
       tabs={[
         ['build', 'Build advising schedule', panel(<AdvisingScheduleBuilderPage base={base} token={token} user={user} initialStudent={student} onBack={close} onOpenRemovalRequest={() => { setView('removal'); setTab('requests'); }}/>)],
         ['bachelor', 'Add bachelor project', panel(<BachelorProjectPage base={base} token={token} role="coordinator" studentId={student.studentId}/>)],
-        ['requests', 'Requests', panel(<>
+        ['requests', 'Requests', panel(<div className="eh-advising-requests">
           <Segments label="Requests" value={view} onChange={setView} options={REQUEST_VIEWS}/>
           {view === 'removal' && <>
             <MandatoryCoursesPage base={base} token={token} studentCode={student.studentId}/>
@@ -81,7 +81,7 @@ export default function AdvisingStudentsWorkspacePage({ base, token, user }) {
           {view === 'extra' && <ExtraHoursPage base={base} token={token} studentCode={student.studentId}/>}
           {view === 'exit' && <ExitExamRequestsPage base={base} token={token} studentCode={student.studentId}/>}
           {view === 'plans' && <GraduationPlansPage base={base} token={token} studentCode={student.studentId}/>}
-        </>)],
+        </div>)],
         ['history', 'Schedule activity history', panel(<ScheduleActivityHistory base={base} token={token} studentId={student.studentId} compact/>)],
         ['academic', 'Academic history', panel(<AcademicHistoryPage base={base} token={token} user={user} studentId={student.studentId}/>)],
         ['transcript', 'Transcript', panel(<TranscriptPage item={TRANSCRIPT_ITEM} base={base} token={token} user={user} studentId={student.studentId}/>)]

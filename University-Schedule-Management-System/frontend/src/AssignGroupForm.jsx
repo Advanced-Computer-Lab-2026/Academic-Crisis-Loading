@@ -1,228 +1,286 @@
-import { FieldError, useEnhanced } from './Enhanced.jsx';
-import {useCallback, useEffect, useId, useMemo, useState} from 'react';
+import { Directory } from './Enhanced.jsx';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
+import SearchBar from './SearchBar.jsx';
+import WeeklyTimetable from './WeeklyTimetable.jsx';
 import './assign-group-form.css';
 
-// "Assign/Reassign normal students to a schedule group".
-// Everything is a dropdown filled from the data:
-//   1. Student      - every normal student (GET /api/students?studentType=normal)
-//   2. Term         - only terms that have a schedule group for THIS student's major and current semester
-//   3. Academic year- only years that exist for the chosen student / term
-//   4. Study group  - only groups that exist for the chosen student / term / year
-//                     (a group's courses are listed so you can see what the student will register in)
-// Picking one value narrows the others; a list with a single choice is filled in automatically.
-
-const TERM_ORDER = ['Winter', 'Spring', 'Summer', 'Fall'];
-const FIELDS = ['term', 'academicYear', 'studyGroup'];
-const LABELS = {term: 'Term', academicYear: 'Academic year', studyGroup: 'Study group'};
+const TERM_ORDER = ['Winter', 'Spring', 'Summer'];
+const WEEK_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const sameMajor = (a, b) => String(a ?? '').trim().toUpperCase() === String(b ?? '').trim().toUpperCase();
+const normalizeYear = value => String(value || '').trim().replace(/\s*\/\s*/, '-');
+const studentKeyOf = student => String(student.studentId || student.id);
 
-export default function AssignGroupForm({base, token, ResultPanel, showTitle = true}) {
-  const enhanced = useEnhanced();
-  const root = base.replace(/\/$/, '');
-  const id = useId();
+function GroupScheduleDialog({student, template, onClose}) {
+  const dialogRef = useRef(null);
+  const titleId = useId();
+  const week = WEEK_DAYS.map(day => ({
+    day,
+    sessions: (template.sessions || [])
+      .filter(session => session.day === day)
+      .map(session => ({...session, type: session.activityType}))
+  }));
+
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (previousFocus?.isConnected && !previousFocus.disabled) previousFocus.focus();
+    };
+  }, []);
+
+  return <dialog ref={dialogRef} className="assign-group-schedule-dialog" aria-labelledby={titleId}
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <header className="assign-group-schedule-header">
+      <div><span>STUDY GROUP SCHEDULE</span><h2 id={titleId}>{student.fullName} · Group {template.studyGroup}</h2>
+        <p>{template.academicYear} {template.term} · {student.major} · Semester {student.currentSemester}</p></div>
+      <button type="button" className="assign-group-schedule-close" aria-label="Close schedule" onClick={onClose}>×</button>
+    </header>
+    <div className="assign-group-schedule-body">
+      <WeeklyTimetable week={week} showHeading={false} showTimeHint={false} label={`${student.fullName}'s group schedule`}/>
+    </div>
+  </dialog>;
+}
+
+export default function AssignGroupForm({base, token}) {
+  const root = String(base || '').replace(/\/$/, '');
   const [students, setStudents] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [studentKey, setStudentKey] = useState('');
-  const [sel, setSel] = useState({});
-  const [result, setResult] = useState(null);
-  const [attempted, setAttempted] = useState(false);
-  const [attempts, setAttempts] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState({assignment: '', major: ''});
+  const [academicYear, setAcademicYear] = useState('');
+  const [term, setTerm] = useState('');
+  const [groupSelections, setGroupSelections] = useState({});
+  const [busyStudentId, setBusyStudentId] = useState('');
   const [confirmation, setConfirmation] = useState(null);
+  const [schedulePreview, setSchedulePreview] = useState(null);
+  const [result, setResult] = useState(null);
   const [success, setSuccess] = useState('');
   const [successVersion, setSuccessVersion] = useState(0);
   const dismissSuccess = useCallback(() => setSuccess(''), []);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
       const headers = token ? {Authorization: `Bearer ${token}`} : {};
-      const [stu, tpl] = await Promise.all([
+      const [studentResponse, templateResponse] = await Promise.all([
         fetch(`${root}/api/students?studentType=normal`, {headers}),
         fetch(`${root}/api/schedule-templates`, {headers})
       ]);
-      if (!stu.ok) throw new Error('Could not load the normal students.');
-      if (!tpl.ok) throw new Error('Could not load the schedule groups.');
-      setStudents(((await stu.json()).students || []).filter((s) => s.accountStatus !== 'inactive'));
-      setTemplates((await tpl.json()).templates || []);
+      const [studentData, templateData] = await Promise.all([
+        studentResponse.json().catch(() => ({})),
+        templateResponse.json().catch(() => ({}))
+      ]);
+      if (!studentResponse.ok) throw new Error(studentData.message || 'Could not load the normal students.');
+      if (!templateResponse.ok) throw new Error(templateData.message || 'Could not load the schedule groups.');
+      setStudents((studentData.students || []).filter(student => student.accountStatus !== 'inactive'));
+      setTemplates(Array.isArray(templateData.templates) ? templateData.templates : []);
     } catch (error) {
-      setLoadError(error.message);
+      setLoadError(error.message || 'Could not load students and schedule groups.');
     } finally {
       setLoading(false);
     }
-  }
-  useEffect(() => { load(); }, [root, token]);
+  }, [root, token]);
 
-  const student = students.find((s) => s.studentId === studentKey) || null;
+  useEffect(() => { load(); }, [load]);
 
-  // Groups this student could be put in: same major + same current semester, and already built with sessions.
-  const combos = useMemo(() => {
-    if (!student) return [];
-    return templates
-      .filter((t) => sameMajor(t.major, student.major) && Number(t.semester) === Number(student.currentSemester) && (t.sessions || []).length)
-      .map((t) => ({
-        academicYear: t.academicYear,
-        term: t.term,
-        studyGroup: String(t.studyGroup),
-        courses: [...new Set((t.sessions || []).map((s) => s.courseCode))]
-      }));
-  }, [student, templates]);
+  const years = useMemo(() => [...new Set(templates.map(template => normalizeYear(template.academicYear)).filter(Boolean))]
+    .sort((a, b) => b.localeCompare(a)), [templates]);
+  const currentCalendarYear = String(new Date().getFullYear());
+  const currentAcademicYear = years.find(year => year.split('-')[0] === currentCalendarYear) || years[0] || '';
+  const terms = useMemo(() => [...new Set(templates
+    .filter(template => normalizeYear(template.academicYear) === academicYear)
+    .map(template => template.term))]
+    .sort((a, b) => TERM_ORDER.indexOf(a) - TERM_ORDER.indexOf(b)), [academicYear, templates]);
 
-  const matches = (combo, picked) => Object.entries(picked).every(([key, value]) => combo[key] === value);
-
-  function optionsFor(field, picked = sel) {
-    const others = Object.fromEntries(FIELDS.filter((k) => k !== field && picked[k]).map((k) => [k, picked[k]]));
-    const values = [...new Set(combos.filter((c) => matches(c, others)).map((c) => c[field]))];
-    return values.sort((a, b) => {
-      if (field === 'term') return TERM_ORDER.indexOf(a) - TERM_ORDER.indexOf(b);
-      if (field === 'academicYear') return String(b).localeCompare(String(a));
-      return String(a).localeCompare(String(b), undefined, {numeric: true});
-    });
-  }
-
-  // Keep every other choice that is still possible together with the new one.
-  function changeField(field, value) {
-    const picked = {...sel, [field]: value};
-    const next = {};
-    if (picked[field]) next[field] = picked[field];
-    for (const key of FIELDS) {
-      if (key === field || !picked[key]) continue;
-      if (combos.some((c) => matches(c, {...next, [key]: picked[key]}))) next[key] = picked[key];
-    }
-    setSel(next);
-    setResult(null);
-    setAttempted(false);
-  }
-
-  function changeStudent(value) {
-    setStudentKey(value);
-    setSel({});
-    setResult(null);
-    setAttempted(false);
-  }
-
-  // When a list has only one possible value, choose it for the person.
   useEffect(() => {
-    if (!student || !combos.length) return;
-    const next = {...sel};
-    let changed = false;
-    for (const key of FIELDS) {
-      if (next[key]) continue;
-      const options = optionsFor(key, next);
-      if (options.length === 1) { next[key] = options[0]; changed = true; }
-    }
-    if (changed) setSel(next);
-  }, [student, combos, sel]);
+    setAcademicYear(current => years.includes(current) ? current : currentAcademicYear);
+  }, [currentAcademicYear, years]);
 
-  const chosen = FIELDS.every((k) => sel[k]) ? combos.find((c) => matches(c, sel)) : null;
+  useEffect(() => {
+    setTerm(current => terms.includes(current) ? current : terms[0] || '');
+  }, [terms]);
 
-  async function submit(event) {
-    event.preventDefault();
-    setResult(null);
-    setAttempted(true);
-    setAttempts((count) => count + 1);
-    if (!student || FIELDS.some((key) => !sel[key])) return;
-    setConfirmation({student, selection: {...sel}});
+  const periodTemplates = useMemo(() => templates.filter(template =>
+    normalizeYear(template.academicYear) === academicYear && template.term === term
+  ), [academicYear, templates, term]);
+  const majors = useMemo(() => [...new Set(students.map(student => String(student.major || '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b)), [students]);
+  const groupsByStudent = useMemo(() => new Map(students.map(student => {
+    const options = [...new Set(periodTemplates
+      .filter(template => sameMajor(template.major, student.major)
+        && Number(template.semester) === Number(student.currentSemester)
+        && (template.sessions || []).length > 0)
+      .map(template => String(template.studyGroup)))];
+    options.sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+    return [studentKeyOf(student), options];
+  })), [periodTemplates, students]);
+
+  const query = search.trim().toLowerCase();
+  const visibleStudents = students.filter(student => {
+    const assigned = Boolean(student.studyGroup);
+    return (!query || [student.fullName, student.studentId, student.email, student.major]
+      .some(value => String(value || '').toLowerCase().includes(query)))
+      && (!filters.assignment || filters.assignment === (assigned ? 'assigned' : 'not-assigned'))
+      && (!filters.major || student.major === filters.major);
+  });
+
+  function selectedGroupFor(student) {
+    const key = studentKeyOf(student);
+    if (Object.prototype.hasOwnProperty.call(groupSelections, key)) return groupSelections[key];
+    return String(student.studyGroup || '');
+  }
+
+  function templateFor(student, group) {
+    return periodTemplates.find(template => sameMajor(template.major, student.major)
+      && Number(template.semester) === Number(student.currentSemester)
+      && String(template.studyGroup) === String(group)
+      && (template.sessions || []).length > 0);
   }
 
   async function save(target) {
-    setBusy(true);
+    setBusyStudentId(studentKeyOf(target.student));
+    setResult(null);
+    setSuccess('');
     try {
       const headers = {'Content-Type': 'application/json'};
       if (token) headers.Authorization = `Bearer ${token}`;
       const response = await fetch(`${root}/api/students/${encodeURIComponent(target.student.studentId)}/study-group`, {
         method: 'PATCH',
         headers,
-        body: JSON.stringify({studyGroup: target.selection.studyGroup, academicYear: target.selection.academicYear, term: target.selection.term})
+        body: JSON.stringify({studyGroup: target.group, academicYear: target.academicYear, term: target.term})
       });
-      const type = response.headers.get('content-type') || '';
-      const data = type.includes('application/json') ? await response.json() : await response.text();
-      if (response.ok) {
-        setSuccessVersion((value) => value + 1);
-        setSuccess(`${target.student.fullName} was assigned to group ${target.selection.studyGroup}.`);
-        await load();
-        setSel({});
-        setAttempted(false);
-      } else {
+      const responseText = await response.text();
+      let data;
+      try { data = responseText ? JSON.parse(responseText) : {}; } catch { data = responseText; }
+      if (!response.ok) {
         setResult({ok: false, status: response.status, data});
+        return;
       }
+      setGroupSelections(current => ({...current, [studentKeyOf(target.student)]: target.group}));
+      setSuccessVersion(version => version + 1);
+      setSuccess(`${target.student.fullName} was assigned to group ${target.group}.`);
+      await load();
     } catch (error) {
-      setResult({ok: false, status: 0, data: error.message});
+      setResult({ok: false, status: 0, data: error.message || 'Could not save this group assignment.'});
     } finally {
-      setBusy(false);
+      setBusyStudentId('');
     }
   }
 
+  function requestSave(student, group) {
+    if (!group || !student.studentId || !academicYear || !term) {
+      setResult({ok: false, status: 0, data: 'Choose a study group, academic year and term before saving.'});
+      return;
+    }
+    setConfirmation({student, group, academicYear, term});
+  }
 
-  const select = (field) => {
-    const showRequiredError = attempted && Boolean(student) && combos.length > 0 && !sel[field];
-    const errorId = `${id}-${field}-required`;
-    return (
-      <label className="form-field" key={field}>
-        <span>{LABELS[field]}<i className="required-mark">Required</i></span>
-        <select required value={sel[field] || ''} aria-invalid={showRequiredError || undefined}
-          aria-describedby={showRequiredError ? errorId : undefined}
-          onChange={(e) => changeField(field, e.target.value)} disabled={loading || !student || !combos.length}>
-          <option value="">{!student ? 'Select a student first' : `Select ${LABELS[field].toLowerCase()}`}</option>
-          {optionsFor(field).map((option) => <option key={option} value={option}>{field === 'studyGroup' ? `Group ${option}` : option}</option>)}
-        </select>
-        {showRequiredError && <FieldError key={attempts} id={errorId}>This field is required</FieldError>}
-      </label>
-    );
-  };
+  const activeFilters = Number(Boolean(filters.assignment)) + Number(Boolean(filters.major));
+  const resultMessage = typeof result?.data === 'string'
+    ? result.data
+    : result?.data?.message || result?.data?.error || 'Please try again.';
 
-  return (
-    <>
-    {showTitle && !enhanced && <div className="feature-view-head"><div><h1>Assign / reassign normal student</h1></div></div>}
-    <article className="action-card assign-group-form">
-      {success && <LoginSuccessToast key={successVersion} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss student assignment notification"/>}
-      {confirmation && <AccountStatusConfirmation
-        message={`Are you sure you want to assign ${confirmation.student.fullName} to group ${confirmation.selection.studyGroup} for ${confirmation.selection.term} ${confirmation.selection.academicYear}?`}
-        dismissLabel="Close student assignment confirmation"
-        onCancel={() => setConfirmation(null)}
-        onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}
-      />}
+  return <div className="assign-group-page">
+    {success && <LoginSuccessToast key={successVersion} message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss student assignment notification"/>}
+    {result && !result.ok && <div className="feedback-error-toast assign-group-error-toast" role="alert">
+      <span className="feedback-error-icon" aria-hidden="true">!</span>
+      <div className="feedback-error-content"><strong>Could not assign the study group</strong><p>{resultMessage}</p></div>
+      <button type="button" className="feedback-error-dismiss" aria-label="Dismiss assignment error" onClick={() => setResult(null)}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>}
+    {confirmation && <AccountStatusConfirmation
+      message={`Are you sure you want to assign ${confirmation.student.fullName} to group ${confirmation.group} for ${confirmation.term} ${confirmation.academicYear}?`}
+      dismissLabel="Close student assignment confirmation"
+      onCancel={() => setConfirmation(null)}
+      onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}
+    />}
 
-      {!loading && !loadError && !students.length && (
-        <p className="muted">No normal students were found in the database.</p>
-      )}
-      {loadError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div><b>{loadError}</b></div></div>}
+    <div className="assign-group-search">
+      <SearchBar value={search} onChange={setSearch} ariaLabel="Search normal students" placeholder="Search by student ID, name, email or major"
+        activeCount={activeFilters} onClearFilters={() => setFilters({assignment: '', major: ''})}>
+        <label className="form-field"><span>Group assignment</span>
+          <select value={filters.assignment} onChange={event => setFilters(current => ({...current, assignment: event.target.value}))}>
+            <option value="">All students</option><option value="assigned">Assigned</option><option value="not-assigned">Not assigned</option>
+          </select>
+        </label>
+        <label className="form-field"><span>Major</span>
+          <select value={filters.major} onChange={event => setFilters(current => ({...current, major: event.target.value}))}>
+            <option value="">All majors</option>{majors.map(major => <option key={major} value={major}>{major}</option>)}
+          </select>
+        </label>
+      </SearchBar>
+    </div>
 
-      <form noValidate onSubmit={submit}>
-        <div className="field-grid">
-          <label className="form-field">
-            <span>Student ID<i className="required-mark">Required</i></span>
-            <select required value={studentKey} aria-invalid={attempted && !student || undefined} onChange={(e) => changeStudent(e.target.value)} disabled={loading}>
-              <option value="">{loading ? 'Loading students…' : 'Select a student'}</option>
-              {students.map((s) => <option key={s.id} value={s.studentId}>{s.studentId} — {s.fullName}</option>)}
-            </select>
-            {attempted && !student && <FieldError key={attempts}>This field is required</FieldError>}
-          </label>
-          {select('term')}
-          {select('academicYear')}
-          {select('studyGroup')}
-        </div>
+    <section className="assign-group-period-panel" aria-label="Schedule period">
+      <div className="assign-group-period-copy">
+        <h2>Schedule period</h2>
+        <p>Choose the academic year and term for the student list.</p>
+      </div>
+      <div className="assign-group-period">
+        <label className="form-field"><span>Academic year</span>
+          <select value={academicYear} onChange={event => { setAcademicYear(event.target.value); setGroupSelections({}); setSchedulePreview(null); setResult(null); }} disabled={loading || !years.length}>
+            {!years.length && <option value="">No schedule years available</option>}
+            {years.map(year => <option key={year} value={year}>{year}</option>)}
+          </select>
+        </label>
+        <label className="form-field"><span>Term</span>
+          <select value={term} onChange={event => { setTerm(event.target.value); setGroupSelections({}); setSchedulePreview(null); setResult(null); }} disabled={loading || !terms.length}>
+            {!terms.length && <option value="">No terms available</option>}
+            {terms.map(value => <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>
+      </div>
+    </section>
 
-        {student && (
-          <p className="muted">
-            {student.fullName} · {student.major} · semester {student.currentSemester} ·{' '}
-            {student.studyGroup ? `currently in group ${student.studyGroup}` : 'not in a group yet'}
-          </p>
-        )}
-        {student && !combos.length && !loading && (
-          <p className="muted">No schedule group with sessions exists yet for {student.major} semester {student.currentSemester}. Create one first, then assign this student.</p>
-        )}
-        {chosen && <p className="muted">Courses in group {chosen.studyGroup}: {chosen.courses.join(', ')}</p>}
-
-        <button className="action-submit" disabled={busy || loading}>{busy ? 'Please wait…' : 'Save changes'}</button>
-      </form>
-      <ResultPanel result={result} onPrint={null}/>
-    </article>
-    </>
-  );
+    <Directory className="assign-group-directory" label="Normal students"
+      head={`${visibleStudents.length} ${visibleStudents.length === 1 ? 'student' : 'students'}`}
+      loading={loading} loadingLabel="Loading normal students…" error={loadError} onRetry={load}
+      empty={students.length ? 'No students match your search and filters.' : 'No normal students were found.'}
+      columns={['Student', 'Student ID', 'Major / semester', 'Study group', 'Status', 'Schedule', 'Save']}
+      template="minmax(190px, 1.35fr) minmax(100px, .7fr) minmax(130px, .9fr) minmax(155px, 1.05fr) minmax(120px, .8fr) minmax(100px, .65fr) minmax(90px, .55fr)"
+      rows={visibleStudents.map(student => {
+        const key = studentKeyOf(student);
+        const options = groupsByStudent.get(key) || [];
+        const currentGroup = String(student.studyGroup || '');
+        const selectedGroup = selectedGroupFor(student);
+        const schedule = templateFor(student, selectedGroup);
+        const isSaving = busyStudentId === key;
+        const canSave = Boolean(schedule && student.studentId && selectedGroup !== currentGroup && !busyStudentId);
+        return {
+          id: key,
+          name: student.fullName || '—',
+          sub: student.email || '',
+          cells: [
+            student.studentId || '—',
+            <>{student.major || '—'}<small>Semester {student.currentSemester || '—'}</small></>,
+            <label className="form-field assign-group-row-select-field">
+              <span className="assign-group-visually-hidden">Study group</span>
+              <select aria-label={`Study group for ${student.fullName || student.studentId}`}
+                value={selectedGroup} disabled={loading || isSaving || !options.length}
+                onChange={event => { setGroupSelections(current => ({...current, [key]: event.target.value})); setSchedulePreview(null); setResult(null); }}>
+                {!options.length && <option value={currentGroup}>{currentGroup ? `Current group ${currentGroup}` : 'No groups available'}</option>}
+                {options.length > 0 && <option value="">Choose a group</option>}
+                {currentGroup && !options.includes(currentGroup) && <option value={currentGroup} disabled>Current group {currentGroup} · unavailable for this term</option>}
+                {options.map(group => <option key={group} value={group}>Group {group}</option>)}
+              </select>
+            </label>,
+            <span className={`assign-group-status${currentGroup ? ' is-assigned' : ' is-unassigned'}`}>{currentGroup ? 'Assigned' : 'Not assigned'}</span>,
+            <button type="button" className="secondary-button assign-group-action-button" disabled={!schedule || Boolean(busyStudentId)}
+              onClick={() => setSchedulePreview({student, template: schedule})}>Schedule</button>,
+            <button type="button" className="action-submit assign-group-action-button assign-group-save-button" disabled={!canSave}
+              onClick={() => requestSave(student, selectedGroup)}>{isSaving ? 'Saving…' : 'Save'}</button>
+          ],
+        };
+      })}
+      />
+    {schedulePreview && <GroupScheduleDialog student={schedulePreview.student} template={schedulePreview.template} onClose={() => setSchedulePreview(null)}/>}
+  </div>;
 }

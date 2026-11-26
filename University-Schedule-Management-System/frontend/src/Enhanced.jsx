@@ -35,7 +35,7 @@ export const FieldError = ({ id, children }) => children ? <small className="fie
 
 /* List with details, laid out as the Student directory of the administrator.
    rows: [{id, name, sub, cells: [], badge: [text, tone], extra, label}] */
-export function Directory({ label, head, note, actions, columns = [], template, rows, selectedId, onSelect, onRowClick, loading, loadingLabel, error, onRetry, empty, detail, detailLabel, className = '' }) {
+export function Directory({ label, head, note, actions, columns = [], template, rows, selectedId, onSelect, onRowClick, onBackToList, loading, loadingLabel, error, onRetry, empty, detail, detailLabel, className = '' }) {
   const enhanced = useEnhanced();
   const expandSelectedStudent = Boolean(enhanced?.studentSelected && detail);
   const grid = template || ['minmax(220px, 1.6fr)', ...columns.slice(1).map(() => 'minmax(110px, 1fr)')].join(' ');
@@ -70,7 +70,13 @@ export function Directory({ label, head, note, actions, columns = [], template, 
           })}</div>
         </div>}
     </section>
-    <section className="admin-directory-detail eh-detail" aria-label={detailLabel} aria-hidden={!detail}>{detail}</section>
+    <section className="admin-directory-detail eh-detail" aria-label={detailLabel} aria-hidden={!detail}>
+      {expandSelectedStudent && onBackToList && <button type="button" className="eh-directory-back" onClick={onBackToList} aria-label="Back to requests">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m0 0 7 7m-7-7 7-7"/></svg>
+        <span>Back to requests</span>
+      </button>}
+      {detail}
+    </section>
   </div>;
 }
 

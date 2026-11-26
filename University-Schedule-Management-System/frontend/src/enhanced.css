@@ -171,3 +171,12 @@
   .eh-detail dl:has(> .rr-row), .eh-detail .admin-directory-info-fields { grid-template-columns: minmax(0, 1fr); }
   .eh-directory.has-detail { gap: 16px; }
 }
+.eh-advising-requests { display: grid; gap: 16px; min-width: 0; }
+.eh-directory.eh-student-expanded-detail .eh-directory-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: 0 0 12px; padding: 5px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--md-primary); font: 700 .7rem Manrope, sans-serif; cursor: pointer; }
+.eh-directory.eh-student-expanded-detail .eh-directory-back:hover { background: var(--md-primary-c); }
+.eh-directory.eh-student-expanded-detail .eh-directory-back:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.eh .eh-advising-requests .eh-directory .admin-directory-row { min-height: 86px; padding-top: 16px; padding-bottom: 16px; }
+.eh .eh-advising-requests .eh-page table :is(th, td) { padding-top: 18px; padding-bottom: 18px; }
+.eh .eh-advising-requests .eh-page .data-pair { padding-top: 12px; padding-bottom: 12px; }
+.eh .eh-advising-requests .eh-detail :is(.rr-detail-section, .dx-block, .ehr-detail, .admin-directory-info-section, .result-panel) { padding-top: 30px; padding-bottom: 30px; }
+.eh .eh-advising-requests .eh-page .result-list li { padding-top: 15px; padding-bottom: 15px; }
