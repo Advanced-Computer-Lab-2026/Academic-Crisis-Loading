@@ -989,15 +989,16 @@ function BuildSteps({ draft, editable, onAdd, onGroups, onReview }) {
 
 // Inline so global select rules (fixed width, ellipsis) cannot cut the term text short.
 const TERM_SELECT_SIZE = { width: 280, minWidth: 280, maxWidth: '100%', textOverflow: 'clip' };
+const COMPACT_TERM_SELECT_SIZE = { width: '100%', minWidth: 0, maxWidth: '100%', textOverflow: 'clip' };
 
 // ---------- Student list row ----------
 // One row of the student list: who they are (ID, major, status) plus a term picker that opens
 // the student straight on the chosen term.
-function TermPicker({ s, terms, onOpen }) {
+function TermPicker({ s, terms, onOpen, compact = false }) {
   return (
           <select
             aria-label={`Open a term for ${s.fullName}`}
-            style={TERM_SELECT_SIZE}
+            style={compact ? COMPACT_TERM_SELECT_SIZE : TERM_SELECT_SIZE}
             value=""
             disabled={!terms}
             onChange={(e) => {
@@ -1019,6 +1020,11 @@ function TermPicker({ s, terms, onOpen }) {
   );
 }
 
+// Row of the enhanced list: opens the student, or one of their terms.
+function EnhancedStudentRow({ s, terms, loadTerms, onOpen }) {
+  useEffect(() => { loadTerms(s); }, [s, loadTerms]);
+  return <TermPicker s={s} terms={terms} onOpen={onOpen} compact />;
+}
 function StudentRow({ s, terms, loadTerms, onOpen }) {
   useEffect(() => { loadTerms(s); }, [s, loadTerms]);
   const status = statusOf(s);
@@ -1046,7 +1052,10 @@ function StudentRow({ s, terms, loadTerms, onOpen }) {
 }
 
 // ---------- Page ----------
-export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenRemovalRequest, onOpenSchedule, onOpenHistory }) {
+export default function AdvisingScheduleBuilderPage({
+  base, token, user, onOpenRemovalRequest, onOpenSchedule, onOpenHistory,
+  initialStudent = null, onBack = null
+}) {
   const enhanced = useEnhanced();
   const viewerId = user?.id || user?._id || '';
   const isAdvisor = String(user?.role || '').replace(/_/g, '-') === 'advisor';
@@ -1106,6 +1115,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
   }, [api, isAdvisor]);
 
   useEffect(() => { loadStudents(); }, [loadStudents]);
+  useEffect(() => { if (initialStudent) openStudent(initialStudent); }, [initialStudent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Loads a student's schedules once so the row's term picker can offer them.
   const loadTerms = useCallback(async (s) => {
@@ -1335,8 +1345,18 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
 
           {enhanced ? <Directory label="Advising students" head={`${filtered.length}${filtered.length !== students.length ? ` of ${students.length}` : ''} advising student${students.length === 1 ? '' : 's'}`} loading={listLoading} loadingLabel="Loading students..." error={listError} onRetry={() => loadStudents()} empty="No students match your search or filters." className="eh-builder-list"
             actions={students.length > 1 && <label><span className="admin-directory-sr">Sort students</span><select data-native-select value={sort} onChange={(e) => setSort(e.target.value)}><option value="name">Sort: Name</option><option value="id">Sort: Student ID</option><option value="status">Sort: Status</option></select></label>}
-            columns={['Student', 'Student ID', 'Major', 'Advising reason', 'Status']} template="minmax(230px, 1.6fr) minmax(120px, .8fr) minmax(130px, .9fr) minmax(130px, .9fr) minmax(150px, 1fr)"
-            rows={sorted.map((s) => ({ id: s.id, name: s.fullName, sub: s.studentId || s.studentEmail || '-', label: `Open the schedule of ${s.fullName}`, cells: [s.studentId || '—', s.major || 'Undeclared', s.advisingReason || '—'], badge: [statusOf(s) || 'No schedule', scheduleStatusTone(statusOf(s))] }))}
+            columns={['Student', 'Student ID', 'Major', 'Advising reason', 'Status', 'Term']}
+            template="minmax(220px, 1.4fr) minmax(120px, .7fr) minmax(100px, .6fr) minmax(130px, .8fr) minmax(150px, .9fr) minmax(200px, 1.1fr)"
+            rows={sorted.map((s) => ({
+              id: s.id,
+              name: s.fullName,
+              sub: s.studentId || s.studentEmail || '-',
+              label: `Open schedule for ${s.fullName}`,
+              student: s,
+              cells: [s.studentId || s.studentEmail || '-', s.major || 'Undeclared', s.advisingReason || '—'],
+              badge: [statusOf(s) || 'No schedule', scheduleStatusTone(statusOf(s))],
+              extra: <EnhancedStudentRow s={s} terms={termCache[s.id]} loadTerms={loadTerms} onOpen={openStudent} />
+            }))}
             onSelect={(row) => { const target = students.find((s) => s.id === row.id); if (target) openStudent(target); }} /> : <section className="student-picker" style={{ marginTop: 14 }}>
             <div className="picker-head">
               <p>
@@ -1362,7 +1382,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
         <>
           {enhanced && !showWorkspace && (
             <section className="asb-head">
-              <button type="button" className="asb-head-back" disabled={busy} onClick={goBack}>
+              <button type="button" className="asb-head-back" disabled={busy} onClick={onBack || goBack}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
                 Back to students
               </button>
@@ -1388,7 +1408,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
               type="button"
               className="secondary-button asb-back"
               disabled={busy}
-              onClick={goBack}
+              onClick={onBack || goBack}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
               Back to students
@@ -1455,7 +1475,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
           {showWorkspace && (
             <AdvisingWorkspace ctx={ctx} draft={draft} student={student} prefs={prefs} prefLines={prefLines(prefs.preferences)} tick={tick}
               termSelect={<label className="form-field aw-term"><span>Term</span>{termSelect}</label>}
-              onBack={goBack} onSave={saveDraft} onOpenSchedule={onOpenSchedule} onOpenHistory={onOpenHistory}
+              onBack={onBack || goBack} onSave={saveDraft} onOpenSchedule={onOpenSchedule} onOpenHistory={onOpenHistory}
               removalPanel={<StudentRemovalRequestsPanel key={student.id} api={api} student={student} role={String(user?.role || '').replace('_', '-')} tick={tick} onOpenRequest={onOpenRemovalRequest} />}
               renderRequests={(code, requests, mandatory) => <OfferingRequestActions ctx={ctx} code={code} mandatory={mandatory} requests={requests} draft={draft} />}
               renderPreview={(course, close) => <EligibleCoursePreview ctx={ctx} course={course} tick={tick} onClose={close}

@@ -4,7 +4,7 @@
 
 /* ---------- page ---------- */
 .eh { min-width: 0; font-family: Manrope, Arial, sans-serif; color: var(--md-on-surface); }
-.eh > .asb-tabs { margin-bottom: 0; }
+.eh > :is(.asb-tabs, .tab-hub-tabs-row) > .asb-tabs, .eh > .asb-tabs { margin-bottom: 0; }
 .eh-tab, .eh-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .eh-page.eh { gap: 18px; }
 .eh-page > .sb, .eh-page > .eh-search { margin: 0; }
@@ -28,6 +28,9 @@
 .eh-segments button:hover { color: var(--md-primary); }
 .eh-segments button[aria-pressed="true"] { background: var(--violet-gradient); color: #fff; }
 .eh-segments button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.eh-segments.eh-request-subtabs { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; justify-self: stretch; width: 100%; overflow-x: auto; padding: 0 6px; border: 0; border-bottom: 1px solid var(--md-outline-v); border-radius: 0; background: color-mix(in srgb, var(--md-primary) 4%, var(--t-card)); }
+.eh-segments.eh-request-subtabs button { flex: 1 1 0; min-width: 0; min-height: 34px; justify-content: center; padding: 7px 12px; border-radius: 7px 7px 0 0; border-bottom: 2px solid transparent; font: 700 .68rem/1.2 Manrope, sans-serif; text-align: center; white-space: nowrap; }
+.eh-segments.eh-request-subtabs button[aria-pressed="true"] { border-bottom-color: var(--md-primary); border-radius: 7px 7px 0 0; background: color-mix(in srgb, var(--md-primary) 9%, var(--t-card)); color: var(--md-primary); }
 .eh-check { display: inline-flex; align-items: center; gap: 8px; color: var(--md-on-surface); font-size: .72rem; font-weight: 600; cursor: pointer; }
 .eh-check input { width: 17px; height: 17px; accent-color: var(--md-primary); }
 
@@ -46,11 +49,28 @@
 .eh-directory .admin-directory-row:disabled { opacity: .6; cursor: wait; }
 .eh-directory.has-detail .admin-directory-row { align-items: center; }
 .eh-directory.has-detail .admin-directory-row > :is(.eh-row-link, .eh-row-actions) { display: none; }
+.eh-directory.eh-advising-students.has-detail .admin-directory-row > .eh-row-actions { display: flex; }
+.eh-directory.eh-advising-students.has-detail .eh-row-actions .secondary-button { min-width: 0; min-height: 36px; padding: 7px 8px; font-size: .64rem; }
 .eh-row-link { color: var(--md-primary); font-size: .7rem; font-weight: 700; }
 .eh-row-actions { display: flex; gap: 8px; }
+.eh-directory.eh-student-expanded-detail { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.eh-directory.eh-student-expanded-detail .admin-directory-list { display: none; }
+.eh-directory.eh-student-expanded-detail .admin-directory-detail { grid-column: 1; width: 100%; height: auto; min-height: calc(100vh - 320px); max-height: none; }
+.eh.eh-student-selected .eh-segments { display: flex; width: 100%; justify-self: stretch; }
+.eh.eh-student-selected .eh-segments button { flex: 1 1 120px; white-space: normal; line-height: 1.25; }
+.eh.eh-student-selected .admin-directory-detail-head, .eh.eh-student-selected .schedule-history-detail-head { display: none; }
+.eh.eh-student-selected .bachelor-term-panel > header p { display: none; }
+.eh.eh-student-selected .schedule-history-directory-layout.has-detail { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.eh.eh-student-selected .schedule-history-directory-layout.has-detail .schedule-history-directory-list { display: none; }
+.eh.eh-student-selected .schedule-history-directory-layout.has-detail .schedule-history-directory-detail { grid-column: 1; width: 100%; height: auto; min-height: calc(100vh - 320px); max-height: none; }
 .eh-state { padding: 28px 20px; color: var(--md-on-surface-v); font-size: .8rem; text-align: center; }
 .eh-state p { margin: 0 0 12px; }
 .eh-detail .admin-directory-content > p { margin: 0; padding: 14px 0; }
+.eh-detail .advising-summary-inline { min-width: 0; }
+.eh-detail .advising-summary-inline-panel { width: auto; max-height: none; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.eh-detail .advising-summary-inline-panel .advising-summary-modal-content { overflow: visible; padding: 16px 0; }
+.eh-detail .advising-summary-inline-panel .transcript-view-modal-footer { padding: 14px 0 0; border-top: 1px solid var(--md-outline-v); background: transparent; }
+.eh-detail .bachelor-course-grid { grid-template-columns: minmax(0, 1fr); }
 .eh-detail .admin-directory-info-section > h3, .eh-detail .admin-directory-content > h4, .eh-detail .rr-detail-section > h4, .eh-detail .dx-block > h4, .eh-detail .ehr-detail > header h3, .eh-detail .ehr-detail > h4 { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; color: var(--md-on-surface); font: 700 .95rem/1.4 Manrope, sans-serif; letter-spacing: normal; text-transform: none; }
 .eh-section-aside { padding: 4px 10px; border-radius: 999px; background: var(--status-green-bg); color: var(--status-green-text); font-size: .62rem; font-weight: 700; }
 .eh-note { margin: 18px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--t-inset); color: var(--md-on-surface-v); font-size: .76rem; line-height: 1.6; }
@@ -58,6 +78,10 @@
 
 /* facts inside a details panel */
 .eh-detail .rr-detail-section, .eh-detail .dx-block, .eh-detail .ehr-detail, .eh-detail .admin-directory-content > dl { margin: 0; padding: 20px 0; border: 0; border-top: 1px solid var(--md-outline-v); border-radius: 0; background: none; box-shadow: none; }
+.eh-selected-student-data { min-width: 0; padding: 24px; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); }
+.eh-selected-student-data .admin-directory-info-section { padding: 0; border: 0; }
+.eh-selected-student-data .admin-directory-info-section h3 { margin-bottom: 20px; color: var(--md-on-surface); font: 700 .95rem/1.4 Manrope, sans-serif; }
+.eh-selected-student-data .admin-directory-info-fields { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .eh-detail .admin-directory-content > h4 { margin: 0; padding-top: 20px; border-top: 1px solid var(--md-outline-v); }
 .eh-detail .admin-directory-content > h4 + dl { border-top: 0; }
 .eh-detail dl:has(> .rr-row) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 16px; margin: 0; }
@@ -143,6 +167,16 @@
   .eh > .asb-tabs { overflow-x: auto; flex-wrap: nowrap; }
   .eh > .asb-tabs button { flex: none; white-space: nowrap; }
   .eh-segments { display: grid; justify-self: stretch; }
+  .eh-segments.eh-request-subtabs button { flex: 0 0 auto; min-width: 132px; }
   .eh-detail dl:has(> .rr-row), .eh-detail .admin-directory-info-fields { grid-template-columns: minmax(0, 1fr); }
   .eh-directory.has-detail { gap: 16px; }
 }
+.eh-advising-requests { display: grid; gap: 16px; min-width: 0; }
+.eh-directory.eh-student-expanded-detail .eh-directory-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: 0 0 12px; padding: 5px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--md-primary); font: 700 .7rem Manrope, sans-serif; cursor: pointer; }
+.eh-directory.eh-student-expanded-detail .eh-directory-back:hover { background: var(--md-primary-c); }
+.eh-directory.eh-student-expanded-detail .eh-directory-back:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.eh .eh-advising-requests .eh-directory .admin-directory-row { min-height: 86px; padding-top: 16px; padding-bottom: 16px; }
+.eh .eh-advising-requests .eh-page table :is(th, td) { padding-top: 18px; padding-bottom: 18px; }
+.eh .eh-advising-requests .eh-page .data-pair { padding-top: 12px; padding-bottom: 12px; }
+.eh .eh-advising-requests .eh-detail :is(.rr-detail-section, .dx-block, .ehr-detail, .admin-directory-info-section, .result-panel) { padding-top: 30px; padding-bottom: 30px; }
+.eh .eh-advising-requests .eh-page .result-list li { padding-top: 15px; padding-bottom: 15px; }

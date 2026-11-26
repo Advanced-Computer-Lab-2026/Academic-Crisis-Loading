@@ -729,7 +729,7 @@ if (!user) return (
  );
 
  // The page of one service. The same component is used from the sidebar and inside the page of its group.
- const renderPage = (selected, active) => (
+ const renderPage = (selected, active, studentId, student) => (
         selected && role === 'administrator' && selected.id === 10 ? (
           <AccountManagementPage key={token} base={base} token={token} onBackToDashboard={() => navigateFeature('home')} />
         ) : selected && role === 'administrator' && [16, 19, 23, 128].includes(selected.id) ? (
@@ -800,21 +800,27 @@ if (!user) return (
         ) : selected && role === 'coordinator' && selected.id === 61 ? (
           <MandatoryCoursesHubPage key={`${active}-${removalSelection?.requestId || ''}`} base={base} token={token} initialTab={requestsTab || 'candidates'} removalSelection={removalSelection} />
         ) : selected && ['advisor', 'coordinator'].includes(role) && selected.id === 60 ? (
-          <BachelorProjectPage base={base} token={token} role={role} />
+          <BachelorProjectPage base={base} token={token} role={role} studentId={student?.studentId || undefined} />
         ) : selected && ['coordinator', 'advisor'].includes(role) && selected.id === 'extra-hours-request-history' ? (
-          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} />
+          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} studentCode={student?.studentId || undefined} />
         ) : selected && role === 'coordinator' && selected.id === 111 ? (
-          <GraduationPlansPage base={base} token={token} />
+          <GraduationPlansPage base={base} token={token} studentCode={student?.studentId || undefined} />
         ) : selected && role === 'coordinator' && selected.id === 109 ? (
-          <ExitExamRequestsPage base={base} token={token} />
+          <ExitExamRequestsPage base={base} token={token} studentCode={student?.studentId || undefined} />
         ) : selected && role === 'coordinator' && selected.id === 84 ? (
-          <ExtraHoursPage base={base} token={token} />
+          <ExtraHoursPage base={base} token={token} studentCode={student?.studentId || undefined} />
         ) : selected && role === 'advisor' && selected.id === 84 ? (
-          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} />
+          <ExtraHoursRequestHistoryPage key={token} base={base} token={token} role={role} studentCode={student?.studentId || undefined} />
         ) : selected && role === 'coordinator' && selected.id === 122 ? (
           <PendingWorkPage base={base} token={token} />
+        ) : selected && role === 'coordinator' && hub?.key === 'advising-students' && selected.id === 6 ? (
+          <FilteredAdvisingStudentList base={base} token={token} />
         ) : selected && selected.id === 6 ? (
-          <StudentDirectory base={base} token={token} onBackToDashboard={() => navigateFeature('home')} />
+          <StudentDirectory base={base} token={token} onBackToDashboard={() => navigateFeature('home')}
+            onOpenAdvisingStudent={role === 'coordinator' ? student => {
+              const reference = student.id || student._id;
+              if (reference) navigateFeature(hubAddress('advising-students', '64', undefined, String(reference)));
+            } : undefined} />
         ) : selected && selected.id === 49 ? (
           <ProcessedSchedulePage base={base} token={token} user={user} />
         ) : selected &&
@@ -834,7 +840,8 @@ if (!user) return (
             token={token}
             user={user}
             selfView={role === 'advising-student'}
-            initialStudentId={historyStudent}
+            studentId={student?.studentId || studentId || undefined}
+            initialStudent={student || null}
           />
         ) : selected &&
           (selected.id === 55 || selected.id === 56) ? (
@@ -844,6 +851,7 @@ if (!user) return (
             token={token}
             user={user}
             selfView={role === 'advising-student'}
+            studentId={studentId || undefined}
           />
         ) : selected && role === 'advising-student' && selected.id === 'accepted-graduation-plan' ? (
           <AcceptedGraduationPlanPage key={token} base={base} token={token} />
@@ -858,11 +866,11 @@ if (!user) return (
         ) : selected &&
           selected.id === 123 &&
           ['coordinator', 'administrator'].includes(role) ? (
-          <ScheduleActivityHistoryPage base={base} token={token} />
+          <ScheduleActivityHistoryPage base={base} token={token} studentId={student?.studentId || undefined} />
         ) : selected &&
           selected.id === 98 &&
           ['coordinator', 'administrator'].includes(role) ? (
-          <ExtraHoursFinancialRecordsPage base={base} token={token} onBackToDashboard={() => navigateFeature('home')} />
+          <ExtraHoursFinancialRecordsPage base={base} token={token} onBackToDashboard={() => navigateFeature('home')} studentCode={student?.studentId || undefined} />
         ) : selected &&
           selected.id === 63 &&
           ['advisor', 'coordinator'].includes(role) ? (
@@ -870,13 +878,34 @@ if (!user) return (
             base={base}
             token={token}
             user={user}
+            studentId={student?.studentId || undefined}
           />
         ) : selected &&
           selected.id === 64 &&
           ['advisor', 'coordinator'].includes(role) ? (
-          <AdvisingScheduleBuilderPage base={base} token={token} user={user} onOpenRemovalRequest={selection => { setRemovalSelection(selection); setActive(hub ? hubAddress(hub.key, '61') : '65'); }}
-            onOpenSchedule={studentId => { setRemovalSelection(null); setScheduleStudent(studentId); setActive(enhancedAddress(role, '31')); }}
-            onOpenHistory={studentId => { setRemovalSelection(null); setHistoryStudent(studentId); setActive(enhancedAddress(role, '54')); }} />
+          <AdvisingScheduleBuilderPage
+            base={base}
+            token={token}
+            user={user}
+            initialStudent={student || null}
+            onBack={hub?.key === 'advising-students'
+              ? () => navigateFeature(hubAddress('advising-students'))
+              : undefined}
+            onOpenRemovalRequest={selection => {
+              setRemovalSelection(selection);
+              setActive(hub ? hubAddress(hub.key, '65') : '65');
+            }}
+            onOpenSchedule={studentId => {
+              setRemovalSelection(null);
+              setScheduleStudent(studentId);
+              setActive(enhancedAddress(role, '31'));
+            }}
+            onOpenHistory={studentId => {
+              setRemovalSelection(null);
+              setHistoryStudent(studentId);
+              setActive(enhancedAddress(role, '54'));
+            }}
+          />
         ) : selected &&
           selected.id === 66 &&
           ['advisor', 'coordinator', 'administrator'].includes(role) ? (
@@ -884,7 +913,7 @@ if (!user) return (
         ) : selected && role === 'coordinator' && selected.id === 28 ? (
           <ScheduleTemplatesPage base={base} token={token} />
         ) : selected && role === 'coordinator' && selected.id === 30 ? (
-          <div className="action-stack"><AssignGroupForm base={base} token={token} ResultPanel={ResultPanel} /></div>
+          <div className="action-stack"><AssignGroupForm base={base} token={token} /></div>
         ) : selected ? (
           <FeatureView
             item={selected}
@@ -952,7 +981,7 @@ return (
           />
         ) : hub ? (
           <EnhancedHub hub={hub} role={role} base={base} token={token} user={user} removalSelection={removalSelection} onNavigate={navigateFeature}
-            renderPage={id => renderPage(features.find(item => String(item.id) === id), id)} />
+            renderPage={(id, studentId, student) => renderPage(features.find(item => String(item.id) === id), id, studentId, student)} />
         ) : selected && STANDALONE[role]?.includes(String(selected.id)) ? (
           <EnhancedContext.Provider value={standalone}>{renderPage(selected, active)}</EnhancedContext.Provider>
         ) : renderPage(selected, active)}
@@ -998,8 +1027,6 @@ function FeatureView({ item, user, token, base }) {
           <AssignGroupForm
             base={base}
             token={token}
-            ResultPanel={ResultPanel}
-            showTitle={false}
           />
         </div>
       </section>

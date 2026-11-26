@@ -61,6 +61,8 @@
 .fin-stats-row-top small { color: var(--md-on-surface-v); font-size: .65rem; white-space: nowrap; }
 .fin-stats-row-top span { color: var(--md-on-surface-v); font-size: .7rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fin-stats-row-top strong { font-size: .74rem; font-variant-numeric: tabular-nums; text-align: right; }
+.fin-stats-row-top.is-metric { grid-template-columns: 10px minmax(0, 1fr) auto auto; }
+.fin-stats-row-top.is-metric span { min-width: 48px; text-align: right; }
 .fin-stats-bar { height: 7px; overflow: hidden; border-radius: 99px; background: var(--md-surface-ch); }
 .fin-stats-bar i { display: block; height: 100%; border-radius: inherit; background: var(--color); transition: width .5s cubic-bezier(.2, .7, .2, 1); transform-origin: left; }
 .is-open .fin-stats-bar i { animation: fin-stats-grow .7s calc(.15s + var(--i) * .07s) cubic-bezier(.2, .7, .2, 1) backwards; }

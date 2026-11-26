@@ -1,2 +1,52 @@
+.assign-group-search { margin-bottom: 16px; }
+.assign-group-period-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items: center; gap: 24px; margin-bottom: 18px; padding: 19px 22px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card); box-shadow: 0 5px 18px #233b5808; }
+.assign-group-period-copy h2 { margin: 0; color: var(--md-on-surface); font: 700 .875rem/1.5 Manrope, sans-serif; }
+.assign-group-period-copy p { margin: 4px 0 0; color: var(--md-on-surface-v); font-size: .6875rem; line-height: 1.55; }
+.assign-group-period { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.assign-group-period .form-field { min-width: 0; margin: 0; gap: 6px; }
+.assign-group-period .form-field select { box-sizing: border-box; width: 100%; max-width: none; height: 44px; min-height: 44px; padding: 0 12px; border-radius: 9px; font-size: .75rem; line-height: 1; }
+.assign-group-directory .admin-directory-list-head { align-items: center; padding-bottom: 20px; }
+.assign-group-directory .admin-directory-list-head > div:first-child { flex: 0 0 auto; }
+.assign-group-directory .admin-directory-columns,
+.assign-group-directory .admin-directory-row { min-width: 980px; }
+.assign-group-directory .admin-directory-table,
+.assign-group-directory .admin-directory-rows { overflow-x: auto; }
+.assign-group-directory .admin-directory-row { cursor: default; }
+.assign-group-directory .admin-directory-row:hover,
+.assign-group-directory .admin-directory-row.is-selected { cursor: default; }
+.assign-group-row-select-field { min-width: 0; margin: 0; gap: 0; }
+.assign-group-row-select-field select { box-sizing: border-box; width: 100%; min-width: 135px; height: 40px; min-height: 40px; padding: 0 12px; border-radius: 9px; font-size: .75rem; line-height: 1; }
+.assign-group-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.assign-group-directory .admin-directory-row .admin-directory-cell:has(.assign-group-action-button) { overflow-wrap: normal; }
+.assign-group-action-button { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-width: 78px; min-height: 40px; margin: 0; padding: 8px 10px; border-radius: 9px; font-size: .68rem; white-space: nowrap; }
+.assign-group-directory .admin-directory-cell:has(.assign-group-save-button) { display: flex; align-items: center; justify-content: center; }
+.assign-group-save-button { width: auto; min-width: 68px; max-width: 100%; }
+.assign-group-directory .assign-group-action-button.action-submit { margin: 0; }
+.assign-group-status { display: inline-flex; align-items: center; padding: 5px 9px; border-radius: 999px; font-size: .64rem; font-weight: 700; white-space: nowrap; }
+.assign-group-status.is-assigned { background: var(--status-green-bg); color: var(--status-green-text); }
+.assign-group-status.is-unassigned { background: var(--md-surface-ch); color: var(--md-on-surface-v); }
+.assign-group-schedule-dialog { width: min(1120px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); color: var(--md-on-surface); box-shadow: 0 24px 80px #17223833; }
+.assign-group-schedule-dialog[open] { display: flex; flex-direction: column; }
+.assign-group-schedule-dialog::backdrop { background: #17223866; backdrop-filter: blur(3px); }
+.assign-group-schedule-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 19px 24px; background: var(--violet-gradient); color: #fff; }
+.assign-group-schedule-header > div > span { color: #d3def9; font-size: .6rem; font-weight: 700; letter-spacing: .1em; }
+.assign-group-schedule-header h2 { margin: 5px 0; color: #fff; font: 700 1rem Manrope, sans-serif; }
+.assign-group-schedule-header p { margin: 0; color: #e0e7f8; font-size: .7rem; }
+.assign-group-schedule-close { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: #ffffff18; color: #fff; font-size: 1.4rem; }
+.assign-group-schedule-close:hover { background: #ffffff30; }
+.assign-group-schedule-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.assign-group-schedule-body { min-height: 0; overflow: auto; padding: 20px; }
+.assign-group-schedule-body .weekly-timetable-scroll { max-height: 68vh; }
 .assign-group-form .form-field [aria-invalid="true"] { border-color: #cf6b76; }
 .assign-group-field-error { display: block; margin: 0; color: #b4424c; font-size: .6875rem; line-height: 1.4; }
+
+@media (max-width: 900px) {
+  .assign-group-period-panel { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+
+@media (max-width: 650px) {
+  .assign-group-period-panel { padding: 16px; }
+  .assign-group-period { grid-template-columns: minmax(0, 1fr); }
+  .assign-group-schedule-header { padding: 17px; }
+  .assign-group-schedule-body { padding: 12px; }
+}

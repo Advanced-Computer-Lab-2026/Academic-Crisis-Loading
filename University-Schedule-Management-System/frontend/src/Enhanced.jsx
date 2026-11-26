@@ -35,9 +35,11 @@ export const FieldError = ({ id, children }) => children ? <small className="fie
 
 /* List with details, laid out as the Student directory of the administrator.
    rows: [{id, name, sub, cells: [], badge: [text, tone], extra, label}] */
-export function Directory({ label, head, note, actions, columns = [], template, rows, selectedId, onSelect, loading, loadingLabel, error, onRetry, empty, detail, detailLabel, className = '' }) {
+export function Directory({ label, head, note, actions, columns = [], template, rows, selectedId, onSelect, onRowClick, onBackToList, loading, loadingLabel, error, onRetry, empty, detail, detailLabel, className = '' }) {
+  const enhanced = useEnhanced();
+  const expandSelectedStudent = Boolean(enhanced?.studentSelected && detail);
   const grid = template || ['minmax(220px, 1.6fr)', ...columns.slice(1).map(() => 'minmax(110px, 1fr)')].join(' ');
-  return <div className={`admin-directory-layout eh-directory ${className}${detail ? ' has-detail' : ''}`} style={{ '--eh-columns': grid }}>
+  return <div className={`admin-directory-layout eh-directory ${className}${detail ? ' has-detail' : ''}${expandSelectedStudent ? ' eh-student-expanded-detail' : ''}`} style={{ '--eh-columns': grid }}>
     <section className="admin-directory-list" aria-label={label} aria-busy={Boolean(loading)}>
       <div className="admin-directory-list-head"><div><h2>{loading && !rows.length ? loadingLabel || 'Loading…' : head}</h2>{note && <small role="status">{note}</small>}</div>{actions && <div className="eh-list-actions">{actions}</div>}</div>
       {error ? <div className="eh-state" role="alert"><p>{error}</p>{onRetry && <button type="button" className="secondary-button" onClick={onRetry}>Try again</button>}</div>
@@ -53,12 +55,28 @@ export function Directory({ label, head, note, actions, columns = [], template, 
               {row.extra}
             </>;
             const classes = `admin-directory-row${selectedId === row.id ? ' is-selected' : ''}`;
-            return onSelect ? <button type="button" key={row.id} className={classes} aria-pressed={selectedId === row.id} aria-label={row.label} disabled={row.disabled} onClick={() => onSelect(row)}>{content}</button>
+            return onSelect && row.action ? <div key={row.id} className={`${classes} is-static eh-row-selectable`} role="button" tabIndex={0} aria-label={row.label || `Select ${row.name}`}
+                onClick={event => { if (!event.target.closest('button, select, input, a')) onSelect(row); }}
+                onKeyDown={event => { if (event.target !== event.currentTarget) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(row); } }}>
+                {content}<div className="eh-row-actions" onClick={event => event.stopPropagation()}>{row.action}</div>
+              </div>
+              : onSelect ? <button type="button" key={row.id} className={classes} aria-pressed={selectedId === row.id} aria-label={row.label} disabled={row.disabled} onClick={() => onSelect(row)}>{content}</button>
+              : onRowClick ? <div key={row.id} className={`${classes} is-static is-row-clickable`} role="button" tabIndex={0} aria-label={row.label || `Open ${row.name}`}
+                  onClick={event => { if (!event.target.closest('select, .ss, button, input, a')) onRowClick(row); }}
+                  onKeyDown={event => { if (event.target !== event.currentTarget) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onRowClick(row); } }}>
+                  {content}
+                </div>
               : <div key={row.id} className={`${classes} is-static`}>{content}</div>;
           })}</div>
         </div>}
     </section>
-    <section className="admin-directory-detail eh-detail" aria-label={detailLabel} aria-hidden={!detail}>{detail}</section>
+    <section className="admin-directory-detail eh-detail" aria-label={detailLabel} aria-hidden={!detail}>
+      {expandSelectedStudent && onBackToList && <button type="button" className="eh-directory-back" onClick={onBackToList} aria-label="Back to requests">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m0 0 7 7m-7-7 7-7"/></svg>
+        <span>Back to requests</span>
+      </button>}
+      {detail}
+    </section>
   </div>;
 }
 
@@ -79,6 +97,6 @@ export function DetailSection({ title, aside, fields, children }) {
 }
 
 // Switch between two views of one tab.
-export function Segments({ label, options, value, onChange }) {
-  return <div className="eh-segments" role="group" aria-label={label}>{options.map(([key, text]) => <button type="button" key={key} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}</div>;
+export function Segments({ label, options, value, onChange, className = '' }) {
+  return <div className={`eh-segments ${className}`.trim()} role="group" aria-label={label}>{options.map(([key, text]) => <button type="button" key={key} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}</div>;
 }

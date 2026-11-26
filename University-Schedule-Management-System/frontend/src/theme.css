@@ -959,15 +959,12 @@ dialog.eh-request-dialog::backdrop{background-color:color-mix(in srgb, var(--t-s
 .bachelor-eligible-info span,.bachelor-eligible-info small{color:var(--md-outline)}
 .bachelor-eligible-info small{color:var(--md-outline)}
 .bachelor-eligible-badge{background-color:var(--md-success-c);color:var(--md-on-success-c)}
-.bachelor-term-backdrop{background-color:color-mix(in srgb, var(--t-scrim) 50%, transparent)}
-.bachelor-term-dialog{border-color:var(--md-outline-v);background-color:var(--t-card);box-shadow:0 24px 80px rgb(var(--t-shadow) / 0.314)}
-.bachelor-term-dialog>header{background-image:none;background-color:var(--md-primary);color:var(--md-on-primary)}
-.bachelor-term-dialog>header span{color:var(--md-on-primary)}
-.bachelor-term-dialog>header p{color:var(--md-on-primary)}
-.bachelor-term-dialog>header button{background-color:color-mix(in srgb, var(--t-card) 14%, transparent);color:var(--md-on-primary)}
-.bachelor-term-dialog>header button:hover{background-color:color-mix(in srgb, var(--t-card) 24%, transparent)}
-.bachelor-term-dialog>form footer{border-top-color:var(--md-outline-v)}
-.bachelor-project-confirmation::backdrop{background-color:color-mix(in srgb, var(--t-scrim) 50%, transparent)}
+.bachelor-term-panel{border-color:var(--md-outline-v);background-color:var(--t-card);box-shadow:0 12px 34px rgb(var(--t-shadow) / 0.071)}
+.bachelor-term-panel>header{background-image:none;background-color:var(--md-primary);color:var(--md-on-primary)}
+.bachelor-term-panel>header span,.bachelor-term-panel>header p{color:var(--md-on-primary)}
+.bachelor-term-panel>header button{background-color:color-mix(in srgb, var(--t-card) 14%, transparent);color:var(--md-on-primary)}
+.bachelor-term-panel>header button:hover{background-color:color-mix(in srgb, var(--t-card) 24%, transparent)}
+.bachelor-term-panel>form footer,.bachelor-project-confirm-step footer{border-top-color:var(--md-outline-v)}
 .slot-change-page-header .breadcrumb{color:var(--md-outline)}
 .slot-change-page-header h1{color:var(--md-on-surface)}
 .slot-change-page-header p{color:var(--md-on-surface-v)}

@@ -10,7 +10,7 @@ import './advising-slot-change-requests.css';
 const EMPTY_FILTERS = { search: '', status: '', course: '', advisorId: '', submittedAt: '' };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 
-export default function AdvisingSlotChangeRequests({ base, token, user }) {
+export default function AdvisingSlotChangeRequests({ base, token, user, studentId = '' }) {
   const enhanced = useEnhanced();
   const API = `${String(base || '').replace(/\/$/, '')}/api/advising-slot-changes`;
   const isCoordinator = String(user?.role || '').replace(/_/g, '-') === 'coordinator';
@@ -23,7 +23,9 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
   const [selectedRow, setSelectedRow] = useState(null);
   const [details, setDetails] = useState(null);
   const [replacementGroupNumber, setReplacementGroupNumber] = useState('');
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState({ ...EMPTY_FILTERS, search: studentId || '' });
+  // A student chosen in the hub fills the search box straight away.
+  useEffect(() => { setFilters(f => ({ ...f, search: studentId || '' })); }, [studentId]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [responseNote, setResponseNote] = useState('');
   const [decisionToConfirm, setDecisionToConfirm] = useState('');
@@ -64,7 +66,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
         }
       });
       const data = await apiRequest(`${API}?${params}`);
-      setRequests(data.requests || []);
+      setRequests((data.requests || []).filter(r => !studentId || r.student?.studentId === studentId));
       if (data.advisors) setAdvisors(data.advisors);
     } catch (error) {
       setNotice({ type: 'error', text: error.message });
@@ -360,7 +362,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user }) {
         actions={<button type="button" className="secondary-button" onClick={() => loadRequests()} disabled={loading}>Refresh</button>}
         columns={['Student', 'Student ID', 'Course', 'Submitted', 'Status']} template="minmax(220px, 1.4fr) minmax(120px, .8fr) minmax(200px, 1.4fr) minmax(110px, .7fr) minmax(110px, .6fr)"
         rows={requests.map(r => ({ id: r._id, request: r, name: r.student?.name || 'N/A', sub: `${r.student?.studentId || 'N/A'} · ${r.course?.code || 'N/A'}`, cells: [r.student?.studentId || 'N/A', <><b>{r.course?.code || 'N/A'}</b> {r.course?.name || cap(r.activityType)}</>, r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'], badge: [cap(r.status), TONES[r.status]], label: `View ${r.course?.code || 'course'} request from ${r.student?.name || 'student'}` }))}
-        selectedId={selectedId} onSelect={row => openRequest(row.request)} detailLabel="Request details"
+        selectedId={selectedId} onSelect={row => openRequest(row.request)} onBackToList={() => !loading && closeDetails()} detailLabel="Request details"
         detail={selectedId && <>
           <DetailHead name={selectedRow?.student?.name || 'N/A'} kicker="REQUEST DETAILS" sub={details ? `${details.course?.code} · ${details.course?.name}` : selectedRow?.student?.studentId} onClose={() => !loading && closeDetails()} closeLabel="Close request details"/>
           <div className="admin-directory-content" aria-busy={loading}>{requestDetails}</div>

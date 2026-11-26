@@ -2,7 +2,7 @@
 // Keys, ids and names are those of the sidebar groups (WorkspaceSidebar.jsx); the sidebar itself is unchanged.
 export const HUBS = {
   'advising-student': {
-    schedule: { title: 'Scheduling', tabs: [['31', 'My schedule'], ['119', 'Slot-Change request'], ['57', 'Scheduling preferences']], help: [['My schedule', 'View, print, download or sync your timetable. Click a slot to request a change.'], ['Slot-Change request', 'Follow or withdraw your requests.'], ['Scheduling preferences', 'Add or update your preferences before the advising deadline.']] },
+    schedule: { title: 'Scheduling', tabs: [['31', 'My schedule'], ['119', 'Slot-Change request']], help: [['My schedule', 'View, print, download or sync your timetable. Click a slot to request a change.'], ['Slot-Change request', 'Follow or withdraw your requests.']] },
     academics: { title: 'Academic records', tabs: [['54', 'Academic history'], ['55', 'My transcript'], ['accepted-graduation-plan', 'My accepted graduation plan'], ['my-exit-exam-requests', 'My exit-exam requests'], ['90', 'Extra hours']] },
     finance: { title: 'Finance', tabs: [['89', 'My wallet'], ['extra-hours-payment-history', 'Extra-hours payment history']] }
   },
@@ -12,30 +12,73 @@ export const HUBS = {
     people: { title: 'People', tabs: [['50', 'Advising student list'], ['103', 'Advisee requests & plans'], ['66', 'Advising summary']] },
     finance: { title: 'Finance', tabs: [['84', 'Extra credit-hours requests'], ['extra-hours-request-history', 'Extra-hours request history']] }
   },
+  // Order matters for enhancedAddress(): a service listed as a tab of two hubs opens in the first one, so 'advising-students' stays last.
   coordinator: {
-    'build-advising-coord': { title: 'Build advising schedule', tabs: [['64', 'Build advising schedule'], ['63', 'Slot change requests'], ['61', 'Mandatory courses and removal requests'], ['60', 'Add bachelor project'], ['58', 'Submitted scheduling preferences'], ['123', 'Schedule activity history']] },
-    'build-normal': { title: 'Build normal student schedule', tabs: [['28', 'Schedule template'], ['30', 'Assign / reassign group'], ['31', 'Weekly schedule']] },
-    'extra-credit': { title: 'Extra credit', tabs: [['84', 'Extra credit-hours requests'], ['extra-hours-request-history', 'Extra-hours request history'], ['98', 'Financial Records']] },
-    'student-records': { title: 'Student records', tabs: [['54', 'Academic history'], ['55', 'Academic transcript']] },
-    'exit-graduation': { title: 'Exit and graduation plan', tabs: [['111', 'Search / filter submitted graduation plans'], ['109', 'Exit-exam requests']] },
-    'advisors-coord': { title: 'Advisors', tabs: [['11', 'Advisor management'], ['83', 'Advisor requests'], ['66', 'Advising summary']] }
+    'build-normal': { title: 'Normal Student Schedules', tabs: [['28', 'Schedule template'], ['30', 'Assign / reassign group'], ['31', 'Weekly schedule']] },
+    'academics-coord': { title: 'Academics', tabs: [['54', 'Academic history'], ['55', 'Academic transcript']] },
+    'advisors-coord': { title: 'Advisor Management', tabs: [['11', 'Student assignments'], ['advisor-memberships', 'Advisor memberships'], ['83', 'Advisor requests']] },
+    'requests-coord': {
+      title: 'Requests',
+      tabs: [['84', 'Extra Hours'], ['109', 'Exit Exams'], ['111', 'Graduation Plans']],
+      subtabs: {
+        '84': [['84', 'Extra Credit Hours'], ['extra-hours-request-history', 'Request History'], ['98', 'Financial Records']]
+      }
+    },
+    // scope: 'student' -> every tab lists all students' data until a student is selected, then shows that student's data.
+    // subtabs: a tab ('requests') whose content is a second row of tabs. studentOnlyTabs hide regular tabs until a student is selected; studentTabs are added then.
+    'advising-students': {
+      title: 'Advising students',
+      scope: 'student',
+      tabs: [['6', 'Students'], ['64', 'Build schedule'], ['60', 'Add bachelor'], ['requests', 'Requests'], ['123', 'Scheduling history']],
+      studentOnlyTabs: ['64'],
+      studentTabs: [['54', 'Academic history'], ['55', 'Transcript']],
+      subtabs: {
+        requests: [['65', 'Course Removal'], ['63', 'Slot changes'], ['84', 'Extra hours'], ['109', 'Exit exams'], ['111', 'Graduation plans']]
+      }
+    }
   }
 };
 
 // Pages outside a group: they open enhanced straight from the sidebar.
 export const STANDALONE = { 'advising-student': ['15', '33'], advisor: ['31', '110'], coordinator: ['122', '6'] };
 
-export const hubAddress = (key, id) => `hub:${key}${id ? `:${id}` : ''}`;
+// Address: hub:<key>[:<tab>[:<subtab>]][@<studentId>]. 'hub:<key>' alone is a fresh visit (sidebar click): it clears the selected student.
+// The selected student is remembered per hub, so switching tabs keeps it even when a tab link carries no '@'. '@' with nothing after it clears it.
+const SELECTED = {};
+export const selectStudent = (key, id) => { if (id) SELECTED[key] = String(id); else delete SELECTED[key]; };
+
+export const hubAddress = (key, id, sub, student = SELECTED[key]) => `hub:${key}${id ? `:${id}` : ''}${id && sub ? `:${sub}` : ''}${student ? `@${student}` : ''}`;
 
 export function parseHub(active, role) {
-  const [prefix, key, id] = String(active).split(':');
+  const [path, at] = String(active).split('@');
+  const [prefix, key, id, sub] = path.split(':');
   const hub = prefix === 'hub' && HUBS[role]?.[key];
-  return hub ? { key, ...hub, id: hub.tabs.some(([tab]) => tab === id) ? id : hub.tabs[0][0] } : null;
+  if (!hub) return null;
+  const scoped = hub.scope === 'student';
+  if (scoped) { if (!id) selectStudent(key, ''); else if (at !== undefined) selectStudent(key, at); }
+  const student = scoped ? SELECTED[key] || '' : '';                       // '' = all students
+  const tabs = [
+    ...hub.tabs.filter(([tabId]) => !hub.studentOnlyTabs?.includes(tabId) || Boolean(student)),
+    ...(student ? hub.studentTabs || [] : [])
+  ];
+  const tab = tabs.find(([t]) => t === id) || tabs[0];
+  const subtabs = hub.subtabs?.[tab[0]] || null;
+  return {
+    key, ...hub, tabs, id: tab[0], student, subtabs,                       // subtabs: second row of tabs when the open tab has one, else null
+    sub: subtabs ? (subtabs.some(([x]) => x === sub) ? sub : subtabs[0][0]) : null // page to render is `sub` when set, otherwise `id`
+  };
 }
 
 // Where a link outside the sidebar (an overview shortcut) leads: the enhanced page that holds the service, when there is one.
 export function enhancedAddress(role, id) {
-  if ((STANDALONE[role] || []).includes(String(id))) return String(id);
-  const entry = Object.entries(HUBS[role] || {}).find(([, hub]) => hub.tabs.some(([tab]) => tab === String(id)));
-  return entry ? hubAddress(entry[0], String(id)) : String(id);
+  id = String(id);
+  if ((STANDALONE[role] || []).includes(id)) return id;
+  const hubs = Object.entries(HUBS[role] || {});
+  const top = hubs.find(([, hub]) => hub.tabs.some(([tab]) => tab === id));
+  if (top) return hubAddress(top[0], id);
+  for (const [key, hub] of hubs) {
+    const parent = Object.entries(hub.subtabs || {}).find(([, subs]) => subs.some(([s]) => s === id));
+    if (parent) return hubAddress(key, parent[0], id);
+  }
+  return id;
 }

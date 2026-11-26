@@ -11,7 +11,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 const Arrow = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>;
 
 // Counts up to the value. Screen readers get the final value at once.
-function CountUp({ value }) {
+export function CountUp({ value }) {
   const target = Number(value);
   const animated = value !== null && value !== undefined && Number.isFinite(target);
   const [shown, setShown] = useState(animated && !reducedMotion() ? 0 : target);
@@ -33,7 +33,7 @@ function CountUp({ value }) {
 }
 
 // Soft light that follows the pointer over a card.
-function followPointer(event) {
+export function followPointer(event) {
   const box = event.currentTarget.getBoundingClientRect();
   event.currentTarget.style.setProperty('--x', `${event.clientX - box.left}px`);
   event.currentTarget.style.setProperty('--y', `${event.clientY - box.top}px`);

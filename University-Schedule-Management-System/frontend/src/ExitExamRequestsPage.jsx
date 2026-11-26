@@ -195,9 +195,11 @@ function Details({ state, onClose, onDecide }) {
 const EMPTY = { q: '', status: '' };
 const NO_DETAIL = { loading: false, error: '', data: null, notice: '' };
 
-export default function ExitExamRequestsPage({ base, token }) {
+export default function ExitExamRequestsPage({ base, token, studentCode = '' }) {
   const enhanced = useEnhanced();
-  const [filters, setFilters] = useState(EMPTY);
+  // A student chosen in the hub fills the search box and scopes the list to that student.
+  const scope = { ...EMPTY, q: studentCode || '' };
+  const [filters, setFilters] = useState(scope);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -256,6 +258,11 @@ export default function ExitExamRequestsPage({ base, token }) {
   }, []);
 
   useEffect(() => {
+    const q = studentCode || '';
+    setFilters(current => current.q === q ? current : { ...current, q });
+  }, [studentCode]);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => run(filters), 250);
     return () => { window.clearTimeout(timer); latest.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -305,11 +312,13 @@ export default function ExitExamRequestsPage({ base, token }) {
     }
   }
 
-  const requests = data?.requests || [];
+  // The search also matches course codes and advisors, so keep only this student's own requests.
+  const requests = (data?.requests || []).filter(r => !studentCode || String(r.student?.studentId) === String(studentCode));
+  const total = studentCode ? requests.length : data?.total ?? requests.length;
   const setFilter = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }));
   const reset = () => {
-    setFilters(EMPTY);
-    run(EMPTY);
+    setFilters(scope); // Clear keeps the chosen student
+    run(scope);
   };
 
   const chosen = requests.find(r => r.id === selectedId);
@@ -328,12 +337,12 @@ export default function ExitExamRequestsPage({ base, token }) {
             ))}
           </select>
         </label>
-        <ClearButton className="secondary-button" disabled={busy || !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
+        <ClearButton className="secondary-button" disabled={busy || !Object.entries(filters).some(([key, value]) => value && !(key === 'q' && value === scope.q && studentCode))} onClear={reset}>Clear</ClearButton>
       </SearchBar>
-      <Directory label="Exit-exam requests" head={`${data?.total ?? requests.length} ${data?.total === 1 ? 'request' : 'requests'}`} loading={busy || !data && !error} loadingLabel="Loading exit-exam requests…" error={error && `We couldn’t complete that request. ${error}`} onRetry={() => run()}
+      <Directory label="Exit-exam requests" head={`${total} ${total === 1 ? 'request' : 'requests'}`} loading={busy || !data && !error} loadingLabel="Loading exit-exam requests…" error={error && `We couldn’t complete that request. ${error}`} onRetry={() => run()}
         empty={data?.message || 'There are no exit-exam requests yet.'} columns={['Student', 'Student ID', 'Course', 'Advisor', 'Submitted', 'Status']} template="minmax(200px, 1.3fr) minmax(110px, .7fr) minmax(180px, 1.2fr) minmax(170px, 1.1fr) minmax(110px, .7fr) minmax(100px, .5fr)"
         rows={requests.map(r => ({ id: r.id, name: r.student.name || '—', sub: `${r.student.studentId || '—'} · ${r.course.code || '—'}`, cells: [r.student.studentId || '—', <><b>{r.course.code || '—'}</b> {r.course.name || ''}</>, <>{r.advisor.name || '—'}<small>{r.advisor.email || ''}</small></>, formatDate(r.submittedAt)], badge: [cap(r.status), TONES[r.status]] }))}
-        selectedId={selectedId} onSelect={row => select(row.id)} detailLabel="Exit-exam request details"
+        selectedId={selectedId} onSelect={row => select(row.id)} onBackToList={closeDetails} detailLabel="Exit-exam request details"
         detail={selectedId && <>
           <DetailHead name={chosen?.student.name || '—'} kicker="EXIT-EXAM REQUEST" sub={chosen ? [chosen.course.code, chosen.course.name].filter(Boolean).join(' · ') : ''} onClose={closeDetails} closeLabel="Close request details"/>
           <div className="admin-directory-content"><Details state={detail} onClose={closeDetails} onDecide={decide}/></div>
@@ -373,7 +382,7 @@ export default function ExitExamRequestsPage({ base, token }) {
           </select>
         </label>
         <div className="gp-actions">
-          <ClearButton className="secondary-button" disabled={busy || !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>
+          <ClearButton className="secondary-button" disabled={busy || !Object.entries(filters).some(([key, value]) => value && !(key === 'q' && value === scope.q && studentCode))} onClear={reset}>Clear</ClearButton>
         </div>
         </SearchBar>
       </form>
@@ -401,7 +410,7 @@ export default function ExitExamRequestsPage({ base, token }) {
           <div className="gp-summary">
             <b>Results</b>
             <span>
-              {data.total} {data.total === 1 ? 'request' : 'requests'} · select a row to open it
+              {total} {total === 1 ? 'request' : 'requests'} · select a row to open it
             </span>
           </div>
           <div className={`rr-layout ${selectedId ? 'has-detail' : ''}`}>

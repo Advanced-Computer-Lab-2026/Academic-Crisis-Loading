@@ -14,23 +14,27 @@
 .bachelor-add-button{flex:none;min-width:166px;min-height:40px;margin:0;padding:9px 13px;font-size:.67rem}
 .bachelor-empty{margin-top:14px}
 .bachelor-page-notice{margin:14px 0}
-.bachelor-term-backdrop{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:18px;background:#18243b80;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
-.bachelor-term-dialog{width:min(100%,490px);overflow:hidden;border:1px solid #dce3ef;border-radius:15px;background:#fff;box-shadow:0 24px 80px #10192d50}
-.bachelor-term-dialog>header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:21px 23px;background:linear-gradient(112deg,#203b83,#3559ad);color:#fff}
-.bachelor-term-dialog>header>div{min-width:0}
-.bachelor-term-dialog>header span{color:#dbe4ff;font-size:.59rem;font-weight:800;letter-spacing:.12em}
-.bachelor-term-dialog>header h2{margin:6px 0 3px;font:700 1.12rem Manrope,sans-serif}
-.bachelor-term-dialog>header p{margin:0;color:#e1e8ff;font-size:.7rem}
-.bachelor-term-dialog>header button{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;border-radius:9px;background:#ffffff24;color:#fff;font-size:1.55rem;line-height:1;cursor:pointer}
-.bachelor-term-dialog>header button:hover{background:#ffffff3c}
-.bachelor-term-dialog>form{display:grid;gap:18px;padding:22px 23px}
-.bachelor-term-dialog .form-field{display:grid;gap:8px}
-.bachelor-term-dialog .form-field select{min-height:46px}
-.bachelor-term-dialog>form footer{display:flex;justify-content:flex-end;gap:10px;margin:0;padding-top:15px;border-top:1px solid #edf0f5}
-.bachelor-term-dialog>form footer button{min-width:100px;min-height:42px;margin:0}
-.bachelor-project-confirmation::backdrop{background:#17223880;backdrop-filter:blur(5px)}
-.bachelor-project-confirmation .sign-out-actions button{width:112px;min-width:112px;min-height:44px}
-.bachelor-project-confirmation .sign-out-actions{gap:11px}
+.bachelor-inline-layout{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:18px}
+.bachelor-inline-layout.has-detail{grid-template-columns:minmax(0,1.3fr) minmax(280px,.7fr)}
+.bachelor-project-browser{min-width:0}
+.bachelor-term-side-panel{min-width:0}
+.bachelor-term-panel{overflow:hidden;border:1px solid #dce3ef;border-radius:15px;background:#fff;box-shadow:0 12px 34px #10192d12}
+.bachelor-term-panel>header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:21px 23px;background:linear-gradient(112deg,#203b83,#3559ad);color:#fff}
+.bachelor-term-panel>header>div{min-width:0}
+.bachelor-term-panel>header span{color:#dbe4ff;font-size:.59rem;font-weight:800;letter-spacing:.12em}
+.bachelor-term-panel>header h2{margin:6px 0 3px;font:700 1.12rem Manrope,sans-serif}
+.bachelor-term-panel>header p{margin:0;color:#e1e8ff;font-size:.7rem}
+.bachelor-term-panel>header button{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;border-radius:9px;background:#ffffff24;color:#fff;font-size:1.55rem;line-height:1;cursor:pointer}
+.bachelor-term-panel>header button:hover{background:#ffffff3c}
+.bachelor-term-panel>form{display:grid;gap:18px;padding:22px 23px}
+.bachelor-term-panel .form-field{display:grid;gap:8px}
+.bachelor-term-panel .form-field select{min-height:46px}
+.bachelor-term-panel>form footer{display:flex;justify-content:flex-end;gap:10px;margin:0;padding-top:15px;border-top:1px solid #edf0f5}
+.bachelor-term-panel>form footer button{min-width:100px;min-height:42px;margin:0}
+.bachelor-project-confirm-step{padding:22px 23px}
+.bachelor-project-confirm-step p{margin:0 0 22px;color:var(--md-on-surface);font-size:.82rem;line-height:1.55}
+.bachelor-project-confirm-step footer{display:flex;justify-content:flex-end;gap:10px;padding-top:15px;border-top:1px solid #edf0f5}
+.bachelor-project-confirm-step footer button{min-width:100px;min-height:42px;margin:0}
 @media(max-width:700px){.bachelor-project-browser{padding:18px 16px}.bachelor-project-search{grid-template-columns:1fr}.bachelor-project-search .action-submit{width:100%}.bachelor-eligible-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:12px}.bachelor-eligible-badge{grid-column:3;grid-row:1}.bachelor-add-button{grid-column:1/-1;width:100%}}
 @media(max-width:480px){.bachelor-term-backdrop{padding:10px}.bachelor-term-dialog{border-radius:12px}.bachelor-term-dialog>header{padding:17px}.bachelor-term-dialog>form{padding:17px}.bachelor-project-confirmation .sign-out-actions button{width:calc(50% - 6px);min-width:0}}
 

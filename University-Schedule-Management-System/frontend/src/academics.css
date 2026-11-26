@@ -38,9 +38,11 @@
 :is(.ac-tiles > div, .ac-choice, .ac-note).is-blue { --tone: var(--status-blue-bar); --tone-bg: var(--status-blue-bg); --tone-text: var(--status-blue-text); }
 :is(.ac-tiles > div, .ac-choice, .ac-note).is-green { --tone: var(--status-green-bar); --tone-bg: var(--status-green-bg); --tone-text: var(--status-green-text); }
 :is(.ac-tiles > div, .ac-choice, .ac-note).is-amber { --tone: var(--status-amber-bar); --tone-bg: var(--status-amber-bg); --tone-text: var(--status-amber-text); }
+:is(.ac-tiles > div, .ac-choice, .ac-note).is-red { --tone: var(--status-red-bar); --tone-bg: var(--status-red-bg); --tone-text: var(--status-red-text); }
 
 /* ---------- choices: groups of courses, academic years ---------- */
 .ac-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ac-choices.has-mandatory { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ac-choice { --tone: var(--status-violet-bar); --tone-bg: var(--status-violet-bg); --tone-text: var(--status-violet-text); position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 16px 18px; border: 1.5px solid var(--md-outline-v); border-radius: 18px; background: var(--t-card); color: var(--md-on-surface); font-family: Manrope, sans-serif; text-align: left; cursor: pointer; transition: transform .18s ease, border-color .2s ease, background-color .2s ease, box-shadow .2s ease; }
 .ac-choice > span { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 15px; background: var(--tone-bg); color: var(--tone-text); transition: background-color .2s ease, color .2s ease; }
 .ac-choice > div { min-width: 0; }
@@ -151,7 +153,7 @@
 .sc-response header small + small { display: block; margin-top: 2px; }
 
 /* ---------- tabs: the keyboard mark follows the tab instead of boxing it ---------- */
-.eh > .asb-tabs button:focus-visible { border-radius: 12px 12px 0 0; outline: none; background: color-mix(in srgb, var(--md-primary) 10%, transparent); }
+.eh > .asb-tabs button:focus-visible, .eh > .tab-hub-tabs-row > .asb-tabs button:focus-visible { border-radius: 12px 12px 0 0; outline: none; background: color-mix(in srgb, var(--md-primary) 10%, transparent); }
 
 @media (prefers-reduced-motion: no-preference) {
   .ac-page > *, .ac-courses > *, .ac-terms > * { animation: ac-up .4s cubic-bezier(.2, .7, .2, 1) backwards; }
@@ -178,6 +180,7 @@
   .ac-banner-copy { flex-basis: 170px; }
   .ac-banner-side, .ac-person { width: 100%; }
   .ac-banner-side { justify-content: flex-start; }
+  .ac-choices.has-mandatory { grid-template-columns: minmax(0, 1fr); }
   .tx-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .tx-table :is(table, tbody) { display: block; }
   .tx-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 12px; padding: 14px 16px; border-top: 1px solid var(--md-outline-v); }

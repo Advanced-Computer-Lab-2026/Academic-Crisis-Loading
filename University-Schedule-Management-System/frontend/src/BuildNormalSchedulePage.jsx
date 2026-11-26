@@ -7,14 +7,14 @@ import './AdvisingScheduleBuilder.css';
 // Coordinator: schedule templates and group assignment in one page.
 const TABS = [['template', 'Schedule template'], ['assign', 'Assign / reassign group'], ['weekly', 'Weekly schedule']];
 
-export default function BuildNormalSchedulePage({ base, token, user, ResultPanel }) {
+export default function BuildNormalSchedulePage({ base, token, user }) {
   const [tab, setTab] = useState('template');
   return (
     <section className="schedule-page">
       <div className="feature-view-head">
         <div>
-          <div className="breadcrumb">University services › Build normal student schedule</div>
-          <h1>Build normal student schedule</h1>
+          <div className="breadcrumb">University services › Normal Student Schedules</div>
+          <h1>Normal Student Schedules</h1>
         </div>
       </div>
       <div className="asb-tabs" role="tablist">
@@ -24,7 +24,7 @@ export default function BuildNormalSchedulePage({ base, token, user, ResultPanel
       </div>
       <div role="tabpanel">
         {tab === 'template' && <ScheduleTemplatesPage base={base} token={token} />}
-        {tab === 'assign' && <div className="action-stack"><AssignGroupForm base={base} token={token} ResultPanel={ResultPanel} /></div>}
+        {tab === 'assign' && <div className="action-stack"><AssignGroupForm base={base} token={token} /></div>}
         {tab === 'weekly' && <ProcessedSchedulePage base={base} token={token} user={user} mode="weekly" allowStudentSelection embedded />}
       </div>
     </section>

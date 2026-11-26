@@ -1,4 +1,4 @@
-export default function AdvisingSummaryDetailsDialog({selected, loading = false, error = '', onClose}) {
+export default function AdvisingSummaryDetailsDialog({selected, student, loading = false, error = '', onClose, inline = false}) {
   const project = selected?.bachelorProject || {};
   const allowance = selected?.allowance || {};
   const courseGroups = [
@@ -8,10 +8,10 @@ export default function AdvisingSummaryDetailsDialog({selected, loading = false,
   ];
 
   return (
-    <div className="advising-summary-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="advising-summary-modal" role="dialog" aria-modal="true" aria-labelledby="advising-summary-modal-title" aria-busy={loading}>
+    <div className={inline ? 'advising-summary-inline' : 'advising-summary-modal-backdrop'} onMouseDown={event => { if (!inline && event.target === event.currentTarget) onClose(); }}>
+      <section className={`advising-summary-modal${inline ? ' advising-summary-inline-panel' : ''}`} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : 'true'} aria-label={inline ? 'Advising summary' : undefined} aria-labelledby="advising-summary-modal-title" aria-busy={loading}>
         <header className="transcript-view-modal-header">
-          <div><span>ADVISING STUDENT</span><h2 id="advising-summary-modal-title">{selected?.fullName || 'Advising summary'}</h2></div>
+          <div><span>ADVISING STUDENT</span><h2 id="advising-summary-modal-title">{student?.fullName || selected?.fullName || 'Advising summary'}</h2></div>
           <button type="button" className="transcript-modal-x" aria-label="Close" onClick={onClose}>×</button>
         </header>
         <div className="advising-summary-modal-content">

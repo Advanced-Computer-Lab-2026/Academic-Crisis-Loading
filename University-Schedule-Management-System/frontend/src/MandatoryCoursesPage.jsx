@@ -18,12 +18,66 @@ async function request(base, path, token, options = {}) {
   return data;
 }
 
-export default function MandatoryCoursesPage({ base, token }) {
+export function MandatoryCourseResults({ courses, loading, error }) {
+  const totalCredits = courses.reduce((sum, course) => sum + (Number(course.credits) || 0), 0);
+  return <>
+    {error && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
+    {loading && <Loading label="Loading mandatory courses…"><div className="workflow-state"><span className="transcript-spinner" /> Loading mandatory courses…</div></Loading>}
+    {!loading && !error && courses.length === 0 && <div className="workflow-state">No mandatory course candidates found for this student.</div>}
+    {courses.length > 0 && (
+      <section className="mandatory-results">
+        <div className="mandatory-summary">
+          <div><span>Total mandatory candidates</span><b>{courses.length}</b></div>
+          <div><span>Total credits at risk</span><b>{totalCredits}</b></div>
+          <div><span>Failed</span><b>{courses.filter(course => course.status === 'failed').length}</b></div>
+          <div><span>Unattended</span><b>{courses.filter(course => course.status === 'unattended').length}</b></div>
+        </div>
+        <div className="data-table-wrap">
+          <table className="data-table mandatory-table">
+            <thead><tr><th>Course code</th><th>Course name</th><th>Status</th><th>Credits</th></tr></thead>
+            <tbody>
+              {courses.map((course, index) => (
+                <tr key={`${course.courseCode}-${index}`}>
+                  <td><span className="course-code">{course.courseCode || '—'}</span></td>
+                  <td>{course.courseName || 'Course name unavailable'}</td>
+                  <td><span className={`status-pill ${course.status}`}>{course.status}</span></td>
+                  <td>{course.credits || 0}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
+  </>;
+}
+
+export function MandatoryCourseCandidates({ base, token, studentCode }) {
+  const [result, setResult] = useState({ courses: [], loading: true, error: '' });
+  useEffect(() => {
+    const code = String(studentCode || '').trim();
+    if (!code) {
+      setResult({ courses: [], loading: false, error: 'Student ID is unavailable; mandatory course candidates could not be loaded.' });
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setResult({ courses: [], loading: true, error: '' });
+    request(base, `/api/academic/students/${encodeURIComponent(code)}/mandatory-courses`, token, { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setResult({ courses: data.mandatoryCourses || [], loading: false, error: '' }); })
+      .catch(failure => { if (!controller.signal.aborted) setResult({ courses: [], loading: false, error: failure.message }); });
+    return () => controller.abort();
+  }, [base, token, studentCode]);
+
+  return <div aria-busy={result.loading}><MandatoryCourseResults {...result}/></div>;
+}
+
+export default function MandatoryCoursesPage({ base, token, studentCode = '' }) {
   const enhanced = useEnhanced();
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(true);
   const [studentsError, setStudentsError] = useState('');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(studentCode || '');
   const [selected, setSelected] = useState(null);
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -39,6 +93,14 @@ export default function MandatoryCoursesPage({ base, token }) {
       .finally(() => { if (!cancelled) setStudentsLoading(false); });
     return () => { cancelled = true; };
   }, [base, token]);
+
+  // A student chosen in the hub fills the search box and opens straight away.
+  useEffect(() => { setQuery(studentCode || ''); if (!studentCode) closePanel(); }, [studentCode]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!studentCode || studentsLoading) return;
+    const match = students.find((s) => s.studentId === studentCode);
+    if (match && selected?.studentId !== studentCode) openStudent(match);
+  }, [studentCode, students, studentsLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = (s) => s.fullName || s.name || s.email || s.studentId || 'Student';
   const visible = useMemo(() => {
@@ -64,7 +126,6 @@ export default function MandatoryCoursesPage({ base, token }) {
     }
   }
 
-  const totalCredits = courses.reduce((sum, c) => sum + (Number(c.credits) || 0), 0);
   const hoverTimer = useRef(0);
   const leaveTimer = useRef(0);
   useEffect(() => () => { clearTimeout(hoverTimer.current); clearTimeout(leaveTimer.current); }, []);
@@ -80,37 +141,7 @@ export default function MandatoryCoursesPage({ base, token }) {
     onMouseLeave: () => { clearTimeout(hoverTimer.current); leaveTimer.current = setTimeout(closePanel, 250); }
   };
 
-  const details = <>
-            {error && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
-    {loading && <Loading label="Loading mandatory courses…"><div className="workflow-state"><span className="transcript-spinner" /> Loading mandatory courses…</div></Loading>}
-    {!loading && !error && courses.length === 0 && <div className="workflow-state">No mandatory course candidates found for this student.</div>}
-
-    {courses.length > 0 && (
-      <section className="mandatory-results">
-        <div className="mandatory-summary">
-          <div><span>Total mandatory candidates</span><b>{courses.length}</b></div>
-          <div><span>Total credits at risk</span><b>{totalCredits}</b></div>
-          <div><span>Failed</span><b>{courses.filter((c) => c.status === 'failed').length}</b></div>
-          <div><span>Unattended</span><b>{courses.filter((c) => c.status === 'unattended').length}</b></div>
-        </div>
-        <div className="data-table-wrap">
-          <table className="data-table mandatory-table">
-            <thead><tr><th>Course code</th><th>Course name</th><th>Status</th><th>Credits</th></tr></thead>
-            <tbody>
-              {courses.map((course, index) => (
-                <tr key={`${course.courseCode}-${index}`}>
-                  <td><span className="course-code">{course.courseCode || '—'}</span></td>
-                  <td>{course.courseName || 'Course name unavailable'}</td>
-                  <td><span className={`status-pill ${course.status}`}>{course.status}</span></td>
-                  <td>{course.credits || 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    )}
-  </>;
+  const details = <MandatoryCourseResults courses={courses} loading={loading} error={error}/>;
 
   if (enhanced) return (
     <section className="mandatory-courses-page eh-page">

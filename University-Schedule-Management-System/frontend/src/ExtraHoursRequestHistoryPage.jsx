@@ -135,10 +135,11 @@ function WithdrawConfirmation({ request, onCancel, onConfirm }) {
   </dialog>, document.body);
 }
 
-export default function ExtraHoursRequestHistoryPage({ base, token, role }) {
+export default function ExtraHoursRequestHistoryPage({ base, token, role, studentCode = '' }) {
   const enhanced = useEnhanced();
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
+  const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [decision, setDecision] = useState('');
   const [confirmation, setConfirmation] = useState(null);
@@ -149,9 +150,26 @@ export default function ExtraHoursRequestHistoryPage({ base, token, role }) {
   const notify = useCallback((kind, message) => setToast({ kind, message, id: ++toastId.current }), []);
   const { loading, error, data } = useHistory(base, token, 'history', reload);
   useEffect(() => { if (error && !enhanced) notify('error', error); }, [error, enhanced, notify]);
-  const requests = data?.requests || [];
-  const visible = requests.filter(request => (!status || request.currentStatuses.includes(status)) && (!decision || request.decision.status === decision));
-  const clearFilters = () => { setStatus(''); setDecision(''); setSelectedId(null); };
+  // A student chosen in the hub scopes the history to that student.
+  const requests = (data?.requests || []).filter(request => !studentCode || String(request.student?.studentId) === String(studentCode));
+  const searchTerm = query.trim().toLowerCase();
+  const visible = requests.filter(request => {
+    const searchable = [
+      request.student?.name,
+      request.student?.studentId,
+      request.id,
+      request.term?.season,
+      request.term?.academicYear,
+      ...(request.courses || []).map(course => course.code),
+      ...(request.currentStatuses || []),
+      DECISIONS[request.decision?.status] || request.decision?.status
+    ].join(' ').toLowerCase();
+    return (!searchTerm || searchable.includes(searchTerm))
+      && (!status || request.currentStatuses.includes(status))
+      && (!decision || request.decision.status === decision);
+  });
+  const clearFilters = () => { setQuery(''); setStatus(''); setDecision(''); setSelectedId(null); };
+  const activeFilterCount = Number(Boolean(searchTerm)) + Number(Boolean(status)) + Number(Boolean(decision));
   async function withdraw(request) {
     if (submitting.current) return;
     submitting.current = true;
@@ -186,10 +204,10 @@ export default function ExtraHoursRequestHistoryPage({ base, token, role }) {
     const settlementOf = request => request.currentStatuses.length ? request.currentStatuses.join(' · ') : request.decision.status === 'pending' ? 'Awaiting coordinator decision' : 'Payment not required';
     const decisionOf = request => DECISIONS[request.decision.status] || request.decision.status;
     return <section className="eh-page ehr-page has-tab-filter">
-      <SearchBar filtersOnly activeCount={Number(Boolean(status)) + Number(Boolean(decision))} filterTitle="Filter request history">
+      <SearchBar value={query} onChange={value => { setQuery(value); setSelectedId(null); }} ariaLabel="Search extra-hours requests" placeholder="Search by student, ID, request, term or course" activeCount={activeFilterCount} filterTitle="Filter request history">
         <label className="form-field"><span>Coordinator decision</span><select data-native-select value={decision} onChange={event => { setDecision(event.target.value); setSelectedId(null); }}><option value="">All decisions</option>{Object.entries(DECISIONS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
         <label className="form-field"><span>Payment status</span><select data-native-select value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }}><option value="">All payment statuses</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
-        <ClearButton className="secondary-button" disabled={!status && !decision} onClear={clearFilters}>Clear</ClearButton>
+        <ClearButton className="secondary-button" disabled={!activeFilterCount} onClear={clearFilters}>Clear</ClearButton>
       </SearchBar>
       {error ? <AcError title="Could not load request history" onRetry={() => setReload(value => value + 1)}>{error}</AcError> : <Directory className="fx-list" label="Extra-hours requests" head="Extra-hours requests" note={loading ? 'Loading…' : `Showing ${visible.length} of ${requests.length} requests`} loading={loading} loadingLabel="Loading extra-hours requests…"
         empty={requests.length ? 'No requests match these filters.' : 'No extra-hours requests yet. Your accessible requests and their history will appear here.'}
@@ -225,10 +243,10 @@ export default function ExtraHoursRequestHistoryPage({ base, token, role }) {
       <div className="ehr-filter-card">
         <div className="ehr-filter-heading"><h2>Extra-hours requests</h2>
         </div>
-        <SearchBar filtersOnly activeCount={Number(Boolean(status)) + Number(Boolean(decision))} filterTitle="Filter request history">
+        <SearchBar value={query} onChange={value => { setQuery(value); setSelectedId(null); }} ariaLabel="Search extra-hours requests" placeholder="Search by student, ID, request, term or course" activeCount={activeFilterCount} filterTitle="Filter request history">
           <label className="catalogue-field"><span>Coordinator decision</span><select data-native-select value={decision} onChange={event => { setDecision(event.target.value); setSelectedId(null); }}><option value="">All decisions</option>{Object.entries(DECISIONS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
           <label className="catalogue-field"><span>Payment status</span><select data-native-select value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }}><option value="">All statuses</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>
-          <ClearButton className="secondary-button catalogue-clear" disabled={!status && !decision} onClear={clearFilters}>Clear</ClearButton>
+          <ClearButton className="secondary-button catalogue-clear" disabled={!activeFilterCount} onClear={clearFilters}>Clear</ClearButton>
         </SearchBar>
       </div><p className="ehr-count" role="status">Showing {visible.length} of {requests.length} requests</p>
       {!visible.length && <div className="ehr-empty"><b>{requests.length ? 'No requests match these filters' : 'No extra-hours requests yet'}</b><p>Your accessible requests and their history will appear here.</p>
