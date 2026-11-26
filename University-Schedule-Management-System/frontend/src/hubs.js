@@ -7,9 +7,25 @@ export const HUBS = {
     finance: { title: 'Finance', tabs: [['89', 'My wallet'], ['extra-hours-payment-history', 'Extra-hours payment history']] }
   },
   advisor: {
-    'advisor-scheduling': { title: 'Scheduling', tabs: [['64', 'Schedule builder'], ['31', 'Student schedules'], ['58', 'Scheduling preferences'], ['63', 'Slot change requests'], ['60', 'Bachelor project']] },
-    'advisor-students': { title: 'Students', tabs: [['50', 'Advising students'], ['54', 'Academic history'], ['55', 'Transcripts']] },
-    'advisor-requests': { title: 'Requests & plans', tabs: [['103', 'Submit a request'], ['84', 'Extra-hours requests'], ['advisee-graduation-plans', 'Graduation plans'], ['110', 'Submitted plans']] }
+    'advisor-scheduling': { title: 'Scheduling', tabs: [['64', 'Schedule builder'], ['31', 'Student schedules'], ['58', 'Scheduling preferences']] },
+    'advisor-students': { title: 'Advising students', tabs: [['50', 'Advising students'], ['54', 'Academic history'], ['55', 'Transcripts']] },
+    // Two groups, each with its own sections; subtabNotes shows the sections as cards with an icon.
+    'advisor-requests': {
+      title: 'Requests & plans',
+      tabs: [['103', 'Academic requests'], ['advisee-graduation-plans', 'Graduation planning']],
+      subtabs: {
+        '103': [['103', 'Submit a request'], ['84', 'Extra-hours requests'], ['63', 'Slot change requests']],
+        'advisee-graduation-plans': [['advisee-graduation-plans', 'Graduation plans'], ['110', 'Submitted plans']]
+      },
+      subtabNotes: {
+        '103': ['send'],
+        '84': ['clock'],
+        '63': ['swap'],
+        'advisee-graduation-plans': ['plan'],
+        '110': ['check']
+      },
+      help: [['Academic requests', 'Submit requests for an advisee, track extra-hours requests, and decide slot-change requests.'], ['Graduation planning', 'Draft graduation plans per advisee, then follow the ones you submitted.']]
+    }
   },
   // Order matters for enhancedAddress(): a service listed as a tab of two hubs opens in the first one, so 'advising-students' stays last.
   coordinator: {
@@ -39,7 +55,7 @@ export const HUBS = {
 };
 
 // Pages outside a group: they open enhanced straight from the sidebar.
-export const STANDALONE = { 'advising-student': ['15', '33'], coordinator: ['122', '6'] };
+export const STANDALONE = { 'advising-student': ['15', '33'], advisor: ['60'], coordinator: ['122', '6'] };
 
 // Address: hub:<key>[:<tab>[:<subtab>]][@<studentId>]. 'hub:<key>' alone is a fresh visit (sidebar click): it clears the selected student.
 // The selected student is remembered per hub, so switching tabs keeps it even when a tab link carries no '@'. '@' with nothing after it clears it.

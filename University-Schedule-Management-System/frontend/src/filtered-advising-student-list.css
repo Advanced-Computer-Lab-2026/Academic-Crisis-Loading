@@ -13,6 +13,12 @@
 .eh-directory.eh-advising-students:not(.has-detail) :is(.admin-directory-columns,.admin-directory-row){grid-template-columns:var(--eh-columns) 190px}
 .eh-directory.eh-advising-students:not(.has-detail) .admin-directory-columns::after{content:""}
 .eh-directory.eh-advising-students.has-detail .admin-directory-row{grid-template-columns:minmax(0,1fr) auto 190px}
+/* Advising students list (no row buttons; Advising summary lives in the student's window): no reserved button column,
+   and while a student is open each row is name on the left, status at the far right, as in the Student directory. */
+.eh-directory.eh-advising-list:not(.has-detail) :is(.admin-directory-columns,.admin-directory-row){grid-template-columns:var(--eh-columns)}
+.eh-directory.eh-advising-list:not(.has-detail) .admin-directory-columns::after{content:none}
+.eh-directory.eh-advising-list.has-detail .admin-directory-row{grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
+.eh-directory.eh-advising-list.has-detail .admin-directory-row>.admin-directory-badge{justify-self:end;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eh-directory.eh-advising-students .admin-directory-row>.eh-row-actions{grid-column:auto;justify-content:flex-end;min-width:0}
 .eh-directory.eh-advising-students .admin-directory-row>.eh-row-actions .secondary-button{box-sizing:border-box;width:max-content;max-width:100%;min-width:155px;min-height:36px;justify-content:center;margin-left:auto;padding:7px 6px;flex:none;font-size:.62rem;text-align:center;white-space:nowrap}
 .eh-directory.eh-coordinator-advising-students:not(.has-detail) :is(.admin-directory-columns,.admin-directory-row){column-gap:22px}

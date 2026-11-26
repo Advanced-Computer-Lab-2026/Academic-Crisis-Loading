@@ -1,4 +1,4 @@
-import { Directory, DetailHead, DetailSection, PageHead, useEnhanced } from './Enhanced.jsx';
+import { Directory, DetailHead, PageHead, useEnhanced } from './Enhanced.jsx';
 import { scheduleStatusTone } from './scheduleStatus.js';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
@@ -227,24 +227,20 @@ export default function FilteredAdvisingStudentList({ base, token, role }) {
     lastUpdate: advising.lastUpdate || selected?.lastUpdate,
     assignedAdvisor: typeof assigned === 'string' ? { fullName: assigned } : assigned
   };
-  const facts = d ? [
-    ['Student ID', personal.studentId || selected?.studentId],
-    ['Faculty', personal.faculty],
-    ['Major', personal.major || selected?.major],
-    ['Current semester', personal.currentSemester],
-    ['Academic standing', personal.academicStanding],
-    ['Advising reason', advising.advisingReason || selected?.advisingReason],
-    ['Schedule status', advising.scheduleStatus || selected?.scheduleStatus],
-    ['Pending request type', advising.pendingRequestType || selected?.pendingRequestType],
-    ['Workflow status', advising.workflowStatus || selected?.workflowStatus],
-    ['Blocking step', advising.blockingStep || selected?.blockingStep || 'None'],
-    ['Last update', dateText(advising.lastUpdate || selected?.lastUpdate)]
-  ] : [];
+  // "extra-hours" -> "Extra hours"
+  const sentence = (value) => { const text = String(value || '').replace(/[-_]+/g, ' ').trim(); return text ? text.charAt(0).toUpperCase() + text.slice(1) : ''; };
+  const scheduleStatus = advising.scheduleStatus || selected?.scheduleStatus;
+  const pendingRequest = advising.pendingRequestType || selected?.pendingRequestType;
+  const advisingFacts = d ? [
+    ['Advising reason', valueOrDash(advising.advisingReason || selected?.advisingReason)],
+    ['Schedule status', <span className={`sdp-pill sdp-${scheduleStatusTone(scheduleStatus) || 'neutral'}`}>{valueOrDash(scheduleStatus)}</span>],
+    ['Pending request', pendingRequest ? <span className="sdp-pill sdp-amber">{sentence(pendingRequest)}</span> : <span className="sdp-pill sdp-green">None</span>]
+  ] : null;
 
   const studentDetailContent = directoryStudent && <>
     {detailError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{detailError}</div></div>}
-    <StudentDetailPanel student={directoryStudent} loading={!details && !detailError} statusTone={scheduleStatusTone(directoryStudent.workflowStatus)} formatDate={dateText} formatTitle={titleText} initials={initials}/>
-    <div className="admin-directory-content"><DetailSection title="Advising information" fields={facts.slice(5, 8)}/></div>
+    <StudentDetailPanel student={directoryStudent} loading={!details && !detailError} statusTone={scheduleStatusTone(directoryStudent.workflowStatus)} formatDate={dateText} formatTitle={titleText} initials={initials}
+      advisingFacts={advisingFacts}/>
   </>;
 
   if (enhanced) return <section className="eh-page">
@@ -253,14 +249,15 @@ export default function FilteredAdvisingStudentList({ base, token, role }) {
       {['advisor', 'major', 'reason', 'scheduleStatus', 'requestType'].map(key => { const [label, any, options] = dropdowns[key]; return <label key={key} className="form-field"><span>{label}</span><select data-native-select value={filters[key]} onChange={setFilter(key)}><option value="">{any}</option>{options}</select></label>; })}
       <ClearButton className="secondary-button" onClear={clearFilters} disabled={loading || !Object.values(filters).some(Boolean)}>Clear</ClearButton>
     </SearchBar>
-    <Directory className={`eh-advising-students${coordinatorView ? ' eh-coordinator-advising-students' : ''}`} label="Advising students" head={`${students.length} student${students.length === 1 ? '' : 's'}`} loading={loading} loadingLabel="Loading students…" error={error} onRetry={() => load()} empty="No students match these filters."
+    <Directory className={`eh-advising-students eh-advising-list${coordinatorView ? ' eh-coordinator-advising-students' : ''}`} label="Advising students" head={`${students.length} student${students.length === 1 ? '' : 's'}`} loading={loading} loadingLabel="Loading students…" error={error} onRetry={() => load()} empty="No students match these filters."
       actions={filterOptions.currentAdvisorId && <label className="eh-check"><input type="checkbox" checked={filters.advisor === 'me'} disabled={loading} onChange={event => setFilters({ ...filters, advisor: event.target.checked ? 'me' : '' })}/>My assigned students</label>}
       columns={['Student', 'Student ID', 'Major', 'Advisor', 'Schedule status']} template="minmax(230px, 1.5fr) minmax(120px, .8fr) minmax(90px, .5fr) minmax(150px, 1fr) minmax(150px, 1fr)"
-      rows={students.map((student, index) => ({ id: student.id || index, student, name: student.fullName, sub: student.studentId || student.studentEmail, cells: [student.studentId || student.studentEmail, valueOrDash(student.major), advisorName(student.assignedAdvisor) || 'Unassigned'], badge: [valueOrDash(student.scheduleStatus), scheduleStatusTone(student.scheduleStatus)], action: <button type="button" className="secondary-button" disabled={!student.studentId} onClick={() => openSummary(student)}><SummaryIcon/>Advising summary</button> }))}
+      rows={students.map((student, index) => ({ id: student.id || index, student, name: student.fullName, sub: student.studentId || student.studentEmail, cells: [student.studentId || student.studentEmail, valueOrDash(student.major), advisorName(student.assignedAdvisor) || 'Unassigned'], badge: [valueOrDash(student.scheduleStatus), scheduleStatusTone(student.scheduleStatus)] }))}
       selectedId={selected?.id} onSelect={row => choose(row.student)} onDeselect={clearSelection} detailLabel="Student details"
       detail={selected && (summaryOpen
-        ? <AdvisingSummaryDetailsDialog inline student={selected} selected={summary} loading={summaryLoading} error={summaryError} onClose={() => setSummaryOpen(false)}/>
-        : <><DetailHead name={directoryStudent?.fullName || selected.fullName} kicker="STUDENT DETAILS" sub={directoryStudent?.email || selected.studentEmail} onClose={() => { selKey.current = null; setSelected(null); setDetails(null); setDetailError(''); setSummaryOpen(false); }}/>{studentDetailContent}</>)} />
+        ? <AdvisingSummaryDetailsDialog inline student={selected} selected={summary} loading={summaryLoading} error={summaryError} onBack={() => setSummaryOpen(false)} onClose={clearSelection}/>
+        : <><DetailHead name={directoryStudent?.fullName || selected.fullName} kicker="STUDENT DETAILS" sub={directoryStudent?.email || selected.studentEmail} onClose={clearSelection}
+            actions={<button type="button" className="secondary-button" disabled={!selected.studentId} onClick={() => openSummary(selected)}><SummaryIcon/>Advising summary</button>}/>{studentDetailContent}</>)} />
   </section>;
 
   return <section className="advisor-workflow">
@@ -321,16 +318,16 @@ export default function FilteredAdvisingStudentList({ base, token, role }) {
               <span className="student-row-info"><b>{student.fullName}</b><small>{student.studentId || student.studentEmail}</small><small>{valueOrDash(student.major)} / {valueOrDash(student.scheduleStatus)}</small></span>
               <span className={`assignment-indicator ${student.assignedAdvisor ? 'assigned' : ''}`}>{advisorName(student.assignedAdvisor) || 'Unassigned'}</span>
             </button>
-            <button type="button" className="secondary-button advising-student-summary-button" disabled={!student.studentId} onClick={() => openSummary(student)}><SummaryIcon/>Summary</button>
-          </div>) : <div className="workflow-state">{loading ? 'Loading students...' : 'No students match these filters.'}</div>}
+          </div>) :<div className="workflow-state">{loading ? 'Loading students...' : 'No students match these filters.'}</div>}
         </div>}
       </section>
 
       <section className="student-detail-panel" style={{ height: 'clamp(460px, 72vh, 720px)', minHeight: 0, overflowY: 'auto' }}>
         {!selected ? <div className="detail-placeholder"><span className="placeholder-icon">i</span><h2>Select a student</h2><p>Student details will appear here.</p></div>
           : summaryOpen
-            ? <AdvisingSummaryDetailsDialog inline student={selected} selected={summary} loading={summaryLoading} error={summaryError} onClose={() => setSummaryOpen(false)}/>
-            : <><div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{directoryStudent?.fullName || selected.fullName}</h2><p>{directoryStudent?.email || selected.studentEmail}</p></div></div>{studentDetailContent}</>}
+            ? <AdvisingSummaryDetailsDialog inline student={selected} selected={summary} loading={summaryLoading} error={summaryError} onBack={() => setSummaryOpen(false)} onClose={clearSelection}/>
+            : <><div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{directoryStudent?.fullName || selected.fullName}</h2><p>{directoryStudent?.email || selected.studentEmail}</p></div>
+              <button type="button" className="secondary-button" disabled={!selected.studentId} onClick={() => openSummary(selected)}><SummaryIcon/>Advising summary</button></div>{studentDetailContent}</>}
       </section>
     </div>
   </section>;

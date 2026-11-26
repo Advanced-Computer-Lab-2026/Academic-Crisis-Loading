@@ -567,7 +567,7 @@ export default function BachelorProjectPage({
           />
         )}
 
-        <PageHead title="Add bachelor project" />
+        <PageHead title="Bachelor project" />
 
         <SearchBar
           value={search}

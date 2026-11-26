@@ -11,7 +11,8 @@ const ICONS = {
   advisor: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   student: 'm2 9 10-5 10 5-10 5zM6 11.5V16c3 2.5 9 2.5 12 0v-4.5M22 9v6',
   check: 'm5 12 5 5 9-10',
-  alert: 'M12 3 2 20h20zM12 10v4M12 17h.01'
+  alert: 'M12 3 2 20h20zM12 10v4M12 17h.01',
+  advising: 'M9 4h6l1 2h3v15H5V6h3zM9 11h6M9 15h4'
 };
 
 function Icon({name}) {
@@ -29,7 +30,8 @@ function Fields({items}) {
   return <dl className="sdp-fields">{items.map(([label, val]) => <div key={label}><dt>{label}</dt><dd>{val}</dd></div>)}</dl>;
 }
 
-export default function StudentDetailPanel({student, loading, statusTone, formatDate, formatTitle, initials}) {
+// advisingFacts (optional): [label, value] pairs shown in an "Advising information" card.
+export default function StudentDetailPanel({student, loading, statusTone, formatDate, formatTitle, initials, advisingFacts}) {
   const advising = student.studentType === 'advising';
   const advisor = student.assignedAdvisor;
   const account = String(student.accountStatus || '').toLowerCase();
@@ -48,15 +50,15 @@ export default function StudentDetailPanel({student, loading, statusTone, format
       <dt><Icon name={icon}/>{label}</dt><dd>{show(val)}</dd>
     </div>)}</dl>
 
-    <Card tone="teal" icon="schedule" heading="Scheduling">
+    {/* Order: who the student is, who advises them, their advising facts, then where their schedule stands. */}
+    <Card tone="blue" icon="student" heading="Student & university">
       <Fields items={[
-        ['Workflow status', <span className={`sdp-pill sdp-${statusTone || 'neutral'}`}>{show(student.workflowStatus)}</span>],
-        ['Last update', formatDate(student.lastUpdate)]
+        ['Student ID', show(student.studentId)],
+        ['Faculty', show(student.faculty)],
+        ['Major', show(student.major)],
+        ['Student type', <span className="sdp-pill sdp-violet">{formatTitle(student.studentType)}</span>],
+        ['Account status', <span className={`sdp-pill sdp-${accountTone}`}>{formatTitle(student.accountStatus)}</span>]
       ]}/>
-      <div className={`sdp-blocking sdp-${student.blockingStep ? 'orange' : 'green'}`}>
-        <Icon name={student.blockingStep ? 'alert' : 'check'}/>
-        <div><span>Blocking step</span><b>{student.blockingStep ? formatTitle(student.blockingStep) : 'None'}</b></div>
-      </div>
     </Card>
 
     {advising && <Card tone="violet" icon="advisor" heading="Academic advisor">
@@ -69,14 +71,19 @@ export default function StudentDetailPanel({student, loading, statusTone, format
       </div>
     </Card>}
 
-    <Card tone="blue" icon="student" heading="Student & university">
+    {advisingFacts && <Card tone="amber" icon="advising" heading="Advising information">
+      <Fields items={advisingFacts}/>
+    </Card>}
+
+    <Card tone="teal" icon="schedule" heading="Scheduling">
       <Fields items={[
-        ['Student ID', show(student.studentId)],
-        ['Faculty', show(student.faculty)],
-        ['Major', show(student.major)],
-        ['Student type', <span className="sdp-pill sdp-violet">{formatTitle(student.studentType)}</span>],
-        ['Account status', <span className={`sdp-pill sdp-${accountTone}`}>{formatTitle(student.accountStatus)}</span>]
+        ['Workflow status', <span className={`sdp-pill sdp-${statusTone || 'neutral'}`}>{show(student.workflowStatus)}</span>],
+        ['Last update', formatDate(student.lastUpdate)]
       ]}/>
+      <div className={`sdp-blocking sdp-${student.blockingStep ? 'orange' : 'green'}`}>
+        <Icon name={student.blockingStep ? 'alert' : 'check'}/>
+        <div><span>Blocking step</span><b>{student.blockingStep ? formatTitle(student.blockingStep) : 'None'}</b></div>
+      </div>
     </Card>
   </div>;
 }

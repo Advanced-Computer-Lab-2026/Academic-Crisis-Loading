@@ -17,6 +17,29 @@ import RemovalRequestsPage from './RemovalRequestsPage.jsx';
 import AdvisingSummaryDetailsDialog from './AdvisingSummaryDetailsDialog.jsx';
 import AdvisorAssignments from './AdvisorAssignments.jsx';
 import AdvisorMembershipPage from './AdvisorMembershipPage.jsx';
+import './hub-sections.css';
+
+const SECTION_ICONS = {
+  send: 'M4 12 20 4l-6 16-3-7zM11 13l9-9',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  swap: 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
+  plan: 'M9 4h6l1 2h3v15H5V6h3zM9 11h6M9 15h4',
+  check: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.5 2.5L16 9.5'
+};
+
+// Second row of a tab as described cards (used when the page defines subtabNotes): icon, name, one-line purpose.
+function SectionCards({ label, options, notes, value, onChange }) {
+  return <nav className="hs-cards" aria-label={label} style={{ '--hs-count': options.length }}>
+    {options.map(([id, name]) => {
+      const [icon, text] = notes[id] || [];
+      const current = id === value;
+      return <button type="button" key={id} className={`hs-card${current ? ' is-current' : ''}`} aria-current={current ? 'page' : undefined} onClick={() => !current && onChange(id)}>
+        <span className="hs-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={SECTION_ICONS[icon] || SECTION_ICONS.plan}/></svg></span>
+        <span className="hs-copy"><b>{name}</b>{text && <small>{text}</small>}</span>
+      </button>;
+    })}
+  </nav>;
+}
 
 const nameOf = s => s.fullName || s.name || 'Student';
 const idOf = s => String(s.id || s._id);
@@ -157,7 +180,9 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
         if (student && !chosen && list.loading) return <div className="eh-tab" key={id}><div className="workflow-state">Loading student…</div></div>;
         const coordinatorRequestPage = role === 'coordinator' && ['61', '63', '65', '83', '84', '109', '111', 'extra-hours-request-history'].includes(String(pageId));
         return <div className={`eh-tab${coordinatorRequestPage ? ' eh-coordinator-requests' : ''}`} key={id}>
-          {id === hub.id && hub.subtabs && <Segments className="eh-request-subtabs" label={label} value={hub.sub} onChange={sub => onNavigate(hubAddress(hub.key, hub.id, sub))} options={hub.subtabs}/>}
+          {id === hub.id && hub.subtabs && (hub.subtabNotes
+            ? <SectionCards label={label} value={hub.sub} notes={hub.subtabNotes} onChange={sub => onNavigate(hubAddress(hub.key, hub.id, sub))} options={hub.subtabs}/>
+            : <Segments className="eh-request-subtabs" label={label} value={hub.sub} onChange={sub => onNavigate(hubAddress(hub.key, hub.id, sub))} options={hub.subtabs}/>)}
           {showSearchBarHost && <div className="eh-student-search-host" ref={setSearchBarTarget}/>}
           <Fragment key={`${pageId}-${student}`}>{own[pageId] ? own[pageId]() : renderPage(pageId, student, chosen)}</Fragment>
         </div>;

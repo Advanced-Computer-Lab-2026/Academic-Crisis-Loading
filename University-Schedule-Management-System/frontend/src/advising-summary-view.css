@@ -1,0 +1,97 @@
+/* Advising summary (AdvisingSummaryDetailsDialog): inside a directory's detail panel, or as a modal. */
+.asv { display: grid; align-content: start; gap: 16px; min-width: 0; color: var(--md-on-surface); }
+.asv.is-modal { width: min(760px, 100%); max-height: min(88vh, 900px); overflow-y: auto; padding: 22px; border: 1px solid var(--md-outline-v); border-radius: 20px; background: var(--t-card); box-shadow: 0 24px 60px rgb(18 8 50 / .28); }
+
+/* Back link */
+.asv-back { display: inline-flex; justify-self: start; align-items: center; gap: 6px; min-height: 30px; margin: -4px 0 -6px -6px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--md-primary); font: 700 .7rem Manrope, sans-serif; cursor: pointer; transition: background-color .18s ease; }
+.asv-back:hover { background: var(--md-primary-c); }
+.asv-back svg { transition: transform .18s ease; }
+.asv-back:hover svg { transform: translateX(-2px); }
+.asv-back:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+
+/* Header, matching the student-details header it replaces */
+.asv-head { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--md-primary) 12%, var(--t-card)), color-mix(in srgb, var(--md-primary) 4%, var(--t-card))); }
+.asv-avatar { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border-radius: 50%; background: var(--violet-gradient, var(--md-primary)); color: #fff; font: 800 .9rem Manrope, sans-serif; }
+.asv-head-copy { flex: 1; min-width: 0; }
+.asv-kicker { color: var(--md-primary); font: 800 .58rem/1.4 Manrope, sans-serif; letter-spacing: .14em; }
+.asv-head h2 { margin: 2px 0 1px; overflow-wrap: anywhere; color: var(--md-on-surface); font: 800 1.12rem/1.25 Manrope, sans-serif; }
+.asv-head p { margin: 0; color: var(--md-on-surface-v); font-size: .7rem; }
+.asv-close { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--md-on-surface-v); cursor: pointer; transition: background-color .18s ease, color .18s ease; }
+.asv-close:hover { background: var(--t-card); color: var(--md-on-surface); }
+.asv-close:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+
+.asv-body { display: grid; gap: 12px; min-width: 0; animation: asv-in .28s ease both; }
+.asv-state { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border: 1px dashed var(--md-outline-v); border-radius: 14px; color: var(--md-on-surface-v); font-size: .74rem; }
+.asv-state.is-error { border-style: solid; border-color: var(--status-red-bar); background: var(--status-red-bg); color: var(--status-red-text); }
+.asv-spinner { width: 16px; height: 16px; border: 2px solid var(--md-outline-v); border-top-color: var(--md-primary); border-radius: 50%; animation: asv-spin .8s linear infinite; }
+
+/* Headline facts */
+.asv-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.asv-tiles > div { --bg: var(--status-violet-bg); --fg: var(--status-violet-text); display: grid; align-content: start; gap: 6px; min-width: 0; padding: 12px 13px; border-radius: 13px; background: var(--bg); }
+.asv-tiles > .is-blue { --bg: var(--status-blue-bg); --fg: var(--status-blue-text); }
+.asv-tiles > .is-green { --bg: var(--status-green-bg); --fg: var(--status-green-text); }
+.asv-tiles > .is-red { --bg: var(--status-red-bg); --fg: var(--status-red-text); }
+.asv-tiles dt { display: flex; align-items: center; gap: 6px; color: var(--fg); font-size: .62rem; font-weight: 700; }
+.asv-tiles dt span { display: grid; opacity: .85; }
+.asv-tiles dt svg { width: 15px; height: 15px; }
+.asv-tiles dd { margin: 0; overflow-wrap: anywhere; color: var(--fg); font: 800 .84rem/1.3 Manrope, sans-serif; }
+
+/* Cards */
+.asv-card { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card); }
+.asv-card > header { display: flex; align-items: center; gap: 10px; }
+.asv-card > header > div { flex: 1; min-width: 0; }
+.asv-card h3 { flex: 1; margin: 0; color: var(--md-on-surface); font: 800 .8rem Manrope, sans-serif; }
+.asv-card > header > div h3 { flex: none; }
+.asv-card header small { color: var(--md-on-surface-v); font-size: .62rem; }
+.asv-card-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--md-primary-c); color: var(--md-primary); }
+.asv-card-icon svg { width: 16px; height: 16px; }
+
+.asv-allowance { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.asv-big { display: flex; align-items: baseline; gap: 6px; }
+.asv-big strong { color: var(--md-primary); font: 800 1.5rem/1 Manrope, sans-serif; }
+.asv-big span { color: var(--md-on-surface-v); font-size: .7rem; }
+.asv-allowance-facts { display: flex; flex-wrap: wrap; gap: 6px; }
+.asv-chip { padding: 3px 10px; border: 1px solid var(--md-outline-v); border-radius: 999px; color: var(--md-on-surface-v); font-size: .62rem; font-weight: 800; }
+.asv-chip.is-green { border-color: transparent; background: var(--status-green-bg); color: var(--status-green-text); }
+.asv-chip.is-red { border-color: transparent; background: var(--status-red-bg); color: var(--status-red-text); }
+.asv-note { margin: 0; padding: 8px 11px; border-radius: 9px; background: var(--t-inset); color: var(--md-on-surface-v); font-size: .66rem; line-height: 1.5; }
+
+.asv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.asv-facts > div { display: grid; gap: 2px; padding: 8px 11px; border-radius: 10px; background: var(--t-inset); }
+.asv-facts dt { color: var(--md-on-surface-v); font-size: .6rem; font-weight: 700; }
+.asv-facts dd { margin: 0; color: var(--md-on-surface); font-size: .72rem; font-weight: 700; }
+
+/* Bachelor project */
+.asv-bachelor { border-left: 4px solid var(--status-red-bar); }
+.asv-bachelor.is-eligible { border-left-color: var(--status-green-bar); }
+.asv-verdict { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 4px 11px 4px 5px; border-radius: 999px; font-size: .66rem; font-weight: 800; }
+.asv-verdict i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: .62rem; font-style: normal; }
+.asv-verdict.is-yes { background: var(--status-green-bg); color: var(--status-green-text); }
+.asv-verdict.is-yes i { background: var(--status-green-bar); }
+.asv-verdict.is-no { background: var(--status-red-bg); color: var(--status-red-text); }
+.asv-verdict.is-no i { background: var(--status-red-bar); }
+.asv-verdict-text { margin: 0; color: var(--status-green-text); font-size: .68rem; line-height: 1.5; }
+.asv-reasons { display: grid; gap: 4px; margin: 0; padding: 9px 12px 9px 28px; border-radius: 10px; background: var(--status-red-bg); color: var(--status-red-text); font-size: .68rem; line-height: 1.5; }
+.asv-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.asv-group { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--md-outline-v); border-radius: 12px; background: var(--t-inset); }
+.asv-group.has-items { border-color: color-mix(in srgb, var(--status-amber-bar) 45%, var(--md-outline-v)); background: var(--t-card); }
+.asv-group-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.asv-group-head b { display: block; color: var(--md-on-surface); font-size: .7rem; }
+.asv-group-head small { color: var(--md-on-surface-v); font-size: .58rem; }
+.asv-group-head > span { display: grid; place-items: center; flex: none; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--status-green-bg); color: var(--status-green-text); font-size: .64rem; font-weight: 800; }
+.asv-group.has-items .asv-group-head > span { background: var(--status-amber-bg); color: var(--status-amber-text); }
+.asv-group ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.asv-group li { display: grid; gap: 1px; min-width: 0; font-size: .64rem; }
+.asv-group li b { color: var(--md-on-surface); }
+.asv-group li span { overflow: hidden; color: var(--md-on-surface-v); text-overflow: ellipsis; white-space: nowrap; }
+.asv-group p { margin: 0; color: var(--status-green-text); font-size: .64rem; font-weight: 700; }
+
+.asv-foot { display: flex; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--md-outline-v); }
+
+@keyframes asv-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes asv-spin { to { transform: rotate(360deg); } }
+@media (max-width: 640px) {
+  .asv-tiles, .asv-groups { grid-template-columns: minmax(0, 1fr); }
+  .asv-facts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .asv-body, .asv-spinner { animation: none; } .asv-back svg, .asv-close { transition: none; } }
