@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import './list-skeleton.css';
 import './overview-dashboard.css';
 
@@ -39,25 +39,47 @@ export function followPointer(event) {
   event.currentTarget.style.setProperty('--y', `${event.clientY - box.top}px`);
 }
 
-// Greeting and emoji follow the local time of day.
+// The greeting and its icon follow the local time of day.
 function greetingFor(hour) {
-  if (hour >= 5 && hour < 12) return ['Good morning', '☀️'];
-  if (hour >= 12 && hour < 17) return ['Good afternoon', '🌇'];
-  return ['Good evening', '🌙'];
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
-// One icon per kind of account; both student roles share the graduation cap.
-const ROLE_ICONS = {
-  coordinator: <><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9.5 2.5h5v3h-5ZM9 13.5l2 2 4-4"/></>,
-  'normal-student': <path d="m2 9 10-5 10 5-10 5ZM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>,
-  'advising-student': <path d="m2 9 10-5 10 5-10 5ZM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>,
-  advisor: <><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0M14.5 3.5h6a1 1 0 0 1 1 1V9a1 1 0 0 1-1 1H19l-2.5 2.5V10h-2a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/></>,
-  administrator: <><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6Z"/><circle cx="12" cy="10.5" r="2.2"/><path d="M8.5 16.2a3.8 3.8 0 0 1 7 0"/></>
-};
-const FALLBACK_ROLE_ICON = <><circle cx="12" cy="8" r="3.5"/><path d="M5 20.5a7 7 0 0 1 14 0"/></>;
+// Sun by day: the rays turn around the disc and stretch in and out.
+const RAYS = [0, 45, 90, 135, 180, 225, 270, 315];
 
-function RoleIcon({ role }) {
-  return <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ROLE_ICONS[role] || FALLBACK_ROLE_ICON}</svg>;
+function Sun() {
+  return <svg className="ovd-sky ovd-sun" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+    <g className="ovd-rays" stroke="#ffd66b" strokeWidth="3" strokeLinecap="round">
+      {RAYS.map((angle, i) => <g key={angle} transform={`rotate(${angle} 24 24)`}><path className={`ovd-ray${i % 2 ? ' is-late' : ''}`} d="M24 9V4"/></g>)}
+    </g>
+    <circle cx="24" cy="24" r="10" fill="#ffd66b"/>
+  </svg>;
+}
+
+// Moon in the evening and at night: a soft glow, a light passing over it and twinkling stars.
+const MOON_SHAPE = 'M24 6a18 18 0 1 0 17 24A15 15 0 0 1 24 6Z';
+
+function Moon() {
+  const clip = useId();
+  const shine = useId();
+  return <svg className="ovd-sky ovd-moon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+    <defs>
+      <clipPath id={clip}><path d={MOON_SHAPE}/></clipPath>
+      <linearGradient id={shine}>
+        <stop offset="0" stopColor="#fff" stopOpacity="0"/>
+        <stop offset=".5" stopColor="#fff"/>
+        <stop offset="1" stopColor="#fff" stopOpacity="0"/>
+      </linearGradient>
+    </defs>
+    <path className="ovd-moon-body" d={MOON_SHAPE} fill="#e4dcff"/>
+    <g clipPath={`url(#${clip})`}><g transform="rotate(20 24 24)"><rect className="ovd-moon-shine" x="-18" y="-8" width="16" height="64" fill={`url(#${shine})`}/></g></g>
+    <g fill="#fff">
+      <path className="ovd-twinkle" d="m36 7 1.4 4.6L42 13l-4.6 1.4L36 19l-1.4-4.6L30 13l4.6-1.4Z"/>
+      <path className="ovd-twinkle is-late" d="m42 21 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2L39 24l2.2-.8Z"/>
+    </g>
+  </svg>;
 }
 
 // Faint pattern behind the greeting: small suns by day, small moons and stars in the evening.
@@ -74,22 +96,20 @@ function Pattern({ time }) {
   </svg>;
 }
 
-function Hero({ name, role, accountType }) {
+function Hero({ name, accountType }) {
   const [hour, setHour] = useState(() => new Date().getHours());
   useEffect(() => {
     const timer = setInterval(() => setHour(new Date().getHours()), 60000);
     return () => clearInterval(timer);
   }, []);
-  const [greeting, emoji] = greetingFor(hour);
+  const greeting = greetingFor(hour);
   const time = greeting.split(' ')[1]; // morning | afternoon | evening
   return <header className="ovd-hero" onPointerMove={followPointer}>
     <span className="ovd-blob is-one" aria-hidden="true"/><span className="ovd-blob is-two" aria-hidden="true"/><span className="ovd-blob is-three" aria-hidden="true"/>
     <Pattern time={time}/>
-    <span className="ovd-avatar" aria-hidden="true"><RoleIcon role={role}/></span>
+    <span className="ovd-avatar" aria-hidden="true">{time === 'evening' ? <Moon/> : <Sun/>}</span>
     <div className="ovd-identity">
-      <h1 id="overview-title">{greeting}, {name} <span className="ovd-emoji" aria-hidden="true">{time === 'evening'
-        ? <svg width="1.1em" height="1.1em" viewBox="2 2 20 20" fill="#fff" style={{ verticalAlign: '-0.15em' }}><path d="M13 2a10 10 0 1 0 8.5 15.3A8.5 8.5 0 0 1 13 2Z"/></svg>
-        : emoji}</span></h1>
+      <h1 id="overview-title">{greeting}, {name}</h1>
       <span className="ovd-role">{accountType}</span>
     </div>
   </header>;
@@ -145,7 +165,7 @@ export default function OverviewDashboard({ name, accountType, role, stats, swap
   const [panel, togglePanel] = useSidePanel();
   const panelOpen = panel !== 'closed';
   return <section className="overview-page ovd" aria-labelledby="overview-title">
-    <Hero name={name} role={role} accountType={accountType}/>
+    <Hero name={name} accountType={accountType}/>
     <div className={`ovd-grid${panel === 'closed' ? ' is-notes-hidden' : ''}`}>
       <div className="ovd-main">
         <section aria-labelledby="ovd-shortcuts-title" className="ovd-section" style={{ '--d': 1 }}>

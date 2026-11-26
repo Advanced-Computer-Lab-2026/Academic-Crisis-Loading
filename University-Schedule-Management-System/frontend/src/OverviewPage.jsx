@@ -14,6 +14,18 @@ const SHORTCUTS = {
   administrator: [/account/i, /student/i, /course|catalogue/i]
 };
 
+const SHORTCUT_IDS = {
+  coordinator: ['6', '111', 'extra-hours-request-history']
+};
+
+const SHORTCUT_LABELS = {
+  'normal-student': { 31: 'My schedule', 33: 'Registered courses', 34: 'Schedule swap' },
+  'advising-student': { 31: 'My schedule', 89: 'Wallet', 119: 'Slot-change request' },
+  advisor: { 31: 'Student schedule', 103: 'Advisee requests', 'extra-hours-request-history': 'Extra-hours history' },
+  coordinator: { 6: 'Student directory', 111: 'Graduation plans', 'extra-hours-request-history': 'Extra-hours history' },
+  administrator: { 10: 'Account management', 6: 'Student directory', 19: 'Courses & terms' }
+};
+
 function Icon({ title }) {
   let path = <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></>;
   if (/notification/i.test(title)) path = <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>;
@@ -148,7 +160,14 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
   const shortcuts = useMemo(() => {
     const pool = features.filter(f => String(f.id) !== '4' && !['unavailable', 'indirect'].includes(f.status));
     const picked = [];
-    (SHORTCUTS[role] || []).forEach(re => { const hit = pool.find(f => re.test(f.title) && !picked.includes(f)); if (hit) picked.push(hit); });
+    if (SHORTCUT_IDS[role]) {
+      SHORTCUT_IDS[role].forEach(id => {
+        const hit = pool.find(f => String(f.id) === id);
+        if (hit) picked.push(hit);
+      });
+    } else {
+      (SHORTCUTS[role] || []).forEach(re => { const hit = pool.find(f => re.test(f.title) && !picked.includes(f)); if (hit) picked.push(hit); });
+    }
     if (role === 'administrator') {
       const courses = pool.find(f => String(f.id) === '19' || /course catalogue/i.test(f.title));
       if (courses) {
@@ -161,7 +180,10 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
       if (directory >= 0) picked[directory] = { ...picked[directory], title: 'Student directory' };
     }
     pool.forEach(f => { if (picked.length < 3 && !picked.includes(f)) picked.push(f); });
-    return picked.slice(0, 3);
+    return picked.slice(0, 3).map(feature => {
+      const title = SHORTCUT_LABELS[role]?.[String(feature.id)];
+      return title ? { ...feature, title } : feature;
+    });
   }, [features, role]);
 
   const notificationsFeature = features.find(f => /notification/i.test(f.title));

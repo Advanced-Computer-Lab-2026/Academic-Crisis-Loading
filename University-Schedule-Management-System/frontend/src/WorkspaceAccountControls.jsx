@@ -1,7 +1,8 @@
 import {useEffect, useId, useRef, useState} from 'react';
+import {roleNames} from './features.js';
 import './workspace-feedback.css';
 
-export default function WorkspaceAccountControls({user, active, unreadCount, onNavigate, onSignOut, busy}) {
+export default function WorkspaceAccountControls({user, role, active, unreadCount, onNavigate, onSignOut, busy}) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const trigger = useRef(null);
@@ -11,6 +12,7 @@ export default function WorkspaceAccountControls({user, active, unreadCount, onN
   const menuId = useId();
   const name = user.name || user.fullName || 'Your account';
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+  const accountType = roleNames[role || user.role] || 'University account';
   const notificationLabel = unreadCount === null ? 'Notifications' : `Notifications, ${unreadCount} unread`;
 
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
@@ -93,7 +95,7 @@ export default function WorkspaceAccountControls({user, active, unreadCount, onN
 
       <div className="header-account" ref={root} onPointerEnter={hoverOpen} onPointerLeave={hoverClose}>
         <button type="button" className={`header-account-trigger${open ? ' is-open' : ''}`} ref={trigger}
-          aria-label={`Account menu for ${name}`} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+          aria-label={`Account menu for ${name}, ${accountType}`} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
           onClick={event => {
             // A mouse click right after hovering must not close the menu again.
             if (event.nativeEvent.pointerType === 'mouse') { setOpen(true); return; }
@@ -108,6 +110,10 @@ export default function WorkspaceAccountControls({user, active, unreadCount, onN
               if (open) menu.current?.querySelectorAll('[role="menuitem"]:not(:disabled)')[initialItem.current]?.focus();
             }
           }}>
+          <span className="header-account-identity">
+            <strong>{name}</strong>
+            <small>{accountType}</small>
+          </span>
           <span className="header-account-avatar" aria-hidden="true">{initials}</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>

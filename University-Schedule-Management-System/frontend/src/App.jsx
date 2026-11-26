@@ -970,7 +970,7 @@ return (
         </div>
       </div>
 
-      <WorkspaceAccountControls user={user} active={workspaceActive} unreadCount={unreadCount}
+      <WorkspaceAccountControls user={user} role={role} active={workspaceActive} unreadCount={unreadCount}
         onNavigate={navigateFeature} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
     </header>
 

@@ -118,7 +118,7 @@ function preparedProfile(profile) {
 }
 
 function shouldShowField(profile, key) {
-  if (HIDDEN.has(key) || key === '_id' || key === 'id') return false;
+  if (HIDDEN.has(key) || key === '_id' || key === 'id' || /updated/i.test(key)) return false;
   if (key === 'faculty' && normalizeRole(profile?.role) === 'advisor') return false;
   if (key === 'isAdvisingAdvisor') return normalizeRole(profile?.role) === 'advisor';
   if (key === 'assignedAdvisorName' || key === 'assignedAdvisorEmail') return isAdvisingStudentProfile(profile);
@@ -151,23 +151,45 @@ function initials(name) {
   return (name || '?').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 }
 
-
-// Shown on the binder cover already (or repeating what it says), so not listed again inside.
+// Shown on the name tag already (or repeating what it says), so not listed again on the notes.
 const ON_COVER = ['name', 'role', 'isActive', 'studentId', 'studentType'];
-// Sticker-style number badges on the cover.
+// These two get a sticky note of their own.
 const COVER_STATS = ['gpa', 'completedHours'];
 
-// An open binder: Personal on the left page, Academic on the right.
+// Cute pins for every role: the name tag gets the "charm", Personal gets the first pin.
+const ROLE_THEMES = {
+  'normal-student': {charm: '🎒', pins: ['⭐', '📚']},
+  'advising-student': {charm: '🎓', pins: ['💡', '🧭']},
+  advisor: {charm: '🧭', pins: ['☕', '💡']},
+  coordinator: {charm: '🚩', pins: ['🎯', '🗂️']},
+  administrator: {charm: '👑', pins: ['🔑', '🏆']}
+};
+const DEFAULT_THEME = {charm: '📌', pins: ['⭐', '🍀']};
+
+// Every note has its own colour, tilt, sway and kind of paper.
+//   classic = plain sticky note held by a push-pin
+//   index   = ruled index card held by a push-pin
+//   tape    = sticky note held by a strip of washi tape
+// Whatever holds the note (pin or tape) is also the handle you drag it by.
+const NOTE_LOOKS = {
+  name: {kind: 'classic', '--c': '#ffd6e0', '--pin': '#e8554e', '--tilt': '-.6deg', '--amp': '.7deg', '--dur': '7.4s', '--delay': '-1.2s'},
+  gpa: {kind: 'index', '--c': '#fffdf5', '--pin': '#3fa66b', '--tilt': '2deg', '--amp': '1.2deg', '--dur': '6.6s', '--delay': '-.8s'},
+  completedHours: {kind: 'tape', '--c': '#c9ecd9', '--pin': '#3fa66b', '--tilt': '-2.2deg', '--amp': '1.3deg', '--dur': '7s', '--delay': '-3s'},
+  personal: {kind: 'classic', '--c': '#ffe680', '--pin': '#3f8fe0', '--tilt': '-1.3deg', '--amp': '1.1deg', '--dur': '6.2s', '--delay': '0s'},
+  academic: {kind: 'tape', '--c': '#bfe0ff', '--pin': '#ec6fa9', '--tilt': '1.2deg', '--amp': '1.1deg', '--dur': '6.8s', '--delay': '-2.4s'}
+};
+
+// Two sticky notes: Personal on the left, Academic on the right.
 // Your advisor lives with the people details; schedule and study group live with the academics.
 // Fields with nothing to show are left out, so each role only sees what applies.
 function binderPages(fields, name, showAdditional) {
-  const shown = fields.filter(field => !ON_COVER.includes(field.key) && !COVER_STATS.includes(field.key) && !/reason/i.test(field.key) && !(field.key === 'fullName' && field.value === name));
+  const shown = fields.filter(field => !ON_COVER.includes(field.key) && !COVER_STATS.includes(field.key) && !/reason|updated/i.test(field.key) && !(field.key === 'fullName' && field.value === name));
   const group = id => PROFILE_GROUPS.find(item => item.id === id).keys;
   const leftKeys = [...group('account'), 'assignedAdvisorName', 'assignedAdvisorEmail'];
   const left = shown.filter(field => leftKeys.includes(field.key));
   const right = shown.filter(field => !leftKeys.includes(field.key) && (GROUPED_KEYS.has(field.key) || field.key === 'studyGroup'));
   const extras = showAdditional ? shown.filter(field => !GROUPED_KEYS.has(field.key) && field.key !== 'studyGroup') : [];
-  // Anything we don't know about goes on whichever page is shorter, so the pages stay level.
+  // Anything we don't know about goes on whichever note is shorter, so the board stays level.
   (left.length <= right.length ? left : right).push(...extras);
   return [
     {id: 'personal', title: 'Personal', icon: 'account', fields: left},
@@ -204,26 +226,121 @@ function BackButton({onBack, plain}) {
   </button>;
 }
 
-function BinderSpread({pages, rowCount}) {
-  if (!pages.length) return <p className="pb-empty">No additional account details are available.</p>;
-  let order = 0;
-  return <div className={`pb-spread${pages.length === 1 ? ' is-single' : ''}`} style={{'--n': rowCount}}>
-    <span className="pb-spine" aria-hidden="true">
-      <span className="pb-rings">{[0, 1, 2, 3].map(index => <i key={index} style={{'--i': index}}/>)}</span>
-    </span>
-    {pages.map((page, pageIndex) => <section key={page.id} className={`pb-page is-${page.id}${pageIndex === 0 && pages.length > 1 ? ' is-left' : ''}${pageIndex === 1 ? ' is-right' : ''}`} aria-labelledby={`pb-h-${page.id}`}>
-      <h2 className="pb-mark" id={`pb-h-${page.id}`}><ProfileSectionIcon section={page.icon}/><span>{page.title}</span></h2>
-      <dl className="pb-rows">
-        {page.fields.map(field => <div key={field.key} style={{'--i': order++}}>
-          <dt>{field.label}</dt><dd>{field.value}</dd>
-        </div>)}
-      </dl>
-      <span className="pb-folio" aria-hidden="true">{pageIndex + 1}</span>
-    </section>)}
+// ---- Moving notes around ---------------------------------------------------
+// Each note remembers how far it has been moved from its starting spot ({x, y} in px).
+const LAYOUT_KEY = 'profile-board-layout-v1';
+const HINT_KEY = 'profile-board-hint-dismissed';
+
+function loadOffsets() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(LAYOUT_KEY) || '{}');
+    return saved && typeof saved === 'object' ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+function clampTo(value, a, b) {
+  return Math.min(Math.max(value, Math.min(a, b)), Math.max(a, b));
+}
+
+// A sticky note. Grab its pin (or tape) to move it anywhere on the cork board.
+// Arrow keys move it too when the pin is focused (hold Shift for bigger steps).
+function Sticky({id, index, look, emoji, layout, className = '', children}) {
+  const ref = useRef(null);
+  const drag = useRef(null);
+  const [dragging, setDragging] = useState(false);
+  const {kind = 'classic', ...vars} = look;
+  const offset = layout.offsets[id] || {x: 0, y: 0};
+
+  // How far this note can still move in each direction while staying on the cork.
+  const limits = () => {
+    const cork = ref.current?.closest('.pb-cork');
+    if (!cork) return null;
+    const c = cork.getBoundingClientRect();
+    const r = ref.current.getBoundingClientRect();
+    return {
+      minX: offset.x + c.left - r.left, maxX: offset.x + c.right - r.right,
+      minY: offset.y + c.top - r.top, maxY: offset.y + c.bottom - r.bottom
+    };
+  };
+
+  const onPointerDown = event => {
+    if (event.button > 0) return;
+    const lim = limits();
+    if (!lim) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y, lim};
+    setDragging(true);
+    layout.raise(id);
+  };
+  const onPointerMove = event => {
+    const d = drag.current;
+    if (!d) return;
+    layout.move(id, {
+      x: clampTo(d.ox + event.clientX - d.x, d.lim.minX, d.lim.maxX),
+      y: clampTo(d.oy + event.clientY - d.y, d.lim.minY, d.lim.maxY)
+    });
+  };
+  const endDrag = () => {
+    drag.current = null;
+    setDragging(false);
+  };
+  const onKeyDown = event => {
+    const step = event.shiftKey ? 40 : 12;
+    const move = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}[event.key];
+    if (!move) return;
+    event.preventDefault();
+    const lim = limits();
+    if (!lim) return;
+    layout.raise(id);
+    layout.move(id, {x: clampTo(offset.x + move[0], lim.minX, lim.maxX), y: clampTo(offset.y + move[1], lim.minY, lim.maxY)});
+  };
+
+  const handleProps = {
+    role: 'button', tabIndex: 0, title: 'Drag to move',
+    'aria-label': 'Move note. Drag, or use the arrow keys.',
+    onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onKeyDown
+  };
+
+  return <div ref={ref}
+    className={`pb-note is-${id} kind-${kind}${dragging ? ' is-dragging' : ''} ${className}`}
+    style={{...vars, '--i': index, translate: `${offset.x}px ${offset.y}px`, zIndex: layout.top === id ? 6 : undefined}}>
+    {kind === 'tape'
+      ? <span className="pb-tape" {...handleProps}/>
+      : <span className="pb-pin" {...handleProps}><b aria-hidden="true">{emoji}</b></span>}
+    {children}
   </div>;
 }
 
-// How much room is left under the binder (footer, page padding), so the whole page can fit the screen.
+function StatNote({field, index, layout, emoji}) {
+  return <Sticky id={field.key} index={index} look={NOTE_LOOKS[field.key]} emoji={emoji} layout={layout} className="is-stat">
+    <div className="pb-paper pb-stat">
+      <i>{field.label}</i>
+      <b><CountUp value={field.value}/></b>
+    </div>
+  </Sticky>;
+}
+
+function BoardSections({pages, theme, layout}) {
+  if (!pages.length) return <p className="pb-empty">No additional account details are available.</p>;
+  let order = 0;
+  return <div className={`pb-sections${pages.length === 1 ? ' is-single' : ''}`}>
+    {pages.map((page, pageIndex) => <Sticky key={page.id} id={page.id} index={pageIndex + 1} look={NOTE_LOOKS[page.id] || NOTE_LOOKS.academic} emoji={theme.pins[pageIndex % theme.pins.length]} layout={layout}>
+      <section className="pb-paper" aria-labelledby={`pb-h-${page.id}`}>
+        <h2 className="pb-mark" id={`pb-h-${page.id}`}><ProfileSectionIcon section={page.icon}/><span>{page.title}</span></h2>
+        <dl className="pb-rows">
+          {page.fields.map(field => <div key={field.key} style={{'--r': order++}}>
+            <dt>{field.label}</dt><dd>{field.value}</dd>
+          </div>)}
+        </dl>
+      </section>
+    </Sticky>)}
+  </div>;
+}
+
+// How much room is left under the board (footer, page padding), so the whole page can fit the screen.
 function spaceBelow(el) {
   let below = 0;
   for (let node = el; node && node !== document.body; node = node.parentElement) {
@@ -241,20 +358,18 @@ function spaceBelow(el) {
   return Math.min(below, 200);
 }
 
-// Sizes the binder so the whole page fits the window exactly, with no scrolling.
-// It only stretches the rows a little on very tall screens, and on small screens it keeps its natural height.
+// Sizes the board so the whole page fits the window exactly, with no scrolling.
+// On small screens it keeps its natural height instead.
 function fitBinder(el) {
   if (!el) return;
   el.style.removeProperty('--pb-h');
   if (!window.matchMedia('(min-width: 761px)').matches) return;
   const natural = el.offsetHeight;
   const top = el.getBoundingClientRect().top + window.scrollY;
-  const available = window.innerHeight - top - spaceBelow(el);
-  const rows = Number(el.dataset.rows) || 8;
-  // A little breathing room for the binder's shadow and stacked-page edge.
-  const height = Math.min(available, natural + rows * 26) - 16;
+  // A little breathing room for the board's shadow.
+  const height = Math.floor(window.innerHeight - top - spaceBelow(el) - 12);
   if (height <= natural) return;
-  el.style.setProperty('--pb-h', `${Math.floor(height)}px`);
+  el.style.setProperty('--pb-h', `${height}px`);
   // Trust the browser over the estimate: if the page still scrolls, take the difference off.
   const root = document.scrollingElement || document.documentElement;
   const overflow = root.scrollHeight - root.clientHeight;
@@ -265,78 +380,107 @@ function fitBinder(el) {
   }
 }
 
-const BINDER_CSS = `
-.pb { --rule: rgb(140 128 190 / .26); position: relative; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; height: var(--pb-h, auto); margin: 0; padding: 12px 18px 18px 30px; border-radius: 18px 26px 26px 18px; background: linear-gradient(135deg, #422c86, #6b48c4); box-shadow: 0 24px 50px rgb(67 42 130 / .28), inset 12px 0 0 rgb(0 0 0 / .14); animation: pb-in .6s cubic-bezier(.2, .7, .2, 1) backwards; }
-.pb.is-single { padding-left: 46px; }
+const BOARD_CSS = `
+.pb { position: relative; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; height: var(--pb-h, auto); margin: 0; padding: 14px; border-radius: 10px; background: repeating-linear-gradient(90deg, rgb(0 0 0 / .05) 0 2px, transparent 2px 9px), linear-gradient(145deg, #b57f49, #8a5a2b 48%, #a8733f); box-shadow: 0 22px 44px rgb(60 35 10 / .32), inset 0 2px 0 rgb(255 255 255 / .25), inset 0 -3px 0 rgb(0 0 0 / .25); animation: pb-in .5s ease backwards; }
 .pb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .profile-page .pb-back { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 38px; height: 38px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .16); color: #fff; cursor: pointer; transition: background .2s ease, transform .2s ease; }
 .profile-page .pb-back:hover { background: rgb(255 255 255 / .3); transform: translateX(-2px); }
 .profile-page .pb-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .profile-page .pb-back.is-plain { margin-bottom: 14px; background: var(--md-primary-c, #eee7ff); color: var(--md-on-primary-c, #3b2778); }
-.pb-cover { display: flex; align-items: center; gap: 14px; padding: 2px 4px 16px 6px; color: #fff; }
-.pb-avatar { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border: 2px solid rgb(255 255 255 / .45); border-radius: 50%; background: rgb(255 255 255 / .16); font: 800 1.3rem Manrope, sans-serif; }
+.profile-page .pb .pb-back { align-self: flex-start; margin-top: 6px; background: rgb(255 250 240 / .7); color: #4b2e12; box-shadow: 0 3px 5px rgb(60 30 0 / .3); }
+.profile-page .pb .pb-back:hover { background: #fffaf0; transform: translateX(-2px); }
+.profile-page .pb .pb-back:focus-visible { outline-color: #4b2e12; }
+
+/* The cork itself */
+.pb-cork { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; padding: 10px 28px 34px; border-radius: 4px; background-color: #d2a06a; background-image: radial-gradient(circle at 20% 12%, rgb(255 235 190 / .38), transparent 55%), radial-gradient(rgb(110 64 26 / .38) 1px, transparent 1.6px), radial-gradient(rgb(255 228 175 / .45) 1px, transparent 1.7px), radial-gradient(rgb(90 50 18 / .28) 1.6px, transparent 2.2px); background-size: auto, 9px 9px, 14px 14px, 21px 21px; background-position: 0 0, 0 0, 4px 6px, 8px 3px; box-shadow: inset 0 3px 10px rgb(60 30 5 / .45), inset 0 0 0 1px rgb(60 30 5 / .3); }
+.pb-cork > .notice { margin: 0 0 10px; }
+.profile-page .pb-reset { position: absolute; right: 14px; bottom: 8px; z-index: 7; min-height: 0; padding: 4px 12px; border: 0; border-radius: 99px; background: rgb(255 250 240 / .75); color: #4b2e12; font: 500 .76rem Manrope, sans-serif; cursor: pointer; box-shadow: 0 2px 4px rgb(60 30 0 / .25); }
+.profile-page .pb-reset:hover { background: #fffaf0; }
+.profile-page .pb-reset:focus-visible { outline: 2px solid #4b2e12; outline-offset: 2px; }
+
+/* Tip about moving the notes: small pop-up on the right */
+.pb-hint { position: absolute; top: 14px; right: 16px; z-index: 8; display: flex; flex-direction: column; gap: 4px; width: 210px; box-sizing: border-box; margin: 0; padding: 12px 34px 12px 14px; border-radius: 12px; background: #fffaf0; color: #4b2e12; font: 400 .8rem/1.4 Manrope, sans-serif; box-shadow: 0 10px 22px rgb(60 30 0 / .35), 0 1px 2px rgb(0 0 0 / .2); animation: pb-slide .45s 1.2s cubic-bezier(.3, 1.3, .5, 1) backwards; }
+.pb-hint b { font-weight: 600; font-size: .84rem; }
+.profile-page .pb-hint button { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(75 46 18 / .1); color: #4b2e12; font-size: .95rem; line-height: 1; cursor: pointer; }
+.profile-page .pb-hint button:hover { background: rgb(75 46 18 / .2); }
+.profile-page .pb-hint button:focus-visible { outline: 2px solid #4b2e12; outline-offset: 2px; }
+
+/* Top row: name tag + the two number notes */
+.pb-top { display: flex; align-items: center; gap: 18px; padding: 16px 4px 22px; }
+.pb-note.is-name { flex: 0 1 560px; min-width: 0; }
+.pb-note.is-name .pb-paper { flex-direction: row; align-items: center; gap: 14px; padding: 16px 22px 14px; }
+.pb-avatar { display: grid; place-items: center; flex: none; width: 54px; height: 54px; border: 2px dashed rgb(60 40 80 / .3); border-radius: 50%; background: rgb(255 255 255 / .55); color: #3a2f56; font: 600 1.1rem Manrope, sans-serif; }
 .pb-label { flex: 1; min-width: 0; }
-.profile-page .pb .pb-label h1 { margin: 0 0 8px; color: #fff; font: 800 1.7rem/1.2 Manrope, sans-serif; overflow-wrap: anywhere; }
-.pb-badges { display: flex; flex-wrap: wrap; gap: 7px; }
-.pb-badges span { padding: 5px 12px; border-radius: 99px; background: rgb(255 255 255 / .16); font-size: .76rem; font-weight: 700; }
-.pb-badges .is-active { background: #e6f6ec; color: #22663f; }
-.pb-badges .is-inactive { background: #fdecec; color: #9b3535; }
-.pb-stats { display: flex; flex: none; gap: 12px; margin: 0; }
-.pb-stats > div { display: flex; flex-direction: column-reverse; align-items: center; min-width: 84px; padding: 9px 18px 10px; border-radius: 14px; background: #ffe680; color: #2b2147; box-shadow: 0 3px 0 rgb(0 0 0 / .2); transform: rotate(-2.5deg); animation: pb-pop .5s calc(.3s + var(--i) * .12s) cubic-bezier(.3, 1.5, .5, 1) backwards; }
-.pb-stats > div:nth-child(2) { background: #b3d8ff; transform: rotate(2deg); }
-.pb-stats dt { font-size: .7rem; font-weight: 700; }
-.pb-stats dd { margin: 0; font: 800 1.6rem/1.15 Manrope, sans-serif; font-variant-numeric: tabular-nums; }
-.pb .profile-refresh { flex: none; align-self: flex-start; min-height: 40px; padding: 9px; }
+.profile-page .pb .pb-label h1 { margin: 0 0 6px; color: #3a2f56; font: 600 1.35rem/1.2 Manrope, sans-serif; overflow-wrap: anywhere; }
+.pb-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.pb-badges span { padding: 3px 10px; border-radius: 99px; background: rgb(43 33 71 / .08); color: #3a2f56; font-size: .74rem; font-weight: 500; }
+.pb-badges .is-active { background: #cdeedb; color: #1c5a37; }
+.pb-badges .is-inactive { background: #fbd9d9; color: #8f2f2f; }
 
-.pb-spread { position: relative; display: grid; flex: 1; min-height: 0; grid-template-columns: 1fr 1fr; perspective: 1800px; border-radius: 14px; box-shadow: 5px 5px 0 -1px #d9d1f0, 9px 9px 0 -3px #b9acdf; }
-.pb-spread.is-single { grid-template-columns: 1fr; }
-.pb-page { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 24px 40px 42px; background: var(--t-card, #fff); }
-.pb-page.is-left { padding-right: 52px; border-radius: 14px 0 0 14px; background: linear-gradient(to left, rgb(60 40 120 / .16), transparent 64px), var(--t-card, #fff); transform-origin: right center; animation: pb-open-left .7s cubic-bezier(.2, .7, .2, 1) backwards; }
-.pb-page.is-right { padding-left: 52px; border-radius: 0 14px 14px 0; background: linear-gradient(to right, rgb(60 40 120 / .16), transparent 64px), var(--t-card, #fff); transform-origin: left center; animation: pb-open-right .7s cubic-bezier(.2, .7, .2, 1) backwards; }
-.pb-spread.is-single .pb-page { padding-left: 52px; border-radius: 14px; }
+/* GPA and completed hours: small notes of their own */
+.pb-note.is-stat { flex: none; }
+.pb-stat { align-items: center; justify-content: center; min-width: 112px; padding: 20px 20px 14px; text-align: center; }
+.pb-stat i { color: rgb(52 38 63 / .62); font-size: .78rem; font-style: normal; font-weight: 400; }
+.pb-stat b { color: #3a2f56; font: 600 1.7rem/1.2 Manrope, sans-serif; font-variant-numeric: tabular-nums; }
 
-.pb-spine { position: absolute; z-index: 2; top: 0; bottom: 0; left: 50%; width: 0; pointer-events: none; }
-.pb-spine::before { content: ""; position: absolute; top: 0; bottom: 0; left: -4px; width: 8px; background: linear-gradient(90deg, #b9b3cc, #f4f1fa 50%, #b9b3cc); opacity: .8; }
-.pb-rings { position: absolute; top: 30px; bottom: 30px; left: 0; display: flex; flex-direction: column; justify-content: space-between; transform: translateX(-50%); }
-.pb-rings i { width: 46px; height: 15px; border-radius: 99px; background: linear-gradient(#fff, #b9b3cc 55%, #8d85a8); box-shadow: 0 3px 5px rgb(0 0 0 / .3); animation: pb-ring .45s calc(.25s + var(--i) * .08s) cubic-bezier(.3, 1.5, .5, 1) backwards; }
-.pb-spread.is-single .pb-spine { left: 0; }
-.pb-spread.is-single .pb-spine::before { content: none; }
-.pb-spread.is-single .pb-rings { transform: translateX(-62%); }
+/* Personal and Academic: one sticky note each, full of data */
+.pb-sections { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 34px; padding-top: 12px; }
+.pb-sections.is-single { grid-template-columns: minmax(0, 640px); justify-content: center; }
+.pb-sections > .pb-note { align-self: start; height: 100%; max-height: calc(100px + var(--n, 7) * 76px); min-height: 0; }
+.pb-sections .pb-paper { padding: 26px 30px 20px; }
+.pb-mark { display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 0 6px -8px; padding: 6px 20px 6px 12px; border-radius: .5em .95em .5em .8em; background: var(--hl); color: #3a2f56; font: 600 1.2rem/1.3 Manrope, sans-serif; transform: rotate(-1deg); transform-origin: left center; animation: pb-mark-in .6s calc(.4s + var(--i, 1) * .1s) ease-out backwards; }
+.pb-note.is-personal { --hl: rgb(255 150 80 / .4); }
+.pb-note.is-academic { --hl: rgb(80 150 255 / .32); }
+.pb-mark svg { flex: none; width: 22px; height: 22px; }
+.pb-rows { flex: 1; margin: 0; display: grid; grid-template-rows: repeat(var(--n, 7), minmax(38px, 1fr)); }
+.pb-rows > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 18px; box-sizing: border-box; padding: 3px 2px; border-bottom: 1.5px dashed rgb(60 38 20 / .2); animation: pb-line .4s calc(.5s + var(--r, 0) * .05s) ease backwards; }
+.pb-rows > div:last-child { border-bottom: 0; }
+.pb-rows dt { color: rgb(52 38 63 / .6); font-size: .84rem; font-weight: 400; }
+.pb-rows dd { margin: 0 0 0 auto; min-width: 0; color: #3a2f56; font-size: .98rem; font-weight: 500; text-align: right; overflow-wrap: anywhere; white-space: pre-line; }
 
-.pb-mark { display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 0 12px -12px; padding: 7px 22px 7px 13px; border-radius: .5em .95em .5em .8em; background: var(--hl, #ffe680); color: #2b2147; font: 800 1.3rem/1.3 Manrope, sans-serif; transform: rotate(-1deg); transform-origin: left center; animation: pb-mark-in .6s .35s ease-out backwards; }
-.pb-page.is-academic { --hl: #b3d8ff; }
-.pb-mark svg { flex: none; width: 24px; height: 24px; }
-.pb-rows { flex: 1; min-height: 0; margin: 0; display: grid; grid-template-rows: repeat(var(--n, 8), minmax(52px, 1fr)); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(100% / var(--n, 8) - 1px), var(--rule) calc(100% / var(--n, 8) - 1px), var(--rule) calc(100% / var(--n, 8))); }
-.pb-rows > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 20px; box-sizing: border-box; padding: 4px 2px; animation: pb-line .4s calc(.2s + var(--i) * .05s) ease backwards; }
-.pb-rows dt { color: var(--md-on-surface-v, #6a657c); font-size: .92rem; }
-.pb-rows dd { margin: 0 0 0 auto; min-width: 0; color: var(--md-on-surface, #211b35); font-size: 1.06rem; font-weight: 700; text-align: right; overflow-wrap: anywhere; white-space: pre-line; }
-.pb-folio { position: absolute; bottom: 14px; color: var(--md-on-surface-v, #6a657c); font: 700 .76rem Manrope, sans-serif; opacity: .7; }
-.pb-page.is-left .pb-folio { left: 40px; }
-.pb-page.is-right .pb-folio, .pb-spread.is-single .pb-folio { right: 40px; }
+/* A sticky note: the wrapper is what gets moved, the paper floats and sways from the pin */
+.pb-note { position: relative; transition: translate .3s ease; animation: pb-drop .55s calc(.1s + var(--i, 0) * .12s) cubic-bezier(.3, 1.4, .5, 1) backwards; }
+.pb-note.is-dragging { transition: none; }
+.pb-paper { position: relative; box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; border-radius: 3px 3px 10px 3px; background: linear-gradient(to bottom, rgb(255 255 255 / .4), rgb(255 255 255 / 0) 30%), var(--c, #ffe680); box-shadow: 0 10px 14px -7px rgb(55 28 0 / .55), 0 1px 2px rgb(0 0 0 / .2); color: #34263f; transform-origin: 50% 4px; transform: rotate(var(--tilt, 0deg)); animation: pb-sway var(--dur, 6s) ease-in-out var(--delay, 0s) infinite; transition: box-shadow .2s ease; }
+.pb-paper::after { content: ""; position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; border-radius: 0 0 10px 0; background: linear-gradient(135deg, transparent 50%, rgb(0 0 0 / .11) 50%); pointer-events: none; }
+/* Picked up: the note stops swaying and lifts off the board */
+.pb-note.is-dragging .pb-paper { animation-play-state: paused; box-shadow: 0 22px 26px -10px rgb(55 28 0 / .6), 0 2px 4px rgb(0 0 0 / .2); }
+
+/* Kinds of paper */
+.kind-index .pb-paper { border-radius: 2px; background: linear-gradient(#e58080, #e58080) 0 30px / 100% 1.5px no-repeat, repeating-linear-gradient(to bottom, transparent 0 21px, rgb(90 140 200 / .28) 21px 22px) 0 31px / 100% 100% no-repeat, var(--c, #fffdf5); }
+.kind-index .pb-paper::after { display: none; }
+.kind-index .pb-stat { padding-top: 24px; }
+.kind-tape .pb-paper { border-radius: 2px 2px 14px 2px; }
+
+/* Cute pins */
+.pb-pin { position: absolute; z-index: 3; top: -13px; left: 50%; display: grid; place-items: center; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; background: radial-gradient(circle at 32% 26%, rgb(255 255 255 / .85) 0 10%, transparent 11%), radial-gradient(circle at 62% 72%, rgb(0 0 0 / .3), transparent 65%), var(--pin, #e8554e); box-shadow: 0 5px 6px rgb(40 20 0 / .4), inset 0 -2px 3px rgb(0 0 0 / .22); animation: pb-pin-in .4s calc(.4s + var(--i, 0) * .12s) cubic-bezier(.3, 1.7, .5, 1) backwards; }
+.pb-pin b { font: 400 16px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; pointer-events: none; }
+/* Washi tape */
+.pb-tape { position: absolute; z-index: 3; top: -11px; left: 50%; width: 76px; height: 24px; margin-left: -38px; background: repeating-linear-gradient(45deg, rgb(255 255 255 / .6) 0 6px, rgb(255 255 255 / .38) 6px 12px); box-shadow: 0 1px 3px rgb(0 0 0 / .22); transform: rotate(-3deg); animation: pb-pin-in .4s calc(.4s + var(--i, 0) * .12s) cubic-bezier(.3, 1.7, .5, 1) backwards; }
+.pb-pin, .pb-tape { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pb-note.is-dragging .pb-pin, .pb-note.is-dragging .pb-tape { cursor: grabbing; }
+.pb-pin:focus-visible, .pb-tape:focus-visible { outline: 2px solid #4b2e12; outline-offset: 3px; }
 .pb-empty { margin: 0; padding: 40px 24px; border-radius: 14px; background: var(--t-card, #fff); color: var(--md-on-surface-v, #6a657c); text-align: center; }
-.pb > .notice { margin: 0 0 12px; }
-@keyframes pb-in { from { opacity: 0; transform: translateY(26px) scale(.97); } }
-@keyframes pb-ring { from { opacity: 0; transform: scaleX(.4); } }
-@keyframes pb-open-left { from { opacity: 0; transform: rotateY(32deg); } }
-@keyframes pb-open-right { from { opacity: 0; transform: rotateY(-32deg); } }
-@keyframes pb-line { from { opacity: 0; transform: translateX(14px); } }
-@keyframes pb-pop { from { opacity: 0; transform: scale(.8) rotate(0); } }
+
+@keyframes pb-in { from { opacity: 0; } }
+@keyframes pb-sway { 0%, 100% { transform: rotate(calc(var(--tilt, 0deg) - var(--amp, 1deg))) translateY(0); } 50% { transform: rotate(calc(var(--tilt, 0deg) + var(--amp, 1deg))) translateY(-4px); } }
+@keyframes pb-drop { from { opacity: 0; transform: translateY(-26px) scale(.9); } }
+@keyframes pb-pin-in { from { opacity: 0; transform: translateY(-14px) scale(.4); } }
+@keyframes pb-line { from { opacity: 0; transform: translateX(12px); } }
+@keyframes pb-slide { from { opacity: 0; transform: translateX(28px); } }
 @keyframes pb-mark-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (max-width: 760px) {
-  .pb, .pb.is-single { padding-left: 38px; }
-  .pb-spread { grid-template-columns: 1fr; }
-  .pb-spine { left: 0; }
-  .pb-spine::before { content: none; }
-  .pb-rings { transform: translateX(-62%); }
-  .pb-rings i { width: 34px; }
-  .pb-page, .pb-page.is-left, .pb-page.is-right, .pb-spread.is-single .pb-page { padding: 22px 18px 40px 34px; border-radius: 0; background: var(--t-card, #fff); animation: none; }
-  .pb-page.is-left { border-radius: 14px 14px 0 0; }
-  .pb-page.is-right { border-radius: 0 0 14px 14px; border-top: 1px dashed var(--rule); }
-  .pb-spread.is-single .pb-page { border-radius: 14px; }
-  .pb-page.is-left .pb-folio, .pb-page.is-right .pb-folio, .pb-spread.is-single .pb-folio { right: 18px; left: auto; }
-  .pb-cover { flex-wrap: wrap; gap: 12px; }
-  .pb-avatar { width: 50px; height: 50px; font-size: 1.05rem; }
-  .pb-stats { order: 4; flex-basis: 100%; }
+  .pb { height: auto; padding: 10px; }
+  .pb-cork { padding: 8px 12px 34px; }
+  .pb-hint { position: relative; top: auto; right: auto; width: auto; margin-top: 18px; }
+  .profile-page .pb-reset { bottom: 4px; }
+  .pb-top { flex-wrap: wrap; gap: 18px; padding-bottom: 18px; }
+  .pb-note.is-name { flex-basis: calc(100% - 56px); }
+  .pb-note.is-name .pb-paper { flex-wrap: wrap; }
+  .pb-sections, .pb-sections.is-single { grid-template-columns: 1fr; grid-template-rows: none; gap: 34px; }
+  .pb-sections > .pb-note { height: auto; max-height: none; }
+  .pb-sections .pb-paper { padding: 24px 20px 18px; }
+  .pb-rows { grid-template-rows: none; grid-auto-rows: minmax(40px, auto); }
 }
 @media (prefers-reduced-motion: reduce) { .pb, .pb * { animation: none !important; transition: none !important; } }
 `;
@@ -346,12 +490,33 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-  const [refreshing, setRefreshing] = useState(false);
+  const [offsets, setOffsets] = useState(loadOffsets);
+  const [topNote, setTopNote] = useState('');
+  const [showHint, setShowHint] = useState(() => {
+    try { return window.localStorage.getItem(HINT_KEY) !== '1'; } catch { return true; }
+  });
   const binder = useRef(null);
 
-  const loadProfile = useCallback(async (background = false) => {
-    if (background) setRefreshing(true);
-    else setLoading(true);
+  const dismissHint = () => {
+    setShowHint(false);
+    try { window.localStorage.setItem(HINT_KEY, '1'); } catch { /* storage unavailable: tip will just show again next visit */ }
+  };
+
+  // Remember where the notes were left.
+  useEffect(() => {
+    try { window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(offsets)); } catch { /* storage unavailable: layout just won't persist */ }
+  }, [offsets]);
+
+  const layout = {
+    offsets,
+    top: topNote,
+    raise: setTopNote,
+    move: useCallback((id, position) => setOffsets(current => ({...current, [id]: position})), []),
+  };
+  const resetLayout = () => { setOffsets({}); setTopNote(''); };
+
+  const loadProfile = useCallback(async () => {
+    setLoading(true);
     setError('');
     try {
       const response = await fetch(`${base.replace(/\/$/, '')}/api/auth/profile`, {
@@ -361,11 +526,10 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
       if (!response.ok) throw Error(data.message || data.error || 'We couldn’t load your profile.');
       setProfile(data);
     } catch (err) {
-      if (!background) setProfile(null);
+      setProfile(null);
       setError(err.message || 'We couldn’t load your profile.');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, [base, token]);
 
@@ -376,16 +540,19 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
   const display = profile || user || {};
   const name = display.name || display.fullName || 'Your profile';
   const fields = profileFields(profile);
-  const profileRole = roleNames[normalizeRole(display.role || user?.role)] || 'University account';
+  const roleKey = normalizeRole(display.role || user?.role);
+  const profileRole = roleNames[roleKey] || 'University account';
+  const theme = ROLE_THEMES[roleKey] || DEFAULT_THEME;
   const statusField = fields.find(field => field.key === 'isActive');
-  const isNormalStudent = normalizeRole(display.role || user?.role) === 'normal-student';
-  const isStaff = ['administrator', 'coordinator', 'advisor'].includes(normalizeRole(display.role || user?.role));
+  const isNormalStudent = roleKey === 'normal-student';
+  const isStaff = ['administrator', 'coordinator', 'advisor'].includes(roleKey);
   const pages = binderPages(fields, name, !(isNormalStudent || isStaff));
   const stats = COVER_STATS.map(key => fields.find(field => field.key === key)).filter(Boolean);
   const studentId = fields.find(field => field.key === 'studentId')?.value;
   const rowCount = Math.max(1, ...pages.map(page => page.fields.length));
+  const moved = Object.values(offsets).some(o => o && (o.x || o.y));
 
-  // Fit the binder to the window now, whenever the window changes, and again once the fonts have loaded.
+  // Fit the board to the window now, whenever the window changes, and again once the fonts have loaded.
   useLayoutEffect(() => {
     if (loading || !binder.current) return undefined;
     const fit = () => fitBinder(binder.current);
@@ -393,11 +560,11 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
     window.addEventListener('resize', fit);
     document.fonts?.ready.then(fit);
     return () => window.removeEventListener('resize', fit);
-  }, [loading, profile, error, rowCount]);
+  }, [loading, profile, error, rowCount, showHint]);
 
   return (
     <section className="profile-page" data-enhanced aria-label="My profile">
-      <style>{BINDER_CSS}</style>
+      <style>{BOARD_CSS}</style>
 
       {loading ? (
         <>
@@ -422,29 +589,34 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
           </div>
         </>
       ) : (
-        <article className={`pb${pages.length === 1 ? ' is-single' : ''}`} ref={binder} data-rows={rowCount}>
-          <header className="pb-cover">
-            <BackButton onBack={onBackToDashboard}/>
-            <span className="pb-avatar" aria-hidden="true">{initials(name)}</span>
-            <div className="pb-label">
-              <h1 id="full-profile-title">{name}</h1>
-              <div className="pb-badges">
-                <span>{profileRole}</span>
-                {studentId && <span>ID {studentId}</span>}
-                {statusField && <span className={statusField.value === 'Active' ? 'is-active' : 'is-inactive'}>{statusField.value}</span>}
-              </div>
-            </div>
-            {stats.length > 0 && <dl className="pb-stats">
-              {stats.map((field, index) => <div key={field.key} style={{'--i': index}}>
-                <dt>{field.label}</dt><dd><CountUp value={field.value}/></dd>
-              </div>)}
-            </dl>}
-            <button type="button" className="profile-refresh" disabled={refreshing} aria-label={refreshing ? 'Refreshing profile' : 'Refresh profile'} title={refreshing ? 'Refreshing profile' : 'Refresh profile'} onClick={() => loadProfile(true)}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 1-2.3-5.65L20 7"/><path d="M20 3v4h-4"/></svg>
-            </button>
-          </header>
-          {error && <p className="notice error-notice" role="alert">{error}</p>}
-          <BinderSpread pages={pages} rowCount={rowCount}/>
+        <article className="pb" ref={binder}>
+          <div className="pb-cork">
+            <header className="pb-top">
+              <BackButton onBack={onBackToDashboard}/>
+              <Sticky id="name" index={0} look={NOTE_LOOKS.name} emoji={theme.charm} layout={layout}>
+                <div className="pb-paper">
+                  <span className="pb-avatar" aria-hidden="true">{initials(name)}</span>
+                  <div className="pb-label">
+                    <h1 id="full-profile-title">{name}</h1>
+                    <div className="pb-badges">
+                      <span>{profileRole}</span>
+                      {studentId && <span>ID {studentId}</span>}
+                      {statusField && <span className={statusField.value === 'Active' ? 'is-active' : 'is-inactive'}>{statusField.value}</span>}
+                    </div>
+                  </div>
+                </div>
+              </Sticky>
+              {stats.map((field, i) => <StatNote key={field.key} field={field} index={i + 1} layout={layout} emoji={i ? '✅' : '⭐'}/>)}
+            </header>
+            {error && <p className="notice error-notice" role="alert">{error}</p>}
+            <BoardSections pages={pages} theme={theme} layout={layout}/>
+            {showHint && <aside className="pb-hint" role="note">
+              <button type="button" onClick={dismissHint} aria-label="Dismiss tip" title="Dismiss">×</button>
+              <b><span aria-hidden="true">💡</span> Tip</b>
+              <span>Drag the notes by their pins or tape to arrange the board your way.</span>
+            </aside>}
+            {moved && <button type="button" className="pb-reset" onClick={resetLayout}>Reset layout</button>}
+          </div>
         </article>
       )}
     </section>
