@@ -203,7 +203,7 @@ export default function ExtraHoursRequestHistoryPage({ base, token, role, studen
     const coursesOf = request => request.courses.map(course => course.code).join(' · ') || 'Course details unavailable';
     const settlementOf = request => request.currentStatuses.length ? request.currentStatuses.join(' · ') : request.decision.status === 'pending' ? 'Awaiting coordinator decision' : 'Payment not required';
     const decisionOf = request => DECISIONS[request.decision.status] || request.decision.status;
-    return <section className="eh-page ehr-page has-tab-filter">
+    return <section className="eh-page ehr-page">
       <SearchBar value={query} onChange={value => { setQuery(value); setSelectedId(null); }} ariaLabel="Search extra-hours requests" placeholder="Search by student, ID, request, term or course" activeCount={activeFilterCount} filterTitle="Filter request history">
         <label className="form-field"><span>Coordinator decision</span><select data-native-select value={decision} onChange={event => { setDecision(event.target.value); setSelectedId(null); }}><option value="">All decisions</option>{Object.entries(DECISIONS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
         <label className="form-field"><span>Payment status</span><select data-native-select value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }}><option value="">All payment statuses</option>{STATUSES.map(value => <option key={value}>{value}</option>)}</select></label>

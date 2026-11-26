@@ -1,0 +1,114 @@
+/* Advisee requests: academic details, request sections, blocked exit exam and request history. */
+
+/* ---------- Academic details (same footprint, clearer reading) ---------- */
+.advisor-academic-details summary { min-height: 34px; }
+.academic-summary-title { display: inline-flex; align-items: center; gap: 11px; }
+.academic-summary-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--md-primary-c); color: var(--md-primary); }
+.advisor-academic-details summary .asb-summary-end { display: inline-flex; align-items: center; gap: 14px; }
+.academic-summary-chips { display: inline-flex; gap: 6px; }
+.academic-summary-chips span { padding: 4px 10px; border-radius: 999px; background: var(--t-inset); color: var(--md-on-surface-v); font-size: .64rem; font-weight: 700; white-space: nowrap; }
+.advisor-academic-details[open] .academic-summary-chips { display: none; }
+.advisor-academic-details summary:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 4px; border-radius: 8px; }
+.advisor-academic-details .asb-pref-list { gap: 0; }
+.advisor-academic-details .asb-pref-list > div { align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--md-outline-v); }
+.advisor-academic-details .asb-pref-list > div:last-child { border-bottom: 0; }
+.advisor-academic-details dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.advisor-academic-details dd b { font-weight: 800; }
+.academic-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: .66rem; font-weight: 800; line-height: 1.5; }
+.academic-pill.is-green { background: var(--status-green-bg); color: var(--status-green-text); }
+.academic-pill.is-amber { background: var(--status-amber-bg); color: var(--status-amber-text); }
+.academic-pill.is-neutral { background: var(--t-inset); color: var(--md-on-surface-v); }
+.academic-note { color: var(--md-on-surface-v); font-size: .68rem; }
+.academic-note.is-plain { font-size: .75rem; }
+
+/* ---------- Request sections ---------- */
+.advisee-requests .advising-form.advisee-request-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.advisee-request-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.advisee-request-row.has-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.advisee-request-form.is-extra-hours .advisee-request-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.advisee-request-row .form-field { min-width: 0; }
+.advisee-request-row .removal-basis-field { margin: 0; }
+.advisee-request-row .removal-basis-hint, .advisee-request-row .removal-basis-explanations small { font-size: .64rem; line-height: 1.45; }
+.advisee-inline-note { display: flex; align-items: center; gap: 9px; margin: 0; padding: 10px 13px; border-radius: 11px; background: var(--t-inset); color: var(--md-on-surface-v); font-size: .7rem; }
+.advisee-inline-note > span { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--md-primary-c); color: var(--md-primary); font-size: .66rem; font-weight: 800; }
+.advisee-char-count { justify-self: end; color: var(--md-outline); font-size: .6rem; }
+
+/* Extra credit hours: the course picker appears once a term is chosen. */
+.advisee-course-placeholder { display: flex; align-items: center; gap: 13px; padding: 16px 18px; border: 1.5px dashed var(--md-outline-v); border-radius: 14px; background: var(--t-inset); }
+.advisee-course-placeholder > span { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--md-primary-c); color: var(--md-primary); }
+.advisee-course-placeholder b { display: block; color: var(--md-on-surface); font-size: .78rem; }
+.advisee-course-placeholder p { margin: 3px 0 0; color: var(--md-on-surface-v); font-size: .68rem; }
+.advisee-course-picker { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-inset); animation: advisee-reveal .3s ease both; }
+.advisee-course-picker > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.advisee-course-picker h4 { margin: 0; color: var(--md-on-surface); font: 800 .82rem Manrope, sans-serif; }
+.advisee-course-picker header p { margin: 2px 0 0; color: var(--md-on-surface-v); font-size: .66rem; }
+.advisee-price-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.advisee-price-chips span { padding: 4px 10px; border: 1px solid var(--md-outline-v); border-radius: 999px; background: var(--t-card); color: var(--md-on-surface-v); font-size: .62rem; font-weight: 700; }
+.advisee-course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.eh .advising-form label.advisee-course-option, .advisee-course-option { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; padding: 10px 12px; border: 1.5px solid var(--md-outline-v); border-radius: 12px; background: var(--t-card); cursor: pointer; transition: border-color .18s ease, background-color .18s ease, transform .18s ease; }
+.eh .advising-form label.advisee-course-option:hover { border-color: var(--md-primary); transform: translateY(-1px); }
+.eh .advising-form label.advisee-course-option.is-checked { border-color: var(--md-primary); background: var(--md-primary-c); }
+.advisee-course-option input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--md-primary); }
+.advisee-course-copy { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.advisee-course-copy b { color: var(--md-on-surface); font-size: .7rem; }
+.advisee-course-copy span { overflow: hidden; color: var(--md-on-surface-v); font-size: .66rem; text-overflow: ellipsis; white-space: nowrap; }
+.advisee-course-hours { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--t-inset); color: var(--md-on-surface-v); font-size: .6rem; font-weight: 800; }
+.advisee-course-option.is-checked .advisee-course-hours { background: var(--md-primary); color: var(--md-on-primary, #fff); }
+.advisee-course-total { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; border: 1px solid var(--md-outline-v); border-radius: 11px; background: var(--t-card); color: var(--md-on-surface-v); font-size: .7rem; }
+.advisee-course-total b { color: var(--md-primary); font-size: .76rem; }
+@keyframes advisee-reveal { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---------- Exit exam blocked for this student ---------- */
+.advisee-blocked { position: relative; display: flex; align-items: flex-start; gap: 18px; overflow: hidden; padding: 24px 26px; border: 1px solid color-mix(in srgb, var(--status-red-bar, #d14343) 35%, var(--md-outline-v)); border-radius: 18px; background: linear-gradient(135deg, var(--status-red-bg, #fdecec), var(--t-card) 70%); animation: advisee-reveal .3s ease both; }
+.advisee-blocked::after { position: absolute; right: -40px; bottom: -60px; width: 180px; height: 180px; border: 26px solid color-mix(in srgb, var(--status-red-bar, #d14343) 8%, transparent); border-radius: 50%; content: ""; pointer-events: none; }
+.advisee-blocked-icon { display: grid; place-items: center; flex: none; width: 54px; height: 54px; border-radius: 16px; background: var(--status-red-bar, #d14343); color: #fff; box-shadow: 0 10px 22px color-mix(in srgb, var(--status-red-bar, #d14343) 28%, transparent); }
+.advisee-blocked-copy { position: relative; z-index: 1; display: grid; gap: 6px; min-width: 0; }
+.advisee-blocked-kicker { color: var(--status-red-text, #a12a2a); font-size: .6rem; font-weight: 800; letter-spacing: .14em; }
+.advisee-blocked h3 { margin: 0; color: var(--md-on-surface); font: 800 1rem/1.35 Manrope, sans-serif; }
+.advisee-blocked p { max-width: 640px; margin: 0; color: var(--md-on-surface-v); font-size: .74rem; line-height: 1.6; }
+.advisee-blocked-courses { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.advisee-blocked-courses li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border: 1px solid color-mix(in srgb, var(--status-red-bar, #d14343) 30%, var(--md-outline-v)); border-radius: 10px; background: var(--t-card); font-size: .68rem; }
+.advisee-blocked-courses b { color: var(--status-red-text, #a12a2a); }
+.advisee-blocked-courses span { color: var(--md-on-surface-v); }
+
+/* ---------- Request history ---------- */
+.eh .advisee-history .advisor-history-toggle, .advisee-history .advisor-history-toggle { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 64px; }
+.advisee-history-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--md-primary-c); color: var(--md-primary); }
+.advisee-history-title { display: grid; flex: 1; gap: 2px; min-width: 0; text-align: left; }
+.advisee-history-title b { font: 800 .82rem Manrope, sans-serif; }
+.advisee-history-title small { color: var(--md-on-surface-v); font-size: .66rem; }
+.advisee-history-count { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-primary); font-size: .7rem; font-weight: 800; }
+.advisee-history .advisor-request-history-list { animation: advisee-reveal .25s ease both; }
+.advisee-history-card { --tone: var(--md-outline-v); position: relative; display: grid; gap: 12px; padding: 16px 18px 16px 20px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card); }
+.advisee-history-card::before { position: absolute; top: 14px; bottom: 14px; left: 0; width: 4px; border-radius: 0 4px 4px 0; background: var(--tone); content: ""; }
+.advisee-history-card.tone-green { --tone: var(--status-green-bar); }
+.advisee-history-card.tone-amber { --tone: var(--status-amber-bar); }
+.advisee-history-card.tone-red { --tone: var(--status-red-bar); }
+.advisee-history-card.tone-blue { --tone: var(--status-blue-bar); }
+.advisee-history-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0; }
+.advisee-history-card > header > div { display: grid; gap: 3px; min-width: 0; }
+.advisee-history-card > header b { color: var(--md-on-surface); font: 800 .8rem Manrope, sans-serif; overflow-wrap: anywhere; }
+.advisee-history-card > header small { color: var(--md-on-surface-v); font-size: .64rem; }
+.advisee-history-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.advisee-history-facts > div { display: grid; gap: 2px; padding: 7px 11px; border-radius: 10px; background: var(--t-inset); }
+.advisee-history-facts dt { color: var(--md-on-surface-v); font-size: .58rem; font-weight: 700; letter-spacing: .03em; }
+.advisee-history-facts dd { margin: 0; color: var(--md-on-surface); font-size: .7rem; font-weight: 700; }
+.advisee-history-courses > span { color: var(--md-on-surface-v); font-size: .62rem; font-weight: 700; letter-spacing: .025em; }
+.advisee-history-courses ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.advisee-history-courses li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--md-outline-v); border-radius: 9px; font-size: .66rem; }
+.advisee-history-courses li span { color: var(--md-on-surface-v); }
+.advisee-history-courses li em { color: var(--md-primary); font-style: normal; font-weight: 700; }
+.advisee-history-courses p { margin: 6px 0 0; color: var(--md-on-surface-v); font-size: .68rem; }
+.advisee-history-card .advisor-request-history-reason, .advisee-history-card .advisor-request-history-response { margin: 0; }
+.advisee-history-card .advisor-request-history-response { border-left: 3px solid var(--tone); }
+.advisee-history-withdraw { justify-self: start; }
+
+@media (max-width: 760px) {
+  .advisee-request-row, .advisee-request-row.has-three, .advisee-request-form.is-extra-hours .advisee-request-row { grid-template-columns: minmax(0, 1fr); }
+  .advisee-blocked { flex-direction: column; padding: 20px; }
+  .academic-summary-chips { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .advisee-course-picker, .advisee-blocked, .advisee-history .advisor-request-history-list { animation: none; }
+  .advisee-course-option { transition: none; }
+}

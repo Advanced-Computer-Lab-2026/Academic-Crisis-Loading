@@ -18,12 +18,6 @@ const TERMS = [
   ['Spring', 'The project runs in the spring term.'],
 ];
 
-const RULES = [
-  'The project is added as extra hours, on top of the student’s allowance.',
-  'Alongside it the student may take at most 4 other courses: 2 core and 2 humanities.',
-  'If the student has a draft schedule for that term, the project is added to it as well.',
-];
-
 const SORTS = [
   ['name', 'Sort: Name'],
   ['id', 'Sort: Student ID'],
@@ -43,22 +37,6 @@ const Check = () => (
     aria-hidden="true"
   >
     <path d="m5 12.5 4.5 4.5L19 7.5" />
-  </svg>
-);
-
-const Info = () => (
-  <svg
-    width="18"
-    height="18"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.9"
-    strokeLinecap="round"
-    aria-hidden="true"
-  >
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 11v5M12 8h.01" />
   </svg>
 );
 
@@ -436,7 +414,7 @@ export default function BachelorProjectPage({
                 }}
               >
                 <fieldset className="bp-terms" disabled={busy}>
-                  <legend>1. Choose the term</legend>
+                  <legend>Choose the term</legend>
                   {TERMS.map(([value, note]) => (
                     <label
                       key={value}
@@ -465,69 +443,59 @@ export default function BachelorProjectPage({
                   ))}
                 </fieldset>
 
-                <div className="bp-rules">
-                  <span>
-                    <Info />
-                  </span>
-                  <div>
-                    <b>2. Check the rules</b>
-                    <ul>
-                      {RULES.map(rule => (
-                        <li key={rule}>{rule}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
                 {addErrorToast && (
                   <p className="bp-error" role="alert">
                     {addErrorToast}
                   </p>
                 )}
 
-                {confirmation && (
-                  <p className="bp-confirm-text" role="status">
-                    Confirm adding the bachelor project for {term}?
-                  </p>
-                )}
-
-                <div className="bp-actions">
+                <div className={`bp-actions${confirmation ? ' is-confirming' : ''}`}>
                   {confirmation ? (
-                    <>
-                      <button
-                        type="button"
-                        className="action-submit"
-                        disabled={busy}
-                        onClick={addProject}
-                      >
-                        {busy ? 'Adding…' : 'Confirm and add'}
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary-button"
-                        disabled={busy}
-                        onClick={() => setConfirmation(false)}
-                      >
-                        Back
-                      </button>
-                    </>
+                    <p className="bp-confirm-text" role="status">
+                      Add the bachelor project in <b>{term}</b>?
+                    </p>
                   ) : (
                     <button
-                      type="submit"
-                      className="action-submit"
-                      disabled={busy || !term}
+                      type="button"
+                      className="quiet-button bp-btn is-ghost"
+                      disabled={busy}
+                      onClick={closeDetails}
                     >
-                      {term ? `Continue with ${term}` : 'Choose a term first'}
+                      Cancel
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    disabled={busy}
-                    onClick={closeDetails}
-                  >
-                    Cancel
-                  </button>
+                  <div className="bp-actions-end">
+                    {confirmation ? (
+                      <>
+                        <button
+                          type="button"
+                          className="secondary-button bp-btn is-secondary"
+                          disabled={busy}
+                          onClick={() => setConfirmation(false)}
+                        >
+                          Back
+                        </button>
+                        <button
+                          type="button"
+                          className="action-submit bp-btn is-primary"
+                          disabled={busy}
+                          onClick={addProject}
+                        >
+                          <Check />
+                          {busy ? 'Adding…' : 'Confirm and add'}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="submit"
+                        className="action-submit bp-btn is-primary"
+                        disabled={busy || !term}
+                      >
+                        {term ? `Continue with ${term}` : 'Choose a term'}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </form>
             </section>

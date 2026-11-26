@@ -47,7 +47,7 @@
 .bp-checks b { font-size: .76rem; }
 .bp-add form { display: grid; gap: 16px; }
 .bp-terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; }
-.bp-terms legend, .bp-rules b { margin-bottom: 10px; padding: 0; color: var(--md-on-surface); font-size: .78rem; font-weight: 700; }
+.bp-terms legend { margin-bottom: 10px; padding: 0; color: var(--md-on-surface); font-size: .78rem; font-weight: 700; }
 .bp-term { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); cursor: pointer; transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease; }
 .bp-term:hover { border-color: var(--violet-300); }
 .bp-term.is-selected { border-color: var(--md-primary); background: var(--md-primary-c); box-shadow: 0 10px 24px rgb(67 42 130 / .12); }
@@ -61,14 +61,7 @@
 .bp-term-tick { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--md-primary); color: #fff; opacity: 0; transform: scale(.6); transition: opacity .2s ease, transform .2s ease; }
 .bp-term-tick svg { width: 13px; height: 13px; }
 .bp-term.is-selected .bp-term-tick { opacity: 1; transform: none; }
-.bp-rules { display: flex; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--status-blue-bg); color: var(--status-blue-text); }
-.bp-rules > span { flex: none; margin-top: 1px; }
-.bp-rules b { display: block; margin-bottom: 6px; color: inherit; }
-.bp-rules ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; font-size: .72rem; line-height: 1.5; }
 .bp-error { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--status-red-bg); color: var(--status-red-text); font-size: .74rem; line-height: 1.5; }
-.bp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.eh .bp-actions > button { min-height: 44px; margin: 0; padding: 10px 20px; border-radius: 12px; }
-.eh .bp-actions > .action-submit { flex: 1 1 200px; }
 .bp-done { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .bp-done-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--status-green-bg); color: var(--status-green-text); }
 .bp-done-icon svg { width: 26px; height: 26px; }
@@ -84,3 +77,26 @@
 .bp-checks li { align-items: flex-start; }
 .bp-directory .admin-directory-content > .admin-directory-info-section:first-child { padding-top: 4px; border-top: 0; }
 @media (max-width: 900px) { .bp-checks { grid-template-columns: minmax(0, 1fr); } }
+
+/* Action bar: Cancel on the left, the main action on the right.
+   The buttons also carry the shared button classes, so they stay styled even before these rules load. */
+.eh .bp-actions, .bp-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; padding-top: 14px; border-top: 1px solid var(--md-outline-v); }
+.bp-actions-end { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.bp-confirm-text { margin: 0; color: var(--md-on-surface); font-size: .74rem; }
+.bp-confirm-text b { color: var(--md-primary); }
+.bp-actions.is-confirming { padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--md-primary) 30%, var(--md-outline-v)); border-radius: 14px; background: var(--md-primary-c); animation: bp-confirm-in .25s ease both; }
+.eh .bp-actions .bp-btn, .bp-actions .bp-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 40px; margin: 0; padding: 9px 18px; border: 1.5px solid transparent; border-radius: 11px; font: 700 .74rem/1.2 Manrope, sans-serif; cursor: pointer; transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease, color .2s ease; }
+.bp-actions .bp-btn svg { flex: none; width: 15px; height: 15px; }
+.bp-actions .bp-btn.is-primary { background: var(--violet-gradient, var(--md-primary)); color: #fff; box-shadow: 0 6px 16px color-mix(in srgb, var(--md-primary) 26%, transparent); }
+.bp-actions .bp-btn.is-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 22px color-mix(in srgb, var(--md-primary) 32%, transparent); }
+.bp-actions .bp-btn.is-primary:hover:not(:disabled) svg:last-child { transform: translateX(2px); }
+.bp-actions .bp-btn.is-primary svg { transition: transform .2s ease; }
+.bp-actions .bp-btn.is-secondary { border-color: var(--md-outline-v); background: var(--t-card); color: var(--md-on-surface); }
+.bp-actions .bp-btn.is-secondary:hover:not(:disabled) { border-color: var(--md-primary); color: var(--md-primary); }
+.bp-actions .bp-btn.is-ghost { background: transparent; color: var(--md-on-surface-v); }
+.bp-actions .bp-btn.is-ghost:hover:not(:disabled) { background: var(--t-inset); color: var(--md-on-surface); }
+.bp-actions .bp-btn:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.eh .bp-actions .bp-btn:disabled, .bp-actions .bp-btn:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; transform: none; }
+@keyframes bp-confirm-in { from { opacity: 0; transform: translateY(4px); } }
+@media (max-width: 480px) { .bp-actions-end, .bp-actions-end .bp-btn { flex: 1 1 auto; } }
+@media (prefers-reduced-motion: reduce) { .bp-btn, .bp-btn svg, .bp-actions.is-confirming { transition: none; animation: none; } }

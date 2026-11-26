@@ -122,7 +122,8 @@ export const dashboards={
  advisor:[
   feature('extra-hours-request-history','Extra-hours request history',[],'View Coordinator decisions and payment status history for your requests.'),
   commonFeatures[0],
-  feature(103,'Advisee requests & plans',[],'Select an assigned student to manage course requests and graduation plans.'),
+  feature(103,'Advisee requests',[],'Select an assigned student to submit course requests.'),
+  feature('advisee-graduation-plans','Advisee graduation plans',[],'Select an assigned student to create or manage a graduation plan.'),
   ...commonFeatures.slice(1),
   staffSchedule,
   feature(50,'Advising student list',[action('GET','/api/advisors/students','List advising students with status and assigned advisor.',[q('search','Search name, email or student ID'),q('advisor','Advisor name or me'),q('major','Major'),q('reason','Advising reason'),q('scheduleStatus','Schedule status'),q('requestType','Pending request type')])]),

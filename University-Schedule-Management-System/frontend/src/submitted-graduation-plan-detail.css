@@ -50,3 +50,80 @@
 .gp-plan-metrics > div > span.is-green { background: var(--status-green-bg); color: var(--status-green-text); }
 .gp-plan-metrics small { color: var(--md-on-surface-v); font-size: .7rem; }
 .gp-plan-metrics b { color: var(--md-on-surface); font: 800 .95rem/1.3 Manrope, sans-serif; }
+
+/* ---------- Submitted graduation plans: compact, proportional detail panel ---------- */
+/* Header: keeps its place while the panel scrolls, so the kicker is never cut off. */
+.gp-submitted-page .eh-detail .admin-directory-detail-head { position: sticky; top: -22px; z-index: 3; margin: -22px -22px 0; padding: 20px 22px 14px; border-bottom: 1px solid var(--md-outline-v); background: var(--t-card); }
+.gp-submitted-page .eh-detail .admin-directory-detail-head .admin-directory-avatar.large { width: 46px; height: 46px; font-size: .86rem; }
+.gp-submitted-page .eh-detail .admin-directory-kicker { font-size: .58rem; letter-spacing: .14em; }
+.gp-submitted-page .eh-detail .admin-directory-detail-head h2 { margin: 2px 0; font-size: 1.12rem; line-height: 1.25; }
+.gp-submitted-page .eh-detail .admin-directory-detail-head p { font-size: .7rem; line-height: 1.45; }
+.gp-submitted-page .gp-submitted-plan-detail { gap: 14px; padding-top: 16px; }
+
+.gps-label { color: var(--md-on-surface-v); font: 800 .58rem/1.4 Manrope, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+
+/* Status card */
+.gps-status { display: grid; gap: 14px; padding: 14px 16px 6px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--md-primary) 4%, var(--t-card)), var(--t-card)); }
+.gps-status-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.gps-status .gp-plan-status-chip { margin: 0; padding: 5px 11px; font-size: .68rem; }
+.gps-dates { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
+.gps-dates > div { display: grid; gap: 1px; }
+.gps-dates dt { color: var(--md-on-surface-v); font-size: .58rem; font-weight: 700; letter-spacing: .04em; }
+.gps-dates dd { margin: 0; color: var(--md-on-surface); font-size: .68rem; font-weight: 700; }
+
+/* Summary numbers */
+.gps-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.gps-metrics > div { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--md-outline-v); border-radius: 12px; background: var(--t-card); }
+.gps-metrics > div > span { grid-row: 1 / 3; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--status-violet-bg); color: var(--status-violet-text); }
+.gps-metrics > div > span.is-blue { background: var(--status-blue-bg); color: var(--status-blue-text); }
+.gps-metrics > div > span.is-green { background: var(--status-green-bg); color: var(--status-green-text); }
+.gps-metrics dt { color: var(--md-on-surface-v); font-size: .6rem; font-weight: 700; }
+.gps-metrics dd { margin: 0; color: var(--md-on-surface); font: 800 1rem/1.2 Manrope, sans-serif; }
+
+/* Decision and exit exam callouts */
+.gps-decision { --tone: var(--md-primary); display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--md-outline-v); border-left: 4px solid var(--tone); border-radius: 12px; background: var(--t-inset); }
+.gps-decision.tone-green { --tone: var(--status-green-bar); }
+.gps-decision.tone-red { --tone: var(--status-red-bar); }
+.gps-decision.tone-amber { --tone: var(--status-amber-bar); }
+.gps-decision header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
+.gps-decision small { color: var(--md-on-surface-v); font-size: .62rem; }
+.gps-decision p, .gps-exit p { margin: 0; color: var(--md-on-surface); font-size: .72rem; line-height: 1.55; white-space: pre-wrap; }
+.gps-exit { display: grid; gap: 4px; padding: 12px 14px; border: 1px dashed var(--md-outline-v); border-radius: 12px; }
+.gps-exit b { color: var(--md-primary); }
+
+/* Sections */
+.gps-section { display: grid; gap: 10px; }
+.gps-section > h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--md-on-surface); font: 800 .82rem Manrope, sans-serif; }
+.gps-section > h3 span { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-primary); font-size: .6rem; }
+
+/* Planned terms */
+.gps-terms { display: grid; gap: 10px; }
+.gps-term { overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 12px; background: var(--t-card); }
+.gps-term > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--md-outline-v); background: var(--t-inset); }
+.gps-term > header > div { display: flex; align-items: baseline; gap: 7px; }
+.gps-term > header b { color: var(--md-on-surface); font: 800 .76rem Manrope, sans-serif; }
+.gps-term > header small { color: var(--md-on-surface-v); font-size: .64rem; }
+.gps-term > header > span { padding: 3px 9px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-primary); font-size: .6rem; font-weight: 800; white-space: nowrap; }
+.gps-term ul { margin: 0; padding: 4px 0; list-style: none; }
+.gps-term li { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 14px; }
+.gps-term li + li { border-top: 1px dashed var(--md-outline-v); }
+.gps-code { justify-self: start; padding: 3px 8px; border-radius: 7px; background: var(--md-primary-c); color: var(--md-primary); font-size: .6rem; font-weight: 800; white-space: nowrap; }
+.gps-name { overflow: hidden; color: var(--md-on-surface); font-size: .7rem; text-overflow: ellipsis; white-space: nowrap; }
+.gps-hours { color: var(--md-on-surface-v); font-size: .64rem; font-weight: 700; }
+
+/* Decision history */
+.gps-history { display: grid; gap: 0; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--md-outline-v); list-style: none; }
+.gps-history li { position: relative; display: grid; gap: 4px; padding: 0 0 12px 12px; }
+.gps-history li:last-child { padding-bottom: 0; }
+.gps-history li::before { position: absolute; top: 4px; left: -21px; width: 10px; height: 10px; border: 2px solid var(--t-card); border-radius: 50%; background: var(--md-outline); content: ""; }
+.gps-history li.tone-green::before { background: var(--status-green-bar); }
+.gps-history li.tone-red::before { background: var(--status-red-bar); }
+.gps-history-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gps-history small { color: var(--md-on-surface-v); font-size: .62rem; }
+.gps-history p { margin: 0; color: var(--md-on-surface); font-size: .7rem; line-height: 1.5; white-space: pre-wrap; }
+
+@media (max-width: 560px) {
+  .gps-metrics { grid-template-columns: minmax(0, 1fr); }
+  .gps-term li { grid-template-columns: minmax(0, 1fr) auto; }
+  .gps-term li .gps-code { grid-column: 1 / -1; }
+}

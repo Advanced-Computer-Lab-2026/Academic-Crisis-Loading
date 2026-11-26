@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './advising-slot-change-requests.css';
+import './slot-change-details.css';
 
 const EMPTY_FILTERS = { search: '', status: '', course: '', advisorId: '', submittedAt: '' };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
@@ -154,19 +155,6 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
     !loading && isPending && requestedAlternative && requestedAlternative.remainingSeats > 0 &&
     !requestedAlternative.hasClashes && details.request.offeringPublished && !details.request.currentGroupChanged;
 
-  const SlotCards = ({ slots, title }) => (
-    <div className="data-cards">
-      {slots.map((slot) => (
-        <div className="data-card" key={slot.id}>
-          <h3>{title}</h3>
-          <div className="data-pair"><span>Day</span><b>{slot.day}</b></div>
-          <div className="data-pair"><span>Time</span><b>{slot.startTime} - {slot.endTime}</b></div>
-          <div className="data-pair"><span>Room</span><b>{slot.room || 'Not specified'}</b></div>
-        </div>
-      ))}
-    </div>
-  );
-
   const filterFields = <>
           <label className="form-field"><span>Request status</span>
             <select data-native-select value={filters.status} onChange={setFilter('status')}>
@@ -198,143 +186,98 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
           </label>
           <ClearButton className="secondary-button" disabled={loading || !Object.values(filters).some(Boolean)} onClear={() => setFilters(EMPTY_FILTERS)}>Clear</ClearButton>
   </>;
-  const requestDetails = !details ? <Loading label="Loading request details…"><div className="workflow-state">Loading request details…</div></Loading> : <>
+  const STATUS_TONES = { pending: 'amber', approved: 'green', rejected: 'red', withdrawn: 'neutral' };
+  const choosingReplacement = isPending && details?.request?.toGroupNumber == null;
+  const approveBlocker = !details || !isPending ? '' :
+    details.request.currentGroupChanged ? 'The student’s group changed since this request was submitted.' :
+    !details.request.offeringPublished ? 'The course offering is no longer published.' :
+    !requestedAlternative ? (choosingReplacement ? 'Choose a replacement group to approve.' : 'The requested replacement group no longer exists.') :
+    requestedAlternative.remainingSeats <= 0 ? 'The replacement group has no seats left.' :
+    requestedAlternative.hasClashes ? 'The replacement group clashes with the student’s timetable.' : '';
+  const SlotRows = ({ slots }) => slots?.length ? <ul className="scr-slots">{slots.map(slot => <li key={slot.id}>
+    <span className="scr-day">{String(slot.day || '').slice(0, 3)}</span>
+    <span className="scr-time">{slot.startTime} – {slot.endTime}</span>
+    <span className="scr-room">{slot.room || 'Room not specified'}</span>
+  </li>)}</ul> : <p className="scr-muted">No meeting times recorded.</p>;
 
-          <div className="data-cards">
-            <div className="data-card">
-              <h3>Student</h3>
-              <div className="data-pair"><span>Name</span><b>{details.student?.name || 'N/A'}</b></div>
-              <div className="data-pair"><span>Student ID</span><b>{details.student?.studentId || 'N/A'}</b></div>
-              <div className="data-pair"><span>Advisor</span><b>{selectedRow?.advisor?.name || '—'}</b></div>
-              <div className="data-pair"><span>Submitted</span><b>{details.request.submittedAt ? new Date(details.request.submittedAt).toLocaleString() : '—'}</b></div>
+  const requestDetails = !details ? <Loading label="Loading request details…"><div className="workflow-state">Loading request details…</div></Loading> : <div className="scr">
+    <section className="scr-summary" aria-label="Request summary">
+      <div className="scr-summary-top">
+        <span className={`admin-directory-badge ${STATUS_TONES[details.request.status] || 'neutral'}`}>{cap(details.request.status)}</span>
+        <span className="scr-activity">{cap(details.request.activityType)}</span>
+      </div>
+      <dl className="scr-facts">
+        <div><dt>Student ID</dt><dd>{details.student?.studentId || 'N/A'}</dd></div>
+        <div><dt>Advisor</dt><dd>{selectedRow?.advisor?.name || '—'}</dd></div>
+        <div><dt>Submitted</dt><dd>{details.request.submittedAt ? new Date(details.request.submittedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</dd></div>
+      </dl>
+    </section>
+
+    {details.request.preferenceNote && <blockquote className="scr-quote"><span>Student’s preference</span><p>{details.request.preferenceNote}</p></blockquote>}
+
+    {isPending && details.request.currentGroupChanged && <div className="scr-alert" role="alert"><b>The student’s group changed since this request was submitted</b><p>This request can no longer be approved. You can reject it.</p></div>}
+    {isPending && !details.request.offeringPublished && <div className="scr-alert" role="alert"><b>The course offering is no longer published</b></div>}
+
+    <section className="scr-compare" aria-label="Current slot and replacement">
+      <article className="scr-slot-card is-current">
+        <header><span className="scr-label">Current</span><b>Group {details.currentSlot?.groupNumber ?? 'N/A'}</b></header>
+        <SlotRows slots={details.currentSlot?.slots}/>
+      </article>
+      <span className="scr-arrow" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <article className={`scr-slot-card is-replacement${requestedAlternative ? (requestedAlternative.hasClashes || requestedAlternative.remainingSeats <= 0 ? ' is-bad' : ' is-good') : ''}`}>
+        <header><span className="scr-label">{choosingReplacement ? 'Replacement' : 'Requested'}</span><b>{selectedReplacementGroup === '' || selectedReplacementGroup == null ? 'Not chosen' : `Group ${selectedReplacementGroup}`}</b></header>
+        {choosingReplacement && <label className="scr-select"><span className="sr-only">Replacement group</span>
+          <select data-native-select required value={replacementGroupNumber} onChange={event => setReplacementGroupNumber(event.target.value)}>
+            <option value="">Choose an available group</option>
+            {details.alternatives?.map(alternative => <option key={alternative.groupNumber} value={alternative.groupNumber}>Group {alternative.groupNumber} · {alternative.remainingSeats} seats{alternative.hasClashes ? ' · clash' : ''}</option>)}
+          </select>
+        </label>}
+        {selectedReplacementGroup === '' || selectedReplacementGroup == null ? <p className="scr-muted">Pick a group from the alternatives below.</p>
+          : requestedAlternative ? <>
+            <div className="scr-pills">
+              <span className={`scr-pill ${requestedAlternative.remainingSeats > 0 ? 'is-good' : 'is-bad'}`}>{requestedAlternative.remainingSeats} {requestedAlternative.remainingSeats === 1 ? 'seat' : 'seats'} left</span>
+              <span className={`scr-pill ${requestedAlternative.hasClashes ? 'is-bad' : 'is-good'}`}>{requestedAlternative.hasClashes ? 'Timetable clash' : 'No clashes'}</span>
             </div>
-            <div className="data-card">
-              <h3>Course</h3>
-              <div className="data-pair"><span>Course</span><b>{details.course?.code} - {details.course?.name}</b></div>
-                <div className="data-pair"><span>Activity</span><b>{cap(details.request.activityType)}</b></div>
-              <div className="data-pair"><span>Status</span><b>{cap(details.request.status)}</b></div>
-            </div>
-          </div>
-          {details.request.preferenceNote && (
-              <div className="notice" role="note"><b>Student preference:</b> {details.request.preferenceNote}</div>
-          )}
+            <SlotRows slots={requestedAlternative.slots}/>
+            {requestedAlternative.hasClashes && <ul className="scr-clashes">{requestedAlternative.clashes.map((c, i) => <li key={i}><b>{c.first.courseCode}</b> ({c.first.type}) overlaps <b>{c.second.courseCode}</b> ({c.second.type}) on {c.first.day}, {c.first.startTime}–{c.first.endTime} / {c.second.startTime}–{c.second.endTime}</li>)}</ul>}
+          </> : <p className="scr-alert-inline">The requested replacement group no longer exists.</p>}
+      </article>
+    </section>
 
-          {isPending && details.request.currentGroupChanged && (
-            <div className="notice error-notice"><span className="notice-icon">!</span>
-              <div><b>The student’s group changed since this request was submitted</b>
-                <p>This request can no longer be approved. You can reject it.</p></div></div>
-          )}
-          {isPending && !details.request.offeringPublished && (
-            <div className="notice error-notice"><span className="notice-icon">!</span>
-              <div><b>The course offering is no longer published</b></div></div>
-          )}
+    {details.alternatives?.length > 0 && <section className="scr-section" aria-labelledby="scr-alt-title">
+      <h3 id="scr-alt-title">Available alternatives <span>{details.alternatives.length}</span></h3>
+      <div className="scr-alts">{details.alternatives.map(a => {
+        const chosen = Number(a.groupNumber) === Number(selectedReplacementGroup);
+        const body = <>
+          <span className="scr-alt-group">Group {a.groupNumber}</span>
+          <span className="scr-alt-times">{a.slots.map(s => `${String(s.day || '').slice(0, 3)} ${s.startTime}–${s.endTime}`).join(' · ') || 'No meetings recorded'}</span>
+          <span className={`scr-pill ${a.remainingSeats > 0 ? 'is-good' : 'is-bad'}`}>{a.remainingSeats} seats</span>
+          <span className={`scr-pill ${a.hasClashes ? 'is-bad' : 'is-good'}`}>{a.hasClashes ? 'Clash' : 'No clash'}</span>
+        </>;
+        return choosingReplacement
+          ? <button type="button" key={a.groupNumber} className={`scr-alt${chosen ? ' is-chosen' : ''}`} aria-pressed={chosen} onClick={() => setReplacementGroupNumber(String(a.groupNumber))}>{body}</button>
+          : <div key={a.groupNumber} className={`scr-alt${chosen ? ' is-chosen' : ''}`}>{body}{chosen && <span className="scr-alt-tag">Requested</span>}</div>;
+      })}</div>
+    </section>}
 
-          <div className="result-panel">
-            <div className="result-heading"><h3>Current slot</h3><span>Group {details.currentSlot?.groupNumber ?? 'N/A'}</span></div>
-            {details.currentSlot?.slots?.length
-              ? <SlotCards slots={details.currentSlot.slots} title="Current schedule" />
-              : <p className="muted">No current slot information available.</p>}
-          </div>
-
-          <div className="result-panel">
-            <div className="result-heading">
-              <h3>{selectedReplacementGroup === '' || selectedReplacementGroup == null ? 'Replacement options' : 'Requested replacement'}</h3>
-              {selectedReplacementGroup !== '' && selectedReplacementGroup != null && <span>Group {selectedReplacementGroup}</span>}
-            </div>
-            {isPending && details.request.toGroupNumber == null && (
-              <label className="form-field">
-                <span>Replacement group</span>
-                <select
-                  required
-                  value={replacementGroupNumber}
-                  onChange={(event) => setReplacementGroupNumber(event.target.value)}
-                >
-                  <option value="">Choose an available group</option>
-                  {details.alternatives?.map((alternative) => (
-                    <option key={alternative.groupNumber} value={alternative.groupNumber}>
-                      Group {alternative.groupNumber} · {alternative.remainingSeats} seats remaining
-                      {alternative.hasClashes ? ' · timetable clash' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {selectedReplacementGroup === '' || selectedReplacementGroup == null ? (
-              null
-            ) : requestedAlternative ? (
-              <>
-                <div className="data-cards">
-                  <div className="data-card">
-                    <h3>Capacity</h3>
-                    <div className="data-pair"><span>Remaining seats</span><b>{requestedAlternative.remainingSeats}</b></div>
-                  </div>
-                </div>
-                <SlotCards slots={requestedAlternative.slots} title="Replacement schedule" />
-
-                <div className="result-heading" style={{ marginTop: 14 }}><h3>Timetable clash check</h3></div>
-                {requestedAlternative.hasClashes ? (
-                  <div className="notice error-notice"><span className="notice-icon">!</span>
-                    <div><b>Timetable clash detected</b>
-                      {requestedAlternative.clashes.map((c, i) => (
-                        <p key={i}>
-                          {c.first.courseCode} ({c.first.type}) conflicts with {c.second.courseCode} ({c.second.type}) on {c.first.day}:{' '}
-                          {c.first.startTime}-{c.first.endTime} / {c.second.startTime}-{c.second.endTime}
-                        </p>
-                      ))}
-                    </div></div>
-                ) : (
-                  <div className="notice success-notice"><span className="notice-icon">✓</span>
-                    <div><b>No timetable clashes detected</b></div></div>
-                )}
-              </>
-            ) : (
-              <div className="notice error-notice"><span className="notice-icon">!</span>
-                <div><b>Replacement unavailable</b><p>The requested replacement group no longer exists.</p></div></div>
-            )}
-
-            {details.alternatives?.length > 0 && (
-              <>
-                <div className="result-heading" style={{ marginTop: 14 }}><h3>All available alternatives</h3></div>
-                <div className="data-table-wrap">
-                  <table className="data-table">
-                    <thead><tr><th>Group</th><th>Meetings</th><th>Remaining seats</th><th>Clashes</th></tr></thead>
-                    <tbody>
-                      {details.alternatives.map((a) => (
-                        <tr key={a.groupNumber}>
-                          <td>{a.groupNumber}{Number(a.groupNumber) === Number(selectedReplacementGroup) ? ' (requested)' : ''}</td>
-                          <td>{a.slots.map((s) => `${s.day} ${s.startTime}-${s.endTime}`).join(', ')}</td>
-                          <td>{a.remainingSeats}</td>
-                          <td>{a.hasClashes ? 'Yes' : 'None'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="result-panel">
-            <div className="result-heading"><h3>Advisor response</h3></div>
-            {isPending ? (
-              <>
-                <label className="form-field"><span>Response note (optional)</span>
-                  <textarea rows="3" maxLength={500} placeholder="Enter an optional response note…" value={responseNote} onChange={(e) => setResponseNote(e.target.value)} />
-                </label>
-                <div className="advising-decision-actions">
-                  <button type="button" className="advising-approve-button" onClick={() => setDecisionToConfirm('approve')} disabled={!canApprove}>Approve request</button>
-                  <button type="button" className="advising-reject-button" onClick={() => setDecisionToConfirm('reject')} disabled={loading}>Reject request</button>
-                </div>
-              </>
-            ) : (
-              <div className="data-card">
-                <div className="data-pair"><span>Decision</span><b>{cap(details.request.status)}</b></div>
-                <div className="data-pair"><span>Response note</span><b>{details.request.responseNote || 'No response note provided.'}</b></div>
-              </div>
-            )}
-          </div>
-
-          </>;
+    <section className="scr-section scr-decision" aria-labelledby="scr-decision-title">
+      <h3 id="scr-decision-title">{isPending ? 'Your decision' : 'Decision'}</h3>
+      {isPending ? <>
+        <label className="scr-note"><span>Response note <i>optional</i></span>
+          <textarea rows="3" maxLength={500} placeholder="Add a note the student will see with your decision…" value={responseNote} onChange={e => setResponseNote(e.target.value)}/>
+          <small>{responseNote.length} / 500</small>
+        </label>
+        {approveBlocker && <p className="scr-blocker"><span aria-hidden="true">!</span>{approveBlocker}</p>}
+        <div className="scr-actions">
+          <button type="button" className="scr-btn is-reject" onClick={() => setDecisionToConfirm('reject')} disabled={loading}>Reject</button>
+          <button type="button" className="scr-btn is-approve" onClick={() => setDecisionToConfirm('approve')} disabled={!canApprove}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Approve{selectedReplacementGroup !== '' && selectedReplacementGroup != null ? ` group ${selectedReplacementGroup}` : ''}</button>
+        </div>
+      </> : <div className={`scr-outcome tone-${STATUS_TONES[details.request.status] || 'neutral'}`}>
+        <b>{cap(details.request.status)}</b>
+        <p>{details.request.responseNote || 'No response note provided.'}</p>
+      </div>}
+    </section>
+  </div>;
   const decisionDialog = decisionToConfirm && details && (
         <AccountStatusConfirmation
           message={`Are you sure you want to ${decisionToConfirm} the request for ${details.student?.name || 'this student'} (${details.course?.code || 'this course'})?`}
@@ -359,7 +302,6 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
       <PageHead title="Slot change requests"/>
       <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search requests" placeholder="Search by student ID, student name or course code" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>{filterFields}</SearchBar>
       <Directory label="Submitted requests" head={`${requests.length} ${requests.length === 1 ? 'request' : 'requests'}`} loading={loading} loadingLabel="Loading requests…" empty="There are no slot-change requests matching your search and filters."
-        actions={<button type="button" className="secondary-button" onClick={() => loadRequests()} disabled={loading}>Refresh</button>}
         columns={['Student', 'Student ID', 'Course', 'Submitted', 'Status']} template="minmax(220px, 1.4fr) minmax(120px, .8fr) minmax(200px, 1.4fr) minmax(110px, .7fr) minmax(110px, .6fr)"
         rows={requests.map(r => ({ id: r._id, request: r, name: r.student?.name || 'N/A', sub: `${r.student?.studentId || 'N/A'} · ${r.course?.code || 'N/A'}`, cells: [r.student?.studentId || 'N/A', <><b>{r.course?.code || 'N/A'}</b> {r.course?.name || cap(r.activityType)}</>, r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'], badge: [cap(r.status), TONES[r.status]], label: `View ${r.course?.code || 'course'} request from ${r.student?.name || 'student'}` }))}
         selectedId={selectedId} onSelect={row => openRequest(row.request)} onBackToList={() => !loading && closeDetails()} detailLabel="Request details"
@@ -401,7 +343,6 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
         <div className="result-heading">
           <h3>Submitted requests</h3>
           <span>{requests.length} {requests.length === 1 ? 'request' : 'requests'}</span>
-          <button type="button" className="quiet-button" onClick={() => loadRequests()} disabled={loading}>Refresh</button>
         </div>
 
         {loading && !requests.length && <div className="workflow-state">Loading requests…</div>}

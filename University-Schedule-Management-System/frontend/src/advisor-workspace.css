@@ -113,3 +113,23 @@
 .advisor-history-empty>span{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#edf2ff;color:#4162b2;font-weight:800}
 .advisor-history-empty b{display:block;color:#354660;font-size:.76rem}
 .advisor-history-empty p{margin:4px 0 0;color:#78869d;font-size:.7rem;line-height:1.5}
+
+/* ---------- Advisee requests / graduation plans: an open advisee takes the full width ---------- */
+.eh-sb-collapsible { max-height: 160px; transition: max-height .35s ease, opacity .25s ease, margin .35s ease; }
+.eh-sb-collapsible.is-hidden { max-height: 0; margin-top: 0; margin-bottom: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+.eh-directory.eh-advisee-focus .admin-directory-list { transition: opacity .3s ease .2s, visibility 0s linear 0s; }
+.eh-directory.eh-advisee-focus.has-detail { grid-template-columns: minmax(0, 0fr) minmax(0, 100fr) !important; gap: 0; }
+.eh-directory.eh-advisee-focus.has-detail .admin-directory-list { min-width: 0; overflow: hidden; padding-inline: 0; border-width: 0; opacity: 0; visibility: hidden; transition: opacity .15s ease, visibility 0s linear .35s; }
+.eh-directory.eh-advisee-focus.has-detail .admin-directory-detail { height: auto; min-height: min(70vh, 720px); max-height: none; overflow: visible; animation: eh-advisee-open .35s ease both; }
+@keyframes eh-advisee-open { from { opacity: 0; transform: translateY(8px); } }
+
+/* Request sections (Mandatory course removal, Extra credit hours, Exit exam). */
+.advisee-request-sections { margin: 0 0 18px; }
+@media (max-width: 650px) {
+  .eh-directory.eh-advisee-focus.has-detail { grid-template-columns: minmax(0, 1fr) !important; }
+  .eh-directory.eh-advisee-focus.has-detail .admin-directory-list { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eh-sb-collapsible, .eh-directory.eh-advisee-focus .admin-directory-list { transition: none; }
+  .eh-directory.eh-advisee-focus.has-detail .admin-directory-detail { animation: none; }
+}

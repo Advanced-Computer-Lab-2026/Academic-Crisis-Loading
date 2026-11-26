@@ -301,7 +301,7 @@ function AcademicRecord({ history, selfView, base, token, mandatoryStudentCode }
               </label>
               <label className="ac-course-sort">
                 <span className="sr-only">Sort courses</span>
-                <select value={courseSort} onChange={event => setCourseSort(event.target.value)} aria-label="Sort courses">
+                <select data-native-select value={courseSort} onChange={event => setCourseSort(event.target.value)} aria-label="Sort courses">
                   <option value="code">Sort: Code</option><option value="name">Sort: Name</option><option value="credits">Sort: Credits</option><option value="grade">Sort: Grade</option>
                 </select>
                 <svg className="ac-sort-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>

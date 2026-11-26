@@ -70,3 +70,29 @@
   .ehr-card-footer { gap: 14px; }
   .ehr-card-actions { width: 100%; }
 }
+
+/* Detail window: type scale matched to the request list beside it. */
+.ehr-page .sc-hero { gap: 13px; padding: 16px 18px; }
+.ehr-page .sc-hero::after { top: -80px; width: 170px; height: 170px; border-width: 24px; }
+.ehr-page .sc-mark { width: 44px; height: 44px; border-radius: 13px; font-size: .7rem; }
+.ehr-page .sc-hero > div > span { font-size: .56rem; letter-spacing: .14em; }
+.ehr-page .sc-hero h2 { margin: 2px 0 1px; font-size: .98rem; line-height: 1.3; }
+.ehr-page .sc-hero p { font-size: .68rem; }
+.ehr-page .sc-hero .frd-close { width: 32px; height: 32px; }
+.ehr-page .sc-details-body { gap: 14px; }
+.ehr-page .sc-facts { gap: 8px; }
+.ehr-page .sc-facts > div { padding: 10px 13px; border-radius: 12px; }
+.ehr-page .sc-facts dt { font-size: .62rem; font-weight: 700; letter-spacing: .02em; }
+.ehr-page .sc-facts dd { gap: 7px; margin-top: 3px; font-size: .78rem; }
+.ehr-page .sc-facts dd i { width: 8px; height: 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot, currentColor) 22%, transparent); }
+.ehr-page .sc-facts .fx-ref { overflow: hidden; font: 700 .64rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.ehr-page .sc-block h3, .ehr-page .fx-history-head h3, .ehr-page .ehr-detail > header h3 { margin: 0 0 8px; font-size: .8rem; }
+.ehr-page .fx-chips { gap: 6px; }
+.ehr-page .fx-chips > span { padding: 5px 10px; border-radius: 9px; font-size: .66rem; }
+.ehr-page .fx-history { gap: 12px; }
+.ehr-page .fx-history h4, .ehr-page .ehr-detail h4 { margin-bottom: 7px; font-size: .72rem; }
+.ehr-page .fx-rows { gap: 6px; }
+.ehr-page .fx-rows li { padding: 9px 12px; border-radius: 11px; font-size: .7rem; }
+.ehr-page .fx-rows small { font-size: .62rem; }
+.ehr-page .fx-steps li { gap: 3px; padding-bottom: 14px; font-size: .7rem; }
+.ehr-page .sc-details-foot .sc-withdraw { min-height: 38px; font-size: .72rem; }

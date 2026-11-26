@@ -1,9 +1,10 @@
-import { Directory, DetailHead, DetailSection, PageHead, useEnhanced } from './Enhanced.jsx';
+import { Directory, DetailHead, PageHead, useEnhanced } from './Enhanced.jsx';
 import { scheduleStatusTone } from './scheduleStatus.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { Icon } from './CourseHubParts.jsx';
+import './gp-flow.css';
 import './submitted-graduation-plan-detail.css';
 
 const EMPTY = { search: '', status: '', advisorId: '', fromDate: '', toDate: '' };
@@ -66,7 +67,7 @@ export default function GraduationPlansPage({ base, token, user }) {
   const selected = plans.find((p) => String(p.id) === String(selectedId));
 
   if (enhanced) return (
-    <section className="eh eh-page">
+    <section className="eh eh-page gp-submitted-page">
       <PageHead title="Submitted graduation plans"/>
       <SearchBar value={filters.search} onChange={val => setFilters(old => ({ ...old, search: val }))} placeholder="Search…" ariaLabel="Search graduation plans" activeCount={activeFilterCount}>
           <label className="form-field"><span>Status</span>
@@ -101,63 +102,64 @@ export default function GraduationPlansPage({ base, token, user }) {
         detail={selected && <>
           <DetailHead name={selected.student?.fullName || 'Unknown student'} kicker="GRADUATION PLAN" sub={`${selected.student?.studentId || '—'} · ${selected.student?.major || '—'} · semester ${selected.student?.currentSemester ?? '—'}${selected.advisor ? ` · Advisor: ${selected.advisor.fullName}` : ''}`} onClose={() => setSelectedId(null)}/>
           <div className="admin-directory-content gp-submitted-plan-detail">
-            <section className="gp-plan-status">
-              <span className="gp-plan-eyebrow">STATUS</span>
-              <span className={`gp-plan-status-chip ${scheduleStatusTone(selected.statusLabel)}`}><i/> {selected.statusLabel}</span>
-              <div className="gp-plan-timeline" aria-label={`Plan status: ${selected.statusLabel}`}>
-                {['Private draft', 'Submitted', 'Approved'].map((stage, index) => {
-                  const state = String(selected.status || selected.statusLabel || '').toLowerCase();
-                  const activeStage = state.includes('approv') ? 2 : state.includes('submitt') || state.includes('reject') || state.includes('return') ? 1 : 0;
-                  const complete = index <= activeStage;
-                  return <div className={`gp-plan-stage${complete ? ' is-complete' : ''}`} key={stage}>
-                    {index > 0 && <span className="gp-plan-stage-line"/>}
-                    <span className="gp-plan-stage-mark">{complete ? '✓' : ''}</span><b>{stage}</b>
-                  </div>;
-                })}
-              </div>
-              <div className="gp-plan-dates"><div><span>Submitted</span><b>{fmtDateTime(selected.submittedAt)}</b></div><div><span>Last update</span><b>{fmtDateTime(selected.updatedAt)}</b></div></div>
-            </section>
-            <section className="gp-plan-metrics" aria-label="Plan summary">
-              <div><span className="is-violet"><Icon name="calendar" size={21}/></span><small>Terms</small><b>{selected.termCount}</b></div>
-              <div><span className="is-blue"><Icon name="book" size={21}/></span><small>Courses</small><b>{selected.courseCount}</b></div>
-              <div><span className="is-green"><Icon name="clock" size={21}/></span><small>Credit hours</small><b>{selected.totalCreditHours}</b></div>
-            </section>
-            {(selected.decidedAt || selected.decisionNote) && <section className="gp-plan-decision">
-              <h3>LATEST DECISION</h3><div><span>Decided</span><b>{fmtDateTime(selected.decidedAt)}</b></div><div><span>By</span><b>{selected.decidedBy || '—'}</b></div><div><span>Note</span><b>{selected.decisionNote || 'No note'}</b></div>
-            </section>}
-            {selected.exitExam && <DetailSection title="Exit exam" fields={[['Course', `${selected.exitExam.course.code} – ${selected.exitExam.course.name}`]]}/>}
-            {selected.terms.length > 0 && <DetailSection title="Planned terms">
-            {selected.terms.map((t, i) => (
-              <div className="gp-plan-term" key={`${t.academicYear}-${t.season}-${i}`}>
-                <div className="gp-plan-term-head"><h3>{t.season} {t.academicYear}</h3><span>{t.courses.length} courses · {t.totalCreditHours} hours</span></div>
-                <div className="data-table-wrap gp-plan-term-table">
-                  <table className="data-table">
-                    <thead><tr><th>Code</th><th>Course</th><th>Credit hours</th></tr></thead>
-                    <tbody>
-                      {t.courses.map((c) => (
-                        <tr key={c.code}><td><span className="gp-plan-course-code">{c.code}</span></td><td>{c.name}</td><td>{c.creditHours}</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
+            {(() => {
+              const state = String(selected.status || selected.statusLabel || '').toLowerCase();
+              const returned = /reject|return/.test(state);
+              const done = /approv|accept/.test(state) ? 3 : /submit/.test(state) || returned ? 2 : 1;
+              const stages = ['Private draft', 'Submitted', returned ? 'Returned' : 'Approved'];
+              const tone = scheduleStatusTone(selected.statusLabel);
+              return <section className="gps-status">
+                <div className="gps-status-top">
+                  <span className={`gp-plan-status-chip ${tone}`}><i/>{selected.statusLabel}</span>
+                  <dl className="gps-dates">
+                    <div><dt>Submitted</dt><dd>{fmtDateTime(selected.submittedAt)}</dd></div>
+                    <div><dt>Last update</dt><dd>{fmtDateTime(selected.updatedAt)}</dd></div>
+                  </dl>
                 </div>
-              </div>
-            ))}
-            </DetailSection>}
-            {selected.decisionHistory.length > 0 && <DetailSection title="Decision history">
-              <div className="data-table-wrap">
-                <table className="data-table">
-                  <thead><tr><th>Decision</th><th>Note</th><th>By</th><th>Decided</th></tr></thead>
-                  <tbody>
-                    {selected.decisionHistory.map((h, i) => (
-                      <tr key={i}>
-                        <td>{h.decision === 'accepted' ? 'Approved' : h.decision === 'rejected' ? 'Returned' : h.decision}</td>
-                        <td>{h.note || '—'}</td><td>{h.decidedBy || '—'}</td><td>{fmtDateTime(h.decidedAt)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </DetailSection>}
+                <ol className="gp-flow is-compact" aria-label={`Plan status: ${selected.statusLabel}`}>
+                  {stages.map((stage, index) => {
+                    const step = returned && index === 2 ? 'returned' : index < done ? 'done' : index === done ? 'current' : 'upcoming';
+                    return <li className={`gp-flow-step is-${step}`} key={stage} aria-current={step === 'current' ? 'step' : undefined}>
+                      <span className="gp-flow-mark" aria-hidden="true">{step === 'done' ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> : step === 'returned' ? '↩' : index + 1}</span>
+                      <b>{stage}</b>
+                      <small>{step === 'done' ? 'Done' : step === 'current' ? 'Awaiting decision' : step === 'returned' ? 'Back with advisor' : 'Upcoming'}</small>
+                    </li>;
+                  })}
+                </ol>
+              </section>;
+            })()}
+
+            <dl className="gps-metrics" aria-label="Plan summary">
+              <div><span className="is-violet" aria-hidden="true"><Icon name="calendar" size={18}/></span><dt>Terms</dt><dd>{selected.termCount}</dd></div>
+              <div><span className="is-blue" aria-hidden="true"><Icon name="book" size={18}/></span><dt>Courses</dt><dd>{selected.courseCount}</dd></div>
+              <div><span className="is-green" aria-hidden="true"><Icon name="clock" size={18}/></span><dt>Credit hours</dt><dd>{selected.totalCreditHours}</dd></div>
+            </dl>
+
+            {(selected.decidedAt || selected.decisionNote) && <section className={`gps-decision tone-${scheduleStatusTone(selected.statusLabel)}`}>
+              <header><span className="gps-label">Latest decision</span><small>{fmtDateTime(selected.decidedAt)}{selected.decidedBy ? ` · ${selected.decidedBy}` : ''}</small></header>
+              <p>{selected.decisionNote || 'No note was added.'}</p>
+            </section>}
+
+            {selected.exitExam && <section className="gps-exit"><span className="gps-label">Exit exam</span><p><b>{selected.exitExam.course.code}</b> {selected.exitExam.course.name}</p></section>}
+
+            {selected.terms.length > 0 && <section className="gps-section" aria-labelledby="gps-terms-title">
+              <h3 id="gps-terms-title">Planned terms <span>{selected.terms.length}</span></h3>
+              <div className="gps-terms">{selected.terms.map((t, i) => <article className="gps-term" key={`${t.academicYear}-${t.season}-${i}`}>
+                <header><div><b>{t.season}</b><small>{t.academicYear}</small></div><span>{t.courses.length} {t.courses.length === 1 ? 'course' : 'courses'} · {t.totalCreditHours} h</span></header>
+                <ul>{t.courses.map(c => <li key={c.code}><span className="gps-code">{c.code}</span><span className="gps-name">{c.name}</span><span className="gps-hours">{c.creditHours} h</span></li>)}</ul>
+              </article>)}</div>
+            </section>}
+
+            {selected.decisionHistory.length > 0 && <section className="gps-section" aria-labelledby="gps-history-title">
+              <h3 id="gps-history-title">Decision history <span>{selected.decisionHistory.length}</span></h3>
+              <ol className="gps-history">{selected.decisionHistory.map((h, i) => {
+                const label = h.decision === 'accepted' ? 'Approved' : h.decision === 'rejected' ? 'Returned' : h.decision;
+                return <li key={i} className={`tone-${scheduleStatusTone(label)}`}>
+                  <div className="gps-history-head"><span className={`admin-directory-badge ${scheduleStatusTone(label)}`}>{label}</span><small>{fmtDateTime(h.decidedAt)}{h.decidedBy ? ` · ${h.decidedBy}` : ''}</small></div>
+                  <p>{h.note || 'No note was added.'}</p>
+                </li>;
+              })}</ol>
+            </section>}
           </div>
         </>}/>
     </section>

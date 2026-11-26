@@ -130,6 +130,7 @@ export async function getAdvisingStudents(req, res, next) {
         fullName: s.fullName,
         studentEmail: s.email,
         major: s.major,
+        currentSemester: s.currentSemester ?? null,
         assignedAdvisor: s.assignedAdvisor ? {
           id: s.assignedAdvisor._id?.toString(),
           fullName: s.assignedAdvisor.fullName || s.assignedAdvisor.name,

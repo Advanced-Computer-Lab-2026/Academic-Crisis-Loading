@@ -7,10 +7,9 @@ export const HUBS = {
     finance: { title: 'Finance', tabs: [['89', 'My wallet'], ['extra-hours-payment-history', 'Extra-hours payment history']] }
   },
   advisor: {
-    'build-advising': { title: 'Build advising schedule', tabs: [['64', 'Build advising schedule'], ['60', 'Add bachelor project'], ['58', 'Submitted scheduling preferences'], ['61', 'Mandatory course candidates'], ['63', 'Slot change requests']] },
-    'student-records': { title: 'Student records', tabs: [['54', 'Academic history'], ['55', 'Academic transcript']] },
-    people: { title: 'People', tabs: [['50', 'Advising student list'], ['103', 'Advisee requests & plans'], ['66', 'Advising summary']] },
-    finance: { title: 'Finance', tabs: [['84', 'Extra credit-hours requests'], ['extra-hours-request-history', 'Extra-hours request history']] }
+    'advisor-scheduling': { title: 'Scheduling', tabs: [['64', 'Schedule builder'], ['31', 'Student schedules'], ['58', 'Scheduling preferences'], ['63', 'Slot change requests'], ['60', 'Bachelor project']] },
+    'advisor-students': { title: 'Students', tabs: [['50', 'Advising students'], ['54', 'Academic history'], ['55', 'Transcripts']] },
+    'advisor-requests': { title: 'Requests & plans', tabs: [['103', 'Submit a request'], ['84', 'Extra-hours requests'], ['advisee-graduation-plans', 'Graduation plans'], ['110', 'Submitted plans']] }
   },
   // Order matters for enhancedAddress(): a service listed as a tab of two hubs opens in the first one, so 'advising-students' stays last.
   coordinator: {
@@ -40,7 +39,7 @@ export const HUBS = {
 };
 
 // Pages outside a group: they open enhanced straight from the sidebar.
-export const STANDALONE = { 'advising-student': ['15', '33'], advisor: ['31', '110'], coordinator: ['122', '6'] };
+export const STANDALONE = { 'advising-student': ['15', '33'], coordinator: ['122', '6'] };
 
 // Address: hub:<key>[:<tab>[:<subtab>]][@<studentId>]. 'hub:<key>' alone is a fresh visit (sidebar click): it clears the selected student.
 // The selected student is remembered per hub, so switching tabs keeps it even when a tab link carries no '@'. '@' with nothing after it clears it.

@@ -861,6 +861,8 @@ if (!user) return (
           <MandatoryCoursesPage base={base} token={token} />
         ) : selected && selected.id === 103 && role === 'advisor' ? (
           <AdvisorWorkspace base={base} token={token} />
+        ) : selected && selected.id === 'advisee-graduation-plans' && role === 'advisor' ? (
+          <AdvisorWorkspace key="plans" base={base} token={token} mode="plans" />
                 ) : selected && selected.id === 62 ? (
           <ScheduleDraftPreferencesPage base={base} token={token} />
         ) : selected &&

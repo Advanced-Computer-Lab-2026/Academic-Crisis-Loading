@@ -3,7 +3,10 @@ import './workspace-feedback.css';
 
 // Related pages are grouped under dropdowns (rule: merge sidebar pages). 'My Schedule' stays first in Schedule.
 const GROUPS = [
-  { key: 'build-advising', label: 'Build advising schedule', icon: 'calplus', roles: ['advisor'], anchor: ['64'], ids: ['64', '60', '58', '61', '63'], titles: { 60: 'Add bachelor project', 58: 'Submitted scheduling preferences', 61: 'Mandatory course candidates', 63: 'Slot change requests' } },
+  // Advisor sidebar, in display order. Every group is one link (flat): its pages are tabs inside the page it opens (see HUBS in hubs.js).
+  { key: 'advisor-scheduling', label: 'Scheduling', icon: 'calplus', flat: true, roles: ['advisor'], anchor: ['64'], absorb: ['123'], ids: ['64', '31', '58', '63', '60'], titles: { 64: 'Schedule builder', 31: 'Student schedules', 58: 'Scheduling preferences', 63: 'Slot change requests', 60: 'Bachelor project' } },
+  { key: 'advisor-students', label: 'Students', icon: 'people', flat: true, roles: ['advisor'], anchor: ['50'], ids: ['50', '54', '55'], titles: { 50: 'Advising students', 54: 'Academic history', 55: 'Transcripts' } },
+  { key: 'advisor-requests', label: 'Requests & plans', icon: 'inbox', flat: true, roles: ['advisor'], anchor: ['103'], ids: ['103', '84', 'advisee-graduation-plans', '110'], titles: { 103: 'Submit a request', 84: 'Extra-hours requests', 'advisee-graduation-plans': 'Graduation plans', 110: 'Submitted plans' } },
   // Coordinator sidebar, in display order. Every group is one link (flat): its pages are tabs inside the page it opens (see HUBS in hubs.js).
   { key: 'student-directory', label: 'Student directory', icon: 'people', roles: ['coordinator'], anchor: ['6'], absorb: ['10'], ids: ['6'], titles: { 6: 'Student directory' } },
   { key: 'advising-students', label: 'Advising students', icon: 'calplus', flat: true, roles: ['coordinator'], anchor: ['64'], absorb: ['65', '58'], share: ['54', '55'], ids: ['64', '60', '61', '63', '54', '55', '123'], titles: { 64: 'Build schedule', 61: 'Mandatory courses', 65: 'Course Removal', 63: 'Slot change requests', 60: 'Add bachelor', 58: 'Submitted scheduling preferences', 123: 'Scheduling history', 55: 'Transcript' } },
@@ -11,12 +14,10 @@ const GROUPS = [
   { key: 'build-normal', label: 'Normal Student Schedules', icon: 'grid', flat: true, roles: ['coordinator'], anchor: ['28'], share: ['31'], ids: ['28', '30', '31'], titles: { 28: 'Schedule template', 30: 'Assign / reassign group', 31: 'Weekly schedule' } },
   { key: 'requests-coord', label: 'Requests', icon: 'inbox', flat: true, roles: ['coordinator'], anchor: ['84'], ids: ['84', 'extra-hours-request-history', '98', '109', '111'], titles: { 84: 'Extra Hours', 'extra-hours-request-history': 'Extra Hours Request History', 98: 'Financial Records', 109: 'Exit Exams', 111: 'Graduation Plans' } },
   { key: 'academics-coord', label: 'Academics', icon: 'folder', flat: true, roles: ['coordinator'], anchor: ['54'], share: ['54', '55'], ids: ['54', '55'], titles: { 55: 'Academic transcript' } },
-  { key: 'student-records', label: 'Student records', icon: 'folder', roles: ['advisor'], anchor: ['54'], ids: ['54', '55'], titles: { 55: 'Academic transcript' } },
   { key: 'student-directory-admin', label: 'Student directory', icon: 'people', roles: ['administrator'], anchor: ['6'], absorb: ['31', '66', '123'], ids: ['6'], titles: { 6: 'Student directory' } },
   { key: 'accounts-admin', label: "Accounts' Management", icon: 'usershield', roles: ['administrator'], anchor: ['10'], ids: ['10'] },
-  { key: 'schedule-hub', label: 'Student schedules', icon: 'calendar', roles: ['advisor'], anchor: ['31'], absorb: ['123'], ids: ['31'], titles: { 31: 'Student schedules' } },
   { key: 'schedule', label: 'Schedule', icon: 'calendar', ids: ['31', '34', '119', '33', '57', '63', '61', '60', '65', '123'] },
-  { key: 'people', label: 'People', icon: 'people', ids: ['6', '50', '103', '83', '11', '15', '13', '10', '66'] },
+  { key: 'people', label: 'People', icon: 'people', ids: ['6', '50', '103', 'advisee-graduation-plans', '83', '11', '15', '13', '10', '66'] },
   { key: 'academics', label: 'Academics', icon: 'cap', ids: ['54', '55', '56', 'accepted-graduation-plan', 'my-exit-exam-requests', '110', '111', '109', '112'] },
   { key: 'finance', label: 'Finance', icon: 'wallet', excludeRoles: ['coordinator'], ids: ['89', '90', '84', 'extra-hours-payment-history', 'extra-hours-request-history', '98'] },
   { key: 'courses-admin', label: 'Courses & terms', icon: 'book', roles: ['administrator'], anchor: ['16'], absorb: ['19', '23', '128'], ids: ['16'], titles: { 16: 'Courses & terms' } },
@@ -31,7 +32,7 @@ const EXTRA_IDS = { academics: ['90'] };
 
 const hidden = (item, role) => {
   const id = String(item.id);
-  return id === '5' || id === '49' || (role === 'advisor' && ['51', '52', '53'].includes(id)) || (role === 'coordinator' && ['4', 'advising-students', '66'].includes(id));
+  return id === '5' || id === '49' || (role === 'advisor' && ['51', '52', '53'].includes(id)) || (role === 'coordinator' && ['4', 'advising-students', '66'].includes(id)) || (role === 'advisor' && ['61', '66', 'extra-hours-request-history'].includes(id));
 };
 
 // The group a page was last opened from, so a page shared by two groups (weekly schedule) keeps the right tabs.
@@ -69,7 +70,7 @@ export function buildNav(features, role) {
   const plain = visible.filter(f => !claimed.has(String(f.id)));
   return [
     ...plain.map(item => ({ type: 'item', item })),
-    ...groups.map(g => (g.items.length === 1 ? { type: 'item', item: g.items[0], icon: g.icon } : { type: 'group', ...g }))
+    ...groups.map(g => (g.items.length === 1 && !g.flat ? { type: 'item', item: g.items[0], icon: g.icon } : { type: 'group', ...g }))
   ];
 }
 

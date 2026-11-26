@@ -18,13 +18,18 @@ export async function getAdvisingSummaries(req, res, next) {
     const filter = { role: { $in: ['advising_student', 'advising-student'] }, studentType: 'advising' };
     // Advisors only browse their own assigned students; Coordinators and Administrators
     // continue to see the full advising-student list.
-    if (role === 'advisor') {
+    // ?studentId= opens one student's summary from the advising student list. Any Advisor may
+    // open any advising student shown there (Req. 53, 59), so it is not limited to assigned students.
+    const studentId = String(req.query.studentId || '').trim();
+    if (studentId) {
+      filter.studentId = studentId;
+    } else if (role === 'advisor') {
       const advisorId = req.user?.id || req.user?._id;
       if (!advisorId) return res.status(401).json({ message: 'Advisor identity is required' });
       filter.assignedAdvisor = advisorId;
     }
     const search = String(req.query.search || '').trim();
-    if (search) {
+    if (search && !studentId) {
       const rx = new RegExp(escapeRegex(search), 'i');
       filter.$or = [{ studentId: rx }, { fullName: rx }, { name: rx }, { email: rx }];
     }

@@ -29,15 +29,28 @@ export function RemovalBasisSelect({ eligibility, courseCode, termId, draft, val
 }
 
 export function StudentRemovalFacts({ eligibility }) {
+  const failed = eligibility?.failedCourseCount;
+  const pill = (tone, text) => <span className={`academic-pill is-${tone}`}>{text}</span>;
   return <details className="assigned-advisor-card asb-prefs advisor-academic-details">
-    <summary><b>Academic details</b><span className="asb-summary-end"><span className="asb-chevron" aria-hidden="true" /></span></summary>
+    <summary>
+      <span className="academic-summary-title">
+        <span className="academic-summary-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></svg></span>
+        <b>Academic details</b>
+      </span>
+      <span className="asb-summary-end">
+        <span className="academic-summary-chips" aria-hidden="true">
+          <span>{failed ?? '—'} failed</span><span>{eligibility?.completedHours ?? '—'} credit hours</span>
+        </span>
+        <span className="asb-chevron" aria-hidden="true" />
+      </span>
+    </summary>
     <dl className="asb-pref-list">
-      <div><dt>Failed courses</dt><dd>{eligibility?.failedCourseCount ?? 'Not recorded'}</dd></div>
-      <div><dt>Completed credit hours</dt><dd>{eligibility?.completedHours ?? 'Not recorded'}</dd></div>
-      <div><dt>First makeup</dt><dd>Available for every failed course</dd></div>
-      <div><dt>Second makeup</dt><dd>{eligibility?.secondMakeupEligible ? 'Eligible (one or two failed courses)' : 'Not eligible (requires one or two failed courses)'}</dd></div>
+      <div><dt>Failed courses</dt><dd>{failed == null ? 'Not recorded' : pill(failed ? 'amber' : 'green', failed)}</dd></div>
+      <div><dt>Completed credit hours</dt><dd><b>{eligibility?.completedHours ?? 'Not recorded'}</b></dd></div>
+      <div><dt>First makeup</dt><dd>{pill('green', 'Available')}<span className="academic-note">for every failed course</span></dd></div>
+      <div><dt>Second makeup</dt><dd>{eligibility?.secondMakeupEligible ? pill('green', 'Eligible') : pill('neutral', 'Not eligible')}<span className="academic-note">requires one or two failed courses</span></dd></div>
       <div className="advisor-academic-pairs"><dt>Restricted course pairs</dt><dd>
-        {eligibility?.restrictedCoursePairs?.length ? <ul>{eligibility.restrictedCoursePairs.map(pair => <li key={pair.join('|')}>{pair.join(' + ')}</li>)}</ul> : 'No restricted pairs configured'}
+        {eligibility?.restrictedCoursePairs?.length ? <ul>{eligibility.restrictedCoursePairs.map(pair => <li key={pair.join('|')}>{pair.join(' + ')}</li>)}</ul> : <span className="academic-note is-plain">None configured</span>}
       </dd></div>
     </dl>
   </details>;
