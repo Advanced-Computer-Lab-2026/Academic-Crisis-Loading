@@ -1,8 +1,10 @@
 /* Single pages inside the enhanced layout (see enhanced.css). */
 
 /* ---------- tabs with many services ---------- */
-.eh > .asb-tabs { flex-wrap: wrap; row-gap: 0; }
-.eh > .asb-tabs:has(> :nth-child(5)) button { padding: 12px 13px; font-size: .74rem; }
+.eh > .asb-tabs, .eh > .tab-hub-tabs-row > .asb-tabs { flex-wrap: wrap; row-gap: 0; }
+.eh > .asb-tabs:has(> :nth-child(5)) button, .eh > .tab-hub-tabs-row > .asb-tabs:has(> :nth-child(5)) button { padding: 12px 13px; font-size: .74rem; }
+.eh-tab > .eh-student-search-host .sb { margin: 0; }
+.eh .eh-top-searchbar .sb-input::placeholder { color: color-mix(in srgb, var(--md-on-surface) 38%, transparent); opacity: 1; }
 .pw-page.eh > .asb-tabs { margin: 4px 0 6px; }
 .eh-list-actions select { min-height: 40px; max-width: 210px; padding: 7px 11px; border: 1px solid var(--md-outline-v); border-radius: 10px; background: var(--t-card); color: var(--md-on-surface); font: 600 .72rem Manrope, sans-serif; cursor: pointer; }
 .eh-list-actions select:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 1px; }
@@ -258,11 +260,20 @@
 .eh .asb-page { display: grid; gap: 16px; }
 .eh .asb-page > * { margin-top: 0; margin-bottom: 0; }
 .eh .asb-student { border: 0; border-radius: 20px; background: linear-gradient(120deg, #33206f, #4d2fa0 48%, #6b46c7); color: #fff; padding: 20px 24px; box-shadow: 0 16px 38px rgb(67 42 130 / .22); }
+.eh .eh-selected-student-card { margin: 0 0 16px; }
 .eh .asb-student b { color: #fff; font-size: 1.05rem; }
 .eh .asb-student .asb-student-meta { color: #dcd0fa; }
 .eh .asb-student .student-avatar { width: 52px; height: 52px; border: 1px solid rgb(255 255 255 / .3); border-radius: 16px; background: rgb(255 255 255 / .16); color: #fff; }
 .eh .asb-student .form-field > span { color: #dcd0fa; }
 .eh .asb-meta { border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card); }
+.eh .asb-meta-actions { display: flex; flex: 0 0 auto; align-items: stretch; gap: 10px; height: 40px; margin-left: auto; }
+.eh .asb-meta-actions .asb-term-switch { display: flex; flex: 0 1 auto; flex-direction: row; align-items: center; gap: 8px; height: 40px; min-width: 0; margin: 0; }
+.eh .asb-meta-actions .asb-term-switch > span { margin: 0; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.eh .asb-meta-actions .asb-term-switch select { box-sizing: border-box; width: 280px; min-width: 280px; max-width: 100%; }
+.eh .asb-meta-actions .asb-term-switch .ss { flex: 0 1 280px; width: 280px; height: 40px; min-width: 220px; max-width: 100%; }
+.eh .asb-meta-actions .asb-term-switch .ss input { box-sizing: border-box; width: 100%; height: 40px !important; min-height: 40px !important; border-radius: 10px; }
+.eh .asb-meta-actions .quiet-button { align-self: stretch; flex: 0 0 140px; width: 140px; height: 40px; min-height: 40px; margin-left: 0; padding: 0 16px; border-radius: 10px; background: var(--status-green-bg); border-color: color-mix(in srgb, var(--status-green-bar) 40%, transparent); color: var(--status-green-text); }
+.eh .asb-meta-actions .quiet-button:hover:not(:disabled) { background: var(--status-green-bar); border-color: var(--status-green-bar); color: #fff; }
 .eh .assigned-advisor-card { padding: 20px 22px; }
 .eh .asb-meter { height: 12px; border-radius: 999px; background: var(--md-surface-ch); overflow: hidden; }
 .eh .asb-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--violet-gradient); }
@@ -304,12 +315,17 @@
 .eh .pw-chip b { display: inline; margin: 0; font-size: .72rem; }
 .eh .action-card { padding: 22px; }
 .eh .action-card .result-panel { margin-top: 18px; padding: 18px; }
-.eh > .asb-tabs:has(> :nth-child(6)) { gap: 0; }
-.eh > .asb-tabs:has(> :nth-child(6)) button { padding: 12px 9px; font-size: .71rem; }
+.eh > .asb-tabs:has(> :nth-child(6)), .eh > .tab-hub-tabs-row > .asb-tabs:has(> :nth-child(6)) { gap: 0; }
+.eh > .asb-tabs:has(> :nth-child(6)) button, .eh > .tab-hub-tabs-row > .asb-tabs:has(> :nth-child(6)) button { padding: 12px 9px; font-size: .71rem; }
 .eh .wallet-balance, .eh .wallet-balance :is(strong, span, b, small) { color: #fff; }
 .eh .wallet-balance .wallet-icon { background: rgb(255 255 255 / .18); }
 .eh :is(.wallet-page, .approved-extra-hours-page, .accepted-plan-page, .preferences-page, .transcript-page-self, .asb-page, .pw-overview) { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 650px) {
-  .eh > .asb-tabs { flex-wrap: nowrap; overflow-x: auto; }
-  .eh > .asb-tabs button { flex: none; white-space: nowrap; }
+  .eh .eh-selected-student-card { padding: 16px; }
+  .eh .asb-meta-actions { flex: 1 1 100%; flex-wrap: wrap; height: auto; margin-left: 0; }
+  .eh .asb-meta-actions .asb-term-switch { flex: 1 1 100%; }
+  .eh .asb-meta-actions .asb-term-switch select, .eh .asb-meta-actions .asb-term-switch .ss { width: 100%; min-width: 0; }
+  .eh .asb-meta-actions .quiet-button { flex-basis: 100%; width: 100%; }
+  .eh > .asb-tabs, .eh > .tab-hub-tabs-row > .asb-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .eh > .asb-tabs button, .eh > .tab-hub-tabs-row > .asb-tabs button { flex: none; white-space: nowrap; }
 }

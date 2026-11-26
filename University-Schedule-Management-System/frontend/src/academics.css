@@ -151,7 +151,7 @@
 .sc-response header small + small { display: block; margin-top: 2px; }
 
 /* ---------- tabs: the keyboard mark follows the tab instead of boxing it ---------- */
-.eh > .asb-tabs button:focus-visible { border-radius: 12px 12px 0 0; outline: none; background: color-mix(in srgb, var(--md-primary) 10%, transparent); }
+.eh > .asb-tabs button:focus-visible, .eh > .tab-hub-tabs-row > .asb-tabs button:focus-visible { border-radius: 12px 12px 0 0; outline: none; background: color-mix(in srgb, var(--md-primary) 10%, transparent); }
 
 @media (prefers-reduced-motion: no-preference) {
   .ac-page > *, .ac-courses > *, .ac-terms > * { animation: ac-up .4s cubic-bezier(.2, .7, .2, 1) backwards; }

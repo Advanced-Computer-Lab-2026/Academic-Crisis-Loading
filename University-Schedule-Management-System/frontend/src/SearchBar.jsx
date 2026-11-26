@@ -1,5 +1,7 @@
 import { useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import ClearButton, { useClearFeedback } from './ClearButton.jsx';
+import { useEnhanced } from './Enhanced.jsx';
 // Styles live in searchbar.css, imported last from main.jsx so they override the old per-page search styles.
 
 /*
@@ -49,6 +51,9 @@ export default function SearchBar({
   const toggleRef = useRef(null);
   const panelId = useId();
   const notifyCleared = useClearFeedback();
+  const enhanced = useEnhanced();
+
+  if (enhanced?.studentSelected) return null;
 
   // Close the popup on outside click / Escape. Clicks inside the app's enhanced <select>
   // list (".ss-list", appended to <body> by main.jsx) count as inside.
@@ -76,7 +81,7 @@ export default function SearchBar({
 
   const submit = () => { if (onSubmit) onSubmit(value); };
 
-  return <div className={`sb ${className}`.trim()} ref={rootRef} role="search">
+  const searchBar = <div className={`sb${enhanced?.searchBarTarget ? ' eh-top-searchbar' : ''} ${className}`.trim()} ref={rootRef} role="search">
     <div className="sb-row">{!filtersOnly && <div className={`sb-bar${disabled ? ' is-disabled' : ''}`}>
       <input
         ref={inputRef}
@@ -115,4 +120,6 @@ export default function SearchBar({
       {onClearFilters && <div className="sb-popover-footer"><ClearButton className="secondary-button" disabled={activeCount === 0} onClear={onClearFilters}>Clear</ClearButton></div>}
     </div>}
   </div>;
+
+  return enhanced?.searchBarTarget ? createPortal(searchBar, enhanced.searchBarTarget) : searchBar;
 }

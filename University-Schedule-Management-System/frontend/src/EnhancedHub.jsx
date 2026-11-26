@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TabHub from './TabHub.jsx';
-import { DetailHead, DetailSection, Directory, EnhancedContext, Segments } from './Enhanced.jsx';
+import { DetailSection, Directory, EnhancedContext, initialsOf, Segments } from './Enhanced.jsx';
 import SearchBar from './SearchBar.jsx';
 import { hubAddress, selectStudent } from './hubs.js';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
@@ -15,16 +15,8 @@ import ScheduleActivityHistoryPage from './ScheduleActivityHistoryPage.jsx';
 import MandatoryCoursesPage from './MandatoryCoursesPage.jsx';
 import RemovalRequestsPage from './RemovalRequestsPage.jsx';
 import AdvisingSummaryDetailsDialog from './AdvisingSummaryDetailsDialog.jsx';
-
-function MandatoryAndRemoval({ base, token, removalSelection, studentId, studentCode }) {
-  // A request opened from elsewhere wins; otherwise the chosen student scopes the removal requests.
-  const selection = removalSelection || (studentCode ? { studentId, studentCode } : null);
-  const [view, setView] = useState(removalSelection ? 'removal' : 'candidates');
-  return <>
-    <Segments label="Mandatory courses and removal requests" value={view} onChange={setView} options={[['candidates', 'Mandatory course candidates'], ['removal', 'Mandatory-course removal requests']]}/>
-    {view === 'candidates' ? <MandatoryCoursesPage base={base} token={token} studentCode={studentCode}/> : <RemovalRequestsPage base={base} token={token} initialSelection={selection}/>}
-  </>;
-}
+import AdvisorAssignments from './AdvisorAssignments.jsx';
+import AdvisorMembershipPage from './AdvisorMembershipPage.jsx';
 
 const nameOf = s => s.fullName || s.name || 'Student';
 const idOf = s => String(s.id || s._id);
@@ -65,6 +57,21 @@ function StudentsTab({ base, token, students, loading, error, onRetry, selectedI
     setSummaryView(null);
   }
 
+  if (selectedId) {
+    if (loading) return <div className="workflow-state">Loading student data…</div>;
+    if (error) return <div className="eh-state" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={onRetry}>Try again</button></div>;
+    if (!chosen) return <div className="eh-state" role="alert"><p>The selected student could not be found.</p><button type="button" className="secondary-button" onClick={onClear}>Back to students</button></div>;
+    return <section className="eh-selected-student-data" aria-label="Selected student data">
+      <DetailSection title="Student data" fields={[
+        ['Major', chosen.major],
+        ['Advisor', chosen.assignedAdvisor && typeof chosen.assignedAdvisor === 'object'
+          ? chosen.assignedAdvisor.fullName || chosen.assignedAdvisor.name || chosen.assignedAdvisor.email
+          : chosen.assignedAdvisor],
+        ['Schedule status', chosen.scheduleStatus || chosen.workflowStatus]
+      ]}/>
+    </section>;
+  }
+
   return <div className="eh-students">
     <SearchBar value={query} onChange={value => { setQuery(value); closeSummary(); }} ariaLabel="Search advising students" placeholder="Search by student name, ID, email or major"/>
     <Directory className="eh-advising-students" label="Advising students" head="Advising students" note={`${students.length} advising · ${shown.length} matching`}
@@ -72,27 +79,31 @@ function StudentsTab({ base, token, students, loading, error, onRetry, selectedI
       empty={query ? `No advising students match “${query}”.` : 'No advising students.'}
       rows={shown.map(s => ({ id: idOf(s), name: nameOf(s), sub: s.studentId, label: `Select ${nameOf(s)}`, cells: [s.studentId, s.studentEmail || s.email || '—', s.major || '—'], action: <button type="button" className="secondary-button" disabled={!s.studentId} onClick={() => openSummary(s)}>Advising summary</button> }))}
       selectedId={summaryView ? idOf(summaryView.student) : selectedId} onSelect={row => onSelect(row.id)} detailLabel="Advising summary"
-      detail={summaryView
-        ? <AdvisingSummaryDetailsDialog inline student={summaryView.student} selected={summaryView.selected} loading={summaryView.loading} error={summaryView.error} onClose={closeSummary}/>
-        : chosen && <>
-        <DetailHead name={nameOf(chosen)} kicker="SELECTED STUDENT" sub={[chosen.studentId, chosen.studentEmail || chosen.email, chosen.major].filter(Boolean).join(' · ')} onClose={onClear}/>
-        <DetailSection title="Student data" fields={[['Student ID', chosen.studentId], ['Email', chosen.studentEmail || chosen.email], ['Major', chosen.major]]}/>
-      </>}/>
+      detail={summaryView && <AdvisingSummaryDetailsDialog inline student={summaryView.student} selected={summaryView.selected} loading={summaryView.loading} error={summaryView.error} onClose={closeSummary}/>}/>
   </div>;
 }
 
 // Page of a sidebar group: every service of the group, one tab each, in its enhanced layout.
 export default function EnhancedHub({ hub, role, base, token, user, removalSelection, onNavigate, renderPage }) {
-  const context = useMemo(() => ({ embedded: true }), []);
+  const scoped = hub.scope === 'student';
+  const showSearchBarHost = scoped || role === 'coordinator';
+  const studentSelected = scoped && Boolean(hub.student);
+  const [searchBarTarget, setSearchBarTarget] = useState(null);
+  const [tabActionsTarget, setTabActionsTarget] = useState(null);
+  const context = useMemo(() => ({ embedded: true, studentSelected, searchBarTarget, tabActionsTarget }), [studentSelected, searchBarTarget, tabActionsTarget]);
   const [success, setSuccess] = useState(''); // kept here so it outlives the move to another tab
   const dismissSuccess = useCallback(() => setSuccess(''), []);
   const [payment, setPayment] = useState(null); // the semester being paid
   // A successful payment leads to the payment history.
   const showPaid = message => { setPayment(null); setSuccess(message); onNavigate(hubAddress('finance', 'extra-hours-payment-history')); };
   const [visit, setVisit] = useState(0); // pressing the open tab again opens it again
-  const open = id => { if (id === hub.id) setVisit(count => count + 1); onNavigate(hubAddress(hub.key, id)); };
+  const clearStudent = () => { selectStudent(hub.key, ''); onNavigate(hubAddress(hub.key, '6')); };
+  const open = id => {
+    if (scoped && id === '6' && hub.student) { clearStudent(); return; }
+    if (id === hub.id) setVisit(count => count + 1);
+    onNavigate(hubAddress(hub.key, id));
+  };
   // Hubs with scope 'student': the list of advising students, loaded once and shared by the tabs.
-  const scoped = hub.scope === 'student';
   const [list, setList] = useState({ students: [], loading: scoped, error: '' });
   const [reload, setReload] = useState(0);
   useEffect(() => {
@@ -107,7 +118,18 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
   }, [scoped, base, token, reload]);
   const chosen = scoped && hub.student ? list.students.find(s => idOf(s) === hub.student) : null;
   const pickStudent = id => { selectStudent(hub.key, id); onNavigate(hubAddress(hub.key, '64')); }; // a chosen student opens on 'Build advising schedule'
-  const clearStudent = () => { selectStudent(hub.key, ''); onNavigate(hubAddress(hub.key, '6')); };
+  const selectedStudentCard = studentSelected && chosen && <div className="asb-student eh-selected-student-card">
+    <span className="student-avatar">{initialsOf(nameOf(chosen))}</span>
+    <div className="asb-student-info">
+      <b>{nameOf(chosen)}</b>
+      <span className="asb-student-meta">
+        <span>{chosen.studentId || '-'}</span>
+        <span>{chosen.major || 'Undeclared'}</span>
+        {(chosen.studentEmail || chosen.email) && <span>{chosen.studentEmail || chosen.email}</span>}
+      </span>
+    </div>
+    <button type="button" className="secondary-button" onClick={clearStudent}>Back to students</button>
+  </div>;
   const own = {
     6: scoped ? () => <StudentsTab base={base} token={token} students={list.students} loading={list.loading} error={list.error} onRetry={() => setReload(n => n + 1)} selectedId={hub.student} onSelect={pickStudent} onClear={clearStudent}/> : null,
     31: () => role === 'advising-student'
@@ -118,18 +140,23 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
     'extra-hours-payment-history': () => <ExtraHoursPaymentHistoryPage base={base} token={token}/>,
     119: () => <StudentSlotChangePage key={token} base={base} token={token} user={user} onOpenSchedule={() => open('31')}/>,
     123: () => <ScheduleActivityHistoryPage base={base} token={token} embedded studentId={chosen?.studentId || undefined}/>,
-    61: role === 'coordinator' ? () => <MandatoryAndRemoval key={removalSelection?.requestId || 'all'} base={base} token={token} removalSelection={removalSelection} studentId={hub.student || undefined} studentCode={chosen?.studentId || undefined}/> : null
+    11: role === 'coordinator' ? () => <AdvisorAssignments base={base} token={token} embedded/> : null,
+    'advisor-memberships': role === 'coordinator' ? () => <AdvisorMembershipPage base={base} token={token} user={user} embedded/> : null,
+    61: role === 'coordinator' ? () => <MandatoryCoursesPage base={base} token={token} studentCode={chosen?.studentId || undefined}/> : null,
+    65: role === 'coordinator' ? () => <RemovalRequestsPage base={base} token={token} initialSelection={removalSelection || (chosen?.studentId ? { studentId: hub.student, studentCode: chosen.studentId } : null)}/> : null
   };
   return <EnhancedContext.Provider value={context}>
-    <TabHub key={hub.key} className="eh" title={hub.title} hideBreadcrumb help={hub.help && <ol>{hub.help.map(([name, text]) => <li key={name}><b>{name}:</b> {text}</li>)}</ol>} onBackToDashboard={() => onNavigate('home')} activeTab={hub.id} onTabChange={open}
+    <TabHub key={hub.key} className={`eh${studentSelected ? ' eh-student-selected' : ''}`} title={hub.title} hideBreadcrumb help={hub.help && <ol>{hub.help.map(([name, text]) => <li key={name}><b>{name}:</b> {text}</li>)}</ol>} onBackToDashboard={() => onNavigate('home')} activeTab={hub.id} onTabChange={open}
+      tabsActions={role === 'coordinator' ? <div className="tab-hub-tabs-actions" ref={setTabActionsTarget}/> : null}
+      beforeTabs={selectedStudentCard}
       tabs={hub.tabs.map(([id, label]) => [id, label, () => {
         const pageId = id === hub.id && hub.sub ? hub.sub : id; // a tab with a second row of tabs shows the chosen one
         const student = scoped && id !== '6' && hub.student ? hub.student : '';
         // Wait for the student list so a tab never flashes everyone's data before it is scoped to the chosen student.
         if (student && !chosen && list.loading) return <div className="eh-tab" key={id}><div className="workflow-state">Loading student…</div></div>;
         return <div className="eh-tab" key={id}>
-          {student && <div className="eh-student-bar" role="status"><span>Showing data of <b>{chosen ? nameOf(chosen) : 'the selected student'}</b>{chosen?.studentId ? ` · ${chosen.studentId}` : ''}</span><button type="button" className="secondary-button" onClick={() => open('6')}>Change student</button></div>}
-          {id === hub.id && hub.subtabs && <Segments label={label} value={hub.sub} onChange={sub => onNavigate(hubAddress(hub.key, hub.id, sub))} options={hub.subtabs}/>}
+          {id === hub.id && hub.subtabs && <Segments className="eh-request-subtabs" label={label} value={hub.sub} onChange={sub => onNavigate(hubAddress(hub.key, hub.id, sub))} options={hub.subtabs}/>}
+          {showSearchBarHost && <div className="eh-student-search-host" ref={setSearchBarTarget}/>}
           <Fragment key={`${pageId}-${student}`}>{own[pageId] ? own[pageId]() : renderPage(pageId, student, chosen)}</Fragment>
         </div>;
       }])}/>

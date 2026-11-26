@@ -834,7 +834,8 @@ if (!user) return (
             token={token}
             user={user}
             selfView={role === 'advising-student'}
-            studentId={studentId || undefined}
+            studentId={student?.studentId || studentId || undefined}
+            initialStudent={student || null}
           />
         ) : selected &&
           (selected.id === 55 || selected.id === 56) ? (
@@ -878,7 +879,7 @@ if (!user) return (
           ['advisor', 'coordinator'].includes(role) ? (
           <AdvisingScheduleBuilderPage base={base} token={token} user={user} initialStudent={student || null}
             onBack={hub?.key === 'advising-students' ? () => navigateFeature(hubAddress('advising-students')) : undefined}
-            onOpenRemovalRequest={selection => { setRemovalSelection(selection); setActive(hub ? hubAddress(hub.key, '61') : '65'); }} />
+            onOpenRemovalRequest={selection => { setRemovalSelection(selection); setActive(hub ? hubAddress(hub.key, '65') : '65'); }} />
         ) : selected &&
           selected.id === 66 &&
           ['advisor', 'coordinator', 'administrator'].includes(role) ? (

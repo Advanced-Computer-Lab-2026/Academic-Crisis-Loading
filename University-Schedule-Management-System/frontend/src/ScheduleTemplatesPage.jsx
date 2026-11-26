@@ -63,6 +63,19 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   const [confirmation, setConfirmation] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [offerings, setOfferings] = useState([]);
+  const [removal, setRemoval] = useState(null);
+  const initialRows = useMemo(() => {
+    // A template stores one session per weekly meeting; the form shows one row per group.
+    const seen = new Set();
+    return (template.sessions || []).filter(session => {
+      const key = `${session.courseCode}|${session.activityType}|${session.groupNumber}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).map(session => ({ courseCode: session.courseCode, activityType: session.activityType, groupNumber: String(session.groupNumber) }));
+  }, [template]);
+  const [rows, setRows] = useState(initialRows);
   const root = String(base || '').replace(/\/$/, '');
   const originalMajor = String(template.major ?? '');
   const originalStudyGroup = String(template.studyGroup ?? '');
@@ -70,9 +83,12 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   const semesterNumber = Number(semester);
   const semesterInvalid = attempted && (!semester.trim() || !Number.isInteger(semesterNumber) || semesterNumber < 1 || semesterNumber > 20);
   const studyGroupMissing = attempted && !studyGroup.trim();
-  const changed = major.trim().toUpperCase() !== originalMajor.toUpperCase()
+  const rowKey = list => list.map(row => `${row.courseCode}|${row.activityType}|${row.groupNumber}`).sort().join(',');
+  const sessionsChanged = rowKey(rows) !== rowKey(initialRows);
+  const detailsChanged = major.trim().toUpperCase() !== originalMajor.toUpperCase()
     || semesterNumber !== Number(template.semester)
     || studyGroup.trim() !== originalStudyGroup;
+  const changed = detailsChanged || sessionsChanged;
   const valid = Boolean(major.trim()) && Number.isInteger(semesterNumber) && semesterNumber >= 1 && semesterNumber <= 20 && Boolean(studyGroup.trim());
 
   useEffect(() => {
@@ -86,9 +102,54 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
     };
   }, []);
 
+  // Published course offerings, so sessions can only be picked from real ones.
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const response = await fetch(`${root}/api/offerings?status=published`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error('Could not load the published course offerings.');
+        if (!controller.signal.aborted) setOfferings(data.offerings || []);
+      } catch (failure) {
+        if (!controller.signal.aborted) setError(failure.message);
+      }
+    })();
+    return () => controller.abort();
+  }, [root, token]);
+
+  const sameCode = (a, b) => String(a ?? '').replace(/\s+/g, '').toUpperCase() === String(b ?? '').replace(/\s+/g, '').toUpperCase();
+  const available = useMemo(() => offerings
+    .filter(offering => yearKey(offering.academicYear) === yearKey(template.academicYear)
+      && offering.term === template.term
+      && (offering.eligibleGroups || []).some(group => String(group.major).toUpperCase() === major.trim().toUpperCase() && String(group.semester) === String(semesterNumber)))
+    .sort((a, b) => String(a.courseCode).localeCompare(String(b.courseCode))),
+  [offerings, template, major, semesterNumber]);
+  const offeringOf = row => available.find(offering => sameCode(offering.courseCode, row.courseCode));
+  const slotsOf = row => (offeringOf(row)?.slots || []).filter(slot => slot.type === row.activityType && String(slot.groupNumber) === row.groupNumber);
+  const typesOf = row => {
+    const types = new Set((offeringOf(row)?.slots || []).map(slot => slot.type));
+    return ['lecture', 'tutorial', 'lab'].filter(type => types.has(type));
+  };
+  // The lecture group is the study group itself; tutorials / labs are the ones whose parent lecture group is the study group.
+  const eligibleSlots = row => (offeringOf(row)?.slots || []).filter(slot => {
+    if (slot.type !== row.activityType) return false;
+    const group = studyGroup.trim();
+    if (!group) return false;
+    return slot.type === 'lecture' ? String(slot.groupNumber) === group : slot.parentGroup == null || String(slot.parentGroup) === group;
+  });
+  const groupsOf = (row, index) => {
+    const taken = new Set(rows
+      .filter((other, i) => i !== index && sameCode(other.courseCode, row.courseCode) && other.activityType === row.activityType)
+      .map(other => other.groupNumber));
+    return [...new Set(eligibleSlots(row).filter(slot => !taken.has(String(slot.groupNumber))).map(slot => String(slot.groupNumber)))].sort((a, b) => Number(a) - Number(b));
+  };
+  const typeName = type => type.charAt(0).toUpperCase() + type.slice(1);
+  const setRow = (index, patch) => { setError(''); setRows(old => old.map((row, i) => i === index ? { ...row, ...patch } : row)); };
+
   function keepFocus(event) {
-    if (confirmation || event.defaultPrevented || event.key !== 'Tab' || event.target.closest('dialog') !== dialogRef.current) return;
-    const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled)')].filter(control => control.getClientRects().length);
+    if (confirmation || removal !== null || event.defaultPrevented || event.key !== 'Tab' || event.target.closest('dialog') !== dialogRef.current) return;
+    const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')].filter(control => control.getClientRects().length);
     const first = controls[0];
     const last = controls[controls.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
@@ -101,11 +162,15 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
     setError('');
     if (!valid) return; // every highlighted field says why
     if (!changed) return;
+    const complete = rows.filter(row => row.courseCode && row.activityType && row.groupNumber !== '');
+    if (complete.length !== rows.length) return setError('Finish or remove the incomplete session rows.');
+    if (!complete.length) return setError('An update needs at least one session.');
     const payload = {};
     if (major.trim().toUpperCase() !== originalMajor.toUpperCase()) payload.major = major.trim().toUpperCase();
     if (semesterNumber !== Number(template.semester)) payload.semester = semesterNumber;
     if (studyGroup.trim() !== originalStudyGroup) payload.studyGroup = studyGroup.trim();
-    setConfirmation({ payload, target: { major: major.trim().toUpperCase(), semester: semesterNumber, studyGroup: studyGroup.trim() } });
+    if (sessionsChanged) payload.sessions = complete.map(row => ({ courseCode: row.courseCode, activityType: row.activityType, groupNumber: String(row.groupNumber) }));
+    setConfirmation({ payload, detailsChanged, sessionCount: complete.length, target: { major: major.trim().toUpperCase(), semester: semesterNumber, studyGroup: studyGroup.trim() } });
   }
 
   async function save(target) {
@@ -129,7 +194,9 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   }
 
   const confirmationMessage = confirmation
-    ? `Are you sure you want to update this schedule template to ${confirmation.target.major}, semester ${confirmation.target.semester}, study group ${confirmation.target.studyGroup}?`
+    ? confirmation.detailsChanged
+      ? `Are you sure you want to update this schedule template to ${confirmation.target.major}, semester ${confirmation.target.semester}, study group ${confirmation.target.studyGroup}${confirmation.payload.sessions ? ` with ${confirmation.sessionCount} session${confirmation.sessionCount === 1 ? '' : 's'}` : ''}?`
+      : `Are you sure you want to update the sessions of this schedule template (${confirmation.sessionCount} session${confirmation.sessionCount === 1 ? '' : 's'})?`
     : '';
 
   return <dialog ref={dialogRef} className="schedule-template-dialog schedule-template-update-dialog" aria-labelledby={titleId}
@@ -155,6 +222,54 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
           <input required maxLength={30} value={studyGroup} aria-invalid={studyGroupMissing || undefined} aria-describedby={studyGroupMissing ? `${titleId}-group-error` : undefined} onChange={event => { setStudyGroup(event.target.value); setError(''); }}/>
           {studyGroupMissing && <small id={`${titleId}-group-error`} className="schedule-template-field-error">This field is required</small>}
         </label>
+        <div className="schedule-template-edit-sessions">
+          <span className="schedule-template-edit-sessions-title">Sessions <i className="required-mark">Required</i></span>
+          {!available.length && offerings.length > 0 && <p className="schedule-template-edit-sessions-note">No published course offering is open to this major and semester in this term.</p>}
+          {rows.map((row, index) => {
+            const offering = offeringOf(row);
+            const slots = slotsOf(row);
+            const groups = groupsOf(row, index);
+            return <div className="schedule-template-edit-session" key={index}>
+              <div className="schedule-template-edit-session-heading">
+                <b>Session {index + 1}</b>
+                <button type="button" className="secondary-button" disabled={busy} onClick={() => setRemoval(index)}>Remove</button>
+              </div>
+              <div className="schedule-template-edit-session-fields">
+                <label className="catalogue-field"><span>Course</span>
+                  <select data-native-select value={offering?.courseCode ?? row.courseCode} disabled={busy} onChange={event => setRow(index, { courseCode: event.target.value, activityType: '', groupNumber: '' })}>
+                    <option value="">Choose a course</option>
+                    {available.map(item => <option key={item.id} value={item.courseCode}>{item.courseCode} — {item.courseName}</option>)}
+                    {row.courseCode && !offering && <option value={row.courseCode}>{row.courseCode} (not offered)</option>}
+                  </select></label>
+                <label className="catalogue-field"><span>Activity type</span>
+                  <select data-native-select value={row.activityType} disabled={busy || !offering} onChange={event => {
+                    const type = event.target.value;
+                    const options = type ? groupsOf({ ...row, activityType: type }, index) : [];
+                    // A lecture group is the study group, so it is chosen automatically.
+                    setRow(index, { activityType: type, groupNumber: type === 'lecture' && options.length === 1 ? options[0] : '' });
+                  }}>
+                    <option value="">Choose a type</option>
+                    {typesOf(row).map(type => <option key={type} value={type}>{typeName(type)}</option>)}
+                    {row.activityType && !typesOf(row).includes(row.activityType) && <option value={row.activityType}>{typeName(row.activityType)}</option>}
+                  </select></label>
+                <label className="catalogue-field"><span>Group</span>
+                  <select data-native-select value={row.groupNumber} disabled={busy || !row.activityType} onChange={event => setRow(index, { groupNumber: event.target.value })}>
+                    <option value="">Choose a group</option>
+                    {groups.map(group => <option key={group} value={group}>Group {group}</option>)}
+                    {row.groupNumber && !groups.includes(row.groupNumber) && <option value={row.groupNumber}>Group {row.groupNumber}</option>}
+                  </select></label>
+              </div>
+              <small className="schedule-template-edit-session-slots">
+                {slots.length
+                  ? slots.map((slot, k) => <span key={k}>{slot.day} · {slot.startTime}–{slot.endTime} · Room {slot.room}</span>)
+                  : row.activityType && !groups.length && !row.groupNumber
+                    ? `No ${row.activityType} group under study group ${studyGroup.trim()} in this course.`
+                    : 'Day, time and room appear once a group is chosen.'}
+              </small>
+            </div>;
+          })}
+          <button type="button" className="secondary-button schedule-template-edit-add-session" disabled={busy || !available.length} onClick={() => { setError(''); setRows(old => [...old, { courseCode: '', activityType: '', groupNumber: '' }]); }}>+ Add session</button>
+        </div>
         {error && <ErrorToast message={error} dismissLabel="Dismiss schedule template error" onDismiss={() => setError('')}/>}
         <div className="schedule-template-edit-actions">
           <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancel</button>
@@ -162,6 +277,7 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
         </div>
       </form>
     </div>
+    {removal !== null && <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setError(''); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); }}/>}
     {confirmation && <AccountStatusConfirmation className="schedule-template-confirmation" message={confirmationMessage} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>}
   </dialog>;
 }

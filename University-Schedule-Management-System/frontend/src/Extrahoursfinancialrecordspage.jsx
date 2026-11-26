@@ -1,5 +1,6 @@
-import { PageHead, useEnhanced } from './Enhanced.jsx';
+import { useEnhanced } from './Enhanced.jsx';
 import {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import PageTitleBack from './PageTitleBack.jsx';
@@ -32,6 +33,7 @@ const pendingFinanceCsv=rows=>{const columns=[['Record ID','id'],['Student ID','
 
 // Info button in the page header: a short guide, closed by Escape or a click anywhere else.
 function PageHelp() {
+  const enhanced = useEnhanced();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const panelId = useId();
@@ -41,7 +43,7 @@ function PageHelp() {
     document.addEventListener('pointerdown', onPointer);
     return () => document.removeEventListener('pointerdown', onPointer);
   }, [open]);
-  return <div ref={ref} className="tab-hub-help" onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); event.currentTarget.querySelector('button')?.focus(); } }}>
+  const content = <div ref={ref} className="tab-hub-help" onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); event.currentTarget.querySelector('button')?.focus(); } }}>
     <button type="button" className="tab-hub-help-button" aria-label="How to use this page" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
     </button>
@@ -52,6 +54,7 @@ function PageHelp() {
       </ol>
     </div>}
   </div>;
+  return enhanced?.tabActionsTarget ? createPortal(content, enhanced.tabActionsTarget) : content;
 }
 
 export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDashboard, studentCode = ''}) {
@@ -181,7 +184,7 @@ export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDas
   const activeFilters = [filters.dateFrom, filters.dateTo, filters.settlementOption, statusValue].filter(Boolean).length;
 
   return <section className="financial-records-page">
-    {enhanced ? <PageHead actions={<PageHelp/>}/> : <div className="feature-view-head">
+    {enhanced ? <PageHelp/> : <div className="feature-view-head">
       <div><div className="breadcrumb">University services <span>›</span> Financial Records</div><PageTitleBack onBack={onBackToDashboard}><h1>Financial Records</h1></PageTitleBack></div>
       <PageHelp/>
     </div>}

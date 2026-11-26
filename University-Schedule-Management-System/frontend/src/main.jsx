@@ -11,6 +11,7 @@ import './role-motion.css';
 import './theme.js';
 import './zoom-window.js';
 import './requiredFields.js';
+import './pending-work-dashboard.css';
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
 
 // Searchable dropdowns: upgrades every single <select> in the app (type to filter).

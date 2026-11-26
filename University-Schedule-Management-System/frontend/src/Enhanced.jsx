@@ -36,8 +36,10 @@ export const FieldError = ({ id, children }) => children ? <small className="fie
 /* List with details, laid out as the Student directory of the administrator.
    rows: [{id, name, sub, cells: [], badge: [text, tone], extra, label}] */
 export function Directory({ label, head, note, actions, columns = [], template, rows, selectedId, onSelect, onRowClick, loading, loadingLabel, error, onRetry, empty, detail, detailLabel, className = '' }) {
+  const enhanced = useEnhanced();
+  const expandSelectedStudent = Boolean(enhanced?.studentSelected && detail);
   const grid = template || ['minmax(220px, 1.6fr)', ...columns.slice(1).map(() => 'minmax(110px, 1fr)')].join(' ');
-  return <div className={`admin-directory-layout eh-directory ${className}${detail ? ' has-detail' : ''}`} style={{ '--eh-columns': grid }}>
+  return <div className={`admin-directory-layout eh-directory ${className}${detail ? ' has-detail' : ''}${expandSelectedStudent ? ' eh-student-expanded-detail' : ''}`} style={{ '--eh-columns': grid }}>
     <section className="admin-directory-list" aria-label={label} aria-busy={Boolean(loading)}>
       <div className="admin-directory-list-head"><div><h2>{loading && !rows.length ? loadingLabel || 'Loading…' : head}</h2>{note && <small role="status">{note}</small>}</div>{actions && <div className="eh-list-actions">{actions}</div>}</div>
       {error ? <div className="eh-state" role="alert"><p>{error}</p>{onRetry && <button type="button" className="secondary-button" onClick={onRetry}>Try again</button>}</div>
@@ -89,6 +91,6 @@ export function DetailSection({ title, aside, fields, children }) {
 }
 
 // Switch between two views of one tab.
-export function Segments({ label, options, value, onChange }) {
-  return <div className="eh-segments" role="group" aria-label={label}>{options.map(([key, text]) => <button type="button" key={key} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}</div>;
+export function Segments({ label, options, value, onChange, className = '' }) {
+  return <div className={`eh-segments ${className}`.trim()} role="group" aria-label={label}>{options.map(([key, text]) => <button type="button" key={key} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}</div>;
 }

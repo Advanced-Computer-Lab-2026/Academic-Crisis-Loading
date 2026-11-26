@@ -15,19 +15,19 @@ export const HUBS = {
   // Order matters for enhancedAddress(): a service listed as a tab of two hubs opens in the first one, so 'advising-students' stays last.
   coordinator: {
     'build-normal': { title: 'Normal Student Schedules', tabs: [['28', 'Schedule template'], ['30', 'Assign / reassign group'], ['31', 'Weekly schedule']] },
-    'extra-credit': { title: 'Extra credit', tabs: [['84', 'Extra credit-hours requests'], ['extra-hours-request-history', 'Extra-hours request history'], ['98', 'Financial Records']] },
     'academics-coord': { title: 'Academics', tabs: [['54', 'Academic history'], ['55', 'Academic transcript']] },
-    'exit-graduation': { title: 'Exit and graduation plan', tabs: [['111', 'Search / filter submitted graduation plans'], ['109', 'Exit-exam requests']] },
-    'advisors-coord': { title: 'Advisors', tabs: [['11', 'Advisor management'], ['83', 'Advisor requests'], ['66', 'Advising summary']] },
+    'advisors-coord': { title: 'Advisor Management', tabs: [['11', 'Student assignments'], ['advisor-memberships', 'Advisor memberships'], ['83', 'Advisor requests']] },
+    'requests-coord': { title: 'Requests', tabs: [['84', 'Extra credit-hours requests'], ['extra-hours-request-history', 'Extra-hours request history'], ['98', 'Financial Records'], ['109', 'Exit exams'], ['111', 'Graduation plans']] },
     // scope: 'student' -> every tab lists all students' data until a student is selected, then shows that student's data.
-    // subtabs: a tab ('requests') whose content is a second row of tabs. studentTabs (optional): tabs that only appear once a student is selected.
+    // subtabs: a tab ('requests') whose content is a second row of tabs. studentOnlyTabs hide regular tabs until a student is selected; studentTabs are added then.
     'advising-students': {
       title: 'Advising students',
       scope: 'student',
       tabs: [['6', 'Students'], ['64', 'Build advising schedule'], ['60', 'Add bachelor project'], ['requests', 'Requests'], ['123', 'Schedule activity history']],
+      studentOnlyTabs: ['64'],
       studentTabs: [['54', 'Academic history'], ['55', 'Transcript']],
       subtabs: {
-        requests: [['61', 'Mandatory courses and removal requests'], ['63', 'Slot change requests'], ['84', 'Extra credit-hours requests'], ['109', 'Exit-exam requests'], ['111', 'Graduation plan requests']]
+        requests: [['61', 'Mandatory Course Candidates'], ['65', 'Mandatory Course Removal Request'], ['63', 'Slot changes'], ['84', 'Extra hours'], ['109', 'Exit exams'], ['111', 'Graduation plans']]
       }
     }
   }
@@ -51,7 +51,10 @@ export function parseHub(active, role) {
   const scoped = hub.scope === 'student';
   if (scoped) { if (!id) selectStudent(key, ''); else if (at !== undefined) selectStudent(key, at); }
   const student = scoped ? SELECTED[key] || '' : '';                       // '' = all students
-  const tabs = [...hub.tabs, ...(student ? hub.studentTabs || [] : [])];   // student-only tabs appear once a student is selected
+  const tabs = [
+    ...hub.tabs.filter(([tabId]) => !hub.studentOnlyTabs?.includes(tabId) || Boolean(student)),
+    ...(student ? hub.studentTabs || [] : [])
+  ];
   const tab = tabs.find(([t]) => t === id) || tabs[0];
   const subtabs = hub.subtabs?.[tab[0]] || null;
   return {

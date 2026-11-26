@@ -32,7 +32,7 @@ export default function AdvisingStudentsWorkspacePage({ base, token, user }) {
   const [student, setStudent] = useState(null);
   const [tab, setTab] = useState('build');
   const [view, setView] = useState('removal'); // open view of the Requests tab
-  const embedded = useMemo(() => ({ embedded: true }), []);
+  const embedded = useMemo(() => ({ embedded: true, studentSelected: true }), []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,7 +67,7 @@ export default function AdvisingStudentsWorkspacePage({ base, token, user }) {
   const close = () => { setStudent(null); load(); };
   const panel = node => () => <div className="eh-tab" key={`${student.id}-${tab}`}>{node}</div>;
   return <EnhancedContext.Provider value={embedded}>
-    <TabHub key={student.id} className="eh" hideBreadcrumb title={`${student.fullName} · ${student.studentId || ''}`} onBackToDashboard={close} activeTab={tab} onTabChange={setTab}
+    <TabHub key={student.id} className="eh eh-student-selected" hideBreadcrumb title={`${student.fullName} · ${student.studentId || ''}`} onBackToDashboard={close} activeTab={tab} onTabChange={setTab}
       tabs={[
         ['build', 'Build advising schedule', panel(<AdvisingScheduleBuilderPage base={base} token={token} user={user} initialStudent={student} onBack={close} onOpenRemovalRequest={() => { setView('removal'); setTab('requests'); }}/>)],
         ['bachelor', 'Add bachelor project', panel(<BachelorProjectPage base={base} token={token} role="coordinator" studentId={student.studentId}/>)],

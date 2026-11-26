@@ -1,7 +1,6 @@
 import { Directory, PageHead, useEnhanced } from './Enhanced.jsx';
 import SearchBar from './SearchBar.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import ErrorToast from './ErrorToast.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './bachelor-project-page.css';
@@ -20,6 +19,7 @@ export default function BachelorProjectPage({ base, token, role, studentId = '' 
   const [toast, setToast] = useState('');
   const [addErrorToast, setAddErrorToast] = useState('');
   const requestId = useRef(0);
+  const autoOpenedStudentId = useRef('');
   const normalizedBase = String(base || '').replace(/\/$/, '');
 
   const load = useCallback(async (query = search) => {
@@ -52,11 +52,34 @@ export default function BachelorProjectPage({ base, token, role, studentId = '' 
     return () => window.clearTimeout(timer);
   }, [search, load]);
 
-  function openTermDialog(target) {
+  useEffect(() => {
+    const id = String(studentId || '');
+    if (!id) {
+      autoOpenedStudentId.current = '';
+      return;
+    }
+    if (loading || autoOpenedStudentId.current === id) return;
+    const match = students.find(item => String(item.studentId) === id);
+    if (!match) return;
+    autoOpenedStudentId.current = id;
+    setStudent(match);
+    setTerm('');
+    setConfirmation(false);
+  }, [loading, studentId, students]);
+
+  function openTermPanel(target) {
     setStudent(target);
     setTerm('');
+    setConfirmation(false);
     setError('');
     setAddErrorToast('');
+  }
+
+  function closeTermPanel() {
+    if (busy) return;
+    setStudent(null);
+    setTerm('');
+    setConfirmation(false);
   }
 
   async function addProject() {
@@ -86,27 +109,28 @@ export default function BachelorProjectPage({ base, token, role, studentId = '' 
     }
   }
 
-  const termDialog = student && <div className="bachelor-term-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setStudent(null); }}>
-      <section className="bachelor-term-dialog" role="dialog" aria-modal="true" aria-labelledby="bachelor-term-title">
-        <header><div><span>ADD BACHELOR PROJECT</span><h2 id="bachelor-term-title">Choose a term</h2><p>{student.fullName} · {student.studentId}</p></div><button type="button" aria-label="Close" disabled={busy} onClick={() => setStudent(null)}>×</button></header>
-        <form onSubmit={event => { event.preventDefault(); if (term) setConfirmation(true); }}>
-          <label className="form-field"><span>Term<i className="required-mark">Required</i></span><select required value={term} onChange={event => setTerm(event.target.value)}><option value="">Choose a term</option><option value="Winter">Winter</option><option value="Spring">Spring</option></select></label>
-          <footer><button type="button" className="quiet-button" disabled={busy} onClick={() => setStudent(null)}>Cancel</button><button type="submit" className="action-submit" disabled={busy}>Continue</button></footer>
-        </form>
-      </section>
-    </div>;
-  const confirmDialog = confirmation && student && <AccountStatusConfirmation className="bachelor-project-confirmation" message={`Are you sure you want to add the bachelor project to ${student.fullName} for ${term}?`} dismissLabel="Close bachelor project confirmation" onCancel={() => { if (!busy) setConfirmation(false); }} onConfirm={addProject} />;
+  const termPanel = student && <section className="bachelor-term-panel" aria-labelledby="bachelor-term-title">
+    <header><div><span>ADD BACHELOR PROJECT</span><h2 id="bachelor-term-title">Choose a term</h2><p>{student.fullName} · {student.studentId}</p></div><button type="button" aria-label="Close" disabled={busy} onClick={closeTermPanel}>×</button></header>
+    {confirmation
+      ? <div className="bachelor-project-confirm-step" role="group" aria-label="Confirm bachelor project">
+        <p>Are you sure you want to add the bachelor project to <b>{student.fullName}</b> for <b>{term}</b>?</p>
+        <footer><button type="button" className="quiet-button" disabled={busy} onClick={() => setConfirmation(false)}>Back</button><button type="button" className="action-submit" disabled={busy} onClick={addProject}>Add bachelor project</button></footer>
+      </div>
+      : <form onSubmit={event => { event.preventDefault(); if (term) setConfirmation(true); }}>
+        <label className="form-field"><span>Term<i className="required-mark">Required</i></span><select required value={term} onChange={event => setTerm(event.target.value)}><option value="">Choose a term</option><option value="Winter">Winter</option><option value="Spring">Spring</option></select></label>
+        <footer><button type="button" className="quiet-button" disabled={busy} onClick={closeTermPanel}>Cancel</button><button type="submit" className="action-submit" disabled={busy}>Continue</button></footer>
+      </form>}
+  </section>;
 
   if (enhanced) return <section className="eh-page bachelor-project-page">
     {toast && <LoginSuccessToast key={toast} topLayer message={toast} onDismiss={() => setToast('')} dismissLabel="Dismiss bachelor project confirmation"/>}
     {addErrorToast && <ErrorToast key={addErrorToast} message={addErrorToast} onDismiss={() => setAddErrorToast('')}/>}
-    <PageHead title="Add bachelor project" intro="Search by student name, ID, or GUC email, then choose a term for the bachelor project."/>
+    <PageHead title="Add bachelor project"/>
     <SearchBar value={search} onChange={setSearch} onSubmit={value => load(value)} disabled={false} ariaLabel="Search eligible students" placeholder="Search by student name, GUC email or ID"/>
     <Directory label="Eligible students" head={<>Eligible students</>} note={`${students.length} ${students.length === 1 ? 'student' : 'students'}`} loading={loading} loadingLabel="Loading eligible students…" error={error && !student ? error : ''} onRetry={() => load(search)}
       empty={<><b>No eligible students found.</b> {search ? 'Try a different name, email, or student ID.' : role === 'advisor' ? 'There are currently no eligible students assigned to your advising list.' : 'There are currently no students who meet the bachelor-project requirements.'}</>} columns={['Student', 'Student ID', 'GUC email', 'Advising reason', 'Status', '']} template="minmax(200px, 1.3fr) minmax(100px, .6fr) minmax(190px, 1.1fr) minmax(170px, 1fr) minmax(80px, .4fr) minmax(190px, .9fr)"
-      rows={students.map(item => ({ id: item.id, name: item.fullName, sub: item.studentId, cells: [item.studentId, item.email || 'No university email', `${item.advisingReason || 'No advising reason recorded'}${item.major ? ` · ${item.major}` : ''}`], badge: ['Eligible', 'green'], extra: <button type="button" className="secondary-button" onClick={() => openTermDialog(item)}>Add bachelor project</button> }))}/>
-    {termDialog}
-    {confirmDialog}
+      selectedId={student?.id} onSelect={row => openTermPanel(row.student)} detailLabel="Add bachelor project" detail={termPanel}
+      rows={students.map(item => ({ id: item.id, name: item.fullName, sub: item.studentId, cells: [item.studentId, item.email || 'No university email', `${item.advisingReason || 'No advising reason recorded'}${item.major ? ` · ${item.major}` : ''}`], badge: ['Eligible', 'green'], student: item, action: <button type="button" className="secondary-button" onClick={() => openTermPanel(item)}>Add bachelor project</button> }))}/>
   </section>;
 
   return <section className="feature-view bachelor-project-page">
@@ -118,8 +142,9 @@ export default function BachelorProjectPage({ base, token, role, studentId = '' 
       <SearchBar value={search} onChange={setSearch} onSubmit={value => load(value)} disabled={false} ariaLabel="Search eligible students" placeholder="Search by student name, GUC email or ID" />
     </div>
 
+    <div className={`bachelor-inline-layout${student ? ' has-detail' : ''}`}>
     <article className="action-card bachelor-project-browser">
-      <div className="transcript-staff-search-head"><div><h2>Eligible students</h2><p>Search by student name, ID, or GUC email, then choose a term for the bachelor project.</p></div><span>{students.length} {students.length === 1 ? 'student' : 'students'}</span></div>
+      <div className="transcript-staff-search-head"><div><h2>Eligible students</h2></div><span>{students.length} {students.length === 1 ? 'student' : 'students'}</span></div>
 
       {error && !student && <div className="notice error-notice bachelor-page-notice" role="alert"><span className="notice-icon">!</span><div>{error}</div></div>}
       {loading && !students.length ? <div className="workflow-state">Loading eligible students…</div> : null}
@@ -128,11 +153,11 @@ export default function BachelorProjectPage({ base, token, role, studentId = '' 
         <div className="bachelor-eligible-avatar" aria-hidden="true">{String(item.fullName || 'S').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</div>
         <div className="bachelor-eligible-info"><strong>{item.fullName}</strong><span>{item.studentId} · {item.email || 'No university email'}</span><small>{item.advisingReason || 'No advising reason recorded'}{item.major ? ` · ${item.major}` : ''}</small></div>
         <span className="bachelor-eligible-badge">Eligible</span>
-        <button type="button" className="action-submit bachelor-add-button" onClick={() => openTermDialog(item)}>Add bachelor project</button>
+        <button type="button" className="action-submit bachelor-add-button" onClick={() => openTermPanel(item)}>Add bachelor project</button>
       </article>)}</div>}
     </article>
+    {termPanel && <aside className="bachelor-term-side-panel" aria-label="Add bachelor project">{termPanel}</aside>}
+    </div>
 
-    {termDialog}
-    {confirmDialog}
   </section>;
 }

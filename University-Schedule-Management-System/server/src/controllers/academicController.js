@@ -12,7 +12,7 @@ export async function getMandatoryCourses(req, res, next) {
     const mandatoryCourses = await StudentCourse.find({
       student: studentId,
       status: { $in: ['failed', 'unattended'] },
-      hasApprovedRemoval: false
+      hasApprovedRemoval: { $ne: true }
     })
     .populate('course', 'code name credits')
     .lean();

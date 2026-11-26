@@ -1237,7 +1237,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
         </>
       ) : (
         <>
-          <div className="asb-backbar">
+          {!onBack && <div className="asb-backbar">
             <button
               type="button"
               className="secondary-button asb-back"
@@ -1254,45 +1254,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
               Back to students
             </button>
-          </div>
-
-          <section className="asb-student">
-            <span className="student-avatar">{initials(student.fullName)}</span>
-            <div className="asb-student-info">
-              <b>{student.fullName}</b>
-              <span className="asb-student-meta">
-                <span>{student.studentId || '-'}</span>
-                <span>{student.major || 'Undeclared'}</span>
-                {student.studentEmail && <span>{student.studentEmail}</span>}
-              </span>
-            </div>
-            {draft && (
-              <label className="form-field asb-term-switch">
-                <span>Term</span>
-                <select
-                  style={TERM_SELECT_SIZE}
-                  value={creating ? '__new__' : `${draft.academicYear}|${draft.term}`}
-                  onChange={(e) => {
-                    if (e.target.value === '__new__') {
-                      setNotice(null);
-                      setCreating(true);
-                      return;
-                    }
-                    const [academicYear, term] = e.target.value.split('|');
-                    setCreating(false);
-                    openStudent(student, { academicYear, term });
-                  }}
-                >
-                  {drafts.map((d) => (
-                    <option key={d.id} value={`${d.academicYear}|${d.term}`}>
-                      {d.term} {d.academicYear} ({d.status})
-                    </option>
-                  ))}
-                  <option value="__new__">New schedule for another term...</option>
-                </select>
-              </label>
-            )}
-          </section>
+          </div>}
 
           <Notice notice={notice} onDismiss={() => setNotice(null)} />
           {loading && <Loading label="Loading schedule..."><div className="wallet-loading"><span className="transcript-spinner" />Loading schedule...</div></Loading>}
@@ -1336,22 +1298,47 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
           {!loading && draft && !creating && (
             <>
               <div className="asb-meta">
-                <span>{draft.term} {draft.academicYear}</span>
                 <span>Version {draft.version}</span>
                 <span>Last saved {dateText(draft.lastSavedAt || draft.updatedAt)}</span>
-                {editable && (
-                  <button
-                    type="button"
-                    className="quiet-button"
-                    disabled={busy}
-                    onClick={() => askConfirmation('Are you sure you want to save this draft?', () => run(
-                      () => ctx.api('POST', `${API}/students/${ctx.id}/save`),
-                      'Draft saved. You can continue editing it later.'
-                    ))}
-                  >
-                    Save draft
-                  </button>
-                )}
+                <div className="asb-meta-actions">
+                  <label className="form-field asb-term-switch">
+                    <span>Term</span>
+                    <select
+                      style={TERM_SELECT_SIZE}
+                      value={creating ? '__new__' : `${draft.academicYear}|${draft.term}`}
+                      onChange={(e) => {
+                        if (e.target.value === '__new__') {
+                          setNotice(null);
+                          setCreating(true);
+                          return;
+                        }
+                        const [academicYear, term] = e.target.value.split('|');
+                        setCreating(false);
+                        openStudent(student, { academicYear, term });
+                      }}
+                    >
+                      {drafts.map((d) => (
+                        <option key={d.id} value={`${d.academicYear}|${d.term}`}>
+                          {d.term} {d.academicYear} ({d.status})
+                        </option>
+                      ))}
+                      <option value="__new__">New schedule for another term...</option>
+                    </select>
+                  </label>
+                  {editable && (
+                    <button
+                      type="button"
+                      className="quiet-button"
+                      disabled={busy}
+                      onClick={() => askConfirmation('Are you sure you want to save this draft?', () => run(
+                        () => ctx.api('POST', `${API}/students/${ctx.id}/save`),
+                        'Draft saved. You can continue editing it later.'
+                      ))}
+                    >
+                      Save draft
+                    </button>
+                  )}
+                </div>
               </div>
 
               {!editable && (

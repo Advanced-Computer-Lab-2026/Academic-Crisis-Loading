@@ -126,7 +126,7 @@ function AcademicRecord({ history, selfView }) {
   </div>;
 }
 
-export default function AcademicHistoryPage({ base, token, user, selfView = false, studentId = '' }) {
+export default function AcademicHistoryPage({ base, token, user, selfView = false, studentId = '', initialStudent = null }) {
   const enhanced = useEnhanced();
   const root = String(base || '').replace(/\/$/, '');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
@@ -140,7 +140,7 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
   const [studentsError, setStudentsError] = useState('');
   const latest = useRef(0);
   const staffView = ['advisor', 'coordinator'].includes(String(user?.role || '').replace(/_/g, '-'));
-  const selectedStudent = students.find((item) =>
+  const selectedStudent = initialStudent || students.find((item) =>
     String(item.studentId) === String(studentId) ||
     String(item.id || item._id || '') === String(studentId)
   );
@@ -162,11 +162,11 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
   }, [selfView, base, token]);
 
   useEffect(() => {
-    if (selfView || !studentId || studentsLoading || !selectedStudent) return;
+    if (selfView || (!studentId && !initialStudent) || (!initialStudent && studentsLoading) || !selectedStudent) return;
     const id = String(selectedStudentCode);
     setQuery(id);
     if (String(selected?.studentId) !== id) openStudent(selectedStudent);
-  }, [selfView, studentId, studentsLoading, selectedStudent, selectedStudentCode, selected]);
+  }, [selfView, studentId, initialStudent, studentsLoading, selectedStudent, selectedStudentCode, selected]);
 
   async function loadHistory(reference) {
     const id = String(reference || '').trim();
@@ -308,6 +308,11 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
     {history && <AcademicRecord history={history} selfView={selfView}/>}
   </>;
   if (enhanced && selfView) return <section className="academic-history-page eh-page">{record}</section>;
+  if (enhanced && selectedStudentCode) return <section className="academic-history-page eh-page">
+    <div className="admin-directory-content" aria-busy={loading}>
+      {!selected && !loading && !history && !error ? <Loading label="Loading academic history…"/> : record}
+    </div>
+  </section>;
   if (enhanced) return (
     <section className="academic-history-page eh-page">
       <PageHead title="Academic history"/>
