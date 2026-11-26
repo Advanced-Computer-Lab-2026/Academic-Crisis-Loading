@@ -7,3 +7,6 @@ dist/
 .vscode/
 .idea/
 
+
+# Local database backups (personal data)
+server/backups/
