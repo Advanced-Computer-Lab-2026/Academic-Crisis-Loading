@@ -520,7 +520,9 @@ const [capsOn,setCapsOn]=useState(false);
  );
 
  const [removalSelection, setRemovalSelection] = useState(null);
- const navigateFeature = next => { setRemovalSelection(null); setActive(next); };
+ const [scheduleStudent, setScheduleStudent] = useState(null); // student to open in Student schedules
+ const [historyStudent, setHistoryStudent] = useState(null); // student to open in Academic history
+ const navigateFeature = next => { setRemovalSelection(null); setScheduleStudent(null); setHistoryStudent(null); setActive(next); };
  const role = normalizeRole(user?.role);
  const {unreadCount, updateUnreadCount} = useUnreadNotificationCount({base, token, user});
 
@@ -776,7 +778,7 @@ if (!user) return (
         ) : selected && role === 'advising-student' && selected.id === 119 ? (
           <StudentSlotChangePage key={token} base={base} token={token} user={user} />
         ) : selected && selected.id === 31 && ['advisor', 'coordinator', 'administrator'].includes(role) ? (
-          <StudentScheduleListPage base={base} token={token} user={user} />
+          <StudentScheduleListPage key={scheduleStudent || 'all'} base={base} token={token} user={user} initialStudentId={scheduleStudent} />
         ) : selected && selected.id === 31 ? (
           <ProcessedSchedulePage
             base={base}
@@ -827,10 +829,12 @@ if (!user) return (
           selected.id === 54 &&
           ['advising-student', 'advisor', 'coordinator'].includes(role) ? (
           <AcademicHistoryPage
+            key={historyStudent || 'all'}
             base={base}
             token={token}
             user={user}
             selfView={role === 'advising-student'}
+            initialStudentId={historyStudent}
           />
         ) : selected &&
           (selected.id === 55 || selected.id === 56) ? (
@@ -870,7 +874,9 @@ if (!user) return (
         ) : selected &&
           selected.id === 64 &&
           ['advisor', 'coordinator'].includes(role) ? (
-          <AdvisingScheduleBuilderPage base={base} token={token} user={user} onOpenRemovalRequest={selection => { setRemovalSelection(selection); setActive(hub ? hubAddress(hub.key, '61') : '65'); }} />
+          <AdvisingScheduleBuilderPage base={base} token={token} user={user} onOpenRemovalRequest={selection => { setRemovalSelection(selection); setActive(hub ? hubAddress(hub.key, '61') : '65'); }}
+            onOpenSchedule={studentId => { setRemovalSelection(null); setScheduleStudent(studentId); setActive(enhancedAddress(role, '31')); }}
+            onOpenHistory={studentId => { setRemovalSelection(null); setHistoryStudent(studentId); setActive(enhancedAddress(role, '54')); }} />
         ) : selected &&
           selected.id === 66 &&
           ['advisor', 'coordinator', 'administrator'].includes(role) ? (
@@ -919,7 +925,7 @@ return (
         </div>
       </div>
 
-      <WorkspaceAccountControls user={user} role={role} active={workspaceActive} unreadCount={unreadCount}
+      <WorkspaceAccountControls user={user} active={workspaceActive} unreadCount={unreadCount}
         onNavigate={navigateFeature} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
     </header>
 

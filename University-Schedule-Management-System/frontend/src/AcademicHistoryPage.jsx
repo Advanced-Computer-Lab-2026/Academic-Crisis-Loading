@@ -126,7 +126,7 @@ function AcademicRecord({ history, selfView }) {
   </div>;
 }
 
-export default function AcademicHistoryPage({ base, token, user, selfView = false }) {
+export default function AcademicHistoryPage({ base, token, user, selfView = false, initialStudentId = null }) {
   const enhanced = useEnhanced();
   const root = String(base || '').replace(/\/$/, '');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
@@ -196,6 +196,13 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
   }, [query, students]);
 
   function openStudent(s) { setSelected(s); loadHistory(s.studentId); }
+  // Opened from another page for one student: show that student straight away.
+  const openedFor = useRef(null);
+  useEffect(() => {
+    if (!initialStudentId || openedFor.current === initialStudentId || !students.length) return;
+    const match = students.find((s) => String(s.studentId) === String(initialStudentId) || String(s.id) === String(initialStudentId));
+    if (match) { openedFor.current = initialStudentId; openStudent(match); }
+  }, [initialStudentId, students]);
   const hoverTimer = useRef(0);
   const leaveTimer = useRef(0);
   useEffect(() => () => { clearTimeout(hoverTimer.current); clearTimeout(leaveTimer.current); }, []);

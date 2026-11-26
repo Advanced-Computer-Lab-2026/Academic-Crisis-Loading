@@ -36,7 +36,7 @@
 /* Both columns end on the same line: the statistics and the notifications take up any difference. */
 .ovd-stats-section, .ovd-notes-section { display: flex; flex-direction: column; }
 .ovd-stats-section { flex: 1; container-type: inline-size; }
-.ovd-stats-section > .ovd-stats-layout, .ovd-notes { flex: 1; }
+.ovd-stats-section > :not(h2), .ovd-notes { flex: 1; }
 .ovd-notes { display: flex; flex-direction: column; }
 .ovd-section { min-width: 0; animation: ovd-rise .6s calc(.14s + var(--d) * .12s) cubic-bezier(.2, .7, .2, 1) backwards; }
 .ovd-card { padding: 22px; border: 1px solid var(--md-outline-v); border-radius: 20px; background: var(--t-card); }
@@ -190,10 +190,11 @@
 
 /* Statistics: compact cards on the left, the bar chart beside them. */
 .ovd-emoji { font-size: .9em; }
-.ovd-stats-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: stretch; gap: 14px; }
-.ovd-stats-layout > .ovd-stats { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)) !important; gap: 10px; align-content: center; }
-.ovd-stats-layout > .ovd-stats > * { grid-column: auto !important; }
-.ovd-stats-layout .ovd-stat { padding: 13px 14px; border-radius: 16px; }
+.ovd-stats-layout { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; gap: 14px; }
+/* Every role: blocks of one size, in rows of three (two by two when there are four). The chart takes the rest. */
+.ovd-stats-layout > .ovd-stats { --block: clamp(124px, 19cqi, 180px); display: flex; flex-wrap: wrap; align-content: stretch; justify-content: center; gap: 10px; width: calc(var(--block) * 3 + 20px); }
+.ovd-stats-layout > .ovd-stats:has(> :nth-child(4):last-child) { width: calc(var(--block) * 2 + 10px); }
+.ovd-stats-layout .ovd-stat { flex: none; width: var(--block); min-height: 168px; padding: 13px 14px; border-radius: 16px; }
 .ovd-stats-layout .ovd-stat::before { top: -34px; right: -34px; width: 90px; height: 90px; border-width: 15px; }
 .ovd-stats-layout .ovd-stat-icon { width: 32px; height: 32px; border-radius: 10px; }
 .ovd-stats-layout .ovd-stat-icon svg { width: 17px; height: 17px; }
@@ -204,4 +205,24 @@
 .ovd-stats-layout > .ovd-columns { margin-top: 0; padding: 18px; gap: 12px; }
 .ovd-stats-layout .ovd-column { grid-template-columns: minmax(70px, 118px) minmax(0, 1fr) 30px; gap: 10px; }
 .ovd-stats-layout .ovd-column > div { height: 12px; }
-@container (max-width: 620px) { .ovd-stats-layout { grid-template-columns: minmax(0, 1fr); } }
+/* Beside the notifications, one row of three would stretch into thin towers: the chart goes below it, and both share the height. */
+@media (min-width: 1201px) {
+  .ovd-grid:not(.is-notes-hidden) .ovd-stats-layout:has(> .ovd-stats > :nth-child(3):last-child) { display: flex; flex-direction: column; }
+  .ovd-grid:not(.is-notes-hidden) .ovd-stats-layout:has(> .ovd-stats > :nth-child(3):last-child) > .ovd-stats { --block: calc((100% - 20px) / 3); flex: 1 1 auto; width: 100%; }
+  .ovd-grid:not(.is-notes-hidden) .ovd-stats-layout:has(> .ovd-stats > :nth-child(3):last-child) > .ovd-columns { flex: 1 1 auto; }
+}
+/* Little room beside the blocks: each name goes above its bar. */
+@container (max-width: 820px) {
+  .ovd-stats-layout > .ovd-columns { padding: 14px 18px; gap: 8px; }
+  .ovd-stats-layout .ovd-column { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .ovd-stats-layout .ovd-column > div { grid-row: 2; grid-column: 1 / -1; height: 10px; }
+}
+@container (max-width: 620px) {
+  .ovd-stats-layout { grid-template-columns: minmax(0, 1fr); }
+  .ovd-stats-layout > .ovd-stats:is(*, :has(> :nth-child(n):last-child)) { width: 100%; }
+  .ovd-stats-layout .ovd-stat { grid-template: 'icon label value' auto 'icon note value' auto / auto minmax(0, 1fr) auto; align-items: center; gap: 0 14px; width: 100%; min-height: 0; }
+  .ovd-stats-layout .ovd-stat-icon { grid-area: icon; }
+  .ovd-stats-layout .ovd-stat strong { grid-area: value; margin: 0; }
+  .ovd-stats-layout .ovd-stat-label { grid-area: label; margin: 0; }
+  .ovd-stats-layout .ovd-stat-note { grid-area: note; }
+}

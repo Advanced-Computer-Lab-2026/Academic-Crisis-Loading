@@ -1,8 +1,7 @@
 import {useEffect, useId, useRef, useState} from 'react';
-import {normalizeRole, roleNames} from './features.js';
 import './workspace-feedback.css';
 
-export default function WorkspaceAccountControls({user, active, unreadCount, onNavigate, onSignOut, busy, role}) {
+export default function WorkspaceAccountControls({user, active, unreadCount, onNavigate, onSignOut, busy}) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const trigger = useRef(null);
@@ -12,8 +11,6 @@ export default function WorkspaceAccountControls({user, active, unreadCount, onN
   const menuId = useId();
   const name = user.name || user.fullName || 'Your account';
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  const roleKey = role || user.role;
-  const roleLabel = roleNames[roleKey] || roleNames[normalizeRole(roleKey)] || roleKey || 'University account';
   const notificationLabel = unreadCount === null ? 'Notifications' : `Notifications, ${unreadCount} unread`;
 
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
@@ -93,11 +90,6 @@ export default function WorkspaceAccountControls({user, active, unreadCount, onN
           <span className="header-sr-only">{unreadCount === null ? '' : `${unreadCount} unread notifications`}</span>
         </span>
       </button>
-
-      <div className="header-identity">
-        <span className="header-identity-name" title={name}>{name}</span>
-        <span className="header-identity-role">{roleLabel}</span>
-      </div>
 
       <div className="header-account" ref={root} onPointerEnter={hoverOpen} onPointerLeave={hoverClose}>
         <button type="button" className={`header-account-trigger${open ? ' is-open' : ''}`} ref={trigger}

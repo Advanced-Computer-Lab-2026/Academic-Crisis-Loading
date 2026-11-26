@@ -18,6 +18,8 @@ function Icon({ title }) {
   let path = <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></>;
   if (/notification/i.test(title)) path = <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>;
   else if (title === 'done') path = <path d="m5 12.5 4.5 4.5L19 7.5"/>;
+  else if (title === 'blocked') path = <><circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/></>;
+  else if (title === 'requests') path = <path d="M4 13 6.5 5h11L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 13h5a3 3 0 0 0 6 0h5"/>;
   else if (title === 'undo') path = <path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12H9"/>;
   else if (/swap/i.test(title)) path = <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>;
   else if (/wallet|payment|financial|credit|balance|extra.hours/i.test(title)) path = <><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M17 13h4v4h-4a2 2 0 0 1 0-4Z"/></>;
@@ -41,6 +43,7 @@ const SWAP_OUTCOMES = [
   { key: 'Withdrawn', tone: 'amber', icon: 'undo' }
 ];
 
+const plural = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`;
 const fmtTime = value => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); };
 
 export default function OverviewPage({ user, role, features, onNavigate, base, token }) {
@@ -90,34 +93,36 @@ export default function OverviewPage({ user, role, features, onNavigate, base, t
         out.push({ label: 'My swap requests', value: list(d.mine, 'requests')?.length ?? null, chart: true });
       }
       if (d.courses !== undefined) {
-        out.push({ label: 'Registered courses', value: list(d.courses, 'courses')?.length ?? null, chart: true });
-        out.push({ label: 'Credit hours', value: d.courses?.totalCreditHours ?? null, chart: true });
+        out.push({ label: 'Registered courses', value: list(d.courses, 'courses')?.length ?? null, chart: true, note: 'in total' });
+        out.push({ label: 'Credit hours', icon: 'pending', value: d.courses?.totalCreditHours ?? null, chart: true, note: 'all courses' });
       }
-      if (d.wallet !== undefined) out.push({ label: 'Wallet balance (EGP)', value: (d.wallet?.wallet || d.wallet)?.balance ?? null });
+      if (d.wallet !== undefined) out.push({ label: 'Wallet balance', value: (d.wallet?.wallet || d.wallet)?.balance ?? null, note: 'EGP' });
       if (d.advisees !== undefined) {
         const a = list(d.advisees, 'students');
-        out.push({ label: 'Schedules to build', value: count(a, x => phaseOf(statusOf(x)) === 'draft'), chart: true });
-        out.push({ label: 'Ready to process', value: count(a, x => phaseOf(statusOf(x)) === 'ready'), chart: true });
-        out.push({ label: 'Processed', value: count(a, x => phaseOf(statusOf(x)) === 'processed'), chart: true });
-        out.push({ label: 'Pending requests', value: count(a, x => hasValue(x.pendingRequestType)), chart: true });
+        const note = a ? `of ${plural(a.length, 'student')}` : '';
+        out.push({ label: 'Schedules to build', value: count(a, x => phaseOf(statusOf(x)) === 'draft'), chart: true, note });
+        out.push({ label: 'Ready to process', icon: 'pending', value: count(a, x => phaseOf(statusOf(x)) === 'ready'), chart: true, note });
+        out.push({ label: 'Processed', icon: 'done', value: count(a, x => phaseOf(statusOf(x)) === 'processed'), chart: true, note });
+        out.push({ label: 'Pending requests', icon: 'requests', value: count(a, x => hasValue(x.pendingRequestType)), chart: true, note });
       }
       if (d.pending !== undefined) {
         // Same figures as the stat cards on the Pending-work dashboard (/api/coordinator/pending-work totals).
         const t = d.pending?.totals;
-        out.push({ label: 'Students', value: t?.students ?? null, chart: true, note: t ? `${t.advising} advising · ${t.normal} normal` : '' });
-        out.push({ label: 'Open', value: t?.open ?? null, chart: true, note: 'work still in progress' });
-        out.push({ label: 'Completed', value: t?.completed ?? null, chart: true, note: 'nothing pending' });
-        out.push({ label: 'Blocked', value: t?.blocked ?? null, chart: true, note: 'have a blocking step' });
-        out.push({ label: 'Awaiting action', value: t?.awaitingRequests ?? null, chart: true, note: t ? `${t.studentsWithRequests} students` : '' });
+        out.push({ label: 'Students', tone: 'blue', value: t?.students ?? null, chart: true, note: t ? `${t.advising} advising · ${t.normal} normal` : '' });
+        out.push({ label: 'Open', tone: 'violet', icon: 'pending', value: t?.open ?? null, chart: true, note: 'work still in progress' });
+        out.push({ label: 'Completed', icon: 'done', value: t?.completed ?? null, chart: true, note: 'nothing pending' });
+        out.push({ label: 'Blocked', icon: 'blocked', value: t?.blocked ?? null, chart: true, note: 'have a blocking step' });
+        out.push({ label: 'Awaiting action', icon: 'requests', value: t?.awaitingRequests ?? null, chart: true, note: t ? plural(t.studentsWithRequests, 'student') : '' });
       }
       if (d.users !== undefined) {
         const u = list(d.users, 'users');
-        out.push({ label: 'Deactivated accounts', value: count(u, x => x.isActive === false), chart: true });
-        out.push({ label: 'Active accounts', value: count(u, x => x.isActive !== false), chart: true });
+        const note = u ? `of ${plural(u.length, 'account')}` : '';
+        out.push({ label: 'Deactivated accounts', value: count(u, x => x.isActive === false), chart: true, note });
+        out.push({ label: 'Active accounts', value: count(u, x => x.isActive !== false), chart: true, note });
       }
       if (d.students !== undefined) {
         const st = list(d.students, 'students');
-        out.push({ label: 'Students without advisor', value: count(st, x => !x.assignedAdvisor), chart: true });
+        out.push({ label: 'Students without advisor', value: count(st, x => !x.assignedAdvisor), chart: true, note: st ? `of ${plural(st.length, 'student')}` : '' });
       }
       setStats(out);
     });

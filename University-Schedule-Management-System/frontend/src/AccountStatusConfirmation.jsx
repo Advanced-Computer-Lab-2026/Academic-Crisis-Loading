@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import './workspace-feedback.css';
 
 export default function AccountStatusConfirmation({ isActive, onConfirm, onCancel, message, dismissLabel = 'Close account confirmation', className = '' }) {
@@ -32,7 +33,8 @@ export default function AccountStatusConfirmation({ isActive, onConfirm, onCance
     }
   }
 
-  return <dialog ref={dialogRef} className={`sign-out-dialog account-status-confirmation ${className}`} aria-labelledby={titleId}
+  // Rendered at the end of the page, like ErrorDialog: no page layout around it can move it off the centre.
+  return createPortal(<dialog ref={dialogRef} className={`sign-out-dialog account-status-confirmation ${className}`} aria-labelledby={titleId}
     onKeyDown={keepFocusInDialog} onCancel={event => { event.preventDefault(); event.stopPropagation(); onCancel(); }}>
     <button type="button" className="sign-out-close" aria-label={dismissLabel} onClick={onCancel}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -44,5 +46,5 @@ export default function AccountStatusConfirmation({ isActive, onConfirm, onCance
       <button ref={cancelRef} type="button" className="secondary-button" onClick={onCancel}>No</button>
       <button type="button" className="primary-button" onClick={onConfirm}>Yes</button>
     </div>
-  </dialog>;
+  </dialog>, document.body);
 }

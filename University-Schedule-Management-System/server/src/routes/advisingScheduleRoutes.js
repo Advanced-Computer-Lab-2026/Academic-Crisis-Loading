@@ -35,6 +35,10 @@ import {
 const router = Router();
 const base = '/students/:studentId';
 
+// The caller is taken from the sign-in token, so an Advisor cannot act for someone else
+// (and is held to their own assigned students) by changing the viewerId in the address.
+router.use(protect);
+
 router.get(`${base}/drafts`, listDrafts);
 router.get(`${base}/removal-requests`, protect, getStudentRemovalRequests);
 

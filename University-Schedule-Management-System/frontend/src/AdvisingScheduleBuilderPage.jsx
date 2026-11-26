@@ -6,10 +6,13 @@ import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AdvisingWorkspace from './AdvisingWorkspace.jsx';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import './AdvisingScheduleBuilder.css';
 import './advising-slot-change-requests.css';
 import './course-catalogues.css';
+import './financial-statistics.css';
+import './advising-builder.css';
 import { RemovalBasisSelect, removalReasons } from './RemovalEligibility.jsx';
 import StudentRemovalRequestsPanel from './StudentRemovalRequestsPanel.jsx';
 
@@ -115,7 +118,7 @@ function OfferingRequestActions({ ctx, code, mandatory, requests, draft }) {
         {canRemove &&
           (info.removal ? (
             <>
-              <span className="asb-tag is-done">Removal requested ({info.removal.status})</span>
+              <span className={`asb-tag ${/pending/i.test(info.removal.status) ? 'is-pending' : /reject/i.test(info.removal.status) ? 'is-missing' : 'is-done'}`}>Removal requested ({info.removal.status})</span>
               <button
                 type="button"
                 className="secondary-button"
@@ -301,7 +304,7 @@ function prefLines(p) {
 function PreferencesPanel({ preferences, hasSubmitted }) {
   const lines = prefLines(preferences);
   return (
-    <details className="assigned-advisor-card asb-prefs" open>
+    <details className="assigned-advisor-card asb-prefs">
       <summary>
         <b>Scheduling preferences</b>
         <span className="asb-summary-end">
@@ -316,8 +319,7 @@ function PreferencesPanel({ preferences, hasSubmitted }) {
       ) : (
         <>
           <p className="muted">
-            Last update {dateText(preferences.updatedAt || preferences.submittedAt)}. Preferences are used when
-            feasible and never override academic or scheduling rules.
+            Last update {dateText(preferences.updatedAt || preferences.submittedAt)}.
           </p>
           <dl className="asb-pref-list">
             {lines.map(([label, items]) => (
@@ -332,6 +334,7 @@ function PreferencesPanel({ preferences, hasSubmitted }) {
 
 // ---------- Slot picker (req 75, 76, 77, 78) ----------
 function SlotPicker({ ctx, code, tick, readOnly = false }) {
+  const enhanced = useEnhanced();
   const [slots, setSlots] = useState(null);
   const [error, setError] = useState('');
   const { api, id } = ctx;
@@ -352,7 +355,28 @@ function SlotPicker({ ctx, code, tick, readOnly = false }) {
 
   const types = TYPES.filter((t) => slots.requiredTypes.includes(t) || slots.groups[t].length);
   const body = (t, n) => ({ [`${t}Group`]: n });
-  const details = (group) => (
+  const seats = (group) => (group.full ? 'Full' : `${group.remainingCapacity} seat${group.remainingCapacity === 1 ? '' : 's'} left`);
+  const details = (group) => enhanced ? (
+    <>
+      <span className="asb-gc-head">
+        <b>Group {group.groupNumber}</b>
+        <span className={`asb-gc-seats ${group.full ? 'is-full' : group.remainingCapacity <= 3 ? 'is-low' : 'is-ok'}`}>{seats(group)}</span>
+      </span>
+      <span className="asb-gc-meetings">
+        {group.meetings.map((meeting) => (
+          <span key={meeting.slotId} className="asb-gc-meeting">
+            <i>{String(meeting.day).slice(0, 3)}</i>
+            <span>{meeting.startTime}–{meeting.endTime}</span>
+            <small>Room {meeting.room}</small>
+          </span>
+        ))}
+      </span>
+      {group.clashes.length > 0 && !group.assigned && (
+        <span className="asb-gc-clash">Overlaps {group.clashes.length} assigned slot{group.clashes.length === 1 ? '' : 's'}</span>
+      )}
+      {!readOnly && <span className="asb-gc-foot">{group.assigned ? 'Assigned' : group.full ? 'No seats left' : 'Choose this group'}</span>}
+    </>
+  ) : (
     <>
       <b>Group {group.groupNumber}</b>
       <span className="asb-meetings">
@@ -466,11 +490,12 @@ function EligibleCoursePreview({ ctx, course, tick, onAdd, onClose }) {
 
 // ---------- Tab: courses in the draft ----------
 function CoursesTab({ ctx, draft, tick }) {
+  const enhanced = useEnhanced();
   const [open, setOpen] = useState(null);
   if (!draft.courses.length) {
     return (
       <div className="workflow-state">
-        No courses yet. Start with the mandatory courses in the Add courses tab.
+        {enhanced ? 'No courses yet. Press “Add a course” below and start with the mandatory courses.' : 'No courses yet. Start with the mandatory courses in the Add courses tab.'}
       </div>
     );
   }
@@ -524,7 +549,7 @@ function CoursesTab({ ctx, draft, tick }) {
 }
 
 // ---------- Tab: add courses (req 63, 70, 71) ----------
-function AddCoursesTab({ ctx, tick, draft }) {
+function AddCoursesTab({ ctx, tick, draft, onAdded }) {
   const { api, id } = ctx;
   const [mandatory, setMandatory] = useState(null);
   const [requests, setRequests] = useState(null);
@@ -564,7 +589,11 @@ function AddCoursesTab({ ctx, tick, draft }) {
       () => api('POST', `${API}/students/${id}/courses`, { courseCode: course.code }),
       `${course.code} added.`
     );
-    if (result) setPreviewCourse(null);
+    if (result) {
+      setPreviewCourse(null);
+      // What is still left to add once this course is in the schedule.
+      onAdded?.(eligible.courses.filter((c) => c.code !== course.code).length + selectable.length);
+    }
   });
 
   return (
@@ -578,9 +607,9 @@ function AddCoursesTab({ ctx, tick, draft }) {
         {mandatory.length === 0 ? (
           <p className="muted">This student has no mandatory courses.</p>
         ) : (
-          <ul className="asb-pick-list">
+          <ul className="asb-pick-list is-mandatory">
             {mandatory.map((m) => (
-              <li key={m.courseId}>
+              <li key={m.courseId} className={m.selected ? 'is-selected' : !m.offeredInTerm ? 'is-blocked' : ''}>
                 <label>
                   <input
                     type="checkbox"
@@ -588,12 +617,14 @@ function AddCoursesTab({ ctx, tick, draft }) {
                     checked={m.selected || checked.includes(m.code)}
                     onChange={() => toggle(m.code)}
                   />
-                  <span><b>{m.code}</b> {m.name}</span>
+                  <span className="asb-pick-name"><b>{m.code}</b> {m.name}</span>
                 </label>
-                <span className="asb-tag">{m.creditHours} h</span>
-                <span className="asb-tag">{cap(m.reason)}</span>
-                {m.selected && <span className="asb-tag is-done">Selected</span>}
-                {!m.selected && !m.offeredInTerm && <span className="asb-tag is-missing">Not offered this term</span>}
+                <span className="asb-pick-tags">
+                  <span className="asb-tag">{m.creditHours} h</span>
+                  <span className="asb-tag is-reason">{cap(m.reason)}</span>
+                  {m.selected && <span className="asb-tag is-done">Selected</span>}
+                  {!m.selected && !m.offeredInTerm && <span className="asb-tag is-missing">Not offered this term</span>}
+                </span>
                 {!m.selected && !m.offeredInTerm && (
                   <OfferingRequestActions ctx={ctx} code={m.code} mandatory requests={requests} draft={draft} />
                 )}
@@ -607,11 +638,13 @@ function AddCoursesTab({ ctx, tick, draft }) {
               type="button"
               className="action-submit"
               disabled={ctx.busy || !checked.length}
-              onClick={() => ctx.confirm(`Are you sure you want to select ${checked.length} mandatory course${checked.length === 1 ? '' : 's'}?`, () =>
-                ctx.run(
+              onClick={() => ctx.confirm(`Are you sure you want to select ${checked.length} mandatory course${checked.length === 1 ? '' : 's'}?`, async () => {
+                const done = await ctx.run(
                   () => api('POST', `${API}/students/${id}/mandatory-courses`, { courseCodes: checked }),
                   'Mandatory courses selected.'
-                ))}
+                );
+                if (done) onAdded?.(eligible.courses.length + selectable.length - checked.length);
+              })}
             >
               Select checked ({checked.length})
             </button>
@@ -619,11 +652,13 @@ function AddCoursesTab({ ctx, tick, draft }) {
               type="button"
               className="secondary-button"
               disabled={ctx.busy}
-              onClick={() => ctx.confirm('Are you sure you want to select all mandatory courses?', () =>
-                ctx.run(
+              onClick={() => ctx.confirm('Are you sure you want to select all mandatory courses?', async () => {
+                const done = await ctx.run(
                   () => api('POST', `${API}/students/${id}/mandatory-courses`, { all: true }),
                   'All mandatory courses selected.'
-                ))}
+                );
+                if (done) onAdded?.(eligible.courses.length);
+              })}
             >
               Select all mandatory
             </button>
@@ -653,15 +688,17 @@ function AddCoursesTab({ ctx, tick, draft }) {
         {eligible.courses.length === 0 ? (
           <p className="muted">No eligible courses match.</p>
         ) : (
-          <ul className="asb-pick-list">
+          <ul className="asb-pick-list is-eligible">
             {eligible.courses.map((c) => (
               <li key={c.id}>
-                <span><b>{c.code}</b> {c.name}</span>
-                <span className="asb-tag">{c.creditHours} h</span>
-                <span className="asb-tag">{cap(c.courseType)}</span>
+                <span className="asb-pick-name"><b>{c.code}</b> {c.name}</span>
+                <span className="asb-pick-tags">
+                  <span className="asb-tag">{c.creditHours} h</span>
+                  <span className="asb-tag is-reason">{cap(c.courseType)}</span>
+                </span>
                 <button
                   type="button"
-                  className="quiet-button"
+                  className="quiet-button asb-pick-slots"
                   onClick={() => setPreviewCourse(c)}
                 >
                   Show slots
@@ -669,7 +706,7 @@ function AddCoursesTab({ ctx, tick, draft }) {
                 {ctx.editable && (
                   <button
                     type="button"
-                    className="quiet-button"
+                    className="quiet-button asb-pick-add"
                     disabled={ctx.busy}
                     onClick={() => addCourse(c)}
                   >
@@ -841,74 +878,113 @@ function ReviewTab({ ctx, draft, tick }) {
   );
 }
 
-// Wraps a collapsible panel we do not control and opens it once, as soon as it renders.
-// The person can still collapse it afterwards (it only ever opens a closed panel once).
-function OpenByDefault({ children }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const root = ref.current;
-    if (!root) return undefined;
-    let done = false;
-    const openIt = () => {
-      if (done) return;
-      const details = root.querySelector('details:not([open])');
-      if (details) { details.open = true; done = true; return; }
-      const toggle = root.querySelector('[aria-expanded="false"]');
-      if (toggle) { toggle.click(); done = true; }
-    };
-    openIt();
-    const observer = new MutationObserver(openIt);
-    observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, []);
-  return <div ref={ref} className="asb-pair-item">{children}</div>;
+
+// ---------- Enhanced layout pieces ----------
+// Credit hours as one bar: every course of the schedule is a block of its hours, so adding a course
+// shows straight away how much of the allowance it takes. The allowed hours and the approved extra
+// hours are marked on the bar.
+const countText = (n) => `${n} course${n === 1 ? '' : 's'}`;
+function CreditPanel({ hours, courses }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  if (!hours) return null;
+  const allowed = Number(hours.allowedHours) || 0;
+  const extra = Number(hours.extraHoursApproved) || 0;
+  const total = Number(hours.totalAllowedHours) || allowed + extra;
+  const selected = Number(hours.selectedHours) || 0;
+  const mandatory = Math.min(Number(hours.mandatoryHours) || 0, selected);
+  const over = Math.max(0, Number(hours.overLimitBy) || 0);
+  const free = Math.max(0, total - selected);
+  // Same colours as the rest of the builder: amber = mandatory, violet = other courses.
+  const groups = [
+    { name: 'Mandatory courses', color: 'var(--status-amber-bar)', value: mandatory, note: countText(courses.filter((c) => c.isMandatory).length) },
+    { name: 'Other courses', color: 'var(--status-violet-bar)', value: Math.max(0, selected - mandatory), note: countText(courses.filter((c) => !c.isMandatory).length) },
+    over > 0
+      ? { name: 'Over the limit', color: 'var(--status-red-bar)', value: over, note: 'must be removed' }
+      : { name: 'Still free', color: 'var(--md-outline-v)', value: free, note: 'can be added' }
+  ];
+  const scale = Math.max(total, selected, 1);
+  const share = (value) => (value / scale) * 100;
+  const R = 86;
+  const C = 2 * Math.PI * R;
+  let offset = 0;
+  const segments = groups.map((g) => { const dash = (share(g.value) / 100) * C; const seg = { ...g, dash, offset }; offset += dash; return seg; });
+
+  return (
+    <section className={`fin-stats asb-hours${open ? ' is-open' : ''}`} aria-label="Credit hours">
+      <button type="button" className="fin-stats-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((v) => !v)}>
+        <span className="fin-stats-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg></span>
+        <span className="fin-stats-title"><b>Credit hours</b><small>{selected} of {total} used · {over ? `${over} over` : `${hours.remainingHours} left`}</small></span>
+        <span className="fin-stats-preview" aria-hidden="true">
+          <span className="fin-stats-strip">
+            {courses.filter((c) => Number(c.creditHours) > 0).map((c, i) => <i key={`${c.courseCode}-${i}`} title={`${c.courseCode}: ${c.creditHours} h`} style={{ flexGrow: Number(c.creditHours), background: c.isMandatory ? 'var(--status-amber-bar)' : 'var(--status-violet-bar)' }} />)}
+            {free > 0 && <i style={{ flexGrow: free, background: 'var(--md-surface-ch)' }} />}
+          </span>
+          <span className="fin-stats-legend">{groups.map((g) => <span key={g.name}><i style={{ background: g.color }} />{g.name} <b>{g.value} h</b></span>)}</span>
+        </span>
+        <span className="fin-stats-cta"><span>{open ? 'Hide credit hours' : 'Show credit hours'}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>
+      </button>
+
+      <div className="fin-stats-panel" id={panelId}><div className="fin-stats-clip"><div className="fin-stats-inner">
+        <div className="fin-stats-heading">
+          <div><h2>How the allowance is used</h2><p>Every course you add takes its credit hours from the student’s allowance.</p></div>
+        </div>
+        <div className="fin-stats-content">
+          <div className="fin-stats-donut">
+            <svg viewBox="0 0 220 220" role="img" aria-label={`${selected} of ${total} credit hours used`}>
+              <circle className="fin-stats-track" cx="110" cy="110" r={R} fill="none" strokeWidth="27" />
+              {segments.filter((s) => s.value > 0 && !/free/i.test(s.name)).map((s, i) => (
+                <circle key={s.name} className="fin-stats-segment" style={{ '--i': i, stroke: s.color, cursor: 'default' }} cx="110" cy="110" r={R} fill="none" strokeWidth="27"
+                  strokeDasharray={`${s.dash} ${C - s.dash}`} strokeDashoffset={-s.offset} transform="rotate(-90 110 110)" />
+              ))}
+            </svg>
+            <div className="fin-stats-center" style={{ cursor: 'default' }}><small>HOURS USED</small><strong>{selected} / {total}</strong><span>{over ? `${over} over the limit` : `${hours.remainingHours} remaining`}</span></div>
+          </div>
+          <div className="fin-stats-rows">
+            {groups.map((g, i) => (
+              <div key={g.name} className="fin-stats-row" style={{ '--color': g.color, '--i': i, cursor: 'default' }}>
+                <span className="fin-stats-row-top"><i aria-hidden="true" /><b>{g.name}</b><small>{g.note}</small><span>{g.value} h</span><strong>{Math.round(share(g.value))}%</strong></span>
+                <span className="fin-stats-bar" aria-hidden="true"><i style={{ width: `${share(g.value)}%` }} /></span>
+              </div>
+            ))}
+          </div>
+          <div className="fin-stats-insights">
+            <div className="fin-stats-insight is-violet"><span>{allowed}</span><p><b>{allowed} hours allowed</b>{extra ? `Plus ${extra} approved extra hours, for ${total} in total.` : 'No extra hours are approved for this student.'}</p></div>
+            {over > 0
+              ? <div className="fin-stats-insight is-red"><span>!</span><p><b>{over} hours over the limit</b>Remove courses until the selected hours fit the allowance.</p></div>
+              : hours.probation
+                ? <div className="fin-stats-insight is-amber"><span>!</span><p><b>On probation</b>Extra hours cannot be added for this student.</p></div>
+                : hours.mandatoryConsumesAllHours
+                  ? <div className="fin-stats-insight is-amber"><span>!</span><p><b>Mandatory courses fill the allowance</b>Other courses need approved extra hours.</p></div>
+                  : <div className="fin-stats-insight is-green"><span>{hours.remainingHours}</span><p><b>{hours.remainingHours} hours still free</b>Enough room for more courses within the allowance.</p></div>}
+          </div>
+        </div>
+      </div></div></div>
+    </section>
+  );
 }
 
-// Lays out two collapsible cards side by side and keeps them in step: opening or closing
-// one with its arrow opens or closes the other. Works with <details> cards and with
-// button cards that use aria-expanded.
-function PairedPanels({ children }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const root = ref.current;
-    if (!root) return undefined;
-    let syncing = false;
-    const getToggle = (item) => {
-      const details = item.querySelector('details');
-      if (details) return { el: details, isDetails: true };
-      const button = item.querySelector('[aria-expanded]');
-      return button ? { el: button, isDetails: false } : null;
-    };
-    const isOpen = (t) => (t.isDetails ? t.el.open : t.el.getAttribute('aria-expanded') === 'true');
-    const setOpen = (t, value) => {
-      if (isOpen(t) === value) return;
-      if (t.isDetails) { t.el.open = value; return; }
-      syncing = true;
-      t.el.click();
-      syncing = false;
-    };
-    const onClick = (e) => {
-      if (syncing) return;
-      const items = [...root.children];
-      const source = items.find((item) => item.contains(e.target));
-      const t = source && getToggle(source);
-      if (!t) return;
-      const header = t.isDetails ? t.el.querySelector(':scope > summary') : t.el;
-      if (!header?.contains(e.target)) return;
-      // read the new state after the click has been handled
-      window.setTimeout(() => {
-        const open = isOpen(t);
-        items.forEach((item) => {
-          if (item === source) return;
-          const other = getToggle(item);
-          if (other) setOpen(other, open);
-        });
-      }, 0);
-    };
-    root.addEventListener('click', onClick);
-    return () => root.removeEventListener('click', onClick);
-  }, []);
-  return <div ref={ref} className="asb-pair">{children}</div>;
+// The three steps of building a schedule, so an advisor always sees where they are and what comes next.
+function BuildSteps({ draft, editable, onAdd, onGroups, onReview }) {
+  const slots = draft.courses.flatMap((c) => c.requiredTypes.map((t) => c.groups[t] != null));
+  const missing = slots.filter((done) => !done).length;
+  const steps = [
+    { title: 'Add courses', text: draft.courses.length ? `${draft.courses.length} course${draft.courses.length === 1 ? '' : 's'} added` : 'Mandatory courses first, then any other eligible course', done: draft.courses.length > 0, go: editable ? onAdd : null, action: 'Add courses' },
+    { title: 'Choose groups', text: !draft.courses.length ? 'A lecture, tutorial and lab group for each course' : missing ? `${missing} group${missing === 1 ? '' : 's'} still to choose` : 'Every group is chosen', done: draft.courses.length > 0 && !missing, go: onGroups, action: 'Show courses' },
+    { title: 'Check and send', text: phaseOf(draft.status) === 'draft' ? 'Solve any problems, then send it for review or process it' : draft.status, done: phaseOf(draft.status) !== 'draft', go: onReview, action: 'Open Validation and status' }
+  ];
+  const current = steps.findIndex((s) => !s.done);
+  return (
+    <ol className="asb-steps" aria-label="Steps to build the schedule">
+      {steps.map((s, i) => (
+        <li key={s.title} className={s.done ? 'is-done' : i === current ? 'is-current' : ''} aria-current={i === current ? 'step' : undefined}>
+          <span className="asb-step-num" aria-hidden="true">{s.done ? '✓' : i + 1}</span>
+          <span className="asb-step-copy"><b>{s.title}</b><small>{s.text}</small></span>
+          {s.go && i === current && <button type="button" className="asb-step-go" onClick={s.go}>{s.action}</button>}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 // Inline so global select rules (fixed width, ellipsis) cannot cut the term text short.
@@ -943,12 +1019,6 @@ function TermPicker({ s, terms, onOpen }) {
   );
 }
 
-// Row of the enhanced list: opens the student, or one of their terms.
-function EnhancedStudentRow({ s, terms, loadTerms, onOpen }) {
-  useEffect(() => { loadTerms(s); }, [s, loadTerms]);
-  return <TermPicker s={s} terms={terms} onOpen={onOpen} />;
-}
-
 function StudentRow({ s, terms, loadTerms, onOpen }) {
   useEffect(() => { loadTerms(s); }, [s, loadTerms]);
   const status = statusOf(s);
@@ -976,9 +1046,10 @@ function StudentRow({ s, terms, loadTerms, onOpen }) {
 }
 
 // ---------- Page ----------
-export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenRemovalRequest }) {
+export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenRemovalRequest, onOpenSchedule, onOpenHistory }) {
   const enhanced = useEnhanced();
   const viewerId = user?.id || user?._id || '';
+  const isAdvisor = String(user?.role || '').replace(/_/g, '-') === 'advisor';
   const api = useMemo(
     () => (method, path, body) => call(base, token, viewerId, method, path, body),
     [base, token, viewerId]
@@ -989,6 +1060,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
   const [fPrefix, setFPrefix] = useState('');
   const [fMajor, setFMajor] = useState('');
   const [fStatus, setFStatus] = useState('');
+  const [sort, setSort] = useState('name'); // order of the enhanced list, as in the Student directory
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState('');
 
@@ -1005,6 +1077,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
   const [notice, setNotice] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const [tab, setTab] = useState('courses');
+  const [addOpen, setAddOpen] = useState(false); // the Add courses part of the Courses tab
   const [tick, setTick] = useState(0);
   const [newYear, setNewYear] = useState('');
   const [newTerm, setNewTerm] = useState('');
@@ -1015,13 +1088,14 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const askConfirmation = (message, action) => setConfirmation({ message, action });
+  const askConfirmation = (message, action, onNo) => setConfirmation({ message, action, onNo });
 
   // Loads the student list. quiet = refresh in the background (no spinner, no error banner).
   const loadStudents = useCallback(async (quiet = false) => {
     if (!quiet) setListLoading(true);
     try {
-      const d = await api('GET', '/api/advisors/students');
+      // An Advisor builds only the schedules of the students assigned to them; a Coordinator sees everyone.
+      const d = await api('GET', `/api/advisors/students${isAdvisor ? '?advisor=me' : ''}`);
       setStudents(d.students || []);
       setListError('');
     } catch (e) {
@@ -1029,7 +1103,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
     } finally {
       if (!quiet) setListLoading(false);
     }
-  }, [api]);
+  }, [api, isAdvisor]);
 
   useEffect(() => { loadStudents(); }, [loadStudents]);
 
@@ -1060,6 +1134,11 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
     // The search box also understands majors and statuses, e.g. "csen", "draft", "61-".
     return !q || [s.fullName, s.studentId, s.studentEmail, s.major, statusOf(s)].some((v) => String(v || '').toLowerCase().includes(q));
   });
+
+  const sorted = useMemo(() => [...filtered].sort((x, y) => {
+    const key = (s) => String(sort === 'id' ? s.studentId || '' : sort === 'status' ? statusOf(s) : s.fullName || '');
+    return key(x).localeCompare(key(y), undefined, { numeric: true }) || String(x.fullName || '').localeCompare(String(y.fullName || ''));
+  }), [filtered, sort]);
 
   // Runs a request, shows its outcome, and refreshes every panel that depends on the draft.
   const run = useCallback(async (fn, success) => {
@@ -1101,6 +1180,7 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
     setCreating(false);
     setNotice(null);
     setTab('courses');
+    setAddOpen(false);
     setLoading(true);
     const id = enc(s.id);
     const q = termDraft ? `?academicYear=${enc(termDraft.academicYear)}&term=${enc(termDraft.term)}` : '';
@@ -1162,6 +1242,51 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
   }, [api, draft?.id]);
   const ctx = { api: draftApi, id: student ? enc(student.id) : '', editable, busy, run, confirm: askConfirmation };
 
+  const goBack = () => askConfirmation('Are you sure you want to go back to the student list?', () => {
+    setStudent(null); setDraft(null); setNotice(null);
+    termRequested.current = new Set(); setTermCache({});
+    loadStudents(true);
+  });
+  const saveDraft = (afterSave) => askConfirmation('Are you sure you want to save this draft?', async () => {
+    const saved = await run(
+      () => ctx.api('POST', `${API}/students/${ctx.id}/save`),
+      'Draft saved. You can continue editing it later.'
+    );
+    if (saved && enhanced) { if (typeof afterSave === 'function') afterSave(); else { setAddOpen(false); setTab('review'); } }
+  });
+  // After a course is added: keep adding, or close "Add courses" (it closes by itself when nothing is left).
+  const afterAdd = (remaining) => {
+    if (remaining > 0) askConfirmation('Do you want to add another course?', () => {}, () => setAddOpen(false));
+    else setAddOpen(false);
+  };
+  // Courses tab: jump to one of its parts.
+  const scrollToPart = (id) => window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  // Enhanced layout: once a schedule is loaded, the student's workspace (AdvisingWorkspace.jsx) takes over.
+  const showWorkspace = Boolean(enhanced && student && draft && !loading && !creating);
+  const termSelect = draft && (
+    <select
+      style={TERM_SELECT_SIZE}
+      value={creating ? '__new__' : `${draft.academicYear}|${draft.term}`}
+      onChange={(e) => {
+        if (e.target.value === '__new__') {
+          setNotice(null);
+          setCreating(true);
+          return;
+        }
+        const [academicYear, term] = e.target.value.split('|');
+        setCreating(false);
+        openStudent(student, { academicYear, term });
+      }}
+    >
+      {drafts.map((d) => (
+        <option key={d.id} value={`${d.academicYear}|${d.term}`}>
+          {d.term} {d.academicYear} ({d.status})
+        </option>
+      ))}
+      <option value="__new__">New schedule for another term...</option>
+    </select>
+  );
+
   return (
     <section className="advisor-workflow asb-page">
       {!enhanced && <div className="feature-view-head">
@@ -1209,9 +1334,10 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
           </div>
 
           {enhanced ? <Directory label="Advising students" head={`${filtered.length}${filtered.length !== students.length ? ` of ${students.length}` : ''} advising student${students.length === 1 ? '' : 's'}`} loading={listLoading} loadingLabel="Loading students..." error={listError} onRetry={() => loadStudents()} empty="No students match your search or filters." className="eh-builder-list"
-            columns={['Student', 'Student ID', 'Major', 'Status', 'Term', '']} template="minmax(220px, 1.4fr) minmax(120px, .7fr) minmax(100px, .5fr) minmax(170px, .9fr) minmax(220px, 1.1fr) minmax(90px, .4fr)"
-            rows={filtered.map((s) => ({ id: s.id, name: s.fullName, sub: s.studentId || s.studentEmail || '-', cells: [s.studentId || s.studentEmail || '-', s.major || 'Undeclared'], badge: [statusOf(s) || 'No schedule', scheduleStatusTone(statusOf(s))],
-              extra: <><EnhancedStudentRow s={s} terms={termCache[s.id]} loadTerms={loadTerms} onOpen={openStudent} /><button type="button" className="secondary-button" aria-label={`Open the schedule of ${s.fullName}`} onClick={() => openStudent(s)}>Open</button></> }))} /> : <section className="student-picker" style={{ marginTop: 14 }}>
+            actions={students.length > 1 && <label><span className="admin-directory-sr">Sort students</span><select data-native-select value={sort} onChange={(e) => setSort(e.target.value)}><option value="name">Sort: Name</option><option value="id">Sort: Student ID</option><option value="status">Sort: Status</option></select></label>}
+            columns={['Student', 'Student ID', 'Major', 'Advising reason', 'Status']} template="minmax(230px, 1.6fr) minmax(120px, .8fr) minmax(130px, .9fr) minmax(130px, .9fr) minmax(150px, 1fr)"
+            rows={sorted.map((s) => ({ id: s.id, name: s.fullName, sub: s.studentId || s.studentEmail || '-', label: `Open the schedule of ${s.fullName}`, cells: [s.studentId || '—', s.major || 'Undeclared', s.advisingReason || '—'], badge: [statusOf(s) || 'No schedule', scheduleStatusTone(statusOf(s))] }))}
+            onSelect={(row) => { const target = students.find((s) => s.id === row.id); if (target) openStudent(target); }} /> : <section className="student-picker" style={{ marginTop: 14 }}>
             <div className="picker-head">
               <p>
                 {listLoading
@@ -1234,16 +1360,35 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
         </>
       ) : (
         <>
-          <div className="asb-backbar">
+          {enhanced && !showWorkspace && (
+            <section className="asb-head">
+              <button type="button" className="asb-head-back" disabled={busy} onClick={goBack}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
+                Back to students
+              </button>
+              <div className="asb-head-main">
+                <span className="asb-head-avatar" aria-hidden="true">{initials(student.fullName)}</span>
+                <div className="asb-head-id">
+                  <h2>{student.fullName}</h2>
+                  <p>{[student.studentId, student.major || 'Undeclared', student.studentEmail].filter(Boolean).map((part) => <span key={part}>{part}</span>)}</p>
+                </div>
+                {draft && <label className="form-field asb-term-switch"><span>Term</span>{termSelect}</label>}
+              </div>
+              {!loading && draft && !creating && (
+                <div className="asb-head-foot">
+                  <span className="asb-head-status">{draft.status}</span>
+                  <span>Version {draft.version}</span>
+                  <span>Last saved {dateText(draft.lastSavedAt || draft.updatedAt)}</span>
+                </div>
+              )}
+            </section>
+          )}
+          {!enhanced && <><div className="asb-backbar">
             <button
               type="button"
               className="secondary-button asb-back"
               disabled={busy}
-              onClick={() => askConfirmation('Are you sure you want to go back to the student list?', () => {
-                setStudent(null); setDraft(null); setNotice(null);
-                termRequested.current = new Set(); setTermCache({});
-                loadStudents(true);
-              })}
+              onClick={goBack}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
               Back to students
@@ -1263,30 +1408,10 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
             {draft && (
               <label className="form-field asb-term-switch">
                 <span>Term</span>
-                <select
-                  style={TERM_SELECT_SIZE}
-                  value={creating ? '__new__' : `${draft.academicYear}|${draft.term}`}
-                  onChange={(e) => {
-                    if (e.target.value === '__new__') {
-                      setNotice(null);
-                      setCreating(true);
-                      return;
-                    }
-                    const [academicYear, term] = e.target.value.split('|');
-                    setCreating(false);
-                    openStudent(student, { academicYear, term });
-                  }}
-                >
-                  {drafts.map((d) => (
-                    <option key={d.id} value={`${d.academicYear}|${d.term}`}>
-                      {d.term} {d.academicYear} ({d.status})
-                    </option>
-                  ))}
-                  <option value="__new__">New schedule for another term...</option>
-                </select>
+                {termSelect}
               </label>
             )}
-          </section>
+          </section></>}
 
           <Notice notice={notice} onDismiss={() => setNotice(null)} />
           {loading && <Loading label="Loading schedule..."><div className="wallet-loading"><span className="transcript-spinner" />Loading schedule...</div></Loading>}
@@ -1327,9 +1452,22 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
             </form>
           )}
 
-          {!loading && draft && !creating && (
+          {showWorkspace && (
+            <AdvisingWorkspace ctx={ctx} draft={draft} student={student} prefs={prefs} prefLines={prefLines(prefs.preferences)} tick={tick}
+              termSelect={<label className="form-field aw-term"><span>Term</span>{termSelect}</label>}
+              onBack={goBack} onSave={saveDraft} onOpenSchedule={onOpenSchedule} onOpenHistory={onOpenHistory}
+              removalPanel={<StudentRemovalRequestsPanel key={student.id} api={api} student={student} role={String(user?.role || '').replace('_', '-')} tick={tick} onOpenRequest={onOpenRemovalRequest} />}
+              renderRequests={(code, requests, mandatory) => <OfferingRequestActions ctx={ctx} code={code} mandatory={mandatory} requests={requests} draft={draft} />}
+              renderPreview={(course, close) => <EligibleCoursePreview ctx={ctx} course={course} tick={tick} onClose={close}
+                onAdd={() => askConfirmation(`Are you sure you want to add ${course.code} to this schedule?`, async () => {
+                  const res = await run(() => ctx.api('POST', `${API}/students/${ctx.id}/courses`, { courseCode: course.code }), `${course.code} added.`);
+                  if (res) close();
+                })} />} />
+          )}
+
+          {!showWorkspace && !loading && draft && !creating && (
             <>
-              <div className="asb-meta">
+              {!enhanced && <div className="asb-meta">
                 <span>{draft.term} {draft.academicYear}</span>
                 <span>Version {draft.version}</span>
                 <span>Last saved {dateText(draft.lastSavedAt || draft.updatedAt)}</span>
@@ -1338,15 +1476,12 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
                     type="button"
                     className="quiet-button"
                     disabled={busy}
-                    onClick={() => askConfirmation('Are you sure you want to save this draft?', () => run(
-                      () => ctx.api('POST', `${API}/students/${ctx.id}/save`),
-                      'Draft saved. You can continue editing it later.'
-                    ))}
+                    onClick={saveDraft}
                   >
                     Save draft
                   </button>
                 )}
-              </div>
+              </div>}
 
               {!editable && (
                 <div className="asb-info" role="status">
@@ -1362,18 +1497,17 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
                 </div>
               )}
 
-              <PairedPanels>
-                <OpenByDefault>
+              <div className="asb-pair">
+                <div className="asb-pair-item">
                   <StudentRemovalRequestsPanel key={student.id} api={api} student={student} role={String(user?.role || '').replace('_', '-')} tick={tick} onOpenRequest={onOpenRemovalRequest} />
-                </OpenByDefault>
+                </div>
                 <div className="asb-pair-item">
                   <PreferencesPanel preferences={prefs.preferences} hasSubmitted={prefs.hasSubmitted} />
                 </div>
-              </PairedPanels>
-              <CreditMeter hours={draft.creditHours} />
+              </div>
 
               <div className="asb-tabs" role="tablist">
-                {[['courses', `Courses (${draft.courses.length})`], ['add', 'Add courses'], ['review', 'Validation and status'], ['schedule', 'View schedule']].map(([key, label]) => (
+                {[['courses', `Courses (${draft.courses.length})`], ['review', 'Validation and status'], ...(enhanced && onOpenSchedule ? [] : [['schedule', 'View schedule']])].map(([key, label]) => (
                   <button
                     key={key}
                     type="button"
@@ -1387,19 +1521,65 @@ export default function AdvisingScheduleBuilderPage({ base, token, user, onOpenR
                 ))}
               </div>
 
+              {enhanced ? <CreditPanel hours={draft.creditHours} courses={draft.courses} /> : <CreditMeter hours={draft.creditHours} />}
+
+              {enhanced && onOpenSchedule && (
+                <p className="asb-schedule-link">
+                  <span className="asb-schedule-link-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4M17 3v4M3 11h18" /></svg>
+                  </span>
+                  <span>Click <button type="button" className="asb-schedule-link-here" onClick={() => onOpenSchedule(student.studentId || student.id)}>here</button> to view this student’s most updated schedule.</span>
+                </p>
+              )}
+
               <div role="tabpanel">
-                {tab === 'courses' && <CoursesTab ctx={ctx} draft={draft} tick={tick} />}
-                {tab === 'add' && <AddCoursesTab ctx={ctx} tick={tick} draft={draft} />}
+                {tab === 'courses' && (
+                  <div className="asb-flow">
+                    {enhanced && <BuildSteps draft={draft} editable={editable} onAdd={() => { setAddOpen(true); scrollToPart('asb-add-courses'); }} onGroups={() => scrollToPart('asb-in-schedule')} onReview={() => setTab('review')} />}
+                    <section className="asb-flow-part" id="asb-in-schedule" aria-labelledby="asb-in-schedule-title">
+                      <header className="asb-flow-head">
+                        <div><h3 id="asb-in-schedule-title">Courses in this schedule</h3><p>Open a course to choose its lecture, tutorial and lab groups.</p></div>
+                        {enhanced && editable && <button type="button" className="secondary-button asb-save" disabled={busy} onClick={saveDraft}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z" /><path d="M8 4v5h7V4M8 20v-6h8v6" /></svg>
+                          Save draft
+                        </button>}
+                      </header>
+                      <CoursesTab ctx={ctx} draft={draft} tick={tick} />
+                      {enhanced && editable && !addOpen && (
+                        <div className="asb-add-bar">
+                          <button type="button" className="action-submit asb-add-open" aria-expanded="false" aria-controls="asb-add-courses" onClick={() => { setAddOpen(true); scrollToPart('asb-add-courses'); }}>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                            Add a course
+                          </button>
+                        </div>
+                      )}
+                    </section>
+                    {editable && (!enhanced || addOpen) && (
+                      <section className="asb-flow-part asb-add-part" id="asb-add-courses" aria-labelledby="asb-add-title">
+                        <header>
+                          <div><h3 id="asb-add-title">Add courses</h3><p>Select the mandatory courses first, then add any other eligible course.</p></div>
+                          {enhanced && <button type="button" className="asb-add-x" aria-label="Close Add courses" title="Close" onClick={() => setAddOpen(false)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>}
+                        </header>
+                        <AddCoursesTab ctx={ctx} tick={tick} draft={draft} onAdded={enhanced ? afterAdd : undefined} />
+                      </section>
+                    )}
+                  </div>
+                )}
                 {tab === 'review' && <ReviewTab ctx={ctx} draft={draft} tick={tick} />}
                 {tab === 'schedule' && <ProcessedSchedulePage key={`s-${student.studentId || student.id}`} base={base} token={token} user={user} mode="weekly" allowStudentSelection embedded fixedStudent={String(student.studentId || student.id)} />}
               </div>
+
             </>
           )}
         </>
       )}
       <ConfirmationDialog
         confirmation={confirmation}
-        onClose={() => setConfirmation(null)}
+        onClose={() => {
+          const onNo = confirmation?.onNo;
+          setConfirmation(null);
+          onNo?.();
+        }}
         onConfirm={() => {
           const action = confirmation?.action;
           setConfirmation(null);

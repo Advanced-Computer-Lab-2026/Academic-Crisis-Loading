@@ -67,7 +67,7 @@ const studentName = (s) => s.fullName || s.name || s.email || s.studentId || 'St
 const typeLabel = (v) => (v === 'advising' ? 'Advising' : v === 'normal' ? 'Normal' : '—');
 const studentInitials = s => studentName(s).trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 
-export default function StudentScheduleListPage({ base, token, user, embedded = false }) {
+export default function StudentScheduleListPage({ base, token, user, embedded = false, initialStudentId = null }) {
   const enhanced = useEnhanced();
   const root = String(base || '').replace(/\/$/, '');
   const headers = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : {}), [token]);
@@ -79,6 +79,7 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
   const [selected, setSelected] = useState(null);
   const [sort, setSort] = useState('name');
   const panelRef = useRef(null);
+  const opened = useRef(false); // the student asked for by another page is opened once
   const lastRow = useRef(null);
 
   useEffect(() => {
@@ -99,6 +100,13 @@ export default function StudentScheduleListPage({ base, token, user, embedded = 
     })();
     return () => { cancelled = true; };
   }, [root, headers]);
+
+  // Opened from another page (the advisor's schedule builder) for one student: show that student's schedule.
+  useEffect(() => {
+    if (!initialStudentId || opened.current || !students.length) return;
+    const match = students.find((s) => String(s.studentId) === String(initialStudentId) || String(s.id) === String(initialStudentId));
+    if (match) { opened.current = true; setSelected(match); }
+  }, [initialStudentId, students]);
 
   const set = (key) => (event) => setFilters((old) => ({ ...old, [key]: event.target.value }));
 

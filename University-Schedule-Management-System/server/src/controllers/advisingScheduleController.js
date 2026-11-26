@@ -51,9 +51,9 @@ const STUDENT_ROLES = ['normal_student', 'advising_student'];
 const STAFF_ROLES = ['advisor', 'coordinator'];
 const normalizeRole = (role) => String(role ?? '').replace(/_/g, '-');
 
-// Set to true to let an Advisor edit only the schedules of the students assigned to them.
-// (The requirements let any Advisor view any advising student, so it is off by default.)
-const RESTRICT_TO_ASSIGNED_ADVISOR = false;
+// An Advisor builds and changes only the schedules of the students assigned to them;
+// a Coordinator can work on every advising student.
+const RESTRICT_TO_ASSIGNED_ADVISOR = true;
 
 // ---------------------------------------------------------------------------------
 // Request plumbing
@@ -104,7 +104,7 @@ async function loadStudent(req, res, actor) {
     normalizeRole(actor.role) === 'advisor' &&
     String(student.assignedAdvisor ?? '') !== String(actor._id)
   ) {
-    res.status(403).json({ message: 'This student is assigned to another Advisor' });
+    res.status(403).json({ message: 'You can only build the schedules of the students assigned to you.' });
     return null;
   }
   return student;

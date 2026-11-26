@@ -18,12 +18,6 @@
 .header-account-trigger:focus-visible, .header-notifications:focus-visible, .header-account-menu button:focus-visible { outline: 2px solid #6785d2; outline-offset: 2px; }
 .header-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-/* Name over role, like the site title but smaller; the divider sits between the theme button and the name. */
-.header-identity { display: grid; min-width: 0; padding-left: 14px; border-left: 1px solid var(--md-outline-v, #e2e7f0); text-align: left; }
-.header-identity span { max-width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.header-identity-name { color: var(--md-on-surface, #26354e); font: 700 .8125rem/1.35 Manrope, sans-serif; }
-.header-identity-role { color: var(--md-on-surface-v, #63728c); font-size: .6875rem; line-height: 1.4; }
-@media (max-width: 760px) { .header-identity { display: none; } }
 /* Invisible bridge over the gap, so the hover menu stays open on the way to it. */
 .header-account-menu::before { position: absolute; right: 0; bottom: 100%; left: 0; height: 12px; content: ''; }
 /* Logo that leads back to the overview. */

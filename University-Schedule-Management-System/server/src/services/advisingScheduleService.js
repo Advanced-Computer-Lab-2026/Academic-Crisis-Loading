@@ -980,7 +980,10 @@ export async function presentDraft(draft, student) {
         isMandatory: e.isMandatory,
         groups,
         requiredTypes: required,
-        missingTypes: required.filter((t) => groups[t] == null)
+        missingTypes: required.filter((t) => groups[t] == null),
+        // When and where each chosen group meets (for the advisor's week preview).
+        meetings: Object.fromEntries(SLOT_TYPES.filter((t) => offering && groups[t] != null).map((t) => [t,
+          slotsOfGroup(offering, t, groups[t]).map((slot) => ({ day: slot.day, startTime: slot.startTime, endTime: slot.endTime, room: slot.room ?? null }))]))
       };
     }),
     creditHours: hours,
@@ -988,7 +991,9 @@ export async function presentDraft(draft, student) {
     readyAt: draft.readyAt ?? null,
     processedAt: draft.processedAt ?? null,
     reopenReason: draft.reopenReason ?? null,
-    updatedAt: draft.updatedAt
+    updatedAt: draft.updatedAt,
+    // Latest activity first (status changes and who made them).
+    history: (draft.history ?? []).slice(-10).reverse().map((h) => ({ action: h.action, version: h.version ?? null, reason: h.reason ?? null, byName: h.byName ?? null, byRole: h.byRole ?? null, at: h.at ?? null }))
   };
 }
 

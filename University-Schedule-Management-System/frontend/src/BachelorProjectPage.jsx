@@ -1,10 +1,24 @@
-import { Directory, PageHead, useEnhanced } from './Enhanced.jsx';
+import { DetailHead, DetailSection, Directory, PageHead, useEnhanced } from './Enhanced.jsx';
 import SearchBar from './SearchBar.jsx';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import ErrorToast from './ErrorToast.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './bachelor-project-page.css';
+
+// The two terms the server accepts for the project (bachelorProjectController.js), and its rules for the other courses.
+const TERMS = [
+  ['Winter', 'The project runs in the winter term.'],
+  ['Spring', 'The project runs in the spring term.']
+];
+const RULES = [
+  'The project is added as extra hours, on top of the student’s allowance.',
+  'Alongside it the student may take at most 4 other courses: 2 core and 2 humanities.',
+  'If the student has a draft schedule for that term, the project is added to it as well.'
+];
+const SORTS = [['name', 'Sort: Name'], ['id', 'Sort: Student ID'], ['semester', 'Sort: Semester']];
+const Check = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
+const Info = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>;
 
 export default function BachelorProjectPage({ base, token, role }) {
   const enhanced = useEnhanced();
@@ -19,6 +33,8 @@ export default function BachelorProjectPage({ base, token, role }) {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [addErrorToast, setAddErrorToast] = useState('');
+  const [sort, setSort] = useState('name');
+  const [result, setResult] = useState(null); // what the server returned for the project just added
   const requestId = useRef(0);
   const normalizedBase = String(base || '').replace(/\/$/, '');
 
@@ -54,7 +70,9 @@ export default function BachelorProjectPage({ base, token, role }) {
     setTerm('');
     setError('');
     setAddErrorToast('');
+    setResult(null);
   }
+  const closeDetails = () => { if (!busy) { setStudent(null); setResult(null); setAddErrorToast(''); } };
 
   async function addProject() {
     if (!student || !term || busy) return;
@@ -70,11 +88,12 @@ export default function BachelorProjectPage({ base, token, role }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Could not add the bachelor project.');
       setConfirmation(false);
-      setStudent(null);
-      setTerm('');
       setAddedIds(current => [...current, String(student.id)]);
       setStudents(current => current.filter(item => String(item.id) !== String(student.id)));
-      setToast(data.message || `Bachelor project added for ${student.fullName} in ${term}.`);
+      const message = data.message || `Bachelor project added for ${student.fullName} in ${term}.`;
+      setToast(message);
+      if (enhanced) setResult({ ...data, message, term }); // the details stay open on the outcome
+      else { setStudent(null); setTerm(''); }
     } catch (err) {
       setConfirmation(false);
       setAddErrorToast(err.message || 'Could not add the bachelor project.');
@@ -94,17 +113,75 @@ export default function BachelorProjectPage({ base, token, role }) {
     </div>;
   const confirmDialog = confirmation && student && <AccountStatusConfirmation className="bachelor-project-confirmation" message={`Are you sure you want to add the bachelor project to ${student.fullName} for ${term}?`} dismissLabel="Close bachelor project confirmation" onCancel={() => { if (!busy) setConfirmation(false); }} onConfirm={addProject} />;
 
-  if (enhanced) return <section className="eh-page bachelor-project-page">
-    {toast && <LoginSuccessToast key={toast} topLayer message={toast} onDismiss={() => setToast('')} dismissLabel="Dismiss bachelor project confirmation"/>}
-    {addErrorToast && <ErrorToast key={addErrorToast} message={addErrorToast} onDismiss={() => setAddErrorToast('')}/>}
-    <PageHead title="Add bachelor project" intro="Search by student name, ID, or GUC email, then choose a term for the bachelor project."/>
-    <SearchBar value={search} onChange={setSearch} onSubmit={value => load(value)} disabled={false} ariaLabel="Search eligible students" placeholder="Search by student name, GUC email or ID"/>
-    <Directory label="Eligible students" head={<>Eligible students</>} note={`${students.length} ${students.length === 1 ? 'student' : 'students'}`} loading={loading} loadingLabel="Loading eligible students…" error={error && !student ? error : ''} onRetry={() => load(search)}
-      empty={<><b>No eligible students found.</b> {search ? 'Try a different name, email, or student ID.' : role === 'advisor' ? 'There are currently no eligible students assigned to your advising list.' : 'There are currently no students who meet the bachelor-project requirements.'}</>} columns={['Student', 'Student ID', 'GUC email', 'Advising reason', 'Status', '']} template="minmax(200px, 1.3fr) minmax(100px, .6fr) minmax(190px, 1.1fr) minmax(170px, 1fr) minmax(80px, .4fr) minmax(190px, .9fr)"
-      rows={students.map(item => ({ id: item.id, name: item.fullName, sub: item.studentId, cells: [item.studentId, item.email || 'No university email', `${item.advisingReason || 'No advising reason recorded'}${item.major ? ` · ${item.major}` : ''}`], badge: ['Eligible', 'green'], extra: <button type="button" className="secondary-button" onClick={() => openTermDialog(item)}>Add bachelor project</button> }))}/>
-    {termDialog}
-    {confirmDialog}
-  </section>;
+  const sorted = useMemo(() => [...students].sort((a, b) => {
+    if (sort === 'semester') { const d = (Number(a.currentSemester) || 0) - (Number(b.currentSemester) || 0); if (d) return d; }
+    const key = item => String(sort === 'id' ? item.studentId || '' : item.fullName || '');
+    return key(a).localeCompare(key(b), undefined, { numeric: true });
+  }), [students, sort]);
+
+  if (enhanced) {
+    const eligibility = student?.bachelorProject || {};
+    const failed = eligibility.failedCourses?.length || 0;
+    const detail = student && <>
+      <DetailHead name={student.fullName} kicker="BACHELOR PROJECT" sub={student.email || 'No university email'} onClose={closeDetails} closeLabel="Close student details" />
+      <div className="admin-directory-content">
+        {result ? <section className="admin-directory-info-section bp-done" role="status">
+          <span className="bp-done-icon"><Check /></span>
+          <h3>Bachelor project added</h3>
+          <p>{result.message}</p>
+          <dl>
+            <div><dt>Course</dt><dd>{result.project ? `${result.project.code} · ${result.project.name}` : 'Bachelor project'}</dd></div>
+            <div><dt>Term</dt><dd>{result.project ? `${result.project.term} ${result.project.academicYear}` : result.term}</dd></div>
+            <div><dt>Draft schedule</dt><dd>{result.addedToDraft ? 'Updated too' : 'No draft for this term'}</dd></div>
+          </dl>
+          <button type="button" className="secondary-button" onClick={closeDetails}>Done</button>
+        </section> : <section className="admin-directory-info-section bp-add">
+          <h3>Add the bachelor project</h3>
+          <form onSubmit={event => { event.preventDefault(); if (term) setConfirmation(true); }}>
+            <fieldset className="bp-terms">
+              <legend>1. Choose the term</legend>
+              {TERMS.map(([value, note]) => <label key={value} className={`bp-term${term === value ? ' is-selected' : ''}`}>
+                <input type="radio" name="bachelor-term" value={value} checked={term === value} disabled={busy} onChange={() => setTerm(value)} />
+                <span className="bp-term-mark" aria-hidden="true">{value[0]}</span>
+                <span><b>{value}</b><small>{note}</small></span>
+                <span className="bp-term-tick" aria-hidden="true"><Check /></span>
+              </label>)}
+            </fieldset>
+            <div className="bp-rules"><span><Info /></span><div><b>2. Check the rules</b><ul>{RULES.map(rule => <li key={rule}>{rule}</li>)}</ul></div></div>
+            {addErrorToast && <p className="bp-error" role="alert">{addErrorToast}</p>}
+            <div className="bp-actions">
+              <button type="submit" className="action-submit" disabled={busy || !term}>{busy ? 'Adding…' : term ? `Add for ${term}` : 'Choose a term first'}</button>
+              <button type="button" className="secondary-button" disabled={busy} onClick={closeDetails}>Cancel</button>
+            </div>
+          </form>
+        </section>}
+        <DetailSection title="Student information" fields={[['Student ID', student.studentId], ['Major', student.major], ['Current semester', student.currentSemester], ['GPA', student.gpa], ['Academic standing', student.academicStanding], ['Advising reason', student.advisingReason]]} />
+        <DetailSection title="Eligibility" aside={<span className="admin-directory-badge green">Eligible</span>}>
+          <ul className="bp-checks">
+            <li><Check /><span><b>English courses</b>All completed</span></li>
+            <li><Check /><span><b>Semesters 1–6</b>Every course taken</span></li>
+            <li><Check /><span><b>Failed courses (semesters 1–6)</b>{failed} of at most 2</span></li>
+          </ul>
+        </DetailSection>
+      </div>
+    </>;
+    return <section className="eh-page bachelor-project-page">
+      {toast && <LoginSuccessToast key={toast} topLayer message={toast} onDismiss={() => setToast('')} dismissLabel="Dismiss bachelor project confirmation"/>}
+      <PageHead title="Add bachelor project"/>
+      <SearchBar value={search} onChange={setSearch} onSubmit={value => load(value)} disabled={false} ariaLabel="Search eligible students" placeholder="Search by student name, GUC email or ID"/>
+      <Directory label="Eligible students" detailLabel="Student details" className="bp-directory"
+        head={`${students.length} eligible ${students.length === 1 ? 'student' : 'students'}`}
+        actions={students.length > 1 && <label><span className="admin-directory-sr">Sort students</span><select data-native-select value={sort} onChange={event => setSort(event.target.value)}>{SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}
+        loading={loading} loadingLabel="Loading eligible students…" error={error && !student ? error : ''} onRetry={() => load(search)}
+        empty={<><b>No eligible students found.</b> {search ? 'Try a different name, email, or student ID.' : role === 'advisor' ? 'There are currently no eligible students assigned to your advising list.' : 'There are currently no students who meet the bachelor-project requirements.'}</>}
+        columns={['Student', 'Student ID', 'Major', 'Semester', 'Status']}
+        template="minmax(230px, 1.6fr) minmax(120px, .8fr) minmax(130px, .9fr) minmax(80px, .55fr) minmax(150px, 1fr)"
+        rows={sorted.map(item => ({ id: item.id, name: item.fullName, sub: item.studentId, label: `Show ${item.fullName}`, cells: [item.studentId || '—', item.major || '—', item.currentSemester ?? '—'], badge: ['Eligible', 'green'] }))}
+        selectedId={student?.id} onSelect={row => { const next = students.find(item => item.id === row.id); if (next && next.id !== student?.id) openTermDialog(next); }}
+        detail={detail} />
+      {confirmDialog}
+    </section>;
+  }
 
   return <section className="feature-view bachelor-project-page">
     {toast && <LoginSuccessToast key={toast} message={toast} onDismiss={() => setToast('')} dismissLabel="Dismiss bachelor project confirmation" />}

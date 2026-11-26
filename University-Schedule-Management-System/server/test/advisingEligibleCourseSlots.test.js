@@ -52,6 +52,7 @@ describe('Advisor eligible course slot previews', () => {
       _id: studentId,
       role: 'advising_student',
       studentType: 'advising',
+      assignedAdvisor: actorId,
       currentSemester: 5,
       major: 'CSEN',
       academicStanding: 'Good Standing',
@@ -215,5 +216,21 @@ describe('Advisor eligible course slot previews', () => {
     assert.match(ineligible.body.message, /no longer eligible/i);
     assert.equal(withoutPreview.status, 404);
     assert.match(withoutPreview.body.message, /add the course/i);
+  });
+
+  it('refuses an Advisor the schedule of a student assigned to another Advisor', async () => {
+    student.assignedAdvisor = 'b'.repeat(24);
+    const result = await getSlots(
+      `/api/advising-schedules/students/${studentId}/courses/CSEN%20401/slots?preview=true&draftId=${draftId}`
+    );
+
+    assert.equal(result.status, 403);
+    assert.match(result.body.message, /assigned to you/i);
+  });
+
+  it('takes the Advisor from the sign-in token, not from the viewerId in the address', async () => {
+    const response = await fetch(`${baseUrl}/api/advising-schedules/students/${studentId}/drafts?viewerId=${actorId}`);
+
+    assert.equal(response.status, 401);
   });
 });
