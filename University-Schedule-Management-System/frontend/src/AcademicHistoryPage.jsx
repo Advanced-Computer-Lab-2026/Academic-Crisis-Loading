@@ -724,7 +724,7 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
 
         rows={visible.map(s => ({ id: s.studentId, student: s, name: name(s), sub: s.studentId, cells: [s.studentId, s.email || '—'], label: `View academic history of ${name(s)}` }))}
 
-        selectedId={selected?.studentId} onSelect={row => openStudent(row.student)} detailLabel="Academic history"
+        selectedId={selected?.studentId} onSelect={row => openStudent(row.student)} onDeselect={closePanel} detailLabel="Academic history"
 
         detail={selected && <>
 
@@ -806,7 +806,7 @@ export default function AcademicHistoryPage({ base, token, user, selfView = fals
 
                     <tr key={s.id || s.studentId} className="ssl-tr" aria-selected={selected?.studentId === s.studentId}
 
-                      onMouseEnter={() => peek(s)} onFocus={() => peek(s)} onClick={() => { clearTimeout(hoverTimer.current); openStudent(s); }}>
+                      onMouseEnter={() => peek(s)} onFocus={() => peek(s)} onClick={() => { clearTimeout(hoverTimer.current); if (selected?.studentId === s.studentId) closePanel(); else openStudent(s); }}>
 
                       <td><button type="button" className="ssl-name" aria-label={`View academic history of ${name(s)}`}>{name(s)}</button><small>{s.studentId}</small></td>
 

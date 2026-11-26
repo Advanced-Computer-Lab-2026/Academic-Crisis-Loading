@@ -116,6 +116,16 @@ export default function ProcessedSchedulePage({
   }, [showAllStudents, studentQuery, students]);
 
   function chooseStudent(student) {
+    if (studentSelection === student.studentId) {
+      setStudentSelection('');
+      setStudentRef('');
+      setStudentQuery('');
+      setStudentPickerOpen(false);
+      setShowAllStudents(false);
+      setData(null);
+      setError('');
+      return;
+    }
     setStudentSelection(student.studentId);
     setStudentQuery(`${student.studentId} — ${student.fullName || student.name || student.email}`);
     setStudentPickerError('');

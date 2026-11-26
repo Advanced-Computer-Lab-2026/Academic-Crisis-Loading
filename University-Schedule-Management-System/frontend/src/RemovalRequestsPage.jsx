@@ -8,6 +8,7 @@ import ClearButton from './ClearButton.jsx';
 import { useEffect, useRef, useState } from 'react';
 import './advising-slot-change-requests.css';
 import './removal-requests-ui.css';
+import { Action, Fact, Facts, Hero, Section, statusTone } from './CoordinatorDetail.jsx';
 
 // Req 65-69, ONE page: the list of mandatory-course removal requests (65), a search box (66),
 // filters for advisor, request status and submission date (67), a details panel (68), and for a
@@ -35,12 +36,8 @@ function friendlyError(status, message) {
 }
 
 function Row({ label, children }) {
-  return (
-    <div className={`rr-row${label.toLowerCase().includes('explanation') || label.toLowerCase() === 'note' ? ' rr-row-wide' : ''}`}>
-      <dt>{label}</dt>
-      <dd>{children ?? '—'}</dd>
-    </div>
-  );
+  const wide = /explanation|^note$/i.test(label);
+  return <Fact label={label} wide={wide}>{children}</Fact>;
 }
 
 // Req 69: approve (note optional), or reject (note required).
@@ -130,43 +127,44 @@ function Details({ state, onClose, onDecide, onConfirm, onNotify }) {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }
   }
-  const body = <>
+  const body = <div className="cd">
         {state.loading && <Loading label="Loading details..."><div className="gp-loading"><span className="transcript-spinner" /> Loading details...</div></Loading>}
         {state.error && <p className="rr-error" role="alert">{state.error}</p>}
         {state.notice && <p className="notice success-notice" role="status">{state.notice}</p>}
         {d && <>
-          <div className="rr-detail-status"><span className={'pill ' + d.status}>{cap(d.status)}</span><span>{d.student.name} · {d.student.studentId}</span></div>
-          <section className="rr-detail-section"><h4>Mandatory course</h4><dl>
+          <Hero tone={statusTone(d.status)} pills={<span className={'pill ' + d.status}>{cap(d.status)}</span>}
+            chips={[{ label: 'Student ID', value: d.student.studentId }, { label: 'Course', value: d.course.code }, { label: 'Submitted', value: formatDate(d.submittedAt) }]} />
+          <Section tone="blue" icon="book" title="Mandatory course"><Facts>
             <Row label="Course"><b>{d.course.code}</b> {d.course.name}</Row>
             <Row label="Credit hours">{d.course.creditHours}</Row>
             <Row label="Course status">{d.course.status ? cap(d.course.status) : null}</Row>
-          </dl></section>
-          <section className="rr-detail-section"><h4>Request</h4><dl>
+          </Facts></Section>
+          <Section tone="amber" icon="file" title="Request"><Facts>
             <Row label="Submitted">{formatDate(d.submittedAt)}</Row>
             <Row label="Reason type">{reasonLabel(d.reasonType)}</Row>
             <Row label="Advisor’s explanation">{d.reason}</Row>
-          </dl></section>
-          <section className="rr-detail-section"><h4>Student</h4><dl>
+          </Facts></Section>
+          <Section tone="violet" icon="user" title="Student"><Facts>
             <Row label="Name">{d.student.name}</Row><Row label="Student ID">{d.student.studentId}</Row>
             <Row label="GUC email">{d.student.email}</Row><Row label="Major">{d.student.major}</Row>
             <Row label="Completed hours">{d.student.completedHours}</Row><Row label="GPA">{d.student.gpa}</Row>
             <Row label="Academic standing">{d.student.academicStanding}</Row>
-          </dl></section>
-          <section className="rr-detail-section"><h4>Advisor</h4><dl>
+          </Facts></Section>
+          <Section tone="orange" icon="team" title="Advisor"><Facts>
             <Row label="Name">{d.advisor.name}</Row><Row label="GUC email">{d.advisor.email}</Row>
-          </dl></section>
-          {d.decision && <section className="rr-detail-section"><h4>Decision</h4><dl>
+          </Facts></Section>
+          {d.decision && <Section tone={statusTone(d.status)} icon="check" title="Decision" wide><Facts>
             <Row label="Decided">{formatDate(d.decision.decidedAt)}</Row>
             <Row label="Decided by">{d.decision.decidedBy?.name}</Row><Row label="Note">{d.decision.note}</Row>
-          </dl></section>}
-          {d.status === 'pending' && (enhanced
+          </Facts></Section>}
+          {d.status === 'pending' && <Action>{enhanced
             ? <EnhancedDecision key={d.id} noteLabel="Response note (required only when rejecting)" placeholder="If you reject, tell the advisor why" missingNote="Write a response note first, so the advisor knows why you rejected it."
               onDecide={async (decision, note) => { const result = await onDecide(decision, note); if (result.ok) { onNotify('success', decision === 'approved' ? 'Request approved successfully.' : 'Request rejected successfully.'); onClose(); } return result; }}
               approve={['approved', 'Approve', 'Approve this request? The course is removed from the mandatory list and from any unprocessed draft schedule.']}
               reject={['rejected', 'Reject', 'Reject this request? The course stays mandatory.']}/>
-            : <DecisionForm key={d.id} onDecide={onDecide} onConfirm={onConfirm} onNotify={onNotify} onClose={onClose} />)}
+            : <DecisionForm key={d.id} onDecide={onDecide} onConfirm={onConfirm} onNotify={onNotify} onClose={onClose} />}</Action>}
         </>}
-  </>;
+  </div>;
   if (enhanced) return body;
   return <div className="rr-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
     <section ref={dialogRef} className="rr-detail" role="dialog" aria-modal="true" aria-labelledby="rr-detail-title" onKeyDown={handleKeyDown}>
@@ -342,7 +340,7 @@ export default function RemovalRequestsPage({ base, token, initialSelection = nu
 
   const chosen = requests.find(request => request.id === selectedId);
   if (enhanced) return (
-    <section className="eh-page">
+    <section className="eh-page coordinator-review-page eh-coordinator-removal-page">
       <PageHead title="Mandatory-course removal requests"/>
       <SearchBar value={text} disabled={busy} onChange={value=>{setText(value);window.clearTimeout(searchTimer.current);searchTimer.current=window.setTimeout(()=>run(value),300);}} onSubmit={()=>{window.clearTimeout(searchTimer.current);run();}} ariaLabel="Search requests" placeholder="Student ID, course code, advisor name or GUC email" activeCount={Object.entries(filters).filter(([key,value])=>key!=='q'&&value).length}>
         <label className="form-field"><span>Request status</span><select data-native-select value={filters.status} onChange={setFilter('status')}><option value="">All statuses</option>{STATUSES.map(status=><option key={status} value={status}>{cap(status)}</option>)}</select></label><label className="form-field"><span>Advisor</span><select data-native-select value={filters.advisor} onChange={setFilter('advisor')}><option value="">All advisors</option>{advisors.map(advisor=><option key={advisor.id} value={advisor.id}>{advisor.name}</option>)}</select></label><label className="form-field"><span>Submitted at</span><input type="date" value={filters.submittedAt} onChange={setFilter('submittedAt')} /></label><ClearButton className="secondary-button" disabled={busy || !text && !Object.values(filters).some(Boolean)} onClear={reset}>Clear</ClearButton>

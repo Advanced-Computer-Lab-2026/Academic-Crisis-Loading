@@ -255,7 +255,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
           <span className={`scr-pill ${a.hasClashes ? 'is-bad' : 'is-good'}`}>{a.hasClashes ? 'Clash' : 'No clash'}</span>
         </>;
         return choosingReplacement
-          ? <button type="button" key={a.groupNumber} className={`scr-alt${chosen ? ' is-chosen' : ''}`} aria-pressed={chosen} onClick={() => setReplacementGroupNumber(String(a.groupNumber))}>{body}</button>
+          ? <button type="button" key={a.groupNumber} className={`scr-alt${chosen ? ' is-chosen' : ''}`} aria-pressed={chosen} onClick={() => setReplacementGroupNumber(current => current === String(a.groupNumber) ? '' : String(a.groupNumber))}>{body}</button>
           : <div key={a.groupNumber} className={`scr-alt${chosen ? ' is-chosen' : ''}`}>{body}{chosen && <span className="scr-alt-tag">Requested</span>}</div>;
       })}</div>
     </section>}
@@ -298,7 +298,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
   const TONES = { pending: 'amber', approved: 'green', rejected: 'red' };
 
   if (enhanced) return (
-    <section className="eh-page slot-change-page">
+    <section className="eh-page slot-change-page coordinator-review-page">
       <PageHead title="Slot change requests"/>
       <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search requests" placeholder="Search by student ID, student name or course code" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>{filterFields}</SearchBar>
       <Directory label="Submitted requests" head={`${requests.length} ${requests.length === 1 ? 'request' : 'requests'}`} loading={loading} loadingLabel="Loading requests…" empty="There are no slot-change requests matching your search and filters."

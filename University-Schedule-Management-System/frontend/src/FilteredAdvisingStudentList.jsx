@@ -3,6 +3,7 @@ import { scheduleStatusTone } from './scheduleStatus.js';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import AdvisingSummaryDetailsDialog from './AdvisingSummaryDetailsDialog.jsx';
+import StudentDetailPanel from './StudentDetailPanel.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './filtered-advising-student-list.css';
 
@@ -33,6 +34,7 @@ const dateText = (value) => {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
 };
 const initials = (name) => String(name || '?').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+const titleText = (value) => value ? String(value).replace(/\b\w/g, (letter) => letter.toUpperCase()) : '—';
 const advisorName = (advisor) => typeof advisor === 'object' && advisor
   ? advisor.fullName || advisor.name || advisor.email
   : advisor;
@@ -49,8 +51,9 @@ function buildQuery(filters) {
 
 const SummaryIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h16M7 20v-8M12 20V4M17 20v-11"/></svg>;
 
-export default function FilteredAdvisingStudentList({ base, token }) {
+export default function FilteredAdvisingStudentList({ base, token, role }) {
   const enhanced = useEnhanced();
+  const coordinatorView = role === 'coordinator';
   const [students, setStudents] = useState([]);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [filterOptions, setFilterOptions] = useState({});
@@ -70,6 +73,17 @@ export default function FilteredAdvisingStudentList({ base, token }) {
   const version = useRef(0);
   const cache = useRef(new Map());
   const selKey = useRef(null);
+
+  function clearSelection() {
+    selKey.current = null;
+    setSelected(null);
+    setDetails(null);
+    setDetailError('');
+    setSummaryOpen(false);
+    setSummary(null);
+    setSummaryError('');
+    setSummaryLoading(false);
+  }
 
   async function load(currentFilters = filters) {
     const id = ++version.current;
@@ -148,10 +162,10 @@ export default function FilteredAdvisingStudentList({ base, token }) {
   };
 
   // Shows the row's data instantly, then fills in the full details (cached after the first time).
-  async function choose(student) {
+  async function choose(student, showSummary = false) {
     const key = student.studentId || student.id;
 
-    setSummaryOpen(false);
+    setSummaryOpen(showSummary);
     selKey.current = key;
     setSelected(student);
     setDetailError('');
@@ -167,13 +181,15 @@ export default function FilteredAdvisingStudentList({ base, token }) {
   }
 
   // Advising summary of the selected student, opened as in the administrator's Student directory.
-  async function openSummary() {
-    const key = selKey.current;
-    const studentId = selected?.studentId;
+  async function openSummary(student = selected) {
+    if (!student) return;
+    const key = student.studentId || student.id;
+    const studentId = student.studentId;
+    choose(student, true);
     setSummaryOpen(true);
     setSummary(null);
     setSummaryError('');
-    if (!studentId) { setSummaryError('No student ID is available.'); return; }
+    if (!studentId) { setSummaryError('No student ID is available.'); setSummaryLoading(false); return; }
     setSummaryLoading(true);
     try {
       const data = await request(base, `/api/advising-summary?studentId=${encodeURIComponent(studentId)}`, token);
@@ -190,6 +206,27 @@ export default function FilteredAdvisingStudentList({ base, token }) {
   const personal = d?.personalInfo || d || {};
   const advising = d?.advisingInfo || d || {};
   const assigned = advising.assignedAdvisor || selected?.assignedAdvisor;
+  const directoryStudent = d && {
+    ...selected,
+    ...personal,
+    ...advising,
+    studentId: personal.studentId || selected?.studentId,
+    fullName: personal.fullName || personal.name || selected?.fullName,
+    email: personal.email || selected?.studentEmail,
+    studentType: personal.studentType || selected?.studentType || 'advising',
+    faculty: personal.faculty || selected?.faculty,
+    major: personal.major || selected?.major,
+    currentSemester: personal.currentSemester ?? selected?.currentSemester,
+    gpa: personal.gpa ?? selected?.gpa,
+    studyGroup: personal.studyGroup ?? selected?.studyGroup,
+    academicStanding: personal.academicStanding || selected?.academicStanding,
+    accountStatus: personal.accountStatus || selected?.accountStatus,
+    workflowStatus: advising.workflowStatus || selected?.workflowStatus,
+    scheduleStatus: advising.scheduleStatus || selected?.scheduleStatus,
+    blockingStep: advising.blockingStep || selected?.blockingStep,
+    lastUpdate: advising.lastUpdate || selected?.lastUpdate,
+    assignedAdvisor: typeof assigned === 'string' ? { fullName: assigned } : assigned
+  };
   const facts = d ? [
     ['Student ID', personal.studentId || selected?.studentId],
     ['Faculty', personal.faculty],
@@ -204,12 +241,10 @@ export default function FilteredAdvisingStudentList({ base, token }) {
     ['Last update', dateText(advising.lastUpdate || selected?.lastUpdate)]
   ] : [];
 
-  const fullDetails = d && <>
+  const studentDetailContent = directoryStudent && <>
     {detailError && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{detailError}</div></div>}
-    <div className="student-facts">{facts.map(([label, value]) => <div key={label}><span>{label}</span><b>{valueOrDash(value)}</b></div>)}</div>
-    <section className="assigned-advisor-card"><div className="advisor-card-title"><h3>Assigned advisor</h3>{assigned && <span className="assignment-indicator assigned">Current</span>}</div>
-      {assigned ? <div className="advisor-identity"><span className="advisor-avatar">{initials(advisorName(assigned))}</span><div><b>{advisorName(assigned)}</b>{advisorEmail(assigned) && <a href={`mailto:${advisorEmail(assigned)}`}>{advisorEmail(assigned)}</a>}</div></div> : <p className="muted">No advisor is currently assigned to this student.</p>}
-    </section>
+    <StudentDetailPanel student={directoryStudent} loading={!details && !detailError} statusTone={scheduleStatusTone(directoryStudent.workflowStatus)} formatDate={dateText} formatTitle={titleText} initials={initials}/>
+    <div className="admin-directory-content"><DetailSection title="Advising information" fields={facts.slice(5, 8)}/></div>
   </>;
 
   if (enhanced) return <section className="eh-page">
@@ -218,22 +253,14 @@ export default function FilteredAdvisingStudentList({ base, token }) {
       {['advisor', 'major', 'reason', 'scheduleStatus', 'requestType'].map(key => { const [label, any, options] = dropdowns[key]; return <label key={key} className="form-field"><span>{label}</span><select data-native-select value={filters[key]} onChange={setFilter(key)}><option value="">{any}</option>{options}</select></label>; })}
       <ClearButton className="secondary-button" onClear={clearFilters} disabled={loading || !Object.values(filters).some(Boolean)}>Clear</ClearButton>
     </SearchBar>
-    <Directory label="Advising students" head={`${students.length} student${students.length === 1 ? '' : 's'}`} loading={loading} loadingLabel="Loading students…" error={error} onRetry={() => load()} empty="No students match these filters."
+    <Directory className={`eh-advising-students${coordinatorView ? ' eh-coordinator-advising-students' : ''}`} label="Advising students" head={`${students.length} student${students.length === 1 ? '' : 's'}`} loading={loading} loadingLabel="Loading students…" error={error} onRetry={() => load()} empty="No students match these filters."
       actions={filterOptions.currentAdvisorId && <label className="eh-check"><input type="checkbox" checked={filters.advisor === 'me'} disabled={loading} onChange={event => setFilters({ ...filters, advisor: event.target.checked ? 'me' : '' })}/>My assigned students</label>}
       columns={['Student', 'Student ID', 'Major', 'Advisor', 'Schedule status']} template="minmax(230px, 1.5fr) minmax(120px, .8fr) minmax(90px, .5fr) minmax(150px, 1fr) minmax(150px, 1fr)"
-      rows={students.map((student, index) => ({ id: student.id || index, student, name: student.fullName, sub: student.studentId || student.studentEmail, cells: [student.studentId || student.studentEmail, valueOrDash(student.major), advisorName(student.assignedAdvisor) || 'Unassigned'], badge: [valueOrDash(student.scheduleStatus), scheduleStatusTone(student.scheduleStatus)] }))}
-      selectedId={selected?.id} onSelect={row => choose(row.student)} detailLabel="Student details"
-      detail={selected && <>
-        <DetailHead name={personal.name || personal.fullName || selected.fullName} kicker="STUDENT DETAILS" sub={personal.email || selected.studentEmail} onClose={() => { selKey.current = null; setSelected(null); setDetails(null); setDetailError(''); }}
-          actions={<button type="button" className="secondary-button" onClick={openSummary} disabled={!selected.studentId}><SummaryIcon/>Advising summary</button>}/>
-        {detailError && <p role="alert">{detailError}</p>}
-        <div className="admin-directory-content">
-          <DetailSection title="Student information" fields={facts.slice(0, 5)}/>
-          <DetailSection title="Advising & scheduling" fields={facts.slice(5)}/>
-          <DetailSection title="Assigned advisor" aside={assigned ? 'Current' : ''}>{assigned ? <div className="advisor-identity"><span className="advisor-avatar">{initials(advisorName(assigned))}</span><div><b>{advisorName(assigned)}</b>{advisorEmail(assigned) && <a href={`mailto:${advisorEmail(assigned)}`}>{advisorEmail(assigned)}</a>}</div></div> : <p className="muted">No advisor is currently assigned to this student.</p>}</DetailSection>
-        </div>
-      </>}/>
-    {summaryOpen && <AdvisingSummaryDetailsDialog selected={summary} loading={summaryLoading} error={summaryError} onClose={() => setSummaryOpen(false)} />}
+      rows={students.map((student, index) => ({ id: student.id || index, student, name: student.fullName, sub: student.studentId || student.studentEmail, cells: [student.studentId || student.studentEmail, valueOrDash(student.major), advisorName(student.assignedAdvisor) || 'Unassigned'], badge: [valueOrDash(student.scheduleStatus), scheduleStatusTone(student.scheduleStatus)], action: <button type="button" className="secondary-button" disabled={!student.studentId} onClick={() => openSummary(student)}><SummaryIcon/>Advising summary</button> }))}
+      selectedId={selected?.id} onSelect={row => choose(row.student)} onDeselect={clearSelection} detailLabel="Student details"
+      detail={selected && (summaryOpen
+        ? <AdvisingSummaryDetailsDialog inline student={selected} selected={summary} loading={summaryLoading} error={summaryError} onClose={() => setSummaryOpen(false)}/>
+        : <><DetailHead name={directoryStudent?.fullName || selected.fullName} kicker="STUDENT DETAILS" sub={directoryStudent?.email || selected.studentEmail} onClose={() => { selKey.current = null; setSelected(null); setDetails(null); setDetailError(''); setSummaryOpen(false); }}/>{studentDetailContent}</>)} />
   </section>;
 
   return <section className="advisor-workflow">
@@ -288,23 +315,23 @@ export default function FilteredAdvisingStudentList({ base, token }) {
     <div className="advisor-workflow-grid student-directory-grid" style={{ gridTemplateRows: 'auto' }}>
       <section className="student-picker" style={{ height: 'clamp(460px, 72vh, 720px)', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {error ? <div className="notice error-notice"><span className="notice-icon">!</span><div>{error}</div></div> : <div className="student-list" style={{ flex: 1, maxHeight: 'none', minHeight: 0, alignContent: 'start' }}>
-          {students.length ? students.map((student, index) => <button key={student.id || index} className={`student-row ${selected?.id === student.id ? 'selected' : ''}`} onClick={() => choose(student)}>
-            <span className="student-avatar">{initials(student.fullName)}</span>
-            <span className="student-row-info"><b>{student.fullName}</b><small>{student.studentId || student.studentEmail}</small><small>{valueOrDash(student.major)} / {valueOrDash(student.scheduleStatus)}</small></span>
-            <span className={`assignment-indicator ${student.assignedAdvisor ? 'assigned' : ''}`}>{advisorName(student.assignedAdvisor) || 'Unassigned'}</span>
-          </button>) : <div className="workflow-state">{loading ? 'Loading students...' : 'No students match these filters.'}</div>}
+          {students.length ? students.map((student, index) => <div key={student.id || index} className="advising-student-row">
+            <button type="button" className={`student-row ${selected?.id === student.id ? 'selected' : ''}`} onClick={() => selected?.id === student.id ? clearSelection() : choose(student)}>
+              <span className="student-avatar">{initials(student.fullName)}</span>
+              <span className="student-row-info"><b>{student.fullName}</b><small>{student.studentId || student.studentEmail}</small><small>{valueOrDash(student.major)} / {valueOrDash(student.scheduleStatus)}</small></span>
+              <span className={`assignment-indicator ${student.assignedAdvisor ? 'assigned' : ''}`}>{advisorName(student.assignedAdvisor) || 'Unassigned'}</span>
+            </button>
+            <button type="button" className="secondary-button advising-student-summary-button" disabled={!student.studentId} onClick={() => openSummary(student)}><SummaryIcon/>Summary</button>
+          </div>) : <div className="workflow-state">{loading ? 'Loading students...' : 'No students match these filters.'}</div>}
         </div>}
       </section>
 
       <section className="student-detail-panel" style={{ height: 'clamp(460px, 72vh, 720px)', minHeight: 0, overflowY: 'auto' }}>
-        {!selected ? <div className="detail-placeholder"><span className="placeholder-icon">i</span><h2>Select a student</h2><p>Student details will appear here.</p></div> : <>
-          <div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{personal.name || personal.fullName || selected.fullName}</h2><p>{personal.email || selected.studentEmail}</p></div>
-            <button type="button" className="student-expand-button" onClick={openSummary} disabled={!selected.studentId}><SummaryIcon/>Advising summary</button>
-          </div>
-          {fullDetails}
-        </>}
+        {!selected ? <div className="detail-placeholder"><span className="placeholder-icon">i</span><h2>Select a student</h2><p>Student details will appear here.</p></div>
+          : summaryOpen
+            ? <AdvisingSummaryDetailsDialog inline student={selected} selected={summary} loading={summaryLoading} error={summaryError} onClose={() => setSummaryOpen(false)}/>
+            : <><div className="detail-title"><div><div className="eyebrow">STUDENT DETAILS</div><h2>{directoryStudent?.fullName || selected.fullName}</h2><p>{directoryStudent?.email || selected.studentEmail}</p></div></div>{studentDetailContent}</>}
       </section>
     </div>
-    {summaryOpen && <AdvisingSummaryDetailsDialog selected={summary} loading={summaryLoading} error={summaryError} onClose={() => setSummaryOpen(false)} />}
   </section>;
 }

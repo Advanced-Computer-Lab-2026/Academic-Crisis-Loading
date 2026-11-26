@@ -1,0 +1,40 @@
+/* Unify animated logo + sign-in tagline */
+.unify-logo { --ul-w1: #9a72f7; --ul-w2: #6b3fd8; --ul-cap: #4b2aa6; --ul-cap2: #5a35bd; display: inline-flex; align-items: center; font-size: 16px; line-height: 1; user-select: none; }
+.unify-logo.is-hero { --ul-w1: #ffffff; --ul-w2: #d9ccff; --ul-cap: #6a45c9; --ul-cap2: #7b57d8; font-size: 22px; }
+.unify-logo svg { overflow: visible; }
+
+.ul-mark { flex: none; width: 2.9em; height: 2.99em; animation: ul-pop .8s cubic-bezier(.3, 1.3, .5, 1) both; }
+.ul-word { display: flex; align-items: center; overflow: hidden; max-width: 7em; padding: .4em 0; margin-left: -.15em; font-size: .8em; transform: translateY(.2em); animation: ul-open 1.1s .45s cubic-bezier(.65, 0, .35, 1) both; }
+.ul-l { height: 2.1em; margin-right: .18em; flex: none; animation: ul-in .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.75s + var(--i) * .1s); }
+
+.ul-fl { transform-origin: 60px 78px; animation: ul-float 2.4s ease-in-out infinite; }
+.ul-ring { transform-origin: 60px 78px; animation: ul-tilt 6s ease-in-out infinite; }
+.ul-glow { filter: blur(18px); opacity: .35; animation: ul-glow 3s ease-in-out infinite; }
+.ul-u { animation: ul-shine 2.4s ease-in-out infinite; }
+.is-header .ul-glow { display: none; }
+.ul-sp { transform-box: fill-box; transform-origin: center; animation: ul-spark 3s ease-in-out infinite; }
+
+@keyframes ul-pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes ul-open { from { max-width: 0; } to { max-width: 7em; } }
+@keyframes ul-in { from { opacity: 0; transform: translateX(-.5em) scale(.92); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes ul-float { 0%, 100% { transform: translate(0, 0) rotate(-1.2deg); } 25% { transform: translate(-2px, -2px) rotate(-2deg); } 50% { transform: translate(0, -7px) rotate(1.4deg); } 75% { transform: translate(2px, -2px) rotate(2deg); } }
+@keyframes ul-tilt { 0%, 100% { transform: rotate(-17deg); } 50% { transform: rotate(-11deg); } }
+@keyframes ul-glow { 0%, 100% { opacity: .28; } 50% { opacity: .6; } }
+@keyframes ul-spark { 0%, 100% { transform: scale(.7) rotate(0); opacity: .5; } 50% { transform: scale(1.05) rotate(90deg); opacity: 1; } }
+@keyframes ul-shine { 0%, 100% { filter: brightness(1) drop-shadow(0 0 2px rgb(255 255 255 / .25)); } 50% { filter: brightness(1.18) drop-shadow(0 0 7px rgb(255 255 255 / .75)); } }
+
+/* ---- Sign-in hero: tagline under the logo ---- */
+.lgn-tagline { margin: clamp(10px, 1.8vh, 20px) 0 0; font: 700 clamp(16px, min(1.5vw, 3vh), 24px)/1.3 Manrope, sans-serif; letter-spacing: .01em; color: #e8defd; display: flex; flex-wrap: wrap; gap: 0 .32em; }
+.lgn-tagline .tw { position: relative; display: inline-block; opacity: 0; animation: ul-rise .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(1.2s + var(--i) * .14s); }
+.lgn-tagline .tw.is-hl { background: linear-gradient(90deg, #f8dc86, #f2be3c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lgn-tagline .tw.is-hl::after { content: ""; position: absolute; left: 0; right: 0; bottom: -.12em; height: 2px; border-radius: 2px; background: #f2be3c; transform: scaleX(0); transform-origin: left; animation: ul-line .6s 2.1s cubic-bezier(.65, 0, .35, 1) both; }
+.lgn-system { display: block; margin-top: 6px; color: #bfaff0; font: 500 clamp(12px, 1vw, 14px)/1.3 Manrope, sans-serif; letter-spacing: .04em; opacity: 0; animation: ul-rise .7s 2.2s both; }
+@keyframes ul-rise { from { opacity: 0; transform: translateY(.6em); } to { opacity: 1; transform: none; } }
+@keyframes ul-line { to { transform: scaleX(1); } }
+
+@media (max-width: 650px) { .unify-logo.is-hero { font-size: 18px; } }
+@media (prefers-reduced-motion: reduce) {
+  .unify-logo *, .lgn-tagline .tw, .lgn-tagline .tw::after, .lgn-system { animation: none !important; }
+  .lgn-tagline .tw, .lgn-system { opacity: 1; }
+  .lgn-tagline .tw.is-hl::after { transform: none; }
+}

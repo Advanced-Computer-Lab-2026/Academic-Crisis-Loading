@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { Action, Fact, Facts, Hero, Section, TableWrap, statusTone } from './CoordinatorDetail.jsx';
 
 // Req 111 + 112 + 113, ONE page:
 //   111/112  filter the submitted graduation plans by status, advisor and submission date, and search
@@ -29,12 +30,15 @@ function friendlyError(status, message) {
   return message || 'Please try again.';
 }
 
+const SEASON_TONE = { fall: 'orange', spring: 'green', summer: 'amber', winter: 'blue' };
+const seasonTone = (season) => SEASON_TONE[String(season || '').toLowerCase()] || 'violet';
+
 function Terms({ terms }) {
   if (!terms?.length) return <p className="muted" style={{ padding: 16 }}>This plan has no terms yet.</p>;
   return (
     <div className="gp-terms">
       {terms.map((term, i) => (
-        <div className="gp-term" key={`${term.season}-${term.academicYear}-${i}`}>
+        <div className={`gp-term cd-tone-${seasonTone(term.season)}`} key={`${term.season}-${term.academicYear}-${i}`}>
           <h4>
             {term.season} {term.academicYear}
             <span>{term.totalCreditHours} credit hours</span>
@@ -76,8 +80,7 @@ const MARKS = { true: ['pass', '✓'], false: ['fail', '✕'], null: ['unknown',
 function CompletionCheck({ check }) {
   if (!check) return null;
   return (
-    <div className="dx-block">
-      <h4>Can the student finish within one year?</h4>
+    <Section tone={check.checks?.some((c) => c.passed === false) ? 'red' : 'green'} icon="list" title="Can the student finish within one year?" wide>
       <ul className="dx-checks">
         {check.checks.map((c) => {
           const [tone, mark] = MARKS[String(c.passed)];
@@ -94,7 +97,7 @@ function CompletionCheck({ check }) {
           );
         })}
       </ul>
-    </div>
+    </Section>
   );
 }
 
@@ -157,7 +160,9 @@ function Review({ plan, state, onDecide }) {
   const d = state.data;
   const status = d?.status ?? plan.status;
   return (
-    <div className="dx-panel">
+    <div className="dx-panel cd">
+      <Hero tone={statusTone(status)} pills={<span className={`pill ${status}`}>{label(status)}</span>}
+        chips={[{ label: 'Student ID', value: plan.student?.studentId }, { label: 'Terms', value: (d?.terms ?? plan.terms)?.length }]} />
       <Terms terms={d?.terms ?? plan.terms} />
       {state.loading && (
         <Loading label="Loading the review…"><div className="gp-loading">
@@ -169,29 +174,27 @@ function Review({ plan, state, onDecide }) {
         <>
           <ExitExam exitExam={d.exitExam} />
           {d.earlierRejection && (
-            <div className="dx-block">
-              <h4>Returned before</h4>
+            <Section tone="orange" icon="clock" title="Returned before" wide>
               <p className="dx-note">
                 This plan was rejected on {formatDate(d.earlierRejection.decidedAt)} and has been corrected and resubmitted.
                 {d.earlierRejection.note ? ` Your note then: “${d.earlierRejection.note}”` : ''}
               </p>
-            </div>
+            </Section>
           )}
           <CompletionCheck check={d.completionCheck} />
           {d.decision && (
-            <div className="dx-block">
-              <h4>Decision</h4>
+            <Section tone={statusTone(status)} icon="check" title="Decision" wide>
               <p className="dx-note">
                 Accepted by {d.decision.decidedBy?.name || 'the coordinator'} on {formatDateTime(d.decision.decidedAt)}.
                 {d.decision.note ? ` Note: “${d.decision.note}”` : ''}
               </p>
-            </div>
+            </Section>
           )}
-          {status === 'submitted' && (enhanced
+          {status === 'submitted' && <Action>{(enhanced
             ? <EnhancedDecision key={d.id} noteLabel="Response note (required to reject)" placeholder="Tell the advisor what you decided and why" missingNote="Write a response note before rejecting, so the advisor knows what to correct." onDecide={onDecide}
               approve={['accepted', 'Accept plan', 'Accept this plan? This confirms the student can complete the remaining graduation requirements within one year.']}
               reject={['rejected', 'Reject plan', 'Reject this plan? It goes back to the advisor as a private draft with your note.']}/>
-            : <DecisionForm key={d.id} onDecide={onDecide} />)}
+            : <DecisionForm key={d.id} onDecide={onDecide} />)}</Action>}
         </>
       )}
     </div>
@@ -350,7 +353,7 @@ export default function GraduationPlansPage({ base, token, studentCode = '' }) {
 
   const chosen = plans.find(plan => plan.id === openId);
   if (enhanced) return (
-    <section className="eh-page">
+    <section className="eh-page coordinator-review-page eh-coordinator-graduation-page">
       <PageHead title="Submitted graduation plans"/>
       <SearchBar value={text} onChange={setText} onSubmit={() => run()} ariaLabel="Search graduation plans" placeholder="Student ID, advisor name or GUC email" activeCount={Object.entries(filters).filter(([key, value]) => value).length}>
         <label className="form-field">

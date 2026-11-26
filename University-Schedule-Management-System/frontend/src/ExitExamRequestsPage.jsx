@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useRef, useState } from 'react';
+import { Action, Fact, Facts, Hero, Section, statusTone } from './CoordinatorDetail.jsx';
 
 // Req 109, ONE page: the exit-exam requests (search by student ID, course code, advisor name or GUC
 // email, and filter by status), and for a pending request the Coordinator's decision:
@@ -28,12 +29,7 @@ function friendlyError(status, message) {
 }
 
 function Row({ name, children }) {
-  return (
-    <div className="rr-row">
-      <dt>{name}</dt>
-      <dd>{children ?? '—'}</dd>
-    </div>
-  );
+  return <Fact label={name} wide={/explanation|assessment|note/i.test(name)}>{children}</Fact>;
 }
 
 function DecisionForm({ onDecide }) {
@@ -92,7 +88,7 @@ function DecisionForm({ onDecide }) {
 function Details({ state, onClose, onDecide }) {
   const enhanced = useEnhanced();
   const d = state.data;
-  const body = <>
+  const body = <div className="cd">
       {state.loading && (
         <Loading label="Loading details…"><div className="gp-loading">
           <span className="transcript-spinner" /> Loading details…
@@ -107,40 +103,8 @@ function Details({ state, onClose, onDecide }) {
       )}
       {d && (
         <>
-          <span className={`pill ${d.status}`}>{cap(d.status)}</span>
-
-          <h4>Course for the exit exam</h4>
-          <dl>
-            <Row name="Course">
-              <b>{d.course.code}</b> {d.course.name}
-            </Row>
-            <Row name="Credit hours">{d.course.creditHours}</Row>
-          </dl>
-
-          <h4>Request</h4>
-          <dl>
-            <Row name="Submitted">{formatDateTime(d.submittedAt)}</Row>
-            <Row name="Advisor’s explanation">{d.reason}</Row>
-            {d.placementEvidence && <Row name="Placement assessment">{d.placementEvidence.explanation}</Row>}
-            {d.placementEvidence?.terms?.length > 0 && <Row name="Terms checked">{d.placementEvidence.terms.map(term => [term.season, term.academicYear].filter(Boolean).join(' ')).join(', ')}</Row>}
-          </dl>
-
-          <h4>Student</h4>
-          <dl>
-            <Row name="Name">{d.student.name}</Row>
-            <Row name="Student ID">{d.student.studentId}</Row>
-            <Row name="GUC email">{d.student.email}</Row>
-            <Row name="Major">{d.student.major}</Row>
-            <Row name="Completed hours">{d.student.completedHours}</Row>
-            <Row name="GPA">{d.student.gpa}</Row>
-            <Row name="Academic standing">{d.student.academicStanding}</Row>
-          </dl>
-
-          <h4>Requesting advisor</h4>
-          <dl>
-            <Row name="Name">{d.advisor.name}</Row>
-            <Row name="GUC email">{d.advisor.email}</Row>
-          </dl>
+          <Hero tone={statusTone(d.status)} pills={<span className={`pill ${d.status}`}>{cap(d.status)}</span>}
+            chips={[{ label: 'Student ID', value: d.student.studentId }, { label: 'Course', value: d.course.code }, { label: 'Submitted', value: formatDateTime(d.submittedAt) }]} />
 
           {d.check && (
             <div className={`dx-hintbox ${d.check.courseIsFailed === false ? 'warn' : ''}`}>
@@ -159,25 +123,49 @@ function Details({ state, onClose, onDecide }) {
             </div>
           )}
 
+          <Section tone="blue" icon="book" title="Course for the exit exam"><Facts>
+            <Row name="Course"><b>{d.course.code}</b> {d.course.name}</Row>
+            <Row name="Credit hours">{d.course.creditHours}</Row>
+          </Facts></Section>
+
+          <Section tone="amber" icon="file" title="Request"><Facts>
+            <Row name="Submitted">{formatDateTime(d.submittedAt)}</Row>
+            <Row name="Advisor’s explanation">{d.reason}</Row>
+            {d.placementEvidence && <Row name="Placement assessment">{d.placementEvidence.explanation}</Row>}
+            {d.placementEvidence?.terms?.length > 0 && <Row name="Terms checked">{d.placementEvidence.terms.map(term => [term.season, term.academicYear].filter(Boolean).join(' ')).join(', ')}</Row>}
+          </Facts></Section>
+
+          <Section tone="violet" icon="user" title="Student"><Facts>
+            <Row name="Name">{d.student.name}</Row>
+            <Row name="Student ID">{d.student.studentId}</Row>
+            <Row name="GUC email">{d.student.email}</Row>
+            <Row name="Major">{d.student.major}</Row>
+            <Row name="Completed hours">{d.student.completedHours}</Row>
+            <Row name="GPA">{d.student.gpa}</Row>
+            <Row name="Academic standing">{d.student.academicStanding}</Row>
+          </Facts></Section>
+
+          <Section tone="orange" icon="team" title="Requesting advisor"><Facts>
+            <Row name="Name">{d.advisor.name}</Row>
+            <Row name="GUC email">{d.advisor.email}</Row>
+          </Facts></Section>
+
           {d.decision && (
-            <>
-              <h4>Decision</h4>
-              <dl>
-                <Row name="Decided">{formatDateTime(d.decision.decidedAt)}</Row>
-                <Row name="Decided by">{d.decision.decidedBy?.name}</Row>
-                <Row name="Note">{d.decision.note}</Row>
-              </dl>
-            </>
+            <Section tone={statusTone(d.status)} icon="check" title="Decision" wide><Facts>
+              <Row name="Decided">{formatDateTime(d.decision.decidedAt)}</Row>
+              <Row name="Decided by">{d.decision.decidedBy?.name}</Row>
+              <Row name="Note">{d.decision.note}</Row>
+            </Facts></Section>
           )}
 
-          {d.status === 'pending' && (enhanced
+          {d.status === 'pending' && <Action>{enhanced
             ? <EnhancedDecision key={d.id} noteLabel="Response note (required to reject)" placeholder="Tell the advisor what you decided and why" missingNote="Write a response note before rejecting, so the advisor knows why." onDecide={onDecide}
               approve={['approved', 'Approve', 'Approve this request? The course can then be represented by an exit exam in the graduation plan.']}
               reject={['rejected', 'Reject', 'Reject this request? The advisor must place the course in a valid term before submitting the plan.']}/>
-            : <DecisionForm key={d.id} onDecide={onDecide} />)}
+            : <DecisionForm key={d.id} onDecide={onDecide} />}</Action>}
         </>
       )}
-  </>;
+  </div>;
   if (enhanced) return body;
   return (
     <aside className="rr-detail" aria-label="Exit-exam request details">
@@ -323,7 +311,7 @@ export default function ExitExamRequestsPage({ base, token, studentCode = '' }) 
 
   const chosen = requests.find(r => r.id === selectedId);
   if (enhanced) return (
-    <section className="eh-page">
+    <section className="eh-page coordinator-review-page eh-coordinator-exit-exam-page">
       <PageHead title="Exit-exam requests"/>
       <SearchBar value={filters.q} onChange={v => setFilter('q')({ target: { value: v } })} onSubmit={() => run()} ariaLabel="Search exit-exam requests" placeholder="Student ID, course code, advisor name or GUC email" activeCount={filters.status ? 1 : 0}>
         <label className="form-field">

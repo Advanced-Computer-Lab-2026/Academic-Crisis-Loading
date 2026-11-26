@@ -1,0 +1,56 @@
+/* Student detail panel. Colors come from the app's status tokens, with light fallbacks. */
+.sdp { display: grid; gap: 14px; padding-top: 16px; container-type: inline-size; }
+.sdp-neutral { --sdp-bg: var(--md-surface-ch, #eeedf2); --sdp-fg: var(--md-on-surface-v, #55525e); }
+.sdp-violet { --sdp-bg: var(--status-violet-bg, #ede7ff); --sdp-fg: var(--status-violet-text, #5b34b5); }
+.sdp-blue { --sdp-bg: var(--status-blue-bg, #e2efff); --sdp-fg: var(--status-blue-text, #1b5fab); }
+.sdp-green { --sdp-bg: var(--status-green-bg, #e0f5e6); --sdp-fg: var(--status-green-text, #1d6b39); }
+.sdp-teal { --sdp-bg: var(--status-teal-bg, #daf4f1); --sdp-fg: var(--status-teal-text, #0f6a63); }
+.sdp-orange { --sdp-bg: var(--status-orange-bg, #ffead9); --sdp-fg: var(--status-orange-text, #9a4a0c); }
+.sdp-expired { --sdp-bg: var(--status-expired-bg, #f3e6e6); --sdp-fg: var(--status-expired-text, #7d4444); }
+.sdp-amber { --sdp-bg: var(--status-amber-bg, #fff1cc); --sdp-fg: var(--status-amber-text, #835800); }
+.sdp-red { --sdp-bg: var(--status-red-bg, #fde4e4); --sdp-fg: var(--status-red-text, #a52a2a); }
+
+.sdp dl, .sdp dd { margin: 0; }
+.sdp-loading { margin: 0; color: var(--md-on-surface-v); font-size: .8rem; }
+
+.sdp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sdp-stat { display: flex; flex-direction: column; justify-content: space-between; gap: 7px; min-width: 0; padding: 12px; border-radius: 14px; background: var(--sdp-bg); color: var(--sdp-fg); }
+.sdp-stat dt { display: flex; align-items: center; gap: 5px; font-size: .52rem; font-weight: 600; }
+.sdp-stat dt svg { flex: none; width: 14px; height: 14px; }
+.sdp-stat dd { font-size: .75rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+
+.sdp-card { min-width: 0; padding: 16px; border: 1px solid var(--md-outline-v); border-left: 4px solid var(--sdp-fg); border-radius: 14px; }
+.sdp-card h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: .9rem; }
+.sdp-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--sdp-bg); color: var(--sdp-fg); }
+
+.sdp-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.sdp-fields > div { min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--t-inset, #f6f5f9); }
+.sdp dt { color: var(--md-on-surface-v); font-size: .68rem; }
+.sdp .sdp-stat dt { color: inherit; }
+.sdp-fields dd { margin-top: 5px; font-size: .8rem; font-weight: 600; overflow-wrap: anywhere; }
+.sdp-pill { display: inline-block; max-width: 100%; padding: 4px 10px; border-radius: 999px; background: var(--sdp-bg); color: var(--sdp-fg); font-size: .68rem; font-weight: 700; }
+
+.sdp-blocking { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 12px; border-radius: 10px; background: var(--sdp-bg); color: var(--sdp-fg); }
+.sdp-blocking svg { flex: none; }
+.sdp-blocking div { display: grid; gap: 2px; min-width: 0; }
+.sdp-blocking span { font-size: .68rem; }
+.sdp-blocking b { font-size: .82rem; overflow-wrap: anywhere; }
+
+.sdp-advisor { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 10px; background: var(--t-inset, #f6f5f9); }
+.sdp-advisor-avatar { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--sdp-bg); color: var(--sdp-fg); font-size: .85rem; font-weight: 800; }
+.sdp-advisor dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); flex: 1; gap: 10px; min-width: 0; }
+.sdp-advisor dl > div { min-width: 0; }
+.sdp-advisor dd { margin-top: 4px; font-size: .8rem; font-weight: 600; overflow-wrap: anywhere; }
+.sdp-advisor a { color: var(--md-primary); }
+
+/* Colored header band */
+.admin-directory-detail .admin-directory-detail-head { padding: 16px; border-radius: 14px; background: linear-gradient(120deg, var(--md-primary-c, #ede7ff), var(--status-blue-bg, #e2efff)); color: var(--md-on-primary-c, #24124d); }
+.admin-directory-detail .admin-directory-detail-head > div:not(.admin-directory-actions) { min-width: 0; }
+.admin-directory-detail .admin-directory-detail-head .admin-directory-avatar { background: var(--md-primary, #6441c2); color: var(--md-on-primary, #fff); }
+.admin-directory-detail .admin-directory-detail-head p,
+.admin-directory-detail .admin-directory-detail-head .admin-directory-kicker,
+.admin-directory-detail .admin-directory-detail-head .admin-directory-close { color: inherit; }
+
+/* The panel is narrower than the window, so respond to its own width */
+@container (max-width: 760px) { .sdp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 230px) { .sdp-stats { grid-template-columns: minmax(0, 1fr); } .sdp-advisor { align-items: flex-start; flex-direction: column; } .sdp-advisor dl { width: 100%; } }
