@@ -1,5 +1,5 @@
 import {useEffect, useId, useRef, useState} from 'react';
-import {roleNames} from './features.js';
+import {normalizeRole, roleNames} from './features.js';
 import './workspace-feedback.css';
 
 export default function WorkspaceAccountControls({user, role, active, unreadCount, onNavigate, onSignOut, busy}) {
@@ -12,7 +12,7 @@ export default function WorkspaceAccountControls({user, role, active, unreadCoun
   const menuId = useId();
   const name = user.name || user.fullName || 'Your account';
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  const accountType = roleNames[role || user.role] || 'University account';
+  const accountType = roleNames[normalizeRole(role || user.role)] || 'University account';
   const notificationLabel = unreadCount === null ? 'Notifications' : `Notifications, ${unreadCount} unread`;
   const profileLabel = `View profile for ${name}`;
   const accountMenuLabel = `Account options for ${name}, ${accountType}`;

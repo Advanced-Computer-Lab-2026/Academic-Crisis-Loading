@@ -2,7 +2,7 @@
 // Keys, ids and names are those of the sidebar groups (WorkspaceSidebar.jsx); the sidebar itself is unchanged.
 export const HUBS = {
   'advising-student': {
-    schedule: { title: 'Scheduling', tabs: [['31', 'My schedule'], ['119', 'Slot-Change request']], help: [['My schedule', 'View, print, download or sync your timetable. Click a slot to request a change.'], ['Slot-Change request', 'Follow or withdraw your requests.']] },
+    schedule: { title: 'Scheduling', tabs: [['31', 'My schedule'], ['119', 'Slot-Change request'], ['57', 'Scheduling preferences']], help: [['My schedule', 'View, print, download or sync your timetable. Click a slot to request a change.'], ['Slot-Change request', 'Follow or withdraw your requests.'], ['Scheduling preferences', 'Add or update your ranked preferences before the advising deadline. They are not guaranteed.']] },
     academics: { title: 'Academic records', tabs: [['54', 'Academic history'], ['55', 'My transcript'], ['accepted-graduation-plan', 'My accepted graduation plan'], ['my-exit-exam-requests', 'My exit-exam requests'], ['90', 'Extra hours']] },
     finance: { title: 'Finance', tabs: [['89', 'My wallet'], ['extra-hours-payment-history', 'Extra-hours payment history']] }
   },

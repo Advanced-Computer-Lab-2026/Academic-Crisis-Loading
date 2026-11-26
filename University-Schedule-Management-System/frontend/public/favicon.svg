@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="98 54 344 344">
+  <!-- Unify browser icon: solid glass U, graduation cap with gold tassel, orbit ring, sparkle and soft glow. -->
+  <defs>
+    <radialGradient id="glow" cx="270" cy="228" r="164" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity=".5"/>
+      <stop offset=".6" stop-color="#a78bfa" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#c4b5fd" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="u" x1="163" y1="140" x2="372" y2="370" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#cbbcff"/>
+      <stop offset=".5" stop-color="#9670f2"/>
+      <stop offset="1" stop-color="#6234cf"/>
+    </linearGradient>
+    <linearGradient id="inner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9ccff" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#a58af7" stop-opacity=".35"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b8a6ff" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#d9cfff"/>
+      <stop offset="1" stop-color="#b8a6ff" stop-opacity=".55"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="270" cy="228" r="164" fill="url(#glow)"/>
+
+  <!-- back half of the orbit, behind the U -->
+  <path d="M120 318A150 36 -8 0 1 418 276" fill="none" stroke="url(#ring)" stroke-width="5" stroke-linecap="round" opacity=".5"/>
+
+  <!-- glass channel inside the U -->
+  <path d="M235 150V265A32.5 32.5 0 0 0 300 265V150Z" fill="url(#inner)"/>
+
+  <!-- the U: flat rounded-top arms, deep rounded bowl -->
+  <path d="M163 178Q163 140 199 140Q235 140 235 178V265A32.5 32.5 0 0 0 300 265V178Q300 140 336 140Q372 140 372 178V265A104.5 104.5 0 0 1 163 265Z" fill="url(#u)"/>
+  <!-- soft light on the left arm -->
+  <path d="M178 182Q178 156 199 156Q214 156 216 176V262Q216 300 238 324Q186 306 178 262Z" fill="#ffffff" opacity=".16"/>
+
+  <!-- front half of the orbit, over the U -->
+  <path d="M120 318A150 36 -8 0 0 418 276" fill="none" stroke="url(#ring)" stroke-width="5.5" stroke-linecap="round" opacity=".9"/>
+
+  <!-- graduation cap -->
+  <path d="M212 126V150C212 162 324 162 324 150V126L268 146Z" fill="#5b37c4"/>
+  <path d="M166 112L268 78L370 112L268 146Z" fill="#4a2aa6"/>
+  <path d="M166 112L268 78L370 112L268 92Z" fill="#5a38bf" opacity=".55"/>
+  <!-- gold tassel -->
+  <path d="M268 112L356 118V146" fill="none" stroke="#f2b84b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="352" y="144" width="8" height="13" rx="2.5" fill="#f2b84b"/>
+
+  <!-- sparkle -->
+  <path d="M398 90L402.5 104.5L417 109L402.5 113.5L398 128L393.5 113.5L379 109L393.5 104.5Z" fill="#a78bfa"/>
+</svg>

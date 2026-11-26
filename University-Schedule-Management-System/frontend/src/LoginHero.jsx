@@ -50,8 +50,8 @@ const POINTS = [
   {text: 'Advising, graduation plans and requests', Icon: CapIcon, Scene: PlanScene},
   {text: 'Course registration, swaps and payments', Icon: SwapIcon, Scene: SwapScene},
 ];
-const TAGLINE = ['Your', 'Academic', 'Life', 'Unified'];
-const HEADLINE = 'Manage your schedule, advising and registration'.split(' ');
+// The tagline is the headline; its last word is highlighted in gold and underlined.
+const HEADLINE = ['Your', 'Academic', 'Life,'];
 
 export default function LoginHero({intro = false, onFinish}) {
   const [scene, setScene] = useState(0);
@@ -68,15 +68,12 @@ export default function LoginHero({intro = false, onFinish}) {
     <div className="lgn-sky" aria-hidden="true"><i/><i/><i/></div>
     <div className="lgn-brand">
       <div className="logo lgn-logo"><UnifyLogo variant="hero"/></div>
-      <p className="lgn-tagline">
-        {TAGLINE.map((word, index) => <span key={word} className={`tw${word === 'Unified' ? ' is-hl' : ''}`} style={{'--i': index}}>{word}{index === 2 ? ',' : ''}</span>)}
-      </p>
       <small className="lgn-system">University Schedule Management System</small>
     </div>
     <div className="lgn-intro">
       <h2>
         {HEADLINE.map((word, index) => <span key={word}><span className="lgn-word"><span style={{'--i': index}}>{word}</span></span> </span>)}
-        <span className="lgn-mark"><span className="lgn-word"><span style={{'--i': HEADLINE.length}}>in one place.</span></span><svg viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10C52 3 128 2 217 7" pathLength="1"/></svg></span>
+        <span className="lgn-mark"><span className="lgn-word"><span className="lgn-gold" style={{'--i': HEADLINE.length}}>Unified</span></span><svg viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10C52 3 128 2 217 7" pathLength="1"/></svg></span>
       </h2>
     </div>
     <div className="lgn-show">

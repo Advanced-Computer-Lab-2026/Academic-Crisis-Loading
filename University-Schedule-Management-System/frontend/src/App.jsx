@@ -528,7 +528,12 @@ const [capsOn,setCapsOn]=useState(false);
  const [removalSelection, setRemovalSelection] = useState(null);
  const [scheduleStudent, setScheduleStudent] = useState(null); // student to open in Student schedules
  const [historyStudent, setHistoryStudent] = useState(null); // student to open in Academic history
- const navigateFeature = next => { setRemovalSelection(null); setScheduleStudent(null); setHistoryStudent(null); setActive(next); };
+ const [notificationsReturn, setNotificationsReturn] = useState('home'); // page to go back to from Notifications
+ const navigateFeature = next => {
+   // Opening Notifications remembers the page it was opened from, so its back arrow returns there.
+   if (String(next) === '5' && String(active) !== '5') setNotificationsReturn(active);
+   setRemovalSelection(null); setScheduleStudent(null); setHistoryStudent(null); setActive(next);
+ };
  const role = normalizeRole(user?.role);
  useEffect(() => {
    if (role) setSidebarOpen(desktopWorkspace);
@@ -655,7 +660,7 @@ async function signIn(event){event.preventDefault();setBusy(true);setAuthError('
      setBusy(false);
    }
  }
- async function signOut(){skipOpening();setShowLoginSuccess(false);setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setBusy(false);}}
+ async function signOut(){skipOpening();setShowLoginSuccess(false);setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setNotificationsReturn('home');setBusy(false);}}
 
 if (!user) return (
   <LoginStage>
@@ -665,7 +670,7 @@ if (!user) return (
        {!recovery ? <>
          <div className="lgn-kicker">UNIVERSITY SERVICES</div>
          <h1>Welcome back</h1>
-         <p>Sign in to continue to your stakeholder workspace.</p>
+
          <form className="lgn-form" onSubmit={checkSignIn} noValidate>
            <label>Email address<span className="lgn-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 6 8-6"/></svg><input ref={signInEmailRef} type="email" name="email" autoComplete="username" required placeholder="name@guc.edu.eg" value={email}
              aria-invalid={!!signInErrors.email} aria-describedby={signInErrors.email?'sign-in-email-error':undefined}
@@ -991,7 +996,8 @@ return (
             token={token}
             user={user}
             onUnreadCountChange={updateUnreadCount}
-            onBackToDashboard={() => navigateFeature('home')}
+            backLabel={notificationsReturn === 'home' ? 'Back to overview' : 'Back to previous page'}
+            onBackToDashboard={() => navigateFeature(notificationsReturn || 'home')}
           />
         ) : hub ? (
           <EnhancedHub hub={hub} role={role} base={base} token={token} user={user} removalSelection={removalSelection} onNavigate={navigateFeature}

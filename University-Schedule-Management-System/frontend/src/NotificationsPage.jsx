@@ -30,7 +30,7 @@ async function request(base, path, token, options = {}) {
   return data;
 }
 
-export default function NotificationsPage({base, token, user, onUnreadCountChange, onBackToDashboard}) {
+export default function NotificationsPage({base, token, user, onUnreadCountChange, onBackToDashboard, backLabel = 'Back'}) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [filter, setFilter] = useState('all');
@@ -169,8 +169,8 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
               type="button"
               className="notifications-back"
               onClick={onBackToDashboard}
-              aria-label="Back to dashboard"
-              title="Back to dashboard"
+              aria-label={backLabel}
+              title={backLabel}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M19 12H5M12 19l-7-7 7-7" />
