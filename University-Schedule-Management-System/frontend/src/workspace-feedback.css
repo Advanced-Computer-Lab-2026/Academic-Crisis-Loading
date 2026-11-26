@@ -501,3 +501,125 @@
 .app-shell > .page-layout > .sidebar.workspace-sidebar.is-hidden { display: none !important; }
 @media (min-width: 801px) { .app-shell > .page-layout > .sidebar.workspace-sidebar { position: sticky; width: 252px; } }
 @media (max-width: 800px) { .app-shell > .page-layout:has(> .workspace-sidebar) { grid-template-columns: minmax(0, 1fr) !important; } }
+@media (min-width: 801px) {
+  .app-shell > .page-layout:has(> .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden)) {
+    grid-template-columns: 78px minmax(0, 1fr) !important;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden) {
+    z-index: 20;
+    width: 78px !important;
+    transition: width 180ms ease, box-shadow 180ms ease;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) {
+    z-index: 100;
+    width: 252px !important;
+    padding-inline: 12px;
+    overflow: visible;
+    box-shadow: 12px 0 28px #17233d20;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) .sidebar-heading {
+    display: block;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) nav {
+    align-items: stretch;
+    overflow: visible;
+    padding-inline: 0;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) .side-link {
+    justify-content: flex-start;
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 9px 10px;
+    border-radius: 9px;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) .sidebar-label {
+    display: block;
+    flex: 1 1 auto;
+    visibility: visible;
+    opacity: 1;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) .scheduling-nav-group {
+    width: 100%;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) .scheduling-submenu:not([hidden]) {
+    display: block;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) .sidebar-search {
+    width: auto;
+    height: 38px;
+    margin: 0 0 10px;
+    padding: 0 12px;
+    border-color: var(--md-outline-v, #e2e7f0);
+    background: var(--md-surface-c, #fff);
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) .sidebar-search input {
+    display: block;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) .sidebar-footer {
+    display: block;
+    margin: 0;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed:not(.is-hidden):is(:hover, :has(:focus-visible)) .sidebar-toggle {
+    justify-content: flex-start;
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 7px;
+  }
+}
+@media (max-width: 800px) {
+  .workspace-sidebar.hover-expand-rail.is-collapsed {
+    width: 100%;
+    padding-inline: 12px;
+    overflow: visible;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed .sidebar-heading,
+  .workspace-sidebar.hover-expand-rail.is-collapsed .sidebar-label,
+  .workspace-sidebar.hover-expand-rail.is-collapsed .scheduling-submenu {
+    visibility: visible;
+    opacity: 1;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed .sidebar-heading,
+  .workspace-sidebar.hover-expand-rail.is-collapsed .sidebar-label,
+  .workspace-sidebar.hover-expand-rail.is-collapsed .scheduling-submenu:not([hidden]) {
+    display: block;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed nav {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0;
+    overflow: visible;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed .side-link {
+    justify-content: flex-start;
+    width: auto;
+    height: auto;
+    min-height: 40px;
+    margin: 0;
+    padding: 9px 10px;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed .sidebar-search {
+    width: auto;
+    height: 38px;
+    margin: 0 0 10px;
+    padding: 0 12px;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed .sidebar-search input {
+    display: block;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed .sidebar-footer {
+    display: block;
+    margin: 0;
+  }
+  .workspace-sidebar.hover-expand-rail.is-collapsed .sidebar-toggle {
+    justify-content: flex-start;
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 7px;
+  }
+}

@@ -28,7 +28,7 @@ export const HUBS = {
     'advising-students': {
       title: 'Advising students',
       scope: 'student',
-      tabs: [['6', 'Students'], ['64', 'Build schedule'], ['60', 'Add bachelor'], ['requests', 'Requests'], ['123', 'Scheduling history']],
+      tabs: [['6', 'Students'], ['64', 'Schedule Builder'], ['60', 'Add bachelor'], ['requests', 'Requests'], ['123', 'Scheduling history']],
       studentOnlyTabs: ['64'],
       studentTabs: [['54', 'Academic history'], ['55', 'Transcript']],
       subtabs: {

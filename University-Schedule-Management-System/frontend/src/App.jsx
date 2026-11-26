@@ -499,6 +499,13 @@ export default function App(){
  const [showLoginSuccess,setShowLoginSuccess]=useState(false);
  const [showPassword,setShowPassword]=useState(false);
  const [sidebarOpen,setSidebarOpen]=useState(false);
+ const [desktopWorkspace,setDesktopWorkspace]=useState(() => window.matchMedia('(min-width: 801px)').matches);
+ const [sidebarPinnedExpanded,setSidebarPinnedExpanded]=useState(false);
+ useEffect(() => {
+   const updateDesktopWorkspace = () => setDesktopWorkspace(window.matchMedia('(min-width: 801px)').matches);
+   window.addEventListener('resize', updateDesktopWorkspace);
+   return () => window.removeEventListener('resize', updateDesktopWorkspace);
+ }, []);
 const [capsOn,setCapsOn]=useState(false);
  const [showSignOutConfirmation,setShowSignOutConfirmation]=useState(false);
  const dismissLoginSuccess=useCallback(()=>setShowLoginSuccess(false),[]);
@@ -524,6 +531,9 @@ const [capsOn,setCapsOn]=useState(false);
  const [historyStudent, setHistoryStudent] = useState(null); // student to open in Academic history
  const navigateFeature = next => { setRemovalSelection(null); setScheduleStudent(null); setHistoryStudent(null); setActive(next); };
  const role = normalizeRole(user?.role);
+ useEffect(() => {
+   if (role) setSidebarOpen(desktopWorkspace);
+ }, [role, desktopWorkspace]);
  const {unreadCount, updateUnreadCount} = useUnreadNotificationCount({base, token, user});
 
  const features = workspaceFeatures(role);
@@ -944,8 +954,12 @@ return (
     {showSignOutConfirmation && <SignOutConfirmation onCancel={()=>setShowSignOutConfirmation(false)} onConfirm={()=>{setShowSignOutConfirmation(false);signOut();}} />}
     <header className="top-header">
       <div className="header-brand">
-        <button type="button" className="nav-toggle" onClick={() => setSidebarOpen(open => !open)}
-          aria-label={sidebarOpen ? 'Close menu' : 'Open menu'} aria-expanded={sidebarOpen} aria-controls="workspace-sidebar">
+        <button type="button" className="nav-toggle" onClick={() => {
+          if (desktopWorkspace) setSidebarPinnedExpanded(expanded => !expanded);
+          else setSidebarOpen(open => !open);
+        }}
+          aria-label={desktopWorkspace ? sidebarPinnedExpanded ? 'Collapse sidebar to icon rail' : 'Keep sidebar expanded' : sidebarOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={desktopWorkspace ? sidebarPinnedExpanded : sidebarOpen} aria-controls="workspace-sidebar">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
         <div className="logo" role="button" tabIndex={0} title="Go to overview" aria-label="Unify, go to overview"
@@ -961,7 +975,7 @@ return (
     </header>
 
     <div className="page-layout">
-      <WorkspaceSidebar isOpen={sidebarOpen} features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : role === 'administrator' && ['19', '23', '128'].includes(String(workspaceActive)) ? '16' : workspaceActive} onNavigate={navigateFeature} role={role} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
+      <WorkspaceSidebar isOpen={sidebarOpen} isPinnedExpanded={desktopWorkspace && sidebarPinnedExpanded} features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : role === 'administrator' && ['19', '23', '128'].includes(String(workspaceActive)) ? '16' : workspaceActive} onNavigate={navigateFeature} role={role} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
 
       <main className="workspace">
         {active === 'home' ? (
@@ -986,6 +1000,8 @@ return (
             renderPage={(id, studentId, student) => renderPage(features.find(item => String(item.id) === id), id, studentId, student)} />
         ) : selected && STANDALONE[role]?.includes(String(selected.id)) ? (
           <EnhancedContext.Provider value={standalone}>{renderPage(selected, active)}</EnhancedContext.Provider>
+        ) : role === 'coordinator' && selected && ['61', '63', '65', '83', '84', '109', '111', 'extra-hours-request-history'].includes(String(selected.id)) ? (
+          <div className="eh-coordinator-requests">{renderPage(selected, active)}</div>
         ) : renderPage(selected, active)}
 
         <footer>

@@ -16,7 +16,7 @@ import AcademicHistoryPage from './AcademicHistoryPage.jsx';
 import TranscriptPage from './TranscriptPage.jsx';
 
 // Coordinator: pick one advising student, then every tab shows only that student's data.
-// Tabs: Build advising schedule, Add bachelor project, Requests (second row: mandatory courses and removal, slot change,
+// Tabs: Schedule Builder, Add bachelor project, Requests (second row: mandatory courses and removal, slot change,
 // extra credit-hours, exit-exam, graduation plan), Schedule activity history, Academic history, Transcript.
 const REQUEST_VIEWS = [['removal', 'Mandatory courses and removal requests'], ['slot', 'Slot change requests'], ['extra', 'Extra credit-hours requests'], ['exit', 'Exit-exam requests'], ['plans', 'Graduation plan requests']];
 const TRANSCRIPT_ITEM = { id: 55, title: 'Academic transcript' };
@@ -69,7 +69,7 @@ export default function AdvisingStudentsWorkspacePage({ base, token, user }) {
   return <EnhancedContext.Provider value={embedded}>
     <TabHub key={student.id} className="eh eh-student-selected" hideBreadcrumb title={`${student.fullName} · ${student.studentId || ''}`} onBackToDashboard={close} activeTab={tab} onTabChange={setTab}
       tabs={[
-        ['build', 'Build advising schedule', panel(<AdvisingScheduleBuilderPage base={base} token={token} user={user} initialStudent={student} onBack={close} onOpenRemovalRequest={() => { setView('removal'); setTab('requests'); }}/>)],
+        ['build', 'Schedule Builder', panel(<AdvisingScheduleBuilderPage base={base} token={token} user={user} initialStudent={student} onBack={close} onOpenRemovalRequest={() => { setView('removal'); setTab('requests'); }}/>)],
         ['bachelor', 'Add bachelor project', panel(<BachelorProjectPage base={base} token={token} role="coordinator" studentId={student.studentId}/>)],
         ['requests', 'Requests', panel(<div className="eh-advising-requests">
           <Segments label="Requests" value={view} onChange={setView} options={REQUEST_VIEWS}/>

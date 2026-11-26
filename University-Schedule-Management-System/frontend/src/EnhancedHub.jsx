@@ -117,7 +117,7 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
     return () => controller.abort();
   }, [scoped, base, token, reload]);
   const chosen = scoped && hub.student ? list.students.find(s => idOf(s) === hub.student) : null;
-  const pickStudent = id => { selectStudent(hub.key, id); onNavigate(hubAddress(hub.key, '64')); }; // a chosen student opens on 'Build schedule'
+  const pickStudent = id => { selectStudent(hub.key, id); onNavigate(hubAddress(hub.key, '64')); }; // a chosen student opens on 'Schedule Builder'
   const selectedStudentCard = studentSelected && chosen && <div className="asb-student eh-selected-student-card">
     <span className="student-avatar">{initialsOf(nameOf(chosen))}</span>
     <div className="asb-student-info">
@@ -154,7 +154,8 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
         const student = scoped && id !== '6' && hub.student ? hub.student : '';
         // Wait for the student list so a tab never flashes everyone's data before it is scoped to the chosen student.
         if (student && !chosen && list.loading) return <div className="eh-tab" key={id}><div className="workflow-state">Loading student…</div></div>;
-        return <div className="eh-tab" key={id}>
+        const coordinatorRequestPage = role === 'coordinator' && ['61', '63', '65', '83', '84', '109', '111', 'extra-hours-request-history'].includes(String(pageId));
+        return <div className={`eh-tab${coordinatorRequestPage ? ' eh-coordinator-requests' : ''}`} key={id}>
           {id === hub.id && hub.subtabs && <Segments className="eh-request-subtabs" label={label} value={hub.sub} onChange={sub => onNavigate(hubAddress(hub.key, hub.id, sub))} options={hub.subtabs}/>}
           {showSearchBarHost && <div className="eh-student-search-host" ref={setSearchBarTarget}/>}
           <Fragment key={`${pageId}-${student}`}>{own[pageId] ? own[pageId]() : renderPage(pageId, student, chosen)}</Fragment>

@@ -150,7 +150,7 @@ export function GroupTabs({ features, active, onNavigate, role }) {
   );
 }
 
-export default function WorkspaceSidebar({ features, active, onNavigate, role, isOpen }) {
+export default function WorkspaceSidebar({ features, active, onNavigate, role, isOpen, isPinnedExpanded = false }) {
   const [openKey, setOpenKey] = useState(undefined); // undefined = follow the active page; '' = all closed; otherwise the one open group
   const [query, setQuery] = useState('');
   // Accordion: moving to another page closes whatever was opened by hand, so only the active page's group stays open.
@@ -190,7 +190,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, i
 
   return (
     // Opened and closed by the menu button in the top bar.
-    <aside id="workspace-sidebar" className={`sidebar workspace-sidebar compact-search-sidebar${isOpen ? '' : ' is-hidden'}`}>
+    <aside id="workspace-sidebar" className={`sidebar workspace-sidebar compact-search-sidebar${isPinnedExpanded ? '' : ' is-collapsed'} hover-expand-rail${isOpen ? '' : ' is-hidden'}`}>
       <div className="sidebar-search" role="search">
         <span className="nav-icon" aria-hidden="true"><NavIcon name="search" /></span>
         <input type="text" value={query} placeholder="Search menu" aria-label="Search menu" autoComplete="off"

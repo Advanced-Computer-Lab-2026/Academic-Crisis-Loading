@@ -316,7 +316,7 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
       reject={['rejected', 'Reject request', 'Reject this request? The advisor and student will receive your response note.']}/>}
   </>;
   return createPortal(
-    <dialog ref={dialogRef} className="rr-detail eh-request-dialog" aria-labelledby="eh-request-title"
+    <dialog ref={dialogRef} className="rr-detail eh-request-dialog eh-coordinator-request-detail" aria-labelledby="eh-request-title"
       onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
       <header className="rr-detail-head"><div><span>EXTRA CREDIT-HOURS REQUEST</span>
         <h2 id="eh-request-title">Request details</h2><p>{r.student.name} · {r.student.studentId}</p></div>

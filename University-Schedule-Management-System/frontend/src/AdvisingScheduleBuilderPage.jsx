@@ -1475,7 +1475,7 @@ export default function AdvisingScheduleBuilderPage({
           {showWorkspace && (
             <AdvisingWorkspace ctx={ctx} draft={draft} student={student} prefs={prefs} prefLines={prefLines(prefs.preferences)} tick={tick}
               termSelect={<label className="form-field aw-term"><span>Term</span>{termSelect}</label>}
-              onBack={onBack || goBack} onSave={saveDraft} onOpenSchedule={onOpenSchedule} onOpenHistory={onOpenHistory}
+              onBack={onBack || goBack} onSave={saveDraft} onOpenSchedule={onOpenSchedule} onOpenHistory={isAdvisor ? onOpenHistory : undefined}
               removalPanel={<StudentRemovalRequestsPanel key={student.id} api={api} student={student} role={String(user?.role || '').replace('_', '-')} tick={tick} onOpenRequest={onOpenRemovalRequest} />}
               renderRequests={(code, requests, mandatory) => <OfferingRequestActions ctx={ctx} code={code} mandatory={mandatory} requests={requests} draft={draft} />}
               renderPreview={(course, close) => <EligibleCoursePreview ctx={ctx} course={course} tick={tick} onClose={close}

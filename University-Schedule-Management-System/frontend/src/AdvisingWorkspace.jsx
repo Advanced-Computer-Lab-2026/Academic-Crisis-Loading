@@ -164,14 +164,16 @@ function CourseRow({ course, editable, busy, onGroups, onRemove }) {
 
 function PreferencesCard({ prefs, lines }) {
   const p = prefs.preferences;
+  const preferenceCount = lines.filter(([label]) => label !== 'Note').reduce((total, [, items]) => total + items.length, 0);
   return (
-    <section className="aw-card aw-side-card" aria-labelledby="aw-prefs-title">
-      <div className="aw-side-head"><h3 id="aw-prefs-title">Student preferences</h3>{prefs.hasSubmitted && p && <small>Updated {new Date(p.updatedAt || p.submittedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}</small>}</div>
+    <details className="aw-preferences-disclosure">
+      <summary><b>Scheduling preferences</b><span className="asb-summary-end"><span className="assignment-indicator">{preferenceCount}</span><span className="asb-chevron" aria-hidden="true" /></span></summary>
+      {prefs.hasSubmitted && p && <small className="aw-preferences-updated">Updated {new Date(p.updatedAt || p.submittedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}</small>}
       {!prefs.hasSubmitted || !lines.length ? <p className="aw-note">No preferences submitted. You can still build the schedule.</p> : <>
         <ol className="aw-prefs">{lines.filter(([label]) => label !== 'Note').map(([label, items]) => <li key={label}><b>{label}:</b> {items.join('; ')}</li>)}</ol>
         {lines.find(([label]) => label === 'Note') && <p className="aw-quote">“{lines.find(([label]) => label === 'Note')[1][0]}”</p>}
       </>}
-    </section>
+    </details>
   );
 }
 
@@ -531,11 +533,6 @@ export default function AdvisingWorkspace({ ctx, draft, student, prefs, prefLine
         <span aria-hidden="true">/</span>
         <span aria-current="page">{view.name === 'workspace' ? student.fullName : view.name === 'check' ? 'Check and send' : 'Choose groups'}</span>
       </nav>
-      {view.name === 'workspace' && <div className="aw-topbar-actions">
-        {termSelect}
-        {ctx.editable && <button type="button" className="aw-btn" disabled={ctx.busy} onClick={() => onSave(() => { setView({ name: 'check' }); window.scrollTo({ top: 0, behavior: 'smooth' }); })}>{I.save}Save draft</button>}
-        <button type="button" className="aw-btn is-primary" onClick={() => { setView({ name: 'check' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Check and send{I.arrow}</button>
-      </div>}
     </div>
   );
 
@@ -549,17 +546,17 @@ export default function AdvisingWorkspace({ ctx, draft, student, prefs, prefLine
     <div className="aw">
       {crumb}
       <section className="aw-card aw-head">
-        <span className="aw-avatar" aria-hidden="true">{String(student.fullName || '?').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()}</span>
-        <div className="aw-who">
-          <h2>{student.fullName} <span className={`aw-status is-${phase}`}>{draft.status}</span></h2>
-          <p>{[student.studentId, student.major || 'Undeclared', student.studentEmail].filter(Boolean).join(' · ')}</p>
-        </div>
         <dl className="aw-facts">
           <div><dt>Advising reason</dt><dd className="is-accent">{student.advisingReason || '—'}</dd></div>
           <div><dt>Allowance</dt><dd>{hours?.totalAllowedHours ?? '—'} h{hours && Number(hours.extraHoursApproved) ? <small> ({hours.allowedHours} + {hours.extraHoursApproved})</small> : null}</dd></div>
           <div><dt>Advisor</dt><dd>{student.assignedAdvisor?.fullName || '—'}</dd></div>
         </dl>
-        {onOpenHistory && <button type="button" className="aw-btn" onClick={() => onOpenHistory(student.studentId || student.id)}>Academic history</button>}
+        <div className="aw-head-actions">
+          {termSelect}
+          {onOpenHistory && <button type="button" className="aw-btn" onClick={() => onOpenHistory(student.studentId || student.id)}>Academic history</button>}
+          {ctx.editable && <button type="button" className="aw-btn" disabled={ctx.busy} onClick={() => onSave(() => { setView({ name: 'check' }); window.scrollTo({ top: 0, behavior: 'smooth' }); })}>{I.save}Save draft</button>}
+          <button type="button" className="aw-btn is-primary" onClick={() => { setView({ name: 'check' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Check and send{I.arrow}</button>
+        </div>
       </section>
 
       {phase !== 'draft' && !noticeHidden && <div className="aw-readonly" role="status">
@@ -568,7 +565,13 @@ export default function AdvisingWorkspace({ ctx, draft, student, prefs, prefLine
         <button type="button" className="aw-icon" aria-label="Dismiss this message" onClick={() => setNoticeHidden(true)}>{I.cross}</button>
       </div>}
 
-      <CreditBar hours={hours} />
+      <div className="aw-summary-row">
+        <CreditBar hours={hours} />
+        <section className="aw-card aw-summary-panel" aria-label="Student requests and preferences">
+          <div className="aw-removals">{removalPanel}</div>
+          <PreferencesCard prefs={prefs} lines={prefLines} />
+        </section>
+      </div>
 
       <div className="aw-body">
         <section className="aw-card aw-courses-card" aria-labelledby="aw-courses-title">
@@ -594,8 +597,6 @@ export default function AdvisingWorkspace({ ctx, draft, student, prefs, prefLine
             <WeekGrid items={items} compact />
             {onOpenSchedule && <p className="aw-schedule-link">Click <button type="button" onClick={() => onOpenSchedule(student.studentId || student.id)}>here</button> to view this student’s most updated schedule.</p>}
           </section>
-          <PreferencesCard prefs={prefs} lines={prefLines} />
-          <div className="aw-removals">{removalPanel}</div>
         </aside>
       </div>
 
