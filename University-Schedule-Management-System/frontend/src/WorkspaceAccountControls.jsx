@@ -14,6 +14,8 @@ export default function WorkspaceAccountControls({user, role, active, unreadCoun
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   const accountType = roleNames[role || user.role] || 'University account';
   const notificationLabel = unreadCount === null ? 'Notifications' : `Notifications, ${unreadCount} unread`;
+  const profileLabel = `View profile for ${name}`;
+  const accountMenuLabel = `Account options for ${name}, ${accountType}`;
 
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
@@ -94,8 +96,16 @@ export default function WorkspaceAccountControls({user, role, active, unreadCoun
       </button>
 
       <div className="header-account" ref={root} onPointerEnter={hoverOpen} onPointerLeave={hoverClose}>
-        <button type="button" className={`header-account-trigger${open ? ' is-open' : ''}`} ref={trigger}
-          aria-label={`Account menu for ${name}, ${accountType}`} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+        <div className="header-account-main">
+          <div className="header-account-identity">
+            <strong>{name}</strong>
+            <small>{accountType}</small>
+          </div>
+          <button type="button" className="header-account-avatar" aria-label={profileLabel} title="View profile" onClick={() => { setOpen(false); onNavigate('profile'); }}>
+            {initials}
+          </button>
+          <button type="button" className={`header-account-trigger${open ? ' is-open' : ''}`} ref={trigger}
+          aria-label={accountMenuLabel} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
           onClick={event => {
             // A mouse click right after hovering must not close the menu again.
             if (event.nativeEvent.pointerType === 'mouse') { setOpen(true); return; }
@@ -110,13 +120,9 @@ export default function WorkspaceAccountControls({user, role, active, unreadCoun
               if (open) menu.current?.querySelectorAll('[role="menuitem"]:not(:disabled)')[initialItem.current]?.focus();
             }
           }}>
-          <span className="header-account-identity">
-            <strong>{name}</strong>
-            <small>{accountType}</small>
-          </span>
-          <span className="header-account-avatar" aria-hidden="true">{initials}</span>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
         {open && (
           <div className="header-account-menu" id={menuId} role="menu" aria-label="Account" ref={menu} onKeyDown={menuKeyDown}>
             <button type="button" role="menuitem" tabIndex={-1} onClick={() => { closeMenu(); onNavigate('profile'); }}>

@@ -84,7 +84,7 @@ html:has(.lgn:is(.is-intro, .is-enter)) { overflow: hidden; }
 html:has(.lgn:is(.is-intro, .is-enter)) .theme-toggle { visibility: hidden; }
 
 /* ---- Form panel ---- */
-.lgn-panel { grid-column: 2; position: relative; z-index: 2; display: flex; flex-direction: column; min-width: 0; padding: clamp(24px, 4.2vh, 52px) clamp(28px, 4vw, 104px) clamp(16px, 2.2vh, 28px); border-radius: 40px 0 0 40px; background: var(--t-card); box-shadow: -24px 0 70px rgb(18 8 50 / .34); }
+.lgn-panel { grid-column: 2; position: relative; z-index: 2; display: flex; flex-direction: column; min-width: 0; padding: clamp(24px, 4.2vh, 52px) clamp(28px, 4vw, 104px) clamp(16px, 2.2vh, 28px); border-radius: 40px 0 0 40px; background: var(--t-page); box-shadow: -24px 0 70px rgb(18 8 50 / .34); }
 .lgn-box { flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
 .lgn-kicker { color: var(--md-primary); font-size: clamp(13px, 1.9vh, 17px); font-weight: 800; letter-spacing: .13em; }
 .lgn-box h1 { margin: clamp(4px, 1vh, 12px) 0 0; color: var(--md-on-surface); font: 800 clamp(32px, min(6.8vh, 3.9vw), 80px)/1.15 Manrope, sans-serif; letter-spacing: -.025em; }

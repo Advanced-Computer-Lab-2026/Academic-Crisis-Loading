@@ -1,7 +1,9 @@
 import Joi from 'joi';
 import { Notification } from '../models/Notification.js';
+import { Term } from '../models/Term.js';
 
 const notificationIdSchema = Joi.string().hex().length(24).required();
+const ADVISING_DEADLINE_REMINDER = 'advising-deadline-reminder';
 
 function publicNotification(n) {
   return {
@@ -23,6 +25,15 @@ export async function getMyNotifications(req, res, next) {
     const onlyUnread = req.query.unread === 'true';
     const filter = { recipient: userId };
     if (onlyUnread) filter.isRead = false;
+
+    const expiredTerms = await Term.find({ advisingDeadline: { $lte: new Date() } }).select('_id').lean();
+    if (expiredTerms.length) {
+      await Notification.deleteMany({
+        recipient: userId,
+        type: ADVISING_DEADLINE_REMINDER,
+        refKey: { $in: expiredTerms.map((term) => String(term._id)) }
+      });
+    }
 
     const [notifications, unreadCount] = await Promise.all([
       Notification.find(filter).sort({ createdAt: -1 }),

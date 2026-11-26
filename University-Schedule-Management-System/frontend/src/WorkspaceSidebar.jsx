@@ -32,7 +32,7 @@ const EXTRA_IDS = { academics: ['90'] };
 
 const hidden = (item, role) => {
   const id = String(item.id);
-  return id === '5' || id === '49' || (role === 'advisor' && ['51', '52', '53'].includes(id)) || (role === 'coordinator' && ['4', 'advising-students', '66'].includes(id)) || (role === 'advisor' && ['61', '66', 'extra-hours-request-history'].includes(id));
+  return id === '4' || id === '5' || id === '49' || (role === 'advisor' && ['51', '52', '53'].includes(id)) || (role === 'coordinator' && ['advising-students', '66'].includes(id)) || (role === 'advisor' && ['61', '66', 'extra-hours-request-history'].includes(id));
 };
 
 // The group a page was last opened from, so a page shared by two groups (weekly schedule) keeps the right tabs.
