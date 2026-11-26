@@ -9,7 +9,7 @@ export const HUBS = {
   advisor: {
     'build-advising': { title: 'Build advising schedule', tabs: [['64', 'Build advising schedule'], ['60', 'Add bachelor project'], ['58', 'Submitted scheduling preferences'], ['61', 'Mandatory course candidates'], ['63', 'Slot change requests']] },
     'student-records': { title: 'Student records', tabs: [['54', 'Academic history'], ['55', 'Academic transcript']] },
-    people: { title: 'People', tabs: [['50', 'Advising student list'], ['103', 'Advisee requests & plans'], ['13', 'Advising membership email notice'], ['66', 'Advising summary']] },
+    people: { title: 'People', tabs: [['50', 'Advising student list'], ['103', 'Advisee requests & plans'], ['66', 'Advising summary']] },
     finance: { title: 'Finance', tabs: [['84', 'Extra credit-hours requests'], ['extra-hours-request-history', 'Extra-hours request history']] }
   },
   coordinator: {

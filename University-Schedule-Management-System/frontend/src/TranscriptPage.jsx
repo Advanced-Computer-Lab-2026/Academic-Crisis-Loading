@@ -157,6 +157,38 @@ function TranscriptDocument({ transcript, student, studentId, action }) {
   );
 }
 
+function TranscriptOverview({ student, overview, loading, error, onViewYear, onDownload, downloading }) {
+  if (loading) return <Loading rows={3} label="Loading transcript overview…"/>;
+  if (error) return <AcError>{error}</AcError>;
+  if (!overview?.years?.length) return <AcEmpty icon="file" title="No academic years to show."/>;
+  const maxCredits = Math.max(...overview.years.map(year => year.credits), 1);
+  return <div className="tx-overview">
+    <AcTiles items={[
+      ['calendar', 'Academic years', overview.years.length, 'violet'],
+      ['chart', 'Cumulative GPA', overview.gpa ?? '—', 'blue'],
+      ['cap', 'Credits earned', overview.totalCredits, 'green']
+    ]}/>
+    <div className="tx-overview-heading"><h2>Academic years</h2><button type="button" className="tx-overview-download" onClick={onDownload} disabled={downloading || !overview.fullTranscript}>
+      <Icon name="download" size={19}/>{downloading ? 'Preparing PDF…' : 'Full transcript (PDF)'}
+    </button></div>
+    {overview.years.map((year, index) => <article className={`tx-overview-year${index === 0 ? ' is-current' : ''}`} key={year.academicYear}>
+      <span className="tx-overview-year-icon"><Icon name="calendar" size={25}/></span>
+      <div className="tx-overview-year-copy"><div className="tx-overview-year-title"><h3>{year.academicYear}</h3>{index === 0 && <span>Current year</span>}</div>
+        <p>{year.terms.length} {year.terms.length === 1 ? 'term' : 'terms'} · {year.courseCount} courses · {year.credits} credits{year.seasons.length ? ` · ${year.seasons.join(' · ')}` : ''}</p>
+      </div>
+      <button type="button" className="tx-overview-view" onClick={() => onViewYear(student, year.academicYear)}>View transcript<Icon name="arrow" size={19}/></button>
+    </article>)}
+    <section className="tx-overview-chart" aria-label="Credits earned per year">
+      <h3>Credits earned per year</h3>
+      {overview.years.map(year => <div className="tx-overview-bar-row" key={year.academicYear}>
+        <b>{year.academicYear}</b><span className="tx-overview-track"><i style={{ width: `${year.credits / maxCredits * 100}%` }}/></span><strong>{year.credits} credits</strong>
+      </div>)}
+      <p>Total {overview.totalCredits} credits across {overview.courseCount} completed courses</p>
+    </section>
+    {overview.fullTranscript && <div className="tx-overview-print" aria-hidden="true"><TranscriptDocument transcript={overview.fullTranscript} student={student} studentId={student.studentId}/></div>}
+  </div>;
+}
+
 function StaffTranscriptBrowser({ base, token, user }) {
   const enhanced = useEnhanced();
   const [openId, setOpenId] = useState(null); // student whose years are listed (enhanced layout)
@@ -167,8 +199,12 @@ function StaffTranscriptBrowser({ base, token, user }) {
   const [expanded, setExpanded] = useState({});
   const [yearsByStudent, setYearsByStudent] = useState({});
   const [yearsLoading, setYearsLoading] = useState({});
+  const [overviewByStudent, setOverviewByStudent] = useState({});
+  const [overviewLoading, setOverviewLoading] = useState({});
+  const [overviewErrors, setOverviewErrors] = useState({});
   const [modal, setModal] = useState(null);
   const [downloading, setDownloading] = useState(false);
+  const [downloadingFull, setDownloadingFull] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const modalRequest = useRef(0);
   const root = base.replace(/\/$/, '');
@@ -202,15 +238,53 @@ function StaffTranscriptBrowser({ base, token, user }) {
     const id = student.studentId;
     const opening = !expanded[id];
     setExpanded(current => ({ ...current, [id]: opening }));
-    if (!opening || Object.hasOwn(yearsByStudent, id)) return;
+    if (!opening || Object.hasOwn(overviewByStudent, id)) return;
     setYearsLoading(current => ({ ...current, [id]: true }));
+    setOverviewLoading(current => ({ ...current, [id]: true }));
+    setOverviewErrors(current => ({ ...current, [id]: '' }));
     try {
       const data = await getData(`${root}/api/transcripts/years?studentId=${encodeURIComponent(id)}`, token);
-      setYearsByStudent(current => ({ ...current, [id]: data.academicYears || [] }));
+      const academicYears = data.academicYears || [];
+      setYearsByStudent(current => ({ ...current, [id]: academicYears }));
+      if (!academicYears.length) {
+        setOverviewByStudent(current => ({ ...current, [id]: { years: [], totalCredits: 0, courseCount: 0, gpa: student.gpa ?? null } }));
+        return;
+      }
+      const [transcriptResults, historyResult] = await Promise.all([
+        Promise.allSettled(academicYears.map(academicYear => getData(`${root}/api/transcripts?studentId=${encodeURIComponent(id)}&academicYear=${encodeURIComponent(academicYear)}`, token))),
+        getData(`${root}/api/users/${encodeURIComponent(id)}/academic-history`, token).catch(() => null)
+      ]);
+      const years = academicYears.map((academicYear, index) => {
+        const result = transcriptResults[index];
+        const transcript = result.status === 'fulfilled' ? (result.value.transcript || result.value) : null;
+        const terms = transcript?.terms || [];
+        const results = terms.flatMap(term => term.results || []);
+        return {
+          academicYear,
+          transcript,
+          terms,
+          courseCount: results.length,
+          credits: results.reduce((sum, course) => sum + (Number(course.credits) || 0), 0),
+          seasons: [...new Set(terms.map(term => String(term.term || '').trim()).filter(Boolean))]
+        };
+      });
+      const totalCredits = years.reduce((sum, year) => sum + year.credits, 0);
+      const courseCount = years.reduce((sum, year) => sum + year.courseCount, 0);
+      const allTerms = years.flatMap(year => year.terms.map(term => ({ ...term, term: `${term.term} · ${year.academicYear}` })));
+      const history = historyResult?.academicHistory;
+      setOverviewByStudent(current => ({ ...current, [id]: {
+        years,
+        totalCredits,
+        courseCount,
+        gpa: history?.gpa ?? student.gpa ?? null,
+        fullTranscript: { academicYear: 'Full transcript', terms: allTerms, student: data.student }
+      } }));
     } catch (requestError) {
       setYearsByStudent(current => ({ ...current, [id]: { error: requestError.message } }));
+      setOverviewErrors(current => ({ ...current, [id]: requestError.message }));
     } finally {
       setYearsLoading(current => ({ ...current, [id]: false }));
+      setOverviewLoading(current => ({ ...current, [id]: false }));
     }
   }
 
@@ -248,6 +322,22 @@ function StaffTranscriptBrowser({ base, token, user }) {
     }
   }
 
+  async function downloadFullTranscript(student) {
+    const overview = overviewByStudent[student.studentId];
+    const documentElement = document.querySelector('.tx-overview-print .transcript-document');
+    if (!overview?.fullTranscript || !documentElement) return;
+    setDownloadingFull(true);
+    setDownloadError('');
+    try {
+      const safeStudentId = String(student.studentId || 'student').replace(/[^A-Za-z0-9-]/g, '-');
+      await downloadRenderedTranscript(documentElement, `transcript-${safeStudentId}-full.pdf`);
+    } catch (requestError) {
+      setDownloadError(requestError.message);
+    } finally {
+      setDownloadingFull(false);
+    }
+  }
+
   useEffect(() => {
     if (!modal) return undefined;
     const onKeyDown = event => { if (event.key === 'Escape') closeModal(); };
@@ -274,9 +364,8 @@ function StaffTranscriptBrowser({ base, token, user }) {
 
   if (enhanced) {
     const open = filteredStudents.find(student => student.studentId === openId);
-    const openYears = open && yearsByStudent[open.studentId];
+    const openOverview = open && overviewByStudent[open.studentId];
     return <section className="transcript-page transcript-staff-page eh-page">
-      <PageHead intro="Search for a student, open their record, then choose an academic year."/>
       <SearchBar value={search} onChange={setSearch} ariaLabel="Search students" placeholder="Search by student name, GUC email or ID"/>
       <Directory label="Student transcripts" head={`${filteredStudents.length} ${filteredStudents.length === 1 ? 'student' : 'students'}`} loading={studentsLoading} loadingLabel="Loading students…" error={studentsError}
         empty={search ? 'No students match your search.' : 'No advising students are available.'} columns={['Student', 'Student ID', 'GUC email']} template="minmax(240px, 1.3fr) minmax(120px, .7fr) minmax(220px, 1.3fr)"
@@ -285,9 +374,9 @@ function StaffTranscriptBrowser({ base, token, user }) {
         detail={open && <>
           <DetailHead name={open.fullName || open.name || 'Student'} kicker="ACADEMIC TRANSCRIPT" sub={`${open.studentId}${open.email ? ` · ${open.email}` : ''}`} onClose={() => setOpenId(null)}/>
           <div className="admin-directory-content">
-            {yearsLoading[open.studentId] ? <Loading rows={2} label="Loading academic years…"/> : openYears?.error ? <p role="alert">{openYears.error}</p>
-              : openYears?.length ? <div className="eh-year-list eh-rise">{openYears.map(academicYear => <div className="eh-year" key={academicYear}><b>{academicYear}</b><button type="button" className="primary-button" onClick={() => openTranscript(open, academicYear)}>View transcript</button></div>)}</div>
-              : <p>{openYears ? 'No transcripts are available for this student.' : 'No academic years to show.'}</p>}
+            {downloadError && !modal && <div className="notice error-notice" role="alert"><span className="notice-icon">!</span><div>{downloadError}</div></div>}
+            <TranscriptOverview student={open} overview={openOverview} loading={overviewLoading[open.studentId]} error={overviewErrors[open.studentId]}
+              onViewYear={openTranscript} onDownload={() => downloadFullTranscript(open)} downloading={downloadingFull}/>
           </div>
         </>}/>
       {transcriptModal}

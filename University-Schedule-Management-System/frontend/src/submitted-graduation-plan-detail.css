@@ -1,0 +1,52 @@
+.gp-submitted-plan-detail { display: grid; gap: 18px; }
+.gp-plan-status { padding: 18px 20px; }
+.gp-plan-eyebrow, .gp-plan-decision h3 { display: block; margin: 0; color: var(--md-on-surface-v); font: 700 .68rem/1.4 Manrope, sans-serif; letter-spacing: .12em; }
+.gp-plan-status-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 7px 12px; border-radius: 999px; background: var(--md-surface-ch); color: var(--md-on-surface); font-size: .75rem; font-weight: 700; }
+.gp-plan-status-chip i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.gp-plan-status-chip.green { background: var(--status-green-bg); color: var(--status-green-text); }
+.gp-plan-status-chip.blue { background: var(--status-blue-bg); color: var(--status-blue-text); }
+.gp-plan-status-chip.violet { background: var(--status-violet-bg); color: var(--status-violet-text); }
+.gp-plan-status-chip.amber, .gp-plan-status-chip.orange { background: var(--status-amber-bg); color: var(--status-amber-text); }
+.gp-plan-status-chip.red, .gp-plan-status-chip.expired { background: var(--status-red-bg); color: var(--status-red-text); }
+.gp-plan-timeline { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 14px; }
+.gp-plan-stage { position: relative; display: grid; justify-items: start; gap: 7px; min-width: 0; }
+.gp-plan-stage-line { position: absolute; top: 13px; left: calc(-100% + 28px); width: calc(100% - 28px); height: 2px; background: var(--md-outline-v); }
+.gp-plan-stage.is-complete .gp-plan-stage-line { background: var(--status-green-bar); }
+.gp-plan-stage-mark { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--md-surface-ch); color: var(--md-on-surface-v); font-size: .8rem; font-weight: 800; }
+.gp-plan-stage.is-complete .gp-plan-stage-mark { background: var(--status-green-bg); color: var(--status-green-text); }
+.gp-plan-stage b { color: var(--md-on-surface); font: 700 .72rem/1.4 Manrope, sans-serif; }
+.gp-plan-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.gp-plan-dates > div, .gp-plan-decision > div { display: grid; gap: 3px; min-width: 0; }
+.gp-plan-dates span, .gp-plan-decision span { color: var(--md-on-surface-v); font-size: .7rem; }
+.gp-plan-dates b, .gp-plan-decision b { color: var(--md-on-surface); font-size: .8rem; overflow-wrap: anywhere; }
+.gp-plan-decision { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 17px 20px; }
+.gp-plan-decision h3 { grid-column: 1 / -1; margin-bottom: 2px; }
+.gp-plan-term { margin: 0 0 16px; }
+.gp-plan-term:last-child { margin-bottom: 0; }
+.gp-plan-term-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding-left: 20px; }
+.gp-plan-term-head h3 { position: relative; margin: 0; color: var(--md-on-surface); font: 700 .86rem/1.4 Manrope, sans-serif; }
+.gp-plan-term-head h3::before { position: absolute; top: .35em; left: -20px; width: 9px; height: 9px; border-radius: 50%; background: var(--md-primary); content: ''; }
+.gp-plan-term-head > span { flex: none; padding: 6px 10px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .68rem; font-weight: 700; }
+.gp-plan-term-table { border-color: var(--md-outline-v); border-radius: 14px; background: var(--t-card); }
+.gp-plan-term-table .data-table { font-size: .75rem; }
+.gp-plan-term-table .data-table th { padding: 11px 14px; background: var(--t-inset); color: var(--md-on-surface-v); font-size: .63rem; letter-spacing: .08em; text-transform: uppercase; }
+.gp-plan-term-table .data-table td { padding: 11px 14px; color: var(--md-on-surface); vertical-align: middle; }
+.gp-plan-term-table .data-table th:last-child, .gp-plan-term-table .data-table td:last-child { width: 84px; text-align: right; }
+.gp-plan-course-code { display: inline-block; padding: 6px 10px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .67rem; font-weight: 700; white-space: nowrap; }
+@media (max-width: 640px) {
+  .gp-plan-status { padding: 16px; }
+  .gp-plan-dates { gap: 10px; }
+  .gp-plan-decision { grid-template-columns: minmax(0, 1fr); }
+  .gp-plan-decision h3 { grid-column: auto; }
+  .gp-plan-term-table { overflow-x: auto; }
+  .gp-plan-term-table table { min-width: 390px; }
+}
+
+
+.gp-plan-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px; border: 1px solid var(--md-outline-v); border-radius: 18px; background: var(--t-inset); }
+.gp-plan-metrics > div { display: grid; justify-items: start; gap: 5px; min-width: 0; padding: 6px; }
+.gp-plan-metrics > div > span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--status-violet-bg); color: var(--status-violet-text); }
+.gp-plan-metrics > div > span.is-blue { background: var(--status-blue-bg); color: var(--status-blue-text); }
+.gp-plan-metrics > div > span.is-green { background: var(--status-green-bg); color: var(--status-green-text); }
+.gp-plan-metrics small { color: var(--md-on-surface-v); font-size: .7rem; }
+.gp-plan-metrics b { color: var(--md-on-surface); font: 800 .95rem/1.3 Manrope, sans-serif; }

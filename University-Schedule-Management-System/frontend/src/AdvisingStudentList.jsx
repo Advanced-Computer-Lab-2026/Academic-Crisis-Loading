@@ -339,7 +339,7 @@ export function AdvisorWorkspace({base,token}){
   const chosen=students.find(s=>String(s.id||s._id)===student);
   const nameOf=s=>s.fullName||s.name||'Student';
   return <section className="eh-page advisor-student-workspace">
-   <PageHead title="Advisee requests & plans" intro="Choose an assigned advisee to submit course requests or manage a graduation plan."/>
+   <PageHead title="Advisee requests & plans"/>
    <SearchBar value={studentSearch} onChange={setStudentSearch} ariaLabel="Search assigned advisees" placeholder="Search by student name, ID, email or major"/>
    <Directory label="Assigned advisees" className="eh-workspace" head="Assigned advisees" note={`${students.length} assigned · ${visibleStudents.length} matching`} loading={studentsLoading} loadingLabel="Loading your students…" error={studentsError} onRetry={()=>setReloadStudents(n=>n+1)} empty={studentSearch?`No assigned advisees match “${studentSearch}”.`:'No assigned advisees.'}
     columns={['Student','Student ID','GUC email','Major']} template="minmax(230px, 1.4fr) minmax(120px, .7fr) minmax(220px, 1.2fr) minmax(90px, .5fr)"

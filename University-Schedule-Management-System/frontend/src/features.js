@@ -124,7 +124,7 @@ export const dashboards={
   commonFeatures[0],
   feature(103,'Advisee requests & plans',[],'Select an assigned student to manage course requests and graduation plans.'),
   ...commonFeatures.slice(1),
-  feature(13,'Advising membership email notice',[],'The server triggers membership emails during Coordinator add/remove actions.','indirect'),staffSchedule,
+  staffSchedule,
   feature(50,'Advising student list',[action('GET','/api/advisors/students','List advising students with status and assigned advisor.',[q('search','Search name, email or student ID'),q('advisor','Advisor name or me'),q('major','Major'),q('reason','Advising reason'),q('scheduleStatus','Schedule status'),q('requestType','Pending request type')])]),
   feature(51,'Search advising students',[action('GET','/api/advisors/students','Search by student ID, full name or GUC email.',[q('search','Search text')])]),
   feature(52,'Filter advising students',[action('GET','/api/advisors/students','Combine advisor, major, advising reason, schedule status and pending-request filters.',[q('advisor','Advisor name or me'),q('major','Major'),q('reason','Advising reason'),q('scheduleStatus','Schedule status'),q('requestType','Pending request type')])]),

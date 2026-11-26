@@ -2,7 +2,7 @@ import { Directory, DetailHead, Loading, PageHead, initialsOf, useEnhanced } fro
 import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import { Icon } from './CourseHubParts.jsx';
-import { AcBanner, AcCourse, AcEmpty, AcError, AcPerson, AcTiles } from './AcademicParts.jsx';
+import { AcBanner, AcCourse, AcEmpty, AcError, AcTiles } from './AcademicParts.jsx';
 
 const EMPTY_HISTORY = {
   completedCourses: [],
@@ -104,24 +104,55 @@ function AcademicRecord({ history, selfView }) {
     ['Remaining', 'Remaining courses', history.remainingCourses, 'layers', 'amber']
   ];
   const [type, setType] = useState('Completed');
+  const [courseQuery, setCourseQuery] = useState('');
+  const [courseSort, setCourseSort] = useState('name');
   const count = courses => `${courses.length} ${courses.length === 1 ? 'course' : 'courses'} · ${courses.reduce((sum, course) => sum + (Number(course.creditHours) || 0), 0)} credits`;
   const [, title, courses] = groups.find(group => group[0] === type);
   const advisor = history.advisor?.name || history.advisor?.fullName;
-  const person = <AcPerson label="ADVISOR" name={advisor || 'Not assigned'} email={history.advisor?.email}/>;
+  const allCourses = [...history.completedCourses, ...history.currentCourses, ...history.remainingCourses];
+  const completedCredits = history.completedCourses.reduce((sum, course) => sum + (Number(course.creditHours) || 0), 0);
+  const currentCredits = history.currentCourses.reduce((sum, course) => sum + (Number(course.creditHours) || 0), 0);
+  const remainingCredits = history.remainingCourses.reduce((sum, course) => sum + (Number(course.creditHours) || 0), 0);
+  const totalCredits = Number(history.degreeCredits || history.totalDegreeCredits) || completedCredits + currentCredits + remainingCredits;
+  const progress = totalCredits ? Math.round((completedCredits / totalCredits) * 100) : 0;
+  const visibleCourses = courses.filter(course => !courseQuery.trim() || [course.code, course.courseCode, course.name, course.title, course.grade]
+    .some(value => String(value || '').toLowerCase().includes(courseQuery.trim().toLowerCase())))
+    .slice().sort((a, b) => {
+      if (courseSort === 'name') return courseTitle(a).localeCompare(courseTitle(b));
+      if (courseSort === 'credits') return (Number(b.creditHours) || 0) - (Number(a.creditHours) || 0);
+      if (courseSort === 'grade') return String(a.grade || '').localeCompare(String(b.grade || ''));
+      return courseCode(a).localeCompare(courseCode(b));
+    });
+  const person = history.advisor?.email && <a className="ac-glass" href={`mailto:${history.advisor.email}`} aria-label={`Email ${advisor || 'advisor'}`}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email
+  </a>;
   return <div className="ac-page">
     {selfView ? <AcBanner mark={initialsOf(history.student?.name || history.student?.fullName)} kicker="ADVISING STUDENT" title={history.student?.name || history.student?.fullName || 'Student'}
       sub={<>{history.student?.studentId || 'Student ID unavailable'}{history.student?.email ? ` · ${history.student.email}` : ''}</>}>{person}</AcBanner>
-      : <AcBanner mark={initialsOf(advisor || 'Not assigned')} kicker="ADVISOR" title={advisor || 'Not assigned'} sub={history.advisor?.email}/>}
+      : <AcBanner mark={initialsOf(advisor || 'Not assigned')} kicker="ADVISOR" title={advisor || 'Not assigned'} sub={history.advisor?.email}>{person}</AcBanner>}
     <AcTiles label="Academic summary" items={[['cap', 'Major', history.major || 'Not specified', 'violet'], ['chart', 'GPA', history.gpa ?? '—', 'blue'], ['clock', 'Completed hours', history.completedHours ?? 0, 'green'], ['calendar', 'Current semester', history.currentSemester || 'Not specified', 'amber']]}/>
+    <section className="ac-progress" aria-label="Degree progress">
+      <div className="ac-progress-head"><div><h3>Degree progress</h3><p>{completedCredits} of {totalCredits} credits · {allCourses.length} courses in total</p></div><strong>{progress}%</strong></div>
+      <div className="ac-progress-bar" role="img" aria-label={`${progress}% complete`}>
+        <span className="is-completed" style={{ flexBasis: `${totalCredits ? completedCredits / totalCredits * 100 : 0}%` }}/>
+        <span className="is-current" style={{ flexBasis: `${totalCredits ? currentCredits / totalCredits * 100 : 0}%` }}/>
+        <span className="is-remaining" style={{ flexBasis: `${totalCredits ? remainingCredits / totalCredits * 100 : 0}%` }}/>
+      </div>
+      <div className="ac-progress-legend"><span className="is-completed">Completed {completedCredits}</span><span className="is-current">Current {currentCredits}</span><span className="is-remaining">Remaining {remainingCredits}</span></div>
+    </section>
     <div className="ac-choices" role="group" aria-label="Courses">{groups.map(([key, name, list, icon, tone]) => <button type="button" key={key} className={`ac-choice is-${tone}`} aria-pressed={type === key} onClick={() => setType(key)}>
       <span aria-hidden="true"><Icon name={icon} size={21}/></span><div><b>{name}</b><small>{count(list)}</small></div>
     </button>)}</div>
     <section className="ac-panel" key={type} aria-label={title}>
       <header className="ac-panel-head"><h3>{title}</h3><span>{count(courses)}</span></header>
-      {courses.length ? <div className="ac-courses">{courses.map((course, index) => <AcCourse key={`${courseCode(course)}-${index}`} code={courseCode(course)} name={courseTitle(course)} credits={`${courseCredits(course)} credits`}
+      <div className="ac-course-controls">
+        <label className="ac-course-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input value={courseQuery} onChange={event => setCourseQuery(event.target.value)} placeholder="Search courses" aria-label="Search courses"/></label>
+        <label className="ac-course-sort"><span className="sr-only">Sort courses</span><select value={courseSort} onChange={event => setCourseSort(event.target.value)} aria-label="Sort courses"><option value="code">Sort: Code</option><option value="name">Sort: Name</option><option value="credits">Sort: Credits</option><option value="grade">Sort: Grade</option></select><svg className="ac-sort-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></label>
+      </div>
+      {visibleCourses.length ? <div className="ac-courses">{visibleCourses.map((course, index) => <AcCourse key={`${courseCode(course)}-${index}`} code={courseCode(course)} name={courseTitle(course)} credits={`${courseCredits(course)} credits`}
         grade={type === 'Completed' ? course.grade || '' : undefined}
         facts={type === 'Remaining' ? [['layers', 'Prerequisites', Array.isArray(course.prerequisites) && course.prerequisites.length ? course.prerequisites.join(', ') : 'None listed'], ['calendar', 'Offering season', course.offeringSeason || 'Not specified']] : []}/>)}</div>
-        : <AcEmpty icon="book" title={`No ${type.toLowerCase()} courses to display.`}/>}
+        : <AcEmpty icon="book" title={courses.length ? 'No courses match your search.' : `No ${type.toLowerCase()} courses to display.`}/>} 
     </section>
   </div>;
 }
