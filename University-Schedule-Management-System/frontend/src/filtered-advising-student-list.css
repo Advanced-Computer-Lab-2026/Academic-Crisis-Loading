@@ -10,9 +10,37 @@
 .advising-student-filter-card .advising-filter-actions{display:flex;grid-column:1/-1;align-items:end;justify-content:flex-end}
 .advising-student-filter-card .picker-head{margin-top:14px;padding-top:11px;border-top:1px solid #edf0f5}
 .advising-student-filter-card .picker-head p{margin:0;color:#8992a2;font-size:.6875rem}
+.eh-directory.eh-advising-students:not(.has-detail) :is(.admin-directory-columns,.admin-directory-row){grid-template-columns:var(--eh-columns) 190px}
+.eh-directory.eh-advising-students:not(.has-detail) .admin-directory-columns::after{content:""}
+.eh-directory.eh-advising-students.has-detail .admin-directory-row{grid-template-columns:minmax(0,1fr) auto 190px}
+.eh-directory.eh-advising-students .admin-directory-row>.eh-row-actions{grid-column:auto;justify-content:flex-end;min-width:0}
+.eh-directory.eh-advising-students .admin-directory-row>.eh-row-actions .secondary-button{box-sizing:border-box;width:max-content;max-width:100%;min-width:155px;min-height:36px;justify-content:center;margin-left:auto;padding:7px 6px;flex:none;font-size:.62rem;text-align:center;white-space:nowrap}
+.eh-directory.eh-coordinator-advising-students:not(.has-detail) :is(.admin-directory-columns,.admin-directory-row){column-gap:22px}
+.eh-directory.eh-coordinator-advising-students:not(.has-detail) .admin-directory-row{padding-top:14px;padding-bottom:14px}
+.eh-directory.eh-coordinator-advising-students.has-detail .admin-directory-row{column-gap:18px;padding-top:14px;padding-bottom:14px}
+.eh-directory.eh-advising-students .sdp{gap:10px;padding-top:12px}
+.eh-directory.eh-advising-students .sdp-stats{gap:8px}
+.eh-directory.eh-advising-students .sdp-stat{gap:6px;padding:8px 10px;border-radius:10px}
+.eh-directory.eh-advising-students .sdp-stat dt{gap:4px;font-size:.58rem}
+.eh-directory.eh-advising-students .sdp-stat dt svg{width:15px;height:15px}
+.eh-directory.eh-advising-students .sdp-stat dd{font-size:.88rem;line-height:1.2}
+.eh-directory.eh-advising-students .sdp-card{padding:12px;border-radius:12px}
+.eh-directory.eh-advising-students .sdp-card h3{gap:8px;margin-bottom:10px;font-size:.8rem}
+.eh-directory.eh-advising-students .sdp-icon{width:28px;height:28px}
+.eh-directory.eh-advising-students .sdp-fields{gap:6px}
+.eh-directory.eh-advising-students .sdp-fields>div{padding:8px 10px}
+.eh-directory.eh-advising-students .sdp-fields dd{font-size:.72rem}
+.eh-directory.eh-advising-students .sdp-blocking,.eh-directory.eh-advising-students .sdp-advisor{padding:9px}
+.advisor-workflow .advising-student-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid #edf0f4}
+.advisor-workflow .advising-student-row .student-row{flex:1;min-width:0;width:auto;border-bottom:0}
+.advisor-workflow .advising-student-summary-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:36px;padding:7px 9px;font-size:.62rem}
+.advisor-workflow .advising-summary-inline{min-width:0}
+.advisor-workflow .advising-summary-inline-panel{width:auto;max-height:none;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
+.advisor-workflow .advising-summary-inline-panel .advising-summary-modal-content{overflow:visible;padding:16px 0}
+.advisor-workflow .advising-summary-inline-panel .transcript-view-modal-footer{padding:14px 0 0;border-top:1px solid var(--md-outline-v);background:transparent}
 .advising-student-full-dialog .student-details-heading{padding-right:60px}
 .advising-student-full-dialog .student-details-body{padding:20px 26px 24px}
 .advising-student-dialog-footer{display:flex;justify-content:flex-end;flex:none;padding:13px 26px;border-top:1px solid #edf0f5;background:#fff;border-radius:0 0 15px 15px}
 .advising-student-dialog-footer .quiet-button{min-width:88px;margin:0;padding:9px 14px;font-size:.6875rem}
 @media(max-width:760px){.advising-student-filter-card{padding:15px}.advising-student-filter-card .advising-request-search-row>input{font-size:.75rem}.advising-student-filter-card .advising-filter-toggle{min-width:96px}.advising-student-full-dialog .student-details-body{padding:16px}.advising-student-dialog-footer{padding:12px 16px}}
-@media(max-width:520px){.advising-student-filter-card .advising-request-search-row{align-items:stretch;flex-direction:column}.advising-student-filter-card .advising-filter-toggle{width:100%}.advising-student-filter-card .field-grid{grid-template-columns:1fr}.advising-student-filter-card .advising-filter-actions{grid-column:1}}
+@media(max-width:520px){.advising-student-filter-card .advising-request-search-row{align-items:stretch;flex-direction:column}.advising-student-filter-card .advising-filter-toggle{width:100%}.advising-student-filter-card .field-grid{grid-template-columns:1fr}.advising-student-filter-card .advising-filter-actions{grid-column:1}.eh-directory.eh-advising-students .sdp-stat dt{font-size:.56rem}.eh-directory.eh-advising-students .sdp-stat dd{font-size:.82rem}.advisor-workflow .advising-student-row{align-items:stretch;gap:0;flex-direction:column}.advisor-workflow .advising-student-summary-button{align-self:flex-end;margin:0 7px 7px}}

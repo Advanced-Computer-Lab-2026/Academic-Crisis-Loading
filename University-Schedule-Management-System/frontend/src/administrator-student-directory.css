@@ -53,6 +53,10 @@
 .admin-directory-detail-head { display: flex; align-items: center; gap: 14px; }
 .admin-directory-detail-head h2 { margin: 4px 0; font-size: 1.25rem; }
 .admin-directory-detail-head p { margin: 0; color: var(--md-on-surface-v); font-size: .75rem; overflow-wrap: anywhere; }
+.admin-directory-detail.has-advising-summary .advising-summary-inline { min-width: 0; }
+.admin-directory-detail.has-advising-summary .advising-summary-inline-panel { width: auto; max-height: none; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.admin-directory-detail.has-advising-summary .advising-summary-inline-panel .advising-summary-modal-content { overflow: visible; padding: 16px 0; }
+.admin-directory-detail.has-advising-summary .advising-summary-inline-panel .transcript-view-modal-footer { padding: 14px 0 0; border-top: 1px solid var(--md-outline-v); background: transparent; }
 .admin-directory-kicker { color: var(--md-primary); font-size: .65rem; font-weight: 700; letter-spacing: .12em; }
 .admin-directory-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .admin-directory-actions button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 9px 14px; }

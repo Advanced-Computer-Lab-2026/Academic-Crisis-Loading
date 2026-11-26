@@ -49,7 +49,7 @@ export default function AdvisingSummaryPage({ base, token }) {
       <Directory label="Advising students" head={`${students.length} ${students.length === 1 ? 'student' : 'students'}`} loading={loading} loadingLabel="Loading students…" error={error && `We couldn’t load the summary. ${error}`} onRetry={() => load()}
         empty="No advising students found. Try a different search." columns={['Student', 'Student ID', 'Advising reason', 'Details']} template="minmax(240px, 1.4fr) minmax(120px, .8fr) minmax(180px, 1.2fr) minmax(90px, .5fr)"
         rows={students.map(s => ({ id: s.id, student: s, name: s.fullName, sub: s.studentId, cells: [s.studentId, s.advisingReason || '—'], extra: <span className="eh-row-link">View</span>, label: `View the advising summary of ${s.fullName}` }))}
-        selectedId={selected?.id} onSelect={row => setSelected(row.student)}/>
+        selectedId={selected?.id} onSelect={row => setSelected(row.student)} onDeselect={() => setSelected(null)}/>
       {selected && <AdvisingSummaryDetailsDialog selected={selected} onClose={() => setSelected(null)}/>}
     </section>
   );
@@ -101,7 +101,7 @@ export default function AdvisingSummaryPage({ base, token }) {
                     <td>{s.studentId}</td>
                     <td>{s.advisingReason || '—'}</td>
                     <td>
-                      <button type="button" className="quiet-button" onClick={() => setSelected(s)}>
+                      <button type="button" className="quiet-button" onClick={() => setSelected(current => current?.id === s.id ? null : s)}>
                         View
                       </button>
                     </td>

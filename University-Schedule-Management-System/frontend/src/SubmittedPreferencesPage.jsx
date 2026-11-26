@@ -209,7 +209,7 @@ export default function SubmittedPreferencesPage({ base, token, fixedStudent = '
       <Directory label="Students" head={`${visible.length} ${visible.length === 1 ? 'student' : 'students'}`} loading={studentsLoading} loadingLabel="Loading students…" error={studentsError}
         empty={students.length ? 'No students match your search.' : 'No advising students were found.'} columns={['Student', 'Student ID', 'GUC email']} template="minmax(240px, 1.3fr) minmax(120px, .7fr) minmax(220px, 1.3fr)"
         rows={visible.map(s => ({ id: s.studentId, student: s, name: name(s), sub: s.studentId, cells: [s.studentId, s.email || '—'], label: `View submitted preferences of ${name(s)}` }))}
-        selectedId={selected?.studentId} onSelect={row => openStudent(row.student)} detailLabel="Submitted preferences"
+        selectedId={selected?.studentId} onSelect={row => openStudent(row.student)} onDeselect={closePanel} detailLabel="Submitted preferences"
         detail={selected && <>
           <DetailHead name={name(selected)} kicker="SUBMITTED PREFERENCES" sub={`${selected.studentId} · ${selected.email || '—'}`} onClose={closePanel}/>
           <div className="admin-directory-content" aria-busy={loading}>{details}</div>
@@ -246,7 +246,7 @@ export default function SubmittedPreferencesPage({ base, token, fixedStudent = '
                 <tbody>
                   {visible.map((s) => (
                     <tr key={s.id || s.studentId} className="ssl-tr" aria-selected={selected?.studentId === s.studentId}
-                      onMouseEnter={() => peek(s)} onFocus={() => peek(s)} onClick={() => { clearTimeout(hoverTimer.current); openStudent(s); }}>
+                      onMouseEnter={() => peek(s)} onFocus={() => peek(s)} onClick={() => { clearTimeout(hoverTimer.current); if (selected?.studentId === s.studentId) closePanel(); else openStudent(s); }}>
                       <td><button type="button" className="ssl-name" aria-label={`View submitted preferences of ${name(s)}`}>{name(s)}</button><small>{s.studentId}</small></td>
                       <td className="ssl-extra">{s.email || '—'}</td>
                     </tr>

@@ -20,6 +20,7 @@ import AdvisorMembershipPage from './AdvisorMembershipPage.jsx';
 
 const nameOf = s => s.fullName || s.name || 'Student';
 const idOf = s => String(s.id || s._id);
+const SummaryIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h16M7 20v-8M12 20V4M17 20v-11"/></svg>;
 
 // First tab of the 'Advising students' hub: only the students that are being advised. Picking one scopes every other tab to that student.
 function StudentsTab({ base, token, students, loading, error, onRetry, selectedId, onSelect, onClear }) {
@@ -75,9 +76,9 @@ function StudentsTab({ base, token, students, loading, error, onRetry, selectedI
   return <div className="eh-students">
     <SearchBar value={query} onChange={value => { setQuery(value); closeSummary(); }} ariaLabel="Search advising students" placeholder="Search by student name, ID, email or major"/>
     <Directory className="eh-advising-students" label="Advising students" head="Advising students" note={`${students.length} advising · ${shown.length} matching`}
-      columns={['Student', 'Student ID', 'Email', 'Major', '']} template="minmax(230px, 1.4fr) minmax(120px, .75fr) minmax(180px, 1.1fr) minmax(100px, .7fr) minmax(150px, .8fr)" loading={loading} loadingLabel="Loading advising students…" error={error} onRetry={onRetry}
+      columns={['Student', 'Student ID', 'Email', 'Major', '']} template="minmax(260px, 1.7fr) minmax(150px, 1fr) minmax(300px, 1.45fr) minmax(100px, .65fr) minmax(150px, .7fr)" loading={loading} loadingLabel="Loading advising students…" error={error} onRetry={onRetry}
       empty={query ? `No advising students match “${query}”.` : 'No advising students.'}
-      rows={shown.map(s => ({ id: idOf(s), name: nameOf(s), sub: s.studentId, label: `Select ${nameOf(s)}`, cells: [s.studentId, s.studentEmail || s.email || '—', s.major || '—'], action: <button type="button" className="secondary-button" disabled={!s.studentId} onClick={() => openSummary(s)}>Advising summary</button> }))}
+      rows={shown.map(s => ({ id: idOf(s), name: nameOf(s), sub: s.studentId, label: `Select ${nameOf(s)}`, cells: [s.studentId, s.studentEmail || s.email || '—', s.major || '—'], action: <button type="button" className="secondary-button" disabled={!s.studentId} onClick={() => openSummary(s)}><SummaryIcon/>Advising summary</button> }))}
       selectedId={summaryView ? idOf(summaryView.student) : selectedId} onSelect={row => onSelect(row.id)} detailLabel="Advising summary"
       detail={summaryView && <AdvisingSummaryDetailsDialog inline student={summaryView.student} selected={summaryView.selected} loading={summaryView.loading} error={summaryView.error} onClose={closeSummary}/>}/>
   </div>;

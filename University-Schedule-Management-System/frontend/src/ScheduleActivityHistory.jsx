@@ -377,7 +377,7 @@ export default function ScheduleActivityHistory({
                   type="button"
                   key={id}
                   className={`schedule-history-directory-row${selectedStudentId === id ? ' is-selected' : ''}`}
-                  onClick={() => setSelectedStudentId(id)}
+                  onClick={() => setSelectedStudentId(current => current === id ? '' : id)}
                   aria-pressed={selectedStudentId === id}
                   aria-label={`View all activity history for ${latest.studentName || 'student'}`}
                 >

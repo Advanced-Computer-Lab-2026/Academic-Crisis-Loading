@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import UnifyLogo from './UnifyLogo.jsx';
 
 const icon = {width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true};
 const CalendarIcon = () => <svg {...icon}><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10.5h17M8 14.5h3M13 17h3"/></svg>;
@@ -49,6 +50,7 @@ const POINTS = [
   {text: 'Advising, graduation plans and requests', Icon: CapIcon, Scene: PlanScene},
   {text: 'Course registration, swaps and payments', Icon: SwapIcon, Scene: SwapScene},
 ];
+const TAGLINE = ['Your', 'Academic', 'Life', 'Unified'];
 const HEADLINE = 'Manage your schedule, advising and registration'.split(' ');
 
 export default function LoginHero({intro = false, onFinish}) {
@@ -64,7 +66,13 @@ export default function LoginHero({intro = false, onFinish}) {
 
   return <aside className={`lgn-hero${intro ? ' is-intro' : ''}`} aria-hidden={intro || undefined} onPointerMove={follow} onPointerLeave={() => setTilt({x: 0, y: 0})} style={{'--tx': tilt.x, '--ty': tilt.y}}>
     <div className="lgn-sky" aria-hidden="true"><i/><i/><i/></div>
-    <div className="logo lgn-logo"><span>US</span><div><b>University Schedule</b><small>Management System</small></div></div>
+    <div className="lgn-brand">
+      <div className="logo lgn-logo"><UnifyLogo variant="hero"/></div>
+      <p className="lgn-tagline">
+        {TAGLINE.map((word, index) => <span key={word} className={`tw${word === 'Unified' ? ' is-hl' : ''}`} style={{'--i': index}}>{word}{index === 2 ? ',' : ''}</span>)}
+      </p>
+      <small className="lgn-system">University Schedule Management System</small>
+    </div>
     <div className="lgn-intro">
       <h2>
         {HEADLINE.map((word, index) => <span key={word}><span className="lgn-word"><span style={{'--i': index}}>{word}</span></span> </span>)}

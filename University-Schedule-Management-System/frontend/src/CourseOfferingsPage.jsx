@@ -153,8 +153,12 @@ export default function CourseOfferingsPage({ base, token }) {
   function select(offering) {
     if (preparingAction.current) return;
     setError(null);
+    if (offering.id === selectedId) {
+      setSelectedId(null);
+      return;
+    }
     setSelectedId(offering.id);
-    if (offering.id !== selectedId) refresh(offering);
+    refresh(offering);
   }
   async function startEdit(offering) {
     if (preparingAction.current) return;

@@ -10,6 +10,7 @@ import './advising-slot-change-requests.css';
 import './removal-requests-ui.css';
 import './extra-hours-requests.css';
 import { ExtraHoursRequestTimeline } from './ExtraHoursRequestHistoryPage.jsx';
+import { Action, Fact, Facts, Hero, Section, TableWrap, statusTone } from './CoordinatorDetail.jsx';
 
 // Req 84-86, ONE page: every extra credit-hours request with its details (84), a search by student
 // ID (85), and filters for the requesting advisor, Coordinator decision, settlement option and
@@ -53,12 +54,7 @@ function decisionError(status, message) {
 }
 
 function Row({ name, children }) {
-  return (
-    <div className="rr-row">
-      <dt>{name}</dt>
-      <dd>{children ?? '—'}</dd>
-    </div>
-  );
+  return <Fact label={name} wide={/note|reason/i.test(name)}>{children}</Fact>;
 }
 
 function DecisionConfirmation({ message, onConfirm, onCancel }) {
@@ -157,14 +153,17 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
       if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, []);
-  const body = <>
-      <div className="eh-pills">
-        <span className={`pill ${r.decision.status}`}>{label(DECISION_LABELS, r.decision.status)}</span>
-        {(r.settlement.statuses?.length ? r.settlement.statuses : [label(STATUS_LABELS, r.settlement.status)]).map(value => <span className="pill" key={value}>{value}</span>)}
-      </div>
+  const eligibleTone = e.eligible === false ? 'red' : e.eligible ? 'green' : 'amber';
+  const body = <div className="cd">
+      <Hero tone={statusTone(r.decision.status)}
+        pills={<>
+          <span className={`pill ${r.decision.status}`}>{label(DECISION_LABELS, r.decision.status)}</span>
+          {(r.settlement.statuses?.length ? r.settlement.statuses : [label(STATUS_LABELS, r.settlement.status)]).map(value => <span className="pill" key={value}>{value}</span>)}
+        </>}
+        chips={[{ label: 'Student ID', value: r.student.studentId }, { label: 'Term', value: r.term ? `${r.term.season} ${r.term.academicYear}` : null },
+          { label: 'Hours requested', value: r.requestedHours }, { label: 'Total cost', value: money(r.cost.total, r.cost.currency) }]} />
 
-      <section className="rr-detail-section"><h4>Student</h4>
-      <dl>
+      <Section tone="violet" icon="user" title="Student"><Facts>
         <Row name="Name">{r.student.name}</Row>
         <Row name="Student ID">{r.student.studentId}</Row>
         <Row name="GUC email">{r.student.email}</Row>
@@ -174,130 +173,119 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
         <Row name="Graduating within a year">
           {r.student.graduatingWithinOneYear === null ? null : r.student.graduatingWithinOneYear ? 'Yes' : 'No'}
         </Row>
-      </dl>
+      </Facts></Section>
 
-      </section>
-      <section className="rr-detail-section"><h4>Requesting advisor</h4>
-      <dl>
+      <Section tone="orange" icon="team" title="Requesting advisor"><Facts>
         <Row name="Name">{r.advisor.name}</Row>
         <Row name="GUC email">{r.advisor.email}</Row>
-      </dl>
+      </Facts></Section>
 
-      </section>
-      <section className="rr-detail-section"><h4>Requested courses and hours</h4>
-      <dl>
-        <Row name="Term">{r.term ? `${r.term.season} ${r.term.academicYear}` : null}</Row>
-      </dl>
-      <table className="eh-mini">
-        <thead>
-          <tr>
-            <th>Course</th>
-            <th>Type</th>
-            <th className="num">Hours</th>
-          </tr>
-        </thead>
-        <tbody>
-          {r.requestedCourses.map((c) => (
-            <tr key={c.code}>
-              <td>
-                <b>{c.code}</b> {c.name}
-              </td>
-              <td>{label(KIND_LABELS, c.kind)}</td>
-              <td className="num">{c.hours}</td>
+      <Section tone="blue" icon="book" title="Requested courses and hours" wide>
+        <Facts><Row name="Term">{r.term ? `${r.term.season} ${r.term.academicYear}` : null}</Row></Facts>
+        <TableWrap><table className="eh-mini">
+          <thead>
+            <tr>
+              <th>Course</th>
+              <th>Type</th>
+              <th className="num">Hours</th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colSpan={2}>Total requested</td>
-            <td className="num">{r.requestedHours}</td>
-          </tr>
-        </tfoot>
-      </table>
-
-      </section>
-      <section className="rr-detail-section"><h4>Eligibility</h4>
-      <dl>
-        <Row name="Result">
-          <b className={e.eligible ? 'eh-yes' : 'eh-no'}>{e.eligible === null ? '—' : e.eligible ? 'Eligible' : 'Not eligible'}</b>
-        </Row>
-        <Row name="Standard allowance">{e.standardAllowance !== null ? `${e.standardAllowance} hours` : null}</Row>
-        <Row name="Total hours after">{e.totalHoursAfter !== null ? `${e.totalHoursAfter} hours` : null}</Row>
-      </dl>
-      <ul className="eh-checks">
-        {e.checks.map((c) => (
-          <li key={c.key}>
-            <span className={`eh-mark ${c.passed ? 'pass' : 'fail'}`} aria-label={c.passed ? 'Passed' : 'Failed'}>
-              {c.passed ? '✓' : '✕'}
-            </span>
-            <div>
-              <b>{c.label}</b>
-              {c.detail && <small>{c.detail}</small>}
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      </section>
-      <section className="rr-detail-section"><h4>Itemized cost</h4>
-      <table className="eh-mini">
-        <thead>
-          <tr>
-            <th>Course</th>
-            <th className="num">Hours × rate</th>
-            <th className="num">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {r.cost.items.map((i) => (
-            <tr key={i.code}>
-              <td>
-                <b>{i.code}</b>
-                <small>{label(KIND_LABELS, i.kind)}</small>
-              </td>
-              <td className="num">
-                {i.hours} × {Number(i.ratePerHour).toLocaleString('en-US')}
-              </td>
-              <td className="num">{Number(i.amount).toLocaleString('en-US')}</td>
+          </thead>
+          <tbody>
+            {r.requestedCourses.map((c) => (
+              <tr key={c.code}>
+                <td>
+                  <b>{c.code}</b> {c.name}
+                </td>
+                <td>{label(KIND_LABELS, c.kind)}</td>
+                <td className="num">{c.hours}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={2}>Total requested</td>
+              <td className="num">{r.requestedHours}</td>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colSpan={2}>Total</td>
-            <td className="num">{money(r.cost.total, r.cost.currency)}</td>
-          </tr>
-        </tfoot>
-      </table>
+          </tfoot>
+        </table></TableWrap>
+      </Section>
 
-      </section>
-      <section className="rr-detail-section"><h4>Coordinator decision</h4>
-      <dl>
+      <Section tone={eligibleTone} icon="list" title="Eligibility" wide>
+        <Facts>
+          <Row name="Result">
+            <b className={e.eligible ? 'eh-yes' : 'eh-no'}>{e.eligible === null ? '—' : e.eligible ? 'Eligible' : 'Not eligible'}</b>
+          </Row>
+          <Row name="Standard allowance">{e.standardAllowance !== null ? `${e.standardAllowance} hours` : null}</Row>
+          <Row name="Total hours after">{e.totalHoursAfter !== null ? `${e.totalHoursAfter} hours` : null}</Row>
+        </Facts>
+        <ul className="eh-checks">
+          {e.checks.map((c) => (
+            <li key={c.key}>
+              <span className={`eh-mark ${c.passed ? 'pass' : 'fail'}`} aria-label={c.passed ? 'Passed' : 'Failed'}>
+                {c.passed ? '✓' : '✕'}
+              </span>
+              <div>
+                <b>{c.label}</b>
+                {c.detail && <small>{c.detail}</small>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section tone="amber" icon="coin" title="Itemized cost">
+        <TableWrap><table className="eh-mini">
+          <thead>
+            <tr>
+              <th>Course</th>
+              <th className="num">Hours × rate</th>
+              <th className="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.cost.items.map((i) => (
+              <tr key={i.code}>
+                <td>
+                  <b>{i.code}</b>
+                  <small>{label(KIND_LABELS, i.kind)}</small>
+                </td>
+                <td className="num">
+                  {i.hours} × {Number(i.ratePerHour).toLocaleString('en-US')}
+                </td>
+                <td className="num">{Number(i.amount).toLocaleString('en-US')}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={2}>Total</td>
+              <td className="num">{money(r.cost.total, r.cost.currency)}</td>
+            </tr>
+          </tfoot>
+        </table></TableWrap>
+      </Section>
+
+      <Section tone={statusTone(r.decision.status)} icon="check" title="Coordinator decision"><Facts>
         <Row name="Decision">{label(DECISION_LABELS, r.decision.status)}</Row>
         <Row name="Decided by">{r.decision.decidedBy?.name}</Row>
         <Row name="Decided on">{r.decision.decidedAt ? formatDateTime(r.decision.decidedAt) : null}</Row>
         <Row name="Note">{r.decision.note}</Row>
-      </dl>
+      </Facts></Section>
 
-
-      </section>
-      <section className="rr-detail-section"><h4>Settlement</h4>
-      <dl>
+      <Section tone="blue" icon="wallet" title="Settlement"><Facts>
         <Row name="Option">{r.settlement.option ? label(OPTION_LABELS, r.settlement.option) : 'Not chosen yet'}</Row>
         <Row name="Status">{r.settlement.statuses?.join(' · ') || label(STATUS_LABELS, r.settlement.status)}</Row>
-      </dl>
+      </Facts></Section>
 
-      </section>
-      <ExtraHoursRequestTimeline onError={message => onNotify('error', message)} key={`${r.id}-${r.decision.status}`} base={base} token={token} requestId={r.id} />
-      <section className="rr-detail-section"><h4>Submission</h4>
-      <dl>
+      <Section tone="violet" icon="clock" title="Submission"><Facts>
         <Row name="Request ID">{r.id}</Row>
         <Row name="Submitted">{formatDateTime(r.submittedAt)}</Row>
         <Row name="Last updated">{formatDateTime(r.updatedAt)}</Row>
         <Row name="Advisor’s reason">{r.reason || 'No reason recorded'}</Row>
-      </dl>
-      </section>
-  </>;
+      </Facts></Section>
+
+      <ExtraHoursRequestTimeline onError={message => onNotify('error', message)} key={`${r.id}-${r.decision.status}`} base={base} token={token} requestId={r.id} />
+  </div>;
   // Same request as DecisionPanel, for the enhanced list.
   async function decide(decision, note) {
     try {
@@ -311,9 +299,9 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
     } catch { return { ok: false, message: 'We could not reach the server. Check your connection and try again.' }; }
   }
   if (enhanced) return <>{body}
-    {r.decision.status === 'pending' && <EnhancedDecision key={r.id} noteLabel="Response note (required to reject)" placeholder="Explain your decision to the advisor and student" missingNote="Write a response note to reject this request." onDecide={decide}
+    {r.decision.status === 'pending' && <div className="cd"><Action><EnhancedDecision key={r.id} noteLabel="Response note (required to reject)" placeholder="Explain your decision to the advisor and student" missingNote="Write a response note to reject this request." onDecide={decide}
       approve={['approved', 'Approve request', 'Approve this request for ' + money(r.cost.total, r.cost.currency) + '? The student can then choose how to settle it.']}
-      reject={['rejected', 'Reject request', 'Reject this request? The advisor and student will receive your response note.']}/>}
+      reject={['rejected', 'Reject request', 'Reject this request? The advisor and student will receive your response note.']}/></Action></div>}
   </>;
   return createPortal(
     <dialog ref={dialogRef} className="rr-detail eh-request-dialog eh-coordinator-request-detail" aria-labelledby="eh-request-title"

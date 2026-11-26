@@ -632,6 +632,7 @@ export default function BachelorProjectPage({
             badge: ['Eligible', 'green'],
           }))}
           selectedId={student?.id}
+          onDeselect={closeTermPanel}
           onSelect={row => {
             const next = students.find(
               item => String(item.id) === String(row.id),

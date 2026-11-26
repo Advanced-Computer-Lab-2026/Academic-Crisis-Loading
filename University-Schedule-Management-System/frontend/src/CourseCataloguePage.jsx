@@ -161,7 +161,7 @@ export default function CourseCataloguePage({ base, token, importRequested = fal
           : <div className="admin-directory-table">
             <div className="admin-directory-columns ct-columns" aria-hidden="true"><span>Course</span><span>Course type</span><span>Credit hours</span><span>Semester</span></div>
             <div className="admin-directory-rows">{visible.map(course => { const key = keyOf(course); return <div key={key} className={`ct-row${selectedKey === key ? ' is-selected' : ''}`}>
-              <button type="button" className="ct-row-main" aria-pressed={selectedKey === key} aria-label={`Show details for ${course.code} ${course.name}`} onClick={event => { selectedButton.current = event.currentTarget; setSelectedKey(key); }}>
+              <button type="button" className="ct-row-main" aria-pressed={selectedKey === key} aria-label={`Show details for ${course.code} ${course.name}`} onClick={event => { selectedButton.current = event.currentTarget; setSelectedKey(current => current === key ? null : key); }}>
                 <span className="ct-row-course"><span className="ct-code">{course.code}</span><span className="ct-row-copy"><b>{course.name}</b><small>{text(course.creditHours)} credit hours · Semester {text(course.recommendedSemester)}</small></span></span>
                 <span><span className={`ct-chip is-${typeTone(course.courseType)}`}>{typeText(course.courseType)}</span></span>
                 <span className="ct-cell">{text(course.creditHours)} credit hours</span>

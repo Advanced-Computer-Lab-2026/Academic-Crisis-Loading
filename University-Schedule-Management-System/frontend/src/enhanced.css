@@ -51,6 +51,11 @@
 .eh-directory.has-detail .admin-directory-row > :is(.eh-row-link, .eh-row-actions) { display: none; }
 .eh-directory.eh-advising-students.has-detail .admin-directory-row > .eh-row-actions { display: flex; }
 .eh-directory.eh-advising-students.has-detail .eh-row-actions .secondary-button { min-width: 0; min-height: 36px; padding: 7px 8px; font-size: .64rem; }
+.eh-directory.eh-advising-students:not(.has-detail) :is(.admin-directory-columns, .admin-directory-row) { column-gap: 22px; }
+.eh-directory.eh-advising-students:not(.has-detail) .admin-directory-rows { gap: 8px; padding: 4px 14px 14px; }
+.eh-directory.eh-advising-students:not(.has-detail) .admin-directory-row { padding-top: 14px; padding-bottom: 14px; }
+.eh-directory.eh-advising-students .admin-directory-row > .eh-row-actions { justify-content: flex-end; }
+.eh-directory.eh-advising-students .eh-row-actions .secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: max-content; white-space: nowrap; }
 .eh-row-link { color: var(--md-primary); font-size: .7rem; font-weight: 700; }
 .eh-row-actions { display: flex; gap: 8px; }
 .eh-directory.eh-student-expanded-detail { grid-template-columns: minmax(0, 1fr); gap: 0; }

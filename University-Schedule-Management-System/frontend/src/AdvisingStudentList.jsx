@@ -64,6 +64,12 @@ export default function AdvisingStudentList({ base, token }) {
   );
 
   async function choose(student) {
+    if (selected?.id === student.id) {
+      setSelected(null);
+      setDetails(null);
+      setDetailError('');
+      return;
+    }
     setSelected(student);
     setDetails(null);
     setDetailError('');
@@ -474,7 +480,7 @@ export function AdvisorWorkspace({base,token,mode='requests'}){
    <Directory label="Assigned advisees" className="eh-workspace eh-advisee-focus" head={studentsLoading?'Loading your students…':`${visibleStudents.length} ${visibleStudents.length===1?'student':'students'}`} note={`${students.length} assigned`} loading={studentsLoading} loadingLabel="Loading your students…" error={studentsError} onRetry={()=>setReloadStudents(n=>n+1)} empty={studentSearch?`No assigned advisees match “${studentSearch}”.`:'No assigned advisees.'}
     columns={['Student','Student ID','Major','Semester','Workflow status']}
     rows={visibleStudents.map(s=>({id:String(s.id||s._id),name:nameOf(s),sub:[s.studentId||'—',s.major||'—',`Sem ${s.currentSemester??'—'}`].join(' · '),disabled:busy,cells:[s.studentId||'—',s.major||'—',s.currentSemester??'—'],badge:[s.workflowStatus||s.scheduleStatus||'—',scheduleStatusTone(s.workflowStatus||s.scheduleStatus)]}))}
-    selectedId={student} onSelect={row=>chooseStudent(row.id)} detailLabel={plansMode?'Advisee graduation plans':'Advisee requests'}
+    selectedId={student} onSelect={row=>chooseStudent(row.id)} onDeselect={()=>{if(!busy){setStudent('');setData(null);}}} detailLabel={plansMode?'Advisee graduation plans':'Advisee requests'}
     detail={chosen&&<>
      <DetailHead name={nameOf(chosen)} kicker="SELECTED ADVISEE" sub={[chosen.studentId,chosen.studentEmail||chosen.email,chosen.major].filter(Boolean).join(' · ')} onClose={()=>{if(!busy){setStudent('');setData(null);}}}/>
      <div className="admin-directory-content">{workspace}</div>
