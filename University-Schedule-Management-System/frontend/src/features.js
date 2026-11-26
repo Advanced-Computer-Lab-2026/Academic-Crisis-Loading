@@ -133,7 +133,7 @@ export const dashboards={
   academicHistory,transcript,
   feature(56,'Print or save displayed transcript',[action('GET','/api/transcripts','Load the transcript, then print or save it from the results.',[q('studentId','Student ID',{required:true}),q('academicYear','Academic year',{required:true})])],'You can print or save the displayed transcript as a PDF. Combined transcript by academic year is also available from the filter.','partial'),
   preferenceView,mandatory,
-  scheduleDraftPreferences,scheduleBuilder,bachelorProject,advisingSlotChanges,advisingSummary,graduationPlans,
+  scheduleDraftPreferences,scheduleBuilder,feature('schedule-planner','Schedule builder',[],'Plan an advising student’s schedule step by step: courses, slots, then review and publish.'),bachelorProject,advisingSlotChanges,advisingSummary,graduationPlans,
     feature(84,'Extra credit-hours requests',[],'View and manage extra credit-hours requests.'),
 
  ],

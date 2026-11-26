@@ -7,7 +7,7 @@ export default function workspaceFeatures(role) {
     .filter(item =>
       !(role === 'coordinator' && [14, 85, 86, 103, 110, 112].includes(item.id)) &&
       !(role === 'administrator' && [17, 18, 20, 21, 22, 25, 26, 27].includes(item.id)) &&
-      !(role === 'advisor' && item.id === 62) &&
+      !(role === 'advisor' && [62, 64].includes(item.id)) &&
       !(['advising-student', 'advisor', 'coordinator'].includes(role) && item.id === 56) &&
       !(['normal-student', 'advising-student'].includes(role) && item.id === 49)
     )

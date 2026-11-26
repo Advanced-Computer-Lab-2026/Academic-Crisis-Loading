@@ -4,3 +4,7 @@
 .page-title-back-button:focus-visible{outline:2px solid var(--md-primary,#6844c5);outline-offset:2px}
 .page-title-back-button svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .page-title-back-row h1{margin-block:0}
+
+/* A single page's ⓘ help sits at the far end of the title row. */
+.page-title-back-row.has-help { flex: 1 1 auto; }
+.page-title-back-row.has-help > .tab-hub-help { margin-left: auto; }

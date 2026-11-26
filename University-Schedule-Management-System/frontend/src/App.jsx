@@ -32,6 +32,9 @@ import AdministratorStudentDirectory from './AdministratorStudentDirectory.jsx';
 import ScheduleTemplatesPage from './ScheduleTemplatesPage.jsx';
 import AssignGroupForm from './AssignGroupForm.jsx';
 import SchedulingPreferencesPage from './SchedulingPreferencesPage.jsx';
+import SchedulePlannerPage from './SchedulePlannerPage.jsx';
+import { requestLeave } from './leaveGuard.js';
+import { SectionHelpContext, sectionHelpFor } from './sectionHelp.jsx';
 import RegisteredCoursesPage from './RegisteredCoursesPage.jsx';
 import SubmittedPreferencesPage from './SubmittedPreferencesPage.jsx';
 import ScheduleDraftPreferencesPage from './ScheduleDraftPreferencesPage.jsx';
@@ -529,11 +532,12 @@ const [capsOn,setCapsOn]=useState(false);
  const [scheduleStudent, setScheduleStudent] = useState(null); // student to open in Student schedules
  const [historyStudent, setHistoryStudent] = useState(null); // student to open in Academic history
  const [notificationsReturn, setNotificationsReturn] = useState('home'); // page to go back to from Notifications
- const navigateFeature = next => {
+ // Every in-app navigation passes the open page's leave guard first (unsaved changes prompt).
+ const navigateFeature = next => requestLeave(() => {
    // Opening Notifications remembers the page it was opened from, so its back arrow returns there.
    if (String(next) === '5' && String(active) !== '5') setNotificationsReturn(active);
    setRemovalSelection(null); setScheduleStudent(null); setHistoryStudent(null); setActive(next);
- };
+ });
  const role = normalizeRole(user?.role);
  useEffect(() => {
    if (role) setSidebarOpen(desktopWorkspace);
@@ -545,7 +549,7 @@ const [capsOn,setCapsOn]=useState(false);
  const workspaceActive = requestsTab ? '61' : role === 'coordinator' && String(active) === '14' ? '11' : role === 'coordinator' && String(active) === '29' ? '28' : role === 'administrator' && String(active) === '17' ? '16' : role === 'administrator' && ['18', '20', '21'].includes(String(active)) ? '19' : role === 'administrator' && ['22', '25', '26'].includes(String(active)) ? '23' : active;
  const selected = features.find(item => String(item.id) === String(workspaceActive));
  const hub = parseHub(active, role);
- const standalone = useMemo(() => ({ onBack: () => { setRemovalSelection(null); setActive('home'); } }), []);
+ const standalone = useMemo(() => ({ onBack: () => requestLeave(() => { setRemovalSelection(null); setActive('home'); }) }), []);
  function openRecovery() {
    const enteredEmail = email.trim().toLowerCase();
    setResetEmail(enteredEmail);
@@ -896,6 +900,8 @@ if (!user) return (
             user={user}
             studentId={student?.studentId || undefined}
           />
+        ) : selected && role === 'advisor' && selected.id === 'schedule-planner' ? (
+          <SchedulePlannerPage key={token} base={base} token={token} onOpenSchedule={studentId => requestLeave(() => { setRemovalSelection(null); setScheduleStudent(studentId); setActive(enhancedAddress(role, '31')); })} />
         ) : selected &&
           selected.id === 64 &&
           ['advisor', 'coordinator'].includes(role) ? (
@@ -974,13 +980,14 @@ return (
       </div>
 
       <WorkspaceAccountControls user={user} active={workspaceActive} unreadCount={unreadCount}
-        onNavigate={navigateFeature} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
+        onNavigate={navigateFeature} onSignOut={() => requestLeave(() => setShowSignOutConfirmation(true))} busy={busy} />
     </header>
 
     <div className="page-layout">
-      <WorkspaceSidebar isOpen={sidebarOpen} isPinnedExpanded={desktopWorkspace && sidebarPinnedExpanded} features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : role === 'administrator' && ['19', '23', '128'].includes(String(workspaceActive)) ? '16' : workspaceActive} onNavigate={navigateFeature} role={role} onSignOut={() => setShowSignOutConfirmation(true)} busy={busy} />
+      <WorkspaceSidebar isOpen={sidebarOpen} isPinnedExpanded={desktopWorkspace && sidebarPinnedExpanded} features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : role === 'administrator' && ['19', '23', '128'].includes(String(workspaceActive)) ? '16' : workspaceActive} onNavigate={navigateFeature} role={role} onSignOut={() => requestLeave(() => setShowSignOutConfirmation(true))} busy={busy} />
 
       <main className="workspace">
+        <SectionHelpContext.Provider value={sectionHelpFor(role, hub, String(workspaceActive))}>
         {active === 'home' ? (
           <OverviewPage user={user} role={role} features={features} onNavigate={id => navigateFeature(enhancedAddress(role, id))} base={base} token={token} />
         ) : active === 'profile' || (selected && selected.id === 4) ? (
@@ -1000,7 +1007,7 @@ return (
             onBackToDashboard={() => navigateFeature(notificationsReturn || 'home')}
           />
         ) : hub ? (
-          <EnhancedHub hub={hub} role={role} base={base} token={token} user={user} removalSelection={removalSelection} onNavigate={navigateFeature}
+          <EnhancedHub hub={hub} role={role} base={base} token={token} user={user} removalSelection={removalSelection} scheduleStudent={scheduleStudent} onNavigate={navigateFeature}
             renderPage={(id, studentId, student) => renderPage(features.find(item => String(item.id) === id), id, studentId, student)} />
         ) : selected && STANDALONE[role]?.includes(String(selected.id)) ? (
           <EnhancedContext.Provider value={standalone}>{renderPage(selected, active)}</EnhancedContext.Provider>
@@ -1012,6 +1019,7 @@ return (
           Unify <span>·</span>{' '}
           {roleNames[role]} workspace
         </footer>
+        </SectionHelpContext.Provider>
       </main>
     </div>
     </ClearActionProvider>

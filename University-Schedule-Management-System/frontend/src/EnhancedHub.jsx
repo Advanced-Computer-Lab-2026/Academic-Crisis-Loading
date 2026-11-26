@@ -108,7 +108,8 @@ function StudentsTab({ base, token, students, loading, error, onRetry, selectedI
 }
 
 // Page of a sidebar group: every service of the group, one tab each, in its enhanced layout.
-export default function EnhancedHub({ hub, role, base, token, user, removalSelection, onNavigate, renderPage }) {
+// scheduleStudent: a student to open straight away in Student schedules (from a "view the most updated schedule" link).
+export default function EnhancedHub({ hub, role, base, token, user, removalSelection, scheduleStudent, onNavigate, renderPage }) {
   const scoped = hub.scope === 'student';
   const showSearchBarHost = scoped || role === 'coordinator';
   const studentSelected = scoped && Boolean(hub.student);
@@ -158,7 +159,7 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
     6: scoped ? () => <StudentsTab base={base} token={token} students={list.students} loading={list.loading} error={list.error} onRetry={() => setReload(n => n + 1)} selectedId={hub.student} onSelect={pickStudent} onClear={clearStudent}/> : null,
     31: () => role === 'advising-student'
       ? <MyWeeklySchedule base={base} token={token} user={user} onSubmitted={message => { setSuccess(message); open('119'); }}/>
-      : <StudentScheduleListPage base={base} token={token} user={user} embedded/>,
+      : <StudentScheduleListPage key={scheduleStudent || 'all'} base={base} token={token} user={user} embedded initialStudentId={scheduleStudent || null}/>,
     89: () => <WalletPage key={visit} base={base} token={token} user={user}/>,
     90: () => <ExtraHoursJourneyPage base={base} token={token} onPay={semester => { setSuccess(''); setPayment(semester); }} onPaid={showPaid}/>,
     'extra-hours-payment-history': () => <ExtraHoursPaymentHistoryPage base={base} token={token}/>,
@@ -169,9 +170,11 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
     61: role === 'coordinator' ? () => <MandatoryCoursesPage base={base} token={token} studentCode={chosen?.studentId || undefined}/> : null,
     65: role === 'coordinator' ? () => <RemovalRequestsPage base={base} token={token} initialSelection={removalSelection || (chosen?.studentId ? { studentId: hub.student, studentCode: chosen.studentId } : null)}/> : null
   };
+  // helpTabs: the ⓘ shows only on these tabs, in the tab row (otherwise on every tab, beside the title).
+  const helpShown = Boolean(hub.help) && (!hub.helpTabs || hub.helpTabs.includes(hub.id));
   return <EnhancedContext.Provider value={context}>
-    <TabHub key={hub.key} className={`eh${studentSelected ? ' eh-student-selected' : ''}`} title={hub.title} hideBreadcrumb help={hub.help && <ol>{hub.help.map(([name, text]) => <li key={name}><b>{name}:</b> {text}</li>)}</ol>} onBackToDashboard={() => onNavigate('home')} activeTab={hub.id} onTabChange={open}
-      tabsActions={role === 'coordinator' ? <div className="tab-hub-tabs-actions" ref={setTabActionsTarget}/> : null}
+    <TabHub key={hub.key} className={`eh${studentSelected ? ' eh-student-selected' : ''}`} title={hub.title} hideBreadcrumb help={helpShown && <ol>{hub.help.map(([name, text]) => <li key={name}><b>{name}{text ? ':' : ''}</b>{text ? ` ${text}` : ''}</li>)}</ol>} onBackToDashboard={() => onNavigate('home')} activeTab={hub.id} onTabChange={open}
+      tabsActions={role === 'coordinator' ? <div className="tab-hub-tabs-actions" ref={setTabActionsTarget}/> : hub.helpTabs ? <></> : null}
       beforeTabs={selectedStudentCard}
       tabs={hub.tabs.map(([id, label]) => [id, label, () => {
         const pageId = id === hub.id && hub.sub ? hub.sub : id; // a tab with a second row of tabs shows the chosen one
