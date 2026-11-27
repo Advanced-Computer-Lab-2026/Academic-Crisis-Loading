@@ -686,6 +686,12 @@ function StaffTranscriptBrowser({ base, token, user, studentId = '' }) {
 
   }
 
+  const backToTranscriptList = enhanced && <button type="button" className="ac-glass" aria-label="Back to transcript list" title="Back to transcript list" onClick={closeModal}>
+
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+
+  </button>;
+
 
 
   async function downloadTranscript() {
@@ -858,7 +864,7 @@ function StaffTranscriptBrowser({ base, token, user, studentId = '' }) {
 
             : <div ref={transcriptDocumentRef} className="transcript-full-page-document">
 
-                <TranscriptDocument transcript={modal.transcript} student={modal.student} studentId={modal.student.studentId}/>
+                <TranscriptDocument transcript={modal.transcript} student={modal.student} studentId={modal.student.studentId} action={backToTranscriptList}/>
 
               </div>}
 

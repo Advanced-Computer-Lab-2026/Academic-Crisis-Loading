@@ -61,7 +61,7 @@ export const HUBS = {
       },
       help: [['Academic requests', 'Decide slot-change, mandatory-course removal and exit-exam requests.'], ['Extra hours', 'Approve or reject extra-hours requests and follow their decision and payment history.'], ['Graduation plans', 'Search, filter, accept or reject submitted graduation plans.']]
     },
-    'advisors-coord': { title: 'Advisor management', tabs: [['advisor-memberships', 'Advisor memberships'], ['11', 'Student assignments'], ['83', 'Advisor requests']] }
+    'advisors-coord': { title: 'Advisor management', tabs: [['advisor-memberships', 'Advisor memberships'], ['11', 'Student assignments']] }
   }
 };
 

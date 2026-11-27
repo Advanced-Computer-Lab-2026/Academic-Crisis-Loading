@@ -1,0 +1,14 @@
+/* Minimised meetings: only the header shows until one is opened */
+.course-offerings-page .ct-inline-offering-shell .offering-draft-meetings { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.course-offerings-page .ct-inline-offering-shell .offering-draft-meeting:not([data-open]) > :not(header) { display: none; }
+.course-offerings-page .ct-inline-offering-shell .offering-draft-meeting > header { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 0; cursor: pointer; }
+.course-offerings-page .ct-inline-offering-shell .offering-draft-meeting > header h4::before { content: '▸'; display: inline-block; width: 1.2em; }
+.course-offerings-page .ct-inline-offering-shell .offering-draft-meeting[data-open] > header h4::before { content: '▾'; }
+.course-offerings-page .ct-inline-offering-shell .offering-draft-meeting > header::after { content: attr(data-summary); order: 3; flex-basis: 100%; color: var(--md-on-surface-v, #605c6b); font-size: .7rem; overflow-wrap: anywhere; }
+.course-offerings-page .ct-inline-offering-shell .offering-draft-meeting[data-open] { border-color: var(--md-primary, #6441c2); }
+.course-offerings-page .ct-inline-offering-shell .offering-draft-meeting[data-open] > header { margin-bottom: 16px; }
+.course-offerings-page .ct-inline-offering-shell .offering-draft-meeting[data-open] > header::after { content: none; }
+
+/* Weekly teaching hours stacked one above the other */
+.course-offerings-page .ct-hours { grid-template-columns: minmax(0, 1fr); }
+.course-offerings-page .ct-inline-offering-shell [data-section*="teaching" i] :is(div, dl, fieldset) { grid-template-columns: minmax(0, 1fr); }

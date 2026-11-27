@@ -131,6 +131,7 @@ export const getAllStudents = async (req, res) => {
         studentId: s.studentId,
         studentType: studentTypeOf(s),
         major: s.major,
+        gpa: s.gpa ?? null,
         currentSemester: s.currentSemester,
         studyGroup: s.studyGroup ?? null,
         academicStanding: s.academicStanding ?? null,

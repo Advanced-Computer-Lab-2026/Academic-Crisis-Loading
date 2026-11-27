@@ -556,10 +556,14 @@ const [capsOn,setCapsOn]=useState(false);
  const [notificationsReturn, setNotificationsReturn] = useState('home'); // page to go back to from Notifications
  // Every in-app navigation passes the open page's leave guard first (unsaved changes prompt).
  const navigateFeature = next => requestLeave(() => {
+   if (String(next) !== String(active)) navigationHistory.current.push(active);
    // Opening Notifications remembers the page it was opened from, so its back arrow returns there.
    if (String(next) === '5' && String(active) !== '5') setNotificationsReturn(active);
    setRemovalSelection(null); setScheduleStudent(null); setHistoryStudent(null); setActive(next);
  });
+ const navigateBack = useCallback(() => requestLeave(() => {
+   setActive(navigationHistory.current.pop() || 'home');
+ }), []);
  const role = normalizeRole(user?.role);
  useEffect(() => {
    if (role) setSidebarOpen(desktopWorkspace);
@@ -576,7 +580,7 @@ const [capsOn,setCapsOn]=useState(false);
    const reference = student.id || student._id;
    if (reference) navigateFeature(hubAddress('advising-students', '64', undefined, String(reference)));
  };
- const standalone = useMemo(() => ({ onBack: () => requestLeave(() => { setRemovalSelection(null); setActive('home'); }) }), []);
+ const standalone = useMemo(() => ({ onBack: navigateBack }), [navigateBack]);
  function openRecovery() {
    const enteredEmail = email.trim().toLowerCase();
    setResetEmail(enteredEmail);
@@ -606,7 +610,7 @@ const [capsOn,setCapsOn]=useState(false);
    if (Object.keys(errors).length) { setAuthError(''); fields[Object.keys(errors)[0]].focus(); return; }
    signIn(event);
  }
-async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');setToken(data.token);setUser(account);setActive('home');sessionStorage.setItem('ussmToken',data.token);sessionStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');setRecoveryToast('');setShowLoginSuccess(true);}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
+async function signIn(event){event.preventDefault();setBusy(true);setAuthError('');try{const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password})});const data=await response.json();if(!response.ok)throw Error(data.message||data.error||'We couldn’t sign you in. Check your details and try again.');const account=data.user||{};const signedRole=normalizeRole(account.role);if(!dashboards[signedRole])throw Error('This account does not have a supported stakeholder role.');navigationHistory.current=[];setToken(data.token);setUser(account);setActive('home');sessionStorage.setItem('ussmToken',data.token);sessionStorage.setItem('ussmUser',JSON.stringify(account));setPassword('');setRecoveryToast('');setShowLoginSuccess(true);}catch(error){setAuthError(error.message);}finally{setBusy(false);}}
  // The code is checked as soon as its last digit is entered; the new password is asked for only when it is correct.
  async function enterOtp(value) {
    setResetOtp(value);
@@ -777,9 +781,9 @@ if (!user) return (
  // The page of one service. The same component is used from the sidebar and inside the page of its group.
  const renderPage = (selected, active, studentId, student) => (
         selected && role === 'administrator' && selected.id === 10 ? (
-          <AccountManagementPage key={token} base={base} token={token} onBackToDashboard={() => navigateFeature('home')} />
+          <AccountManagementPage key={token} base={base} token={token} onBackToDashboard={navigateBack} />
         ) : selected && role === 'administrator' && [16, 19, 23, 128].includes(selected.id) ? (
-          <CoursesTermsPage key={token} base={base} token={token} active={selected.id} onNavigate={navigateFeature} onBackToDashboard={() => navigateFeature('home')} />
+          <CoursesTermsPage key={token} base={base} token={token} active={selected.id} onNavigate={navigateFeature} onBackToDashboard={navigateBack} />
         ) : selected && role === 'coordinator' && selected.id === 11 ? (
           <AdvisorManagementPage key={token} base={base} token={token} user={user} />
         ) : selected &&
@@ -805,13 +809,13 @@ if (!user) return (
           selected.id === 57 ? (
           <SchedulingPreferencesPage base={base} token={token} />
         ) : selected && role === 'administrator' && [6, 31, 123].includes(selected.id) ? (
-          <TabHub key={selected.id} title="Student directory" hideBreadcrumb onBackToDashboard={() => navigateFeature('home')} initialTab={{6: 'students', 31: 'schedules', 123: 'activity'}[selected.id]} help={<span className="tab-hub-help-text">Find students, view schedules, or check schedule activity history.</span>} tabs={[
+          <TabHub key={selected.id} title="Student directory" hideBreadcrumb onBackToDashboard={navigateBack} initialTab={{6: 'students', 31: 'schedules', 123: 'activity'}[selected.id]} help={<span className="tab-hub-help-text">Find students, view schedules, or check schedule activity history.</span>} tabs={[
             ['students', 'All students', () => <AdministratorStudentDirectory base={base} token={token} user={user} embedded onOpenAdvisingStudent={role === 'coordinator' ? openAdvisingStudent : undefined} />],
             ['schedules', "Students' Schedules", () => <StudentScheduleListPage key={scheduleStudent || 'all'} base={base} token={token} user={user} embedded initialStudentId={scheduleStudent || null} />],
             ['activity', 'Schedule Activity history', () => <ScheduleActivityHistoryPage base={base} token={token} embedded />]
           ]} />
         ) : selected && role === 'normal-student' && [31, 34].includes(selected.id) ? (
-          <TabHub key={selected.id} title="Scheduling" onBackToDashboard={() => navigateFeature('home')} initialTab={selected.id === 34 ? 'swap' : 'schedule'} help={<ol>
+          <TabHub key={selected.id} title="Scheduling" onBackToDashboard={navigateBack} initialTab={selected.id === 34 ? 'swap' : 'schedule'} help={<ol>
             <li><b>My Schedule:</b> View, print, download or sync your timetable.</li>
             <li><b>Schedule Swap:</b> Request or complete a swap; track it under My requests.</li>
             <li>After a swap, check your updated timetable in <b>My Schedule</b>.</li>
@@ -862,7 +866,7 @@ if (!user) return (
         ) : selected && role === 'coordinator' && hub?.key === 'advising-students' && selected.id === 6 ? (
           <FilteredAdvisingStudentList base={base} token={token} role={role} />
         ) : selected && selected.id === 6 ? (
-          <StudentDirectory base={base} token={token} onBackToDashboard={() => navigateFeature('home')}
+          <StudentDirectory base={base} token={token} onBackToDashboard={navigateBack}
             onOpenAdvisingStudent={role === 'coordinator' ? openAdvisingStudent : undefined} />
         ) : selected && selected.id === 49 ? (
           <ProcessedSchedulePage base={base} token={token} user={user} />
@@ -873,7 +877,7 @@ if (!user) return (
         ) : selected &&
           [32, 33].includes(selected.id) &&
           ['normal-student', 'advising-student'].includes(role) ? (
-          <RegisteredCoursesPage base={base} token={token} itemId={selected.id} role={role} onBackToDashboard={() => navigateFeature('home')} />
+          <RegisteredCoursesPage base={base} token={token} itemId={selected.id} role={role} onBackToDashboard={navigateBack} />
         ) : selected &&
           selected.id === 54 &&
           ['advising-student', 'advisor', 'coordinator'].includes(role) ? (
@@ -915,7 +919,7 @@ if (!user) return (
         ) : selected &&
           selected.id === 98 &&
           ['coordinator', 'administrator'].includes(role) ? (
-          <ExtraHoursFinancialRecordsPage base={base} token={token} onBackToDashboard={() => navigateFeature('home')} studentCode={student?.studentId || undefined} />
+          <ExtraHoursFinancialRecordsPage base={base} token={token} onBackToDashboard={navigateBack} studentCode={student?.studentId || undefined} />
         ) : selected &&
           selected.id === 63 &&
           ['advisor', 'coordinator'].includes(role) ? (
@@ -926,7 +930,7 @@ if (!user) return (
             studentId={student?.studentId || undefined}
           />
         ) : selected && ((role === 'advisor' && selected.id === 'schedule-planner') || (role === 'coordinator' && selected.id === 64)) ? (
-          <SchedulePlannerPage key={`${token}-${student?.id || ''}`} base={base} token={token} role={role} initialStudent={student?.id || ''} onOpenSchedule={studentId => requestLeave(() => { setRemovalSelection(null); setScheduleStudent(studentId); setActive(enhancedAddress(role, '31')); })} />
+          <SchedulePlannerPage key={`${token}-${student?.id || ''}`} base={base} token={token} role={role} initialStudent={student?.id || ''} onOpenSchedule={studentId => requestLeave(() => { navigationHistory.current.push(active); setRemovalSelection(null); setScheduleStudent(studentId); setActive(enhancedAddress(role, '31')); })} />
         ) : selected &&
           selected.id === 64 &&
           ['advisor', 'coordinator'].includes(role) ? (
@@ -939,15 +943,18 @@ if (!user) return (
               ? () => navigateFeature(hubAddress('advising-students'))
               : undefined}
             onOpenRemovalRequest={selection => {
+              navigationHistory.current.push(active);
               setRemovalSelection(selection);
               setActive(enhancedAddress(role, '65'));
             }}
             onOpenSchedule={studentId => {
+              navigationHistory.current.push(active);
               setRemovalSelection(null);
               setScheduleStudent(studentId);
               setActive(enhancedAddress(role, '31'));
             }}
             onOpenHistory={studentId => {
+              navigationHistory.current.push(active);
               setRemovalSelection(null);
               setHistoryStudent(studentId);
               setActive(enhancedAddress(role, '54'));
@@ -1020,7 +1027,7 @@ return (
             user={user}
             token={token}
             base={base}
-            onBackToDashboard={() => navigateFeature('home')}
+            onBackToDashboard={navigateBack}
           />
         ) : selected && selected.id === 5 ? (
           <NotificationsPage
@@ -1029,10 +1036,10 @@ return (
             user={user}
             onUnreadCountChange={updateUnreadCount}
             backLabel={notificationsReturn === 'home' ? 'Back to overview' : 'Back to previous page'}
-            onBackToDashboard={() => navigateFeature(notificationsReturn || 'home')}
+            onBackToDashboard={navigateBack}
           />
         ) : hub ? (
-          <EnhancedHub hub={hub} role={role} base={base} token={token} user={user} removalSelection={removalSelection} scheduleStudent={scheduleStudent} onNavigate={navigateFeature}
+          <EnhancedHub hub={hub} role={role} base={base} token={token} user={user} removalSelection={removalSelection} scheduleStudent={scheduleStudent} onNavigate={navigateFeature} onBack={navigateBack}
             renderPage={(id, studentId, student) => renderPage(features.find(item => String(item.id) === id), id, studentId, student)} />
         ) : selected && STANDALONE[role]?.includes(String(selected.id)) ? (
           <EnhancedContext.Provider value={standalone}>{renderPage(selected, active)}</EnhancedContext.Provider>

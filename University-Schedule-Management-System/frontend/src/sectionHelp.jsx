@@ -17,7 +17,7 @@ export const SECTION_HELP = {
     60: 'Add the bachelor project to an eligible student’s Winter or Spring schedule.',
     'requests-coord': 'Decide slot-change, removal, exit-exam and extra-hours requests, and review submitted graduation plans.',
     98: 'Search, export, refund or cancel extra-hours financial records.',
-    'advisors-coord': 'Add or remove advisors, assign them to students and view advisor requests.'
+    'advisors-coord': 'Add or remove advisors and assign them to students.'
   },
   administrator: {
     6: 'Find students, view schedules, or check schedule activity history.',

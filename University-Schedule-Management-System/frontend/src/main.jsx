@@ -4,10 +4,12 @@ import App from './App.jsx';
 import './style.css';
 import './typography.css';
 import './theme.css';
+import './theme-accent.css';
 import './searchbar.css';
 import './violet-theme.css';
 import './zoom-window.css';
 import './role-motion.css';
+import './scroll-chaining.css';
 import './theme.js';
 import './zoom-window.js';
 import './requiredFields.js';
@@ -20,7 +22,7 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
   const css = document.createElement('style');
   css.textContent = `.ss-native{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important}
 .ss{position:relative;width:100%;min-width:0}
-.ss input{width:100%;cursor:pointer;text-overflow:ellipsis;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23758097' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+.ss input{width:100%;cursor:pointer;text-overflow:ellipsis;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23758097' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 24px center}
 .ss input:disabled{opacity:.6;cursor:not-allowed}
 .ss-list{position:fixed;z-index:9999;overflow:auto;box-sizing:border-box;padding:4px;background:var(--t-card);border:1px solid var(--md-outline-v);border-radius:8px;box-shadow:0 8px 24px rgb(var(--t-shadow) / .14);font-size:0.75rem}
 .ss-opt{padding:8px 10px;border-radius:6px;color:var(--md-on-surface);cursor:pointer}

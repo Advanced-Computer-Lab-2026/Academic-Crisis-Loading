@@ -38,6 +38,34 @@
 .offering-duplicate-result-row ul { grid-column: 1 / -1; margin: 0; padding-left: 18px; color: #a17d41; line-height: 1.55; }
 .offering-duplicate-skipped-list { margin-top: 10px; }
 .offering-duplicate-skipped-list p { margin: 0; padding: 10px 13px; color: #8792a4; font-size: .6875rem; line-height: 1.55; }
+.ct-inline-offering-editor { display: grid; gap: 14px; min-width: 0; }
+.ct-inline-offering-heading { min-height: 88px; padding: 16px 22px; border-radius: 18px; background: var(--md-primary); color: var(--md-on-primary); box-shadow: 0 10px 24px rgb(var(--t-shadow, 40 30 90) / .12); }
+.ct-inline-offering-heading .page-title-back-row { flex: 1; }
+.ct-inline-offering-heading .page-title-back-button { color: var(--md-on-primary); }
+.ct-inline-offering-heading .page-title-back-button:hover { background: color-mix(in srgb, var(--md-on-primary) 14%, transparent); }
+.ct-inline-offering-heading .page-title-back-button:focus-visible { outline-color: var(--md-on-primary); }
+.ct-inline-offering-heading .page-title-back-row > div > span { color: color-mix(in srgb, var(--md-on-primary) 80%, transparent); font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
+.ct-inline-offering-heading h1 { margin: 3px 0 0; color: var(--md-on-primary); font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; }
+.ct-inline-offering-shell { height: min(76vh, 860px); min-height: 360px; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 18px; background: var(--t-card); box-shadow: 0 8px 22px rgb(var(--t-shadow, 40 30 90) / .06); }
+.ct-inline-offering-shell .ed-main { height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.ct-inline-offering-shell .ed-rail { flex-direction: row; padding: 10px 14px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--md-outline-v); }
+.ct-inline-offering-shell .ed-rail button { flex: none; width: auto; min-width: 0; padding: 9px 12px; white-space: nowrap; }
+.ct-inline-offering-shell .ed-rail button.is-active::before { display: none; }
+.ct-inline-offering-shell .ed-section-icon { display: none; }
+.ct-inline-offering-shell .offering-hours-instructors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ct-inline-offering-shell .offering-hours-instructors > .ed-section { min-width: 0; }
+.ct-inline-offering-shell .offering-hours-instructors [data-section="Weekly teaching hours"] .ed-hours { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ct-inline-offering-shell .offering-draft-meetings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.ct-inline-offering-shell .offering-draft-meeting { min-width: 0; }
+.ct-inline-offering-shell .ed-body > form { display: flex; flex-direction: column; min-height: 100%; }
+.ct-inline-offering-shell .ed-body > form > fieldset { flex: 1; }
+.ct-inline-offering-shell .ed-body > form > .catalogue-form-actions { position: sticky; z-index: 3; bottom: -2px; display: flex; flex: none; justify-content: flex-end; gap: 10px; margin: 0; padding: 14px 22px 16px; border-top: 1px solid var(--md-outline-v); background: var(--t-card); }
+.ct-inline-offering-shell .ed-body > form > .catalogue-form-actions > button { flex: none; min-width: 120px; min-height: 44px; padding: 9px 20px; border-radius: 12px; font: 700 .76rem/1.3 Manrope, sans-serif; }
+.ct-offering-confirmation { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 14px 22px; padding: 14px 16px; border: 1px solid var(--md-outline-v); border-radius: 13px; background: var(--t-card); }
+.ct-offering-confirmation p { flex: 1 1 100%; margin: 0; color: var(--md-on-surface); font-size: .76rem; line-height: 1.5; }
+.ct-offering-inline-error { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 14px 22px; padding: 12px 14px; border: 1px solid var(--status-red-bar); border-left-width: 4px; border-radius: 12px; background: var(--status-red-bg); color: var(--status-red-text); }
+.ct-offering-inline-error p { flex: 1 1 100%; margin: 0; font-size: .74rem; line-height: 1.5; }
+.ct-offering-inline-error button { justify-self: start; }
 .catalogue-create-dialog.offering-create-dialog { width: min(1280px, calc(100% - 32px)); }
 .catalogue-create-dialog.offering-details-dialog { max-height: calc(100dvh - 32px); }
 .sign-out-dialog.offering-confirmation-dialog { width: min(640px, calc(100% - 32px)); padding: 36px; }
@@ -107,6 +135,15 @@
 }
 @media (max-width: 600px) {
   .sign-out-dialog.offering-confirmation-dialog { padding: 28px 24px; }
+  .ct-inline-offering-heading { min-height: 76px; padding: 14px; }
+  .ct-inline-offering-heading h1 { font-size: 1rem; }
+  .ct-inline-offering-shell { height: min(72vh, 760px); min-height: 320px; }
+  .ct-inline-offering-shell .ed-body > form > .catalogue-form-actions { padding: 12px 14px; }
+  .ct-inline-offering-shell .ed-body > form > .catalogue-form-actions > button { flex: 1; min-width: 0; }
+  .ct-inline-offering-shell .offering-draft-meetings { grid-template-columns: minmax(0, 1fr); }
+  .ct-inline-offering-shell .offering-hours-instructors { grid-template-columns: minmax(0, 1fr); }
+  .ct-inline-offering-shell .offering-hours-instructors [data-section="Weekly teaching hours"] .ed-hours { grid-template-columns: minmax(0, 1fr); }
+  .ct-offering-confirmation, .ct-offering-inline-error { margin-inline: 14px; }
   .offering-term-tabs button { padding-inline: 10px; font-size: .6875rem; }
   .offering-term-action-card { padding: 15px; }
   .offering-term-buttons { flex-direction: column; }

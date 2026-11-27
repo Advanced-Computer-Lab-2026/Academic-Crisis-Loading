@@ -11,10 +11,10 @@
 :root[data-theme="dark"] .workspace-sidebar, :root[data-theme="dark"] .sidebar { background-color: var(--md-surface-c); }
 .workspace-sidebar .sidebar-title, .workspace-sidebar .side-link, .workspace-sidebar .sidebar-empty, .workspace-sidebar .scheduling-chevron { color: color-mix(in srgb, var(--color-white) 80%, transparent); }
 .workspace-sidebar .side-link .nav-icon { color: inherit; }
-.workspace-sidebar .side-link:hover, .workspace-sidebar .side-link.chosen { background-color: #6B46C7; color: var(--color-white); }
-.workspace-sidebar .side-link.chosen .scheduling-chevron, .workspace-sidebar .side-link:hover .scheduling-chevron { color: var(--color-white); }
+.workspace-sidebar .side-link:hover, .workspace-sidebar .side-link.chosen { background-color: var(--md-primary-c); color: var(--md-on-primary-c); }
+.workspace-sidebar .side-link.chosen .scheduling-chevron, .workspace-sidebar .side-link:hover .scheduling-chevron { color: var(--md-on-primary-c); }
 .workspace-sidebar .sidebar-toggle { background-color: transparent; color: var(--color-white); border-color: color-mix(in srgb, var(--color-white) 25%, transparent); }
-.workspace-sidebar .sidebar-toggle:hover { background-color: #5636A3; color: var(--color-white); }
+.workspace-sidebar .sidebar-toggle:hover { background-color: var(--md-primary-c); color: var(--md-on-primary-c); }
 .profile-hero, .overview-profile-banner { background-image: var(--violet-gradient); color: var(--color-white); }
 .schedule-banner { background-image: var(--violet-gradient); color: var(--color-white); }
 .schedule-banner .transcript-kicker, .schedule-banner .transcript-year-badge, .schedule-banner .transcript-year-badge span, .schedule-banner .transcript-year-badge b { color: var(--color-white); }

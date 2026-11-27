@@ -84,7 +84,7 @@
 .lgn-hero.is-intro .lgn-point { font-size: clamp(16px, min(1.3vw, 2.7vh), 25px); }
 .lgn.is-intro .lgn-panel { visibility: hidden; }
 html:has(.lgn:is(.is-intro, .is-enter)) { overflow: hidden; }
-html:has(.lgn:is(.is-intro, .is-enter)) .theme-toggle { visibility: hidden; }
+html:has(.lgn:is(.is-intro, .is-enter)) .theme-controls { visibility: hidden; }
 
 /* ---- Form panel ---- */
 .lgn-panel { grid-column: 2; position: relative; z-index: 2; display: flex; flex-direction: column; min-width: 0; padding: clamp(24px, 4.2vh, 52px) clamp(28px, 4vw, 104px) clamp(16px, 2.2vh, 28px); border-radius: 40px 0 0 40px; background: var(--t-page); box-shadow: -24px 0 70px rgb(18 8 50 / .34); }

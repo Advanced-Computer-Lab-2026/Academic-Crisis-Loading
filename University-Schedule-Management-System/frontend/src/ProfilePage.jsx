@@ -845,7 +845,7 @@ function CountUp({value}) {
 
 function BackButton({onBack, plain}) {
   if (!onBack) return null;
-  return <button type="button" className={`pb-back${plain ? ' is-plain' : ''}`} onClick={onBack} aria-label="Back to dashboard" title="Back to dashboard">
+  return <button type="button" className={`pb-back${plain ? ' is-plain' : ''}`} onClick={onBack} aria-label="Back to previous section" title="Back to previous section">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
   </button>;
 }
@@ -869,9 +869,14 @@ function loadNoteSizes() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(NOTE_SIZE_KEY) || '{}');
     if (!saved || typeof saved !== 'object') return {};
-    return Object.fromEntries(['personal', 'academic']
-      .filter(id => saved[id] && Number.isFinite(saved[id].height) && saved[id].height >= 180
-        && Number.isFinite(saved[id].width) && saved[id].width >= 240)
+    return Object.fromEntries(['name', 'gpa', 'completedHours', 'personal', 'academic']
+      .filter(id => {
+        const size = saved[id];
+        const minHeight = id === 'gpa' || id === 'completedHours' ? 72 : id === 'name' ? 90 : 180;
+        const minWidth = id === 'gpa' || id === 'completedHours' ? 112 : 240;
+        return size && Number.isFinite(size.height) && size.height >= minHeight
+          && Number.isFinite(size.width) && size.width >= minWidth;
+      })
       .map(id => [id, saved[id]]));
   } catch {
     return {};
@@ -884,8 +889,9 @@ function clampTo(value, a, b) {
 
 function NoteResizeHandle({id, title, noteRef, size, layout}) {
   const drag = useRef(null);
-  const minHeight = 180;
-  const minWidth = 240;
+  const isStat = id === 'gpa' || id === 'completedHours';
+  const minHeight = isStat ? 72 : id === 'name' ? 90 : 180;
+  const minWidth = isStat ? 112 : 240;
   const limits = () => {
     const note = noteRef.current;
     const cork = note?.closest('.pb-cork');
@@ -950,7 +956,7 @@ function NoteResizeHandle({id, title, noteRef, size, layout}) {
 
 // A sticky note. Grab its pin (or tape) to move it anywhere on the cork board.
 // Arrow keys move it too when the pin is focused (hold Shift for bigger steps).
-function Sticky({id, index, look, emoji, layout, className = '', resizable = false, children}) {
+function Sticky({id, index, look, emoji, layout, className = '', resizable = false, resizeTitle, children}) {
   const ref = useRef(null);
   const drag = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -1016,12 +1022,12 @@ function Sticky({id, index, look, emoji, layout, className = '', resizable = fal
       ? <span className="pb-tape" {...handleProps}/>
       : <span className="pb-pin" {...handleProps}><b aria-hidden="true">{emoji}</b></span>}
     {children}
-    {resizable && <NoteResizeHandle id={id} title={id === 'personal' ? 'Personal' : 'Academic'} noteRef={ref} size={size} layout={layout}/>}
+    {resizable && <NoteResizeHandle id={id} title={resizeTitle || id} noteRef={ref} size={size} layout={layout}/>}
   </div>;
 }
 
 function StatNote({field, index, layout, emoji}) {
-  return <Sticky id={field.key} index={index} look={NOTE_LOOKS[field.key]} emoji={emoji} layout={layout} className="is-stat">
+  return <Sticky id={field.key} index={index} look={NOTE_LOOKS[field.key]} emoji={emoji} layout={layout} className="is-stat" resizable resizeTitle={field.label}>
     <div className="pb-paper pb-stat">
       <i>{field.label}</i>
       <b><CountUp value={field.value}/></b>
@@ -1033,7 +1039,7 @@ function BoardSections({pages, theme, layout}) {
   if (!pages.length) return <p className="pb-empty">No additional account details are available.</p>;
   let order = 0;
   return <div className={`pb-sections${pages.length === 1 ? ' is-single' : ''}`}>
-    {pages.map((page, pageIndex) => <Sticky key={page.id} id={page.id} index={pageIndex + 1} look={NOTE_LOOKS[page.id] || NOTE_LOOKS.academic} emoji={theme.pins[pageIndex % theme.pins.length]} layout={layout} resizable>
+    {pages.map((page, pageIndex) => <Sticky key={page.id} id={page.id} index={pageIndex + 1} look={NOTE_LOOKS[page.id] || NOTE_LOOKS.academic} emoji={theme.pins[pageIndex % theme.pins.length]} layout={layout} resizable resizeTitle={page.title}>
       <section className="pb-paper" aria-labelledby={`pb-h-${page.id}`}>
         <h2 className="pb-mark" id={`pb-h-${page.id}`}><ProfileSectionIcon section={page.icon}/><span>{page.title}</span></h2>
         <dl className="pb-rows">
@@ -1087,7 +1093,7 @@ function fitBinder(el) {
 }
 
 const BOARD_CSS = `
-.pb { position: relative; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; height: var(--pb-h, auto); margin: 0; padding: 14px; border-radius: 10px; background: repeating-linear-gradient(90deg, rgb(0 0 0 / .05) 0 2px, transparent 2px 9px), linear-gradient(145deg, #b57f49, #8a5a2b 48%, #a8733f); box-shadow: 0 22px 44px rgb(60 35 10 / .32), inset 0 2px 0 rgb(255 255 255 / .25), inset 0 -3px 0 rgb(0 0 0 / .25); animation: pb-in .5s ease backwards; }
+.pb { position: relative; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; height: var(--pb-h, auto); margin: 0; padding: 14px; border-radius: 10px; background: repeating-linear-gradient(90deg, rgb(0 0 0 / .05) 0 2px, transparent 2px 9px), linear-gradient(145deg, #b57f49, #8a5a2b 48%, #a8733f); box-shadow: 0 22px 44px rgb(60 35 10 / .32), inset 0 2px 0 rgb(255 255 255 / .25), inset 0 -3px 0 rgb(0 0 0 / .25); animation: pb-in .5s ease backwards; font-family: var(--md-font-family, inherit); }
 .pb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .profile-page .pb-back { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 38px; height: 38px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .16); color: #fff; cursor: pointer; transition: background .2s ease, transform .2s ease; }
 .profile-page .pb-back:hover { background: rgb(255 255 255 / .3); transform: translateX(-2px); }
@@ -1100,12 +1106,12 @@ const BOARD_CSS = `
 /* The cork itself */
 .pb-cork { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; padding: 10px 28px 34px; border-radius: 4px; background-color: #d2a06a; background-image: radial-gradient(circle at 20% 12%, rgb(255 235 190 / .38), transparent 55%), radial-gradient(rgb(110 64 26 / .38) 1px, transparent 1.6px), radial-gradient(rgb(255 228 175 / .45) 1px, transparent 1.7px), radial-gradient(rgb(90 50 18 / .28) 1.6px, transparent 2.2px); background-size: auto, 9px 9px, 14px 14px, 21px 21px; background-position: 0 0, 0 0, 4px 6px, 8px 3px; box-shadow: inset 0 3px 10px rgb(60 30 5 / .45), inset 0 0 0 1px rgb(60 30 5 / .3); }
 .pb-cork > .notice { margin: 0 0 10px; }
-.profile-page .pb-reset { position: absolute; right: 14px; bottom: 8px; z-index: 7; min-height: 0; padding: 4px 12px; border: 0; border-radius: 99px; background: rgb(255 250 240 / .75); color: #4b2e12; font: 500 .76rem Manrope, sans-serif; cursor: pointer; box-shadow: 0 2px 4px rgb(60 30 0 / .25); }
+.profile-page .pb-reset { position: absolute; right: 14px; bottom: 8px; z-index: 7; min-height: 0; padding: 4px 12px; border: 0; border-radius: 99px; background: rgb(255 250 240 / .75); color: #4b2e12; font: 500 .76rem var(--md-font-family, sans-serif); cursor: pointer; box-shadow: 0 2px 4px rgb(60 30 0 / .25); }
 .profile-page .pb-reset:hover { background: #fffaf0; }
 .profile-page .pb-reset:focus-visible { outline: 2px solid #4b2e12; outline-offset: 2px; }
 
 /* Tip about moving the notes: small pop-up on the right */
-.pb-hint { position: absolute; top: 14px; right: 16px; z-index: 8; display: flex; flex-direction: column; gap: 4px; width: 210px; box-sizing: border-box; margin: 0; padding: 12px 34px 12px 14px; border-radius: 12px; background: #fffaf0; color: #4b2e12; font: 400 .8rem/1.4 Manrope, sans-serif; box-shadow: 0 10px 22px rgb(60 30 0 / .35), 0 1px 2px rgb(0 0 0 / .2); animation: pb-slide .45s 1.2s cubic-bezier(.3, 1.3, .5, 1) backwards; }
+.pb-hint { position: absolute; top: 14px; right: 16px; z-index: 8; display: flex; flex-direction: column; gap: 4px; width: 210px; box-sizing: border-box; margin: 0; padding: 12px 34px 12px 14px; border-radius: 12px; background: #fffaf0; color: #4b2e12; font: 400 .8rem/1.4 var(--md-font-family, sans-serif); box-shadow: 0 10px 22px rgb(60 30 0 / .35), 0 1px 2px rgb(0 0 0 / .2); animation: pb-slide .45s 1.2s cubic-bezier(.3, 1.3, .5, 1) backwards; }
 .pb-hint b { font-weight: 600; font-size: .84rem; }
 .profile-page .pb-hint button { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(75 46 18 / .1); color: #4b2e12; font-size: .95rem; line-height: 1; cursor: pointer; }
 .profile-page .pb-hint button:hover { background: rgb(75 46 18 / .2); }
@@ -1113,11 +1119,12 @@ const BOARD_CSS = `
 
 /* Top row: name tag + the two number notes */
 .pb-top { display: flex; align-items: center; gap: 18px; padding: 16px 4px 22px; }
+.pb-top > .pb-note.is-resized { flex: none; max-width: none; }
 .pb-note.is-name { flex: 0 1 560px; min-width: 0; }
 .pb-note.is-name .pb-paper { flex-direction: row; align-items: center; gap: 14px; padding: 16px 22px 14px; }
-.pb-avatar { display: grid; place-items: center; flex: none; width: 54px; height: 54px; border: 2px dashed rgb(60 40 80 / .3); border-radius: 50%; background: rgb(255 255 255 / .55); color: #3a2f56; font: 600 1.1rem Manrope, sans-serif; }
+.pb-avatar { display: grid; place-items: center; flex: none; width: 54px; height: 54px; border: 2px dashed rgb(60 40 80 / .3); border-radius: 50%; background: rgb(255 255 255 / .55); color: #3a2f56; font: 600 1.1rem var(--md-font-family, sans-serif); }
 .pb-label { flex: 1; min-width: 0; }
-.profile-page .pb .pb-label h1 { margin: 0 0 6px; color: #3a2f56; font: 600 1.35rem/1.2 Manrope, sans-serif; overflow-wrap: anywhere; }
+.profile-page .pb .pb-label h1 { margin: 0 0 6px; color: #3a2f56; font: 600 1.35rem/1.2 var(--md-font-family, sans-serif); overflow-wrap: anywhere; }
 .pb-badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .pb-badges span { padding: 3px 10px; border-radius: 99px; background: rgb(43 33 71 / .08); color: #3a2f56; font-size: .74rem; font-weight: 500; }
 .pb-badges .is-active { background: #cdeedb; color: #1c5a37; }
@@ -1127,19 +1134,19 @@ const BOARD_CSS = `
 .pb-note.is-stat { flex: none; }
 .pb-stat { align-items: center; justify-content: center; min-width: 112px; padding: 20px 20px 14px; text-align: center; }
 .pb-stat i { color: rgb(52 38 63 / .62); font-size: .78rem; font-style: normal; font-weight: 400; }
-.pb-stat b { color: #3a2f56; font: 600 1.7rem/1.2 Manrope, sans-serif; font-variant-numeric: tabular-nums; }
+.pb-stat b { color: #3a2f56; font: 600 1.7rem/1.2 var(--md-font-family, sans-serif); font-variant-numeric: tabular-nums; }
 
 /* Personal and Academic: one sticky note each, full of data */
 .pb-sections { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 34px; padding-top: 12px; }
 .pb-sections.is-single { grid-template-columns: minmax(0, 640px); justify-content: center; }
 .pb-sections > .pb-note { align-self: start; height: 100%; max-height: calc(100px + var(--n, 7) * 76px); min-height: 0; }
 .pb-sections > .pb-note.is-resized { max-height: none; max-width: none; }
-.pb-sections > .pb-note.is-resized .pb-paper { height: 100%; min-height: 0; overflow: auto; }
+.pb-note.is-resized .pb-paper { height: 100%; min-height: 0; overflow: auto; }
 .pb-sections .pb-paper { padding: 26px 30px 38px; }
 .pb-resize { position: absolute; z-index: 4; right: 5px; bottom: 5px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .42); color: rgb(52 38 63 / .68); cursor: nwse-resize; touch-action: none; }
 .pb-resize::before { content: ""; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
 .pb-resize:hover, .pb-resize:focus-visible { background: rgb(255 255 255 / .76); color: #34263f; outline: 2px solid rgb(58 47 86 / .65); outline-offset: 1px; }
-.pb-mark { display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 0 6px -8px; padding: 6px 20px 6px 12px; border-radius: .5em .95em .5em .8em; background: var(--hl); color: #3a2f56; font: 600 1.2rem/1.3 Manrope, sans-serif; transform: rotate(-1deg); transform-origin: left center; animation: pb-mark-in .6s calc(.4s + var(--i, 1) * .1s) ease-out backwards; }
+.pb-mark { display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 0 6px -8px; padding: 6px 20px 6px 12px; border-radius: .5em .95em .5em .8em; background: var(--hl); color: #3a2f56; font: 600 1.2rem/1.3 var(--md-font-family, sans-serif); transform: rotate(-1deg); transform-origin: left center; animation: pb-mark-in .6s calc(.4s + var(--i, 1) * .1s) ease-out backwards; }
 .pb-note.is-personal { --hl: rgb(255 150 80 / .4); }
 .pb-note.is-academic { --hl: rgb(80 150 255 / .32); }
 .pb-mark svg { flex: none; width: 22px; height: 22px; }
@@ -1188,6 +1195,7 @@ const BOARD_CSS = `
   .pb-top { flex-wrap: wrap; gap: 18px; padding-bottom: 18px; }
   .pb-note.is-name { flex-basis: calc(100% - 56px); }
   .pb-note.is-name .pb-paper { flex-wrap: wrap; }
+  .pb-top > .pb-note.is-resized { max-width: 100%; }
   .pb-sections, .pb-sections.is-single { grid-template-columns: 1fr; grid-template-rows: none; gap: 34px; }
   .pb-sections > .pb-note { height: auto; max-height: none; }
   .pb-sections > .pb-note.is-resized { max-width: 100%; }
@@ -1269,7 +1277,7 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
   const stats = COVER_STATS.map(key => fields.find(field => field.key === key)).filter(Boolean);
   const studentId = fields.find(field => field.key === 'studentId')?.value;
   const rowCount = Math.max(1, ...pages.map(page => page.fields.length));
-  const moved = Object.values(offsets).some(o => o && (o.x || o.y));
+  const moved = Object.values(offsets).some(o => o && (o.x || o.y)) || Object.keys(noteSizes).length > 0;
 
   // Fit the board to the window now, whenever the window changes, and again once the fonts have loaded.
   useLayoutEffect(() => {
@@ -1312,7 +1320,7 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
           <div className="pb-cork">
             <header className="pb-top">
               <BackButton onBack={onBackToDashboard}/>
-              <Sticky id="name" index={0} look={NOTE_LOOKS.name} emoji={theme.charm} layout={layout}>
+              <Sticky id="name" index={0} look={NOTE_LOOKS.name} emoji={theme.charm} layout={layout} resizable resizeTitle="Name">
                 <div className="pb-paper">
                   <span className="pb-avatar" aria-hidden="true">{initials(name)}</span>
                   <div className="pb-label">
@@ -1332,7 +1340,7 @@ export default function ProfilePage({base, token, user, onBackToDashboard}) {
             {showHint && <aside className="pb-hint" role="note">
               <button type="button" onClick={dismissHint} aria-label="Dismiss tip" title="Dismiss">×</button>
               <b><span aria-hidden="true">💡</span> Tip</b>
-              <span>Drag the notes by their pins or tape to arrange the board your way.</span>
+              <span>Drag the pins or tape to move notes, or resize any note from its bottom-right corner.</span>
             </aside>}
             {moved && <button type="button" className="pb-reset" onClick={resetLayout}>Reset layout</button>}
           </div>

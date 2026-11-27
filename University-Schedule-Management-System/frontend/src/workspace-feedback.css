@@ -1,12 +1,13 @@
 /* Compact account and notification controls shared by every workspace. */
-.app-shell > .top-header { position: sticky; top: 0; z-index: 40; }
+.app-shell > .top-header { position: sticky; top: 0; z-index: 40; border-radius: 0 0 14px 14px; }
+.app-shell > .page-layout > .workspace-sidebar { border-radius: 0 14px 14px 0; }
 .account-area.workspace-account-controls { gap: 14px; }
 .header-notifications { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid transparent; border-radius: 11px; background: transparent; color: #63728c; }
 .header-notifications:hover, .header-notifications.is-current { background: #edf2ff; color: #294fae; }
 .header-notification-count { position: absolute; inset: 0; pointer-events: none; }
 .header-notification-count > span:first-child:not(.header-sr-only) { position: absolute; top: -2px; right: -6px; display: grid; place-items: center; min-width: 19px; height: 18px; padding: 0 4px; border: 2px solid #fff; border-radius: 6px; background: #d84646; color: #fff; font-size: .5625rem; font-weight: 700; line-height: 1; }
 .header-account { position: relative; }
-.header-account-main { display: flex; align-items: center; gap: 7px; }
+.header-account-main { display: flex; align-items: center; gap: 14px; }
 .header-account-trigger { display: flex; align-items: center; gap: 7px; padding: 3px; border: 1px solid transparent; border-radius: 13px; background: transparent; color: #7a89a3; cursor: pointer; }
 .header-account-trigger:hover, .header-account-trigger.is-open { background: #f2f5fc; color: #294fae; }
 .header-account-avatar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid #ffffff40; border-radius: 11px; background: linear-gradient(130deg, #294a9e, #233a77); color: #fff; font: 700 .8125rem Manrope, sans-serif; cursor: pointer; }
@@ -22,8 +23,9 @@
 /* Invisible bridge over the gap, so the hover menu stays open on the way to it. */
 .header-account-menu::before { position: absolute; right: 0; bottom: 100%; left: 0; height: 12px; content: ''; }
 /* Logo that leads back to the overview. */
-.top-header .logo[role="button"] { border-radius: 8px; cursor: pointer; }
-.top-header .logo[role="button"]:focus-visible { outline: 2px solid #6785d2; outline-offset: 3px; }
+.top-header .logo[role="button"] { border-radius: 8px; cursor: pointer; transition: background-color .18s ease; }
+.top-header .logo[role="button"]:hover { background-color: var(--md-primary-c); }
+.top-header .logo[role="button"]:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; }
 
 /* Notifications use separate controls for viewing a message and marking it read. */
 .notifications-page .notification-item { align-items: center; cursor: pointer; }
@@ -496,7 +498,7 @@
 .header-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .nav-toggle { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--md-outline-v, #e2e7f0); border-radius: 10px; background: transparent; color: var(--md-on-surface-v, #5d687b); cursor: pointer; }
 .nav-toggle:hover { background: var(--md-primary-c, #edf2ff); color: var(--md-primary, #294fae); }
-.nav-toggle:focus-visible { outline: 2px solid #6785d2; outline-offset: 2px; }
+.nav-toggle:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
 .app-shell > .page-layout:has(> .workspace-sidebar) { grid-template-columns: 252px minmax(0, 1fr) !important; }
 .app-shell > .page-layout:has(> .workspace-sidebar.is-hidden) { grid-template-columns: minmax(0, 1fr) !important; }
 .app-shell > .page-layout > .sidebar.workspace-sidebar.is-hidden { display: none !important; }

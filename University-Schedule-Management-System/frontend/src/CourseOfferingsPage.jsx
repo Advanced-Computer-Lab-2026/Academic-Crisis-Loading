@@ -3,14 +3,16 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import ClearButton from './ClearButton.jsx';
-import OfferingDialog from './OfferingDialog.jsx';
 import OfferingForm from './OfferingForm.jsx';
 import OfferingErrorToast from './OfferingErrorToast.jsx';
 import OfferingTermActions, { DuplicateResultDialog } from './OfferingTermActions.jsx';
 import { Callout, Chips, DetailPanel, Facts, Icon, Section, Skeleton, State } from './CourseHubParts.jsx';
+import PageTitleBack from './PageTitleBack.jsx';
 import { OFFERING_HOURS, OFFERING_TERMS, OFFERING_TYPES, capitalise, displayOfferingValue as show, normalYear, offeringCode, offeringLabel, offeringName, sortedMeetings, termOrder } from './offeringUi.js';
 import './course-catalogues.css';
 import './course-offerings.css';
+import './offering-meetings.css';
+import useMeetingAccordion from './useMeetingAccordion.js';
 
 const emptyFilters = { search: '', year: '', term: '', status: '' };
 const requestError = (data, fallback) => data.message || data.error || fallback;
@@ -57,6 +59,57 @@ function OfferingDetails({ offering, warnings }) {
     </Section>
     {dates.length > 0 && <dl className="cd-record">{dates.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
   </>;
+}
+
+function InlineOfferingEditor({ title, onClose, children }) {
+  const bodyRef = useRef(null);
+  const titleId = useId();
+  const [sections, setSections] = useState([]);
+  const [active, setActive] = useState(0);
+  useMeetingAccordion(bodyRef);
+
+  useEffect(() => {
+    const nodes = [...(bodyRef.current?.querySelectorAll('[data-section]') || [])];
+    setSections(nodes.map(node => ({ title: node.dataset.section })));
+  }, []);
+
+  function track() {
+    const body = bodyRef.current;
+    if (!body) return;
+    const nodes = [...body.querySelectorAll('[data-section]')];
+    if (!nodes.length) return;
+    const atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 4 && body.scrollTop > 0;
+    const top = body.getBoundingClientRect().top + 90;
+    setActive(atEnd ? nodes.length - 1 : Math.max(0, nodes.filter(node => node.getBoundingClientRect().top <= top).length - 1));
+  }
+
+  function go(index) {
+    const body = bodyRef.current;
+    const node = body?.querySelectorAll('[data-section]')[index];
+    if (!body || !node) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    body.scrollTo({ top: body.scrollTop + node.getBoundingClientRect().top - body.getBoundingClientRect().top - 18, behavior: reduced ? 'auto' : 'smooth' });
+  }
+
+  return <section className="ct-inline-offering-editor" aria-labelledby={titleId}>
+    <header className="ct-inline-offering-heading ed-head">
+      <PageTitleBack onBack={onClose} label="Back to course offerings" noHelp>
+        <div><span>COURSE OFFERINGS</span><h1 id={titleId}>{title}</h1></div>
+      </PageTitleBack>
+    </header>
+    <div className="ct-inline-offering-shell">
+      <div className="ed-main">
+        <nav className="ed-rail" aria-label="Form sections">
+          {sections.map((section, index) => <button type="button" key={section.title}
+            className={active === index ? 'is-active' : ''} aria-current={active === index ? 'step' : undefined}
+            onClick={() => go(index)}>
+            <span>{section.title}</span>
+          </button>)}
+        </nav>
+        <div className="ed-body" ref={bodyRef} onScroll={track}>{children}</div>
+      </div>
+    </div>
+  </section>;
 }
 
 export default function CourseOfferingsPage({ base, token }) {
@@ -131,7 +184,15 @@ export default function CourseOfferingsPage({ base, token }) {
   const duplicateTargetTerms = duplicateSourceTerm
     ? references.terms.filter(term => termOrder(term.academicYear, term.season) > termOrder(duplicateSourceTerm.academicYear, duplicateSourceTerm.season))
     : [];
+  const editorActive = Boolean(editor || creating);
   function replace(offering) { setOfferings(current => { const found = current.some(item => item.id === offering.id); return found ? current.map(item => item.id === offering.id ? offering : item) : [offering, ...current]; }); }
+  function closeOfferingEditor() {
+    if (busy) return;
+    setEditor(null);
+    setCreating(false);
+    setConfirmation(null);
+    setError(null);
+  }
 
   useEffect(() => { if (selectedId && !loading && !selected) setSelectedId(null); }, [selectedId, loading, selected]);
 
@@ -239,6 +300,15 @@ export default function CourseOfferingsPage({ base, token }) {
 
   return <section className="ct-page course-catalogues-page course-offerings-page" aria-label="Course Offerings">
     {success && <LoginSuccessToast key={success} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss offering notification"/>}
+    {editorActive ? <InlineOfferingEditor title={editor ? `Edit ${offeringName(editor) || offeringCode(editor)}` : 'Add a new course offering'} onClose={closeOfferingEditor}>
+      <OfferingForm key={editor ? `edit-${editor.id}` : 'create-offering'} inline offering={editor || undefined} {...formReferences}
+        busy={busy} error={error?.message}
+        saveConfirmation={confirmation && ['create', 'update'].includes(confirmation.kind) ? confirmationText(confirmation) : ''}
+        onCancelSave={() => setConfirmation(null)}
+        onConfirmSave={() => { const target = confirmation; setConfirmation(null); mutate(target); }}
+        onChange={() => setError(null)} onCancel={closeOfferingEditor}
+        onRequestSave={payload => request({ kind: editor ? 'update' : 'create', ...(editor ? { offering: editor } : {}), payload })}/>
+    </InlineOfferingEditor> : <>
     <SearchBar value={filters.search} disabled={locked} onChange={value => setFilters(current => ({ ...current, search: value }))} ariaLabel="Search offerings by course code or name" placeholder="Search by course code or name" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>
       <label className="form-field"><span>Academic year</span><select data-native-select name="filterYear" disabled={locked} value={filters.year} onChange={event => setFilters(current => ({ ...current, year: event.target.value }))}><option value="">All academic years</option>{years.map(year => <option key={year}>{year}</option>)}</select></label>
       <label className="form-field"><span>Term</span><select data-native-select name="filterTerm" disabled={locked} value={filters.term} onChange={event => setFilters(current => ({ ...current, term: event.target.value }))}><option value="">All terms</option>{OFFERING_TERMS.map(term => <option key={term}>{term}</option>)}</select></label>
@@ -280,12 +350,10 @@ export default function CourseOfferingsPage({ base, token }) {
         <OfferingDetails offering={selected} warnings={warnings?.id === selected.id ? warnings.messages : null}/>
       </DetailPanel>}</section>
     </div>
-
-    {editor && <OfferingDialog title={`Edit ${offeringName(editor) || offeringCode(editor)}`} busy={busy} onClose={() => { setEditor(null); setError(null); }}><OfferingForm key={`edit-${editor.id}`} offering={editor} {...formReferences} busy={busy} onChange={() => setError(null)} onCancel={() => { setError(null); setEditor(null); }} onRequestSave={payload => request({ kind: 'update', offering: editor, payload })}/></OfferingDialog>}
-    {creating && <OfferingDialog title="Add a new course offering" busy={busy} onClose={() => { setCreating(false); setError(null); }}><OfferingForm {...formReferences} busy={busy} onChange={() => setError(null)} onCancel={() => { setCreating(false); setError(null); }} onRequestSave={payload => request({ kind: 'create', payload })}/></OfferingDialog>}
+    </>}
     {bulkResult?.kind === 'duplicateTerm' && <DuplicateResultDialog data={bulkResult.data} onClose={() => setBulkResult(null)}/>}
-    {confirmation && <AccountStatusConfirmation className="offering-confirmation-dialog" message={confirmationText(confirmation)} dismissLabel="Close offering confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); mutate(target); }}/>}
+    {confirmation && !['create', 'update'].includes(confirmation.kind) && <AccountStatusConfirmation className="offering-confirmation-dialog" message={confirmationText(confirmation)} dismissLabel="Close offering confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); mutate(target); }}/>}
     {bulkError && <OfferingErrorToast message={bulkError.message} onDismiss={() => setBulkError(null)}>{bulkError.errors.length > 0 && <ul>{bulkError.errors.map((item, index) => <li key={`${item.offeringId || item.courseCode || index}`}><strong>{item.courseCode || 'Offering'}:</strong> {(item.problems || []).join(' · ')}</li>)}</ul>}</OfferingErrorToast>}
-    {error && <OfferingErrorToast message={error.message} onDismiss={() => setError(null)}/>}
+    {error && !editorActive && <OfferingErrorToast message={error.message} onDismiss={() => setError(null)}/>}
   </section>;
 }

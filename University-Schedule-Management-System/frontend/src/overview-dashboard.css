@@ -7,14 +7,15 @@
 .ovd-muted { margin: 5px 0 0; color: var(--md-on-surface-v); font-size: .78rem; }
 
 /* ---------- hero ---------- */
-.ovd-hero { position: relative; isolation: isolate; display: flex; align-items: center; gap: 26px; min-height: 190px; padding: 34px 36px; overflow: hidden; border-radius: 24px; background: linear-gradient(120deg, #422c86, #5b3cb0 48%, #7a57d1); background-size: 180% 180%; color: #fff; box-shadow: 0 20px 50px rgb(67 42 130 / .28); animation: ovd-rise .6s cubic-bezier(.2, .7, .2, 1) backwards, ovd-gradient 14s ease-in-out infinite alternate; }
+.ovd-hero { --ovd-hero-start: color-mix(in srgb, var(--md-primary) 70%, #000); --ovd-hero-middle: color-mix(in srgb, var(--md-primary) 85%, #000); --ovd-hero-end: var(--md-primary); position: relative; isolation: isolate; display: flex; align-items: center; gap: 26px; min-height: 190px; padding: 34px 36px; overflow: hidden; border-radius: 24px; background: linear-gradient(120deg, var(--ovd-hero-start), var(--ovd-hero-middle) 48%, var(--ovd-hero-end)); background-size: 180% 180%; color: #fff; box-shadow: 0 20px 50px color-mix(in srgb, var(--md-primary) 28%, transparent); animation: ovd-rise .6s cubic-bezier(.2, .7, .2, 1) backwards, ovd-gradient 14s ease-in-out infinite alternate; }
+:root[data-theme="dark"] .ovd-hero { --ovd-hero-start: color-mix(in srgb, var(--md-primary) 45%, #000); --ovd-hero-middle: color-mix(in srgb, var(--md-primary) 53%, #000); --ovd-hero-end: color-mix(in srgb, var(--md-primary) 61%, #000); }
 .ovd-hero::before { position: absolute; z-index: -1; inset: 0; background-image: radial-gradient(rgb(255 255 255 / .16) 1.2px, transparent 1.3px); background-size: 24px 24px; mask-image: linear-gradient(100deg, transparent 35%, #000); content: ''; }
 .ovd-hero::after { position: absolute; z-index: -1; inset: 0; background: radial-gradient(340px circle at var(--x, 75%) var(--y, 20%), rgb(255 255 255 / .16), transparent 70%); opacity: 0; transition: opacity .3s ease; content: ''; }
 .ovd-hero:hover::after { opacity: 1; }
 .ovd-blob { position: absolute; z-index: -1; border-radius: 50%; filter: blur(34px); will-change: transform; }
-.ovd-blob.is-one { top: -90px; right: 8%; width: 260px; height: 260px; background: rgb(164 136 234 / .55); animation: ovd-drift-a 15s ease-in-out infinite alternate; }
-.ovd-blob.is-two { right: 30%; bottom: -130px; width: 240px; height: 240px; background: rgb(80 202 187 / .24); animation: ovd-drift-b 18s ease-in-out infinite alternate; }
-.ovd-blob.is-three { top: -60px; left: -70px; width: 210px; height: 210px; background: rgb(191 174 240 / .3); animation: ovd-drift-a 20s ease-in-out infinite alternate-reverse; }
+.ovd-blob.is-one { top: -90px; right: 8%; width: 260px; height: 260px; background: color-mix(in srgb, var(--md-primary) 55%, transparent); animation: ovd-drift-a 15s ease-in-out infinite alternate; }
+.ovd-blob.is-two { right: 30%; bottom: -130px; width: 240px; height: 240px; background: color-mix(in srgb, var(--md-primary) 24%, transparent); animation: ovd-drift-b 18s ease-in-out infinite alternate; }
+.ovd-blob.is-three { top: -60px; left: -70px; width: 210px; height: 210px; background: color-mix(in srgb, var(--md-primary) 30%, transparent); animation: ovd-drift-a 20s ease-in-out infinite alternate-reverse; }
 .ovd-avatar { position: relative; display: grid; place-items: center; flex: none; width: 88px; height: 88px; border: 1px solid rgb(255 255 255 / .4); border-radius: 27px; background: rgb(255 255 255 / .16); backdrop-filter: blur(6px); font-size: 1.6rem; font-weight: 800; animation: ovd-pop .6s .15s cubic-bezier(.3, 1.5, .5, 1) backwards; }
 .ovd-avatar .ovd-sky { width: 60px; height: 60px; overflow: visible; }
 .ovd-rays { transform-origin: 24px 24px; animation: ovd-spin 12s linear infinite; }
@@ -113,14 +114,14 @@
 .ovd-shortcut { position: relative; isolation: isolate; display: grid; grid-template: 'icon go' auto 'title title' 1fr / minmax(0, 1fr) auto; align-items: center; gap: 12px 10px; min-height: 112px; padding: 16px 18px; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 20px; background: var(--t-card); color: var(--md-on-surface); font-family: inherit; text-align: left; cursor: pointer; animation: ovd-rise .55s calc(.45s + var(--i) * .1s) cubic-bezier(.2, .7, .2, 1) backwards; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, color .25s ease; }
 .ovd-shortcut::before { position: absolute; z-index: -2; inset: 0; background: var(--violet-gradient); opacity: 0; transition: opacity .28s ease; content: ''; }
 .ovd-shortcut::after { position: absolute; z-index: -1; inset: 0; background: radial-gradient(220px circle at var(--x, 50%) var(--y, 50%), rgb(255 255 255 / .2), transparent 70%); opacity: 0; transition: opacity .28s ease; content: ''; }
-.ovd-shortcut:is(:hover, :focus-visible) { transform: translateY(-5px); border-color: transparent; color: #fff; box-shadow: 0 18px 38px rgb(67 42 130 / .3); }
+.ovd-shortcut:is(:hover, :focus-visible) { transform: translateY(-5px); border-color: transparent; color: #fff; box-shadow: 0 18px 38px color-mix(in srgb, var(--md-primary) 30%, transparent); }
 .ovd-shortcut:is(:hover, :focus-visible)::before, .ovd-shortcut:hover::after { opacity: 1; }
 .ovd-shortcut-icon { display: grid; grid-area: icon; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--md-primary-c); color: var(--md-primary); transition: background .28s ease, color .28s ease, transform .3s cubic-bezier(.3, 1.5, .5, 1); }
 .ovd-shortcut-icon svg { width: 21px; height: 21px; }
 .ovd-shortcut:is(:hover, :focus-visible) .ovd-shortcut-icon { background: rgb(255 255 255 / .2); color: #fff; transform: scale(1.08) rotate(-5deg); }
 .ovd-shortcut b { grid-area: title; font-size: .82rem; line-height: 1.35; overflow-wrap: anywhere; }
 .ovd-shortcut-go { display: grid; grid-area: go; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--t-inset); color: var(--md-primary); transition: background .28s ease, color .28s ease, transform .25s ease; }
-.ovd-shortcut:is(:hover, :focus-visible) .ovd-shortcut-go { background: #fff; color: #432a82; transform: translateX(4px); }
+.ovd-shortcut:is(:hover, :focus-visible) .ovd-shortcut-go { background: #fff; color: var(--md-primary); transform: translateX(4px); }
 
 /* ---------- notifications ---------- */
 .ovd-bell { display: grid; border: 0; padding: 0; cursor: pointer; font: inherit; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--md-primary-c); color: var(--md-primary); transform-origin: 50% 10%; }

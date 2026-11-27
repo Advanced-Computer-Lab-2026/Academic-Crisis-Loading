@@ -3,7 +3,7 @@ import { HelpButton, useSectionHelp } from './sectionHelp.jsx';
 
 // Page title with the back arrow. On a single page it also shows the section's ⓘ help at the end of
 // the row; TabHub passes noHelp because it shows the ⓘ itself.
-export default function PageTitleBack({ onBack, children, label = 'Back to dashboard', noHelp = false }) {
+export default function PageTitleBack({ onBack, children, label = 'Back to previous section', noHelp = false }) {
   const help = useSectionHelp();
   return <div className={`page-title-back-row${!noHelp && help ? ' has-help' : ''}`}>
     <button type="button" className="page-title-back-button" onClick={onBack} aria-label={label} title={label}>

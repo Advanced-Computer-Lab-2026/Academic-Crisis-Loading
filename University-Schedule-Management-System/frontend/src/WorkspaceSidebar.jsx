@@ -12,7 +12,7 @@ const GROUPS = [
   // Coordinator sidebar, in display order (the Dashboard, a plain page, comes first). Flat groups are one link: their pages
   // are tabs inside the page it opens (see HUBS in hubs.js). Student directory and Financial Records are the Administrator's
   // pages; Bachelor project and Requests & plans follow the Advisor's.
-  { key: 'advisors-coord', label: 'Advisor management', icon: 'userbadge', flat: true, roles: ['coordinator'], anchor: ['11'], ids: ['11', '83'], titles: { 11: 'Student assignments', 83: 'Advisor requests' } },
+  { key: 'advisors-coord', label: 'Advisor management', icon: 'userbadge', flat: true, roles: ['coordinator'], anchor: ['11'], ids: ['11'], titles: { 11: 'Student assignments' } },
   { key: 'student-directory', label: 'Student directory', icon: 'people', flat: true, roles: ['coordinator'], anchor: ['6'], absorb: ['10'], ids: ['6', '54', '55'], titles: { 6: 'All students', 54: 'Academic history', 55: 'Transcripts' } },
   { key: 'advising-students', label: 'Scheduling', icon: 'calplus', flat: true, roles: ['coordinator'], anchor: ['64'], absorb: ['61', '58'], ids: ['31', '64', '28', '30', '123'], titles: { 31: 'Student schedules', 64: 'Schedule builder', 28: 'Schedule templates', 30: 'Group assignment', 123: 'Schedule activity history' } },
   { key: 'requests-coord', label: 'Requests & plans', icon: 'inbox', flat: true, roles: ['coordinator'], anchor: ['84'], ids: ['63', '65', '109', '84', 'extra-hours-request-history', '111'], titles: { 63: 'Slot change requests', 65: 'Course removal requests', 109: 'Exit-exam requests', 84: 'Extra-hours requests', 'extra-hours-request-history': 'Extra-hours request history', 111: 'Graduation plans' } },
@@ -36,7 +36,7 @@ const EXTRA_IDS = { academics: ['90'] };
 
 const hidden = (item, role) => {
   const id = String(item.id);
-  return id === '4' || id === '5' || id === '49' || (role === 'advisor' && ['51', '52', '53'].includes(id)) || (role === 'coordinator' && ['advising-students', '66'].includes(id)) || (role === 'advisor' && ['61', '66', 'extra-hours-request-history'].includes(id));
+  return id === '4' || id === '5' || id === '49' || (role === 'advisor' && ['51', '52', '53'].includes(id)) || (role === 'coordinator' && ['advising-students', '66', '83'].includes(id)) || (role === 'advisor' && ['61', '66', 'extra-hours-request-history'].includes(id));
 };
 
 // The group a page was last opened from, so a page shared by two groups (weekly schedule) keeps the right tabs.

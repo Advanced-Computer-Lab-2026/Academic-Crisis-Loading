@@ -46,7 +46,7 @@ export function TemplateSession({index, type, disabled, onRemove, slots, hint, c
 }
 
 // editor: laid out for EditorDialog (sections, sticky Cancel / Create); onCancel closes it; onCountChange reports the session count.
-export default function ScheduleTemplateForm({mode, base, token, title, onCreated, onBusyChange, editor = false, onCancel, onCountChange}) {
+export default function ScheduleTemplateForm({mode, base, token, title, onCreated, onBusyChange, onOpenExistingTemplate, onSchedulePreviewChange, inlineConfirm = false, editor = false, onCancel, onCountChange}) {
   const update = mode === 'update';
   const fields = update ? [...COHORT, 'studyGroup'] : COHORT;
   const root = base.replace(/\/$/, '');
@@ -230,9 +230,32 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
 
   const GROUP_MSG = 'Study group must be a whole number from 1 up (1, 2, 3, …).';
   const groupInvalid = !update && studyGroup !== '' && !/^[1-9]\d*$/.test(studyGroup);
-  const duplicate = !update && ready && studyGroup &&
-    templates.some((t) => t.academicYear === sel.academicYear && t.term === sel.term && t.major === sel.major &&
-      String(t.semester) === sel.semester && t.studyGroup === studyGroup);
+  const duplicateTemplate = !update && ready && studyGroup
+    ? templates.find(t => yearKey(t.academicYear) === sel.academicYear && t.term === sel.term && t.major === sel.major
+      && String(t.semester) === sel.semester && String(t.studyGroup) === studyGroup)
+    : null;
+  const duplicate = Boolean(duplicateTemplate);
+  const previewSessions = useMemo(() => {
+    if (duplicateTemplate) return [];
+    return rows.flatMap(row => {
+      const offering = offeringOf(row);
+      if (!offering || !row.activityType || !row.groupNumber) return [];
+      return eligibleSlots(row)
+        .filter(slot => String(slot.groupNumber) === String(row.groupNumber))
+        .map(slot => ({
+          courseCode: offering.courseCode,
+          courseName: offering.courseName,
+          activityType: row.activityType,
+          type: row.activityType,
+          groupNumber: String(row.groupNumber),
+          day: slot.day,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          room: slot.room
+        }));
+    });
+  }, [rows, available, studyGroup, duplicateTemplate]);
+  useEffect(() => { onSchedulePreviewChange?.(previewSessions); }, [onSchedulePreviewChange, previewSessions]);
 
   function submit(event) {
     event.preventDefault();
@@ -244,6 +267,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
     const fail = (message) => setResult({ok: false, status: 0, data: message});
     if (!ready || !studyGroup) return; // every missing field says so itself
     if (groupInvalid) return fail(GROUP_MSG);
+    if (duplicate) return;
     const complete = rows.filter((r) => r.courseCode && r.activityType && r.groupNumber !== '');
     if (complete.length !== rows.length) return fail('Finish or remove the incomplete session rows.');
     if (update && !complete.length) return fail('An update needs at least one session.');
@@ -259,6 +283,10 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
   }
 
   async function save(target) {
+    if (!update && duplicate) {
+      setConfirmation(null);
+      return;
+    }
     setBusy(true);
     onBusyChange?.(true);
     try {
@@ -311,20 +339,26 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
     </label>
   );
 
-  const removalDialog = removal !== null && <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); setResult(null); setSuccess(`Session ${index + 1} removed successfully.`); }}/>;
-  const confirmDialog = confirmation && <AccountStatusConfirmation className="schedule-template-confirmation" message={confirmationMessage(confirmation)} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>;
+  const removalDialog = removal !== null && <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); setResult(null); if (!inlineConfirm) setSuccess(`Session ${index + 1} removed successfully.`); }}/>;
+  const confirmDialog = confirmation && (inlineConfirm
+    ? <div className="st-inline-confirm" role="group" aria-label="Confirm schedule template creation">
+      <p>{confirmationMessage(confirmation)}</p>
+      <button type="button" className="secondary-button" onClick={() => setConfirmation(null)}>Cancel</button>
+      <button type="button" className="primary-button" onClick={() => { const target = confirmation; setConfirmation(null); save(target); }}>Confirm creation</button>
+    </div>
+    : <AccountStatusConfirmation className="schedule-template-confirmation" message={confirmationMessage(confirmation)} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>);
   const sessionHint = (row, i) => !studyGroup
     ? 'Choose the study group first.'
     : row.activityType && !groupsOf(row, i).length && !row.groupNumber
       ? `No ${row.activityType} group under study group ${studyGroup} in this course.`
       : 'Day, time and room appear once a group is chosen.';
 
-  // Inside EditorDialog: the cohort and the sessions are two sections of the side rail; Cancel / Create stay at the bottom.
+  // The create page keeps the cohort, sessions, and action buttons together in the form column.
   if (editor) return <>
     {success && <LoginSuccessToast key={success} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
     {errorMessage && errorMessage !== dismissedError && <ErrorToast message={errorMessage} onDismiss={() => setDismissedError(errorMessage)} dismissLabel="Dismiss schedule template error"/>}
     <form className="st-form" noValidate onSubmit={submit}>
-      <fieldset disabled={busy}><legend className="header-sr-only">Schedule template details</legend>
+      <fieldset disabled={busy || Boolean(confirmation) || removal !== null}><legend className="header-sr-only">Schedule template details</legend>
         <FormSection title="Template details" icon="users" note="Term, major, semester and study group" className="st-section is-violet">
           {!loading && !loadError && !combos.length && <p className="st-empty">There are no published course offerings yet. Publish offerings first, then create a template.</p>}
           <div className="st-fields">
@@ -342,6 +376,10 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
               {!missingRequired('studyGroup') && groupInvalid && <small id={`${id}-studyGroup-format`} className="schedule-template-field-error">{GROUP_MSG}</small>}
             </label>
           </div>
+          {duplicateTemplate && <div className="st-duplicate" role="status">
+            <p>A schedule template already exists for this cohort. Add or change its sessions from the update form.</p>
+            {onOpenExistingTemplate && <button type="button" className="st-duplicate-link" onClick={() => onOpenExistingTemplate(duplicateTemplate)}>Open the existing template's update form</button>}
+          </div>}
         </FormSection>
         <FormSection title="Sessions" icon="calendar" note="Optional · from published offerings" className="st-section is-blue">
           {!ready ? <p className="st-empty">Choose the academic year, term, major and semester to add sessions.</p>
@@ -349,15 +387,15 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
             : !rows.length ? <p className="st-empty">No sessions yet. A template can be created without sessions and completed later.</p>
             : <div className="st-sessions">{rows.map((row, i) => {
               const offering = offeringOf(row);
-              return <TemplateSession key={i} index={i} type={row.activityType} disabled={busy} onRemove={() => { setSuccess(''); setRemoval(i); }} slots={slotsOf(row)} hint={sessionHint(row, i)}>
+              return <TemplateSession key={i} index={i} type={row.activityType} disabled={busy || duplicate} onRemove={() => { setSuccess(''); setRemoval(i); }} slots={slotsOf(row)} hint={sessionHint(row, i)}>
                 <label className="catalogue-field"><span>Course</span>
-                  <select data-native-select value={offering?.courseCode ?? row.courseCode} disabled={busy} onChange={(e) => setRow(i, {courseCode: e.target.value, activityType: '', groupNumber: ''})}>
+                  <select data-native-select value={offering?.courseCode ?? row.courseCode} disabled={busy || duplicate} onChange={(e) => setRow(i, {courseCode: e.target.value, activityType: '', groupNumber: ''})}>
                     <option value="">Choose a course</option>
                     {available.map((o) => <option key={o.id} value={o.courseCode}>{o.courseCode} — {o.courseName}</option>)}
                     {row.courseCode && !offering && <option value={row.courseCode}>{row.courseCode} (no longer offered)</option>}
                   </select></label>
                 <label className="catalogue-field"><span>Activity type</span>
-                  <select data-native-select value={row.activityType} disabled={busy || !offering} onChange={(e) => {
+                  <select data-native-select value={row.activityType} disabled={busy || duplicate || !offering} onChange={(e) => {
                     const type = e.target.value;
                     const options = type ? groupsOf({...row, activityType: type}, i) : [];
                     setRow(i, {activityType: type, groupNumber: type === 'lecture' && options.length === 1 ? options[0] : ''});
@@ -367,19 +405,19 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
                     {row.activityType && !typesOf(row).includes(row.activityType) && <option value={row.activityType}>{typeName(row.activityType)}</option>}
                   </select></label>
                 <label className="catalogue-field"><span>Group</span>
-                  <select data-native-select value={row.groupNumber} disabled={busy || !row.activityType || !studyGroup} onChange={(e) => setRow(i, {groupNumber: e.target.value})}>
+                  <select data-native-select value={row.groupNumber} disabled={busy || duplicate || !row.activityType || !studyGroup} onChange={(e) => setRow(i, {groupNumber: e.target.value})}>
                     <option value="">Choose a group</option>
                     {groupsOf(row, i).map((g) => <option key={g} value={g}>Group {g}</option>)}
                     {row.groupNumber && !groupsOf(row, i).includes(row.groupNumber) && <option value={row.groupNumber}>Group {row.groupNumber}</option>}
                   </select></label>
               </TemplateSession>;
             })}</div>}
-          <button type="button" className="secondary-button st-add" disabled={busy || !ready || !available.length} onClick={() => setRows((old) => [...old, {...blankRow}])}><Icon name="plus" size={17}/>Add session</button>
+          <button type="button" className="secondary-button st-add" disabled={busy || duplicate || !ready || !available.length} onClick={() => setRows((old) => [...old, {...blankRow}])}><Icon name="plus" size={17}/>Add session</button>
         </FormSection>
       </fieldset>
       <div className="catalogue-form-actions pe-actions">
         <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button type="submit" className="primary-button" disabled={busy || loading}>{busy ? 'Please wait…' : 'Create template'}</button>
+        <button type="submit" className="primary-button" disabled={busy || loading || duplicate || Boolean(confirmation) || removal !== null}>{busy ? 'Please wait…' : 'Create template'}</button>
       </div>
     </form>
     {removalDialog}
