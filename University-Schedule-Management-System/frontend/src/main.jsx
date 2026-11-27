@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './style.css';
 import './typography.css';
 import './theme.css';
+import './theme-accent.css';
 import './searchbar.css';
 import './violet-theme.css';
 import './zoom-window.css';
