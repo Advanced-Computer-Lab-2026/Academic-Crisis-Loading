@@ -1,0 +1,4 @@
+/* Let vertical scrolling continue into the page when an inner list reaches its edge. */
+:where(*) {
+  overscroll-behavior-y: auto !important;
+}

@@ -1,4 +1,4 @@
-/* Schedule templates (Coordinator): list mark, detail panel, and the create / update windows (EditorDialog).
+/* Schedule templates (Coordinator): list mark, detail panel, and the inline create / update pages.
    Same visual language as the advising student's scheduling preferences: tinted section headers, rounded cards, count pills. */
 
 /* ---- list mark: semester over major, tinted per major ---- */
@@ -72,9 +72,65 @@
 .st-slot { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--t-inset); color: var(--md-on-surface); font-size: .72rem; font-variant-numeric: tabular-nums; }
 .st-slot em { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; color: var(--md-on-surface-v); font-style: normal; }
 .st-add { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; border-style: dashed; border-radius: 12px; border-color: var(--violet-300, #b9a6f3); }
+.st-template-editor-page { min-width: 0; gap: 14px; }
+.st-template-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 88px; padding: 16px 22px; border-radius: 18px; background: var(--violet-gradient); color: #fff; box-shadow: 0 10px 24px rgb(var(--t-shadow, 40 30 90) / .12); }
+.st-template-editor-heading::after { top: -90px; right: 60px; }
+.st-template-editor-heading .page-title-back-row { flex: 1; }
+.st-template-editor-heading .page-title-back-button { color: #fff; }
+.st-template-editor-heading .page-title-back-button:hover { background: rgb(255 255 255 / .14); }
+.st-template-editor-heading .page-title-back-button:focus-visible { outline-color: #fff; }
+.st-template-editor-heading h1 { margin: 3px 0 0; color: #fff; font-size: 1.2rem; line-height: 1.35; }
+.st-template-editor-heading .page-title-back-row > div > span { color: rgb(255 255 255 / .8); font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
+.st-template-editor-heading > span { flex: none; padding: 7px 11px; border: 1px solid rgb(255 255 255 / .3); border-radius: 999px; background: rgb(255 255 255 / .14); color: #fff; font-size: .7rem; font-weight: 700; }
+.st-editor-split { display: grid; grid-template-columns: minmax(0, var(--st-form-width, 50%)) 14px minmax(0, 1fr); align-items: start; gap: 8px; min-width: 0; }
+.st-editor-form { min-width: 0; max-height: min(74vh, 820px); overflow: hidden; overscroll-behavior: contain; }
+.st-editor-form-shell { min-width: 0; height: min(74vh, 820px); overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 18px; background: var(--t-card); box-shadow: 0 8px 22px rgb(var(--t-shadow, 40 30 90) / .06); }
+.st-editor-form-shell .ed-main { height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.st-editor-form-shell .ed-rail { flex-direction: row; padding: 10px 14px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--md-outline-v); }
+.st-editor-form-shell .ed-rail button { flex: none; width: auto; min-width: 0; padding: 9px 12px; white-space: nowrap; }
+.st-editor-form-shell .ed-rail button.is-active::before { display: none; }
+.st-editor-form-shell .ed-rail button em { display: grid; place-items: center; flex: none; width: 30px; height: 30px; margin-left: auto; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); font: 800 .7rem/1 Manrope, sans-serif; font-style: normal; }
+.st-editor-form-shell .ed-body > form { gap: 0; }
+.st-editor-form .st-form { display: flex; flex-direction: column; min-height: 100%; gap: 0; }
+.st-editor-form .catalogue-form-actions { margin: 0; }
+.st-editor-splitter { position: relative; display: grid; place-items: center; min-height: 100%; align-self: stretch; cursor: col-resize; touch-action: none; outline: none; }
+.st-editor-splitter::before { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; border-radius: 2px; background: var(--md-outline-v); content: ""; transform: translateX(-50%); }
+.st-editor-splitter span { z-index: 1; width: 7px; height: 42px; border-radius: 99px; background: var(--md-primary); box-shadow: 0 1px 5px rgb(var(--t-shadow, 40 30 90) / .16); }
+.st-editor-splitter:hover span, .st-editor-splitter:focus-visible span { background: var(--md-primary); }
+.st-editor-splitter:focus-visible { border-radius: 5px; outline: 2px solid var(--md-primary); outline-offset: 1px; }
+.st-editor-preview { position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; height: min(74vh, 820px); max-height: min(74vh, 820px); overflow: hidden; overscroll-behavior: contain; }
+.st-editor-preview > header { display: grid; gap: 5px; }
+.st-editor-preview h2 { margin: 0; color: var(--md-on-surface); font: 700 .95rem/1.35 Manrope, sans-serif; }
+.st-editor-preview > header p { margin: 0; color: var(--status-green-text); font-size: .72rem; font-weight: 650; line-height: 1.45; }
+.st-editor-preview > header p.has-conflicts, .st-editor-preview > header p.has-unavailable { color: var(--status-red-text); }
+.st-preview-conflicts { display: grid; gap: 6px; margin: 0; padding: 10px 12px 10px 28px; border-left: 3px solid var(--status-red-bar); border-radius: 8px; background: var(--status-red-bg); color: var(--status-red-text); font-size: .7rem; line-height: 1.5; }
+.st-editor-preview .general-schedule-inline-preview { display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; }
+.st-editor-preview .general-schedule-inline-preview > .weekly-timetable-scroll { flex: 1; min-height: 0; }
+.st-editor-preview .general-schedule-inline-preview.is-empty > .weekly-timetable-scroll { height: 100%; }
+.st-editor-preview .general-schedule-inline-preview.is-empty .weekly-timetable-grid { height: 100%; min-height: 0; grid-template-rows: auto repeat(var(--weekly-slot-count), minmax(var(--weekly-slot-height), 1fr)); }
+.st-editor-preview .weekly-timetable-grid { --weekly-slot-height: max(8px, var(--weekly-required-slot, 0px)); }
+.st-inline-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 14px; border: 1px solid var(--md-outline-v); border-radius: 12px; background: var(--t-inset); }
+.st-inline-confirm p { flex: 1 1 100%; margin: 0; color: var(--md-on-surface); font-size: .75rem; }
+.st-duplicate { display: grid; gap: 7px; margin-top: 14px; padding: 11px 13px; border-left: 3px solid var(--status-amber-bar, #b78103); border-radius: 8px; background: var(--status-amber-bg, #fff4d6); color: var(--status-amber-text, #684e00); font-size: .73rem; line-height: 1.5; }
+.st-duplicate p { margin: 0; }
+.st-duplicate-link { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--md-primary); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.st-duplicate-link:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; border-radius: 2px; }
 
 @media (max-width: 700px) {
   .st-session-fields { grid-template-columns: minmax(0, 1fr); }
   .st-course li { grid-template-columns: 1fr; gap: 4px; }
+}
+@media (max-width: 900px) {
+  .st-editor-split { grid-template-columns: minmax(0, 1fr); }
+  .st-editor-splitter { display: none; }
+  .st-editor-form { position: static; max-height: 60vh; }
+  .st-editor-form-shell { height: min(60vh, 820px); }
+  .st-editor-preview { position: static; height: min(60vh, 820px); max-height: 60vh; }
+}
+@media (max-width: 620px) {
+  .st-template-editor-heading { min-height: 76px; padding: 14px; border-radius: 14px; }
+  .st-template-editor-heading > span { padding: 6px 9px; font-size: .64rem; }
+  .st-template-editor-heading h1 { font-size: 1rem; }
+  .st-editor-form-shell .ed-body > form > fieldset { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .st-course { transition: none; } .st-course:hover { transform: none; } }

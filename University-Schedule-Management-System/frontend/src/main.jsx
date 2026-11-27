@@ -8,6 +8,7 @@ import './searchbar.css';
 import './violet-theme.css';
 import './zoom-window.css';
 import './role-motion.css';
+import './scroll-chaining.css';
 import './theme.js';
 import './zoom-window.js';
 import './requiredFields.js';

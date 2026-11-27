@@ -1,0 +1,25 @@
+.general-schedule-page { min-width: 0; gap: 14px; }
+.general-schedule-heading { display: grid; gap: 4px; }
+.general-schedule-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.general-schedule-title-row .page-title-back-row h1 { margin: 0; font-size: 1.2rem; }
+.general-schedule-heading > p { margin: 0 0 0 44px; color: var(--md-on-surface-v); font-size: .75rem; }
+.general-schedule-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.general-schedule-meta > span { display: grid; gap: 4px; min-width: 0; padding: 12px 14px; border: 1px solid var(--md-outline-v); border-radius: 13px; background: var(--t-card); }
+.general-schedule-meta small { color: var(--md-on-surface-v); font-size: .68rem; font-weight: 600; }
+.general-schedule-meta b { overflow-wrap: anywhere; color: var(--md-on-surface); font-size: .82rem; }
+.general-schedule-unavailable-message { margin: 0; padding: 10px 13px; border-left: 3px solid #c84a53; border-radius: 8px; background: #fff3f2; color: #8f343a; font-size: .75rem; font-weight: 650; }
+.general-schedule-empty { margin: 0; padding: 14px; border: 1px solid var(--md-outline-v); border-radius: 12px; background: var(--t-card); color: var(--md-on-surface-v); font-size: .78rem; }
+.general-schedule-page .weekly-timetable-grid { --weekly-time-width: 56px; --weekly-day-width: 118px; --weekly-off-width: 76px; --weekly-slot-height: max(10px, var(--weekly-required-slot, 0px)); }
+.general-schedule-page .weekly-timetable-corner,
+.general-schedule-page .weekly-timetable-day-heading { min-height: 40px; padding: 4px 8px; }
+.general-schedule-page .weekly-timetable-day-heading b { font-size: .68rem; }
+.general-schedule-page .weekly-timetable-time { padding: 3px 7px 0 0; font-size: .58rem; }
+.general-schedule-page .weekly-timetable-session { gap: 2px; padding: 3px 7px; border-left-width: 4px; border-radius: 9px; }
+.general-schedule-page .weekly-session-course { font-size: .72rem; }
+.general-schedule-page .weekly-session-name,
+.general-schedule-page .weekly-session-meta { font-size: .6rem; line-height: 1.2; }
+
+@media (max-width: 600px) {
+  .general-schedule-title-row { align-items: flex-start; }
+  .general-schedule-title-row .primary-button { flex: none; }
+}

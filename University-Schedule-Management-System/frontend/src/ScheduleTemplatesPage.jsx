@@ -1,13 +1,16 @@
 import { DetailHead, Directory, useEnhanced } from './Enhanced.jsx';
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import ClearButton from './ClearButton.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import ErrorToast from './ErrorToast.jsx';
+import ListSkeleton from './ListSkeleton.jsx';
+import GeneralSchedulePage from './GeneralSchedulePage.jsx';
+import PageTitleBack from './PageTitleBack.jsx';
 import ScheduleTemplateForm, { TemplateSession } from './ScheduleTemplateForm.jsx';
-import EditorDialog, { FormSection } from './EditorDialog.jsx';
+import { FormSection } from './EditorDialog.jsx';
 import { Icon } from './CourseHubParts.jsx';
 import SearchBar from './SearchBar.jsx';
+import WeeklyTimetable from './WeeklyTimetable.jsx';
 import './course-catalogues.css';
 import './schedule-template-list.css';
 
@@ -17,6 +20,7 @@ const templateKey = template => [template.academicYear, template.term, template.
 const displayValue = value => value == null || value === '' ? 'Not provided' : String(value);
 const TYPE_ORDER = { lecture: 0, tutorial: 1, lab: 2 };
 const DAY_ORDER = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const WEEK_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const cap = value => String(value || '').charAt(0).toUpperCase() + String(value || '').slice(1);
 // Square mark of a template in the list and the detail header: the semester, with the major under it, tinted per major.
 const TemplateMark = ({ template }) => <span className={`st-mark is-${String(template.major || '').toLowerCase()}`}><b>S{displayValue(template.semester)}</b><small>{template.major || '—'}</small></span>;
@@ -34,16 +38,169 @@ function byCourse(sessions) {
   }));
 }
 
-function ScheduleTemplateCreateDialog({ base, token, onCreated, onClose }) {
-  const [busy, setBusy] = useState(false);
+function scheduleWeek(sessions) {
+  return WEEK_DAYS.map(day => ({
+    day,
+    sessions: sessions.filter(session => session.day === day).map(session => ({
+      ...session,
+      type: session.activityType || session.type
+    }))
+  }));
+}
+
+function findTemplateScheduleConflicts(sessions) {
+  const problems = [];
+  const lectureGroups = new Map();
+  for (const session of sessions) {
+    if (session.activityType !== 'lecture') continue;
+    const groups = lectureGroups.get(session.courseCode) || new Set();
+    groups.add(String(session.groupNumber));
+    lectureGroups.set(session.courseCode, groups);
+  }
+  for (const [courseCode, groups] of lectureGroups) {
+    if (groups.size > 1) problems.push({
+      key: `${courseCode}|lecture-groups`,
+      message: `${courseCode}: lecture groups ${[...groups].join(', ')} are both in this schedule.`
+    });
+  }
+  const minutes = value => {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ''));
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  };
+  const clock = value => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
+  sessions.forEach((a, index) => sessions.slice(index + 1).forEach(b => {
+    const differentGroups = a.activityType !== 'lecture' && b.activityType !== 'lecture'
+      && String(a.groupNumber) !== String(b.groupNumber);
+    if (differentGroups || a.day !== b.day) return;
+    const aStart = minutes(a.startTime);
+    const aEnd = minutes(a.endTime);
+    const bStart = minutes(b.startTime);
+    const bEnd = minutes(b.endTime);
+    if (aStart !== null && aEnd !== null && bStart !== null && bEnd !== null && aStart < bEnd && bStart < aEnd) {
+      const start = Math.max(aStart, bStart);
+      const end = Math.min(aEnd, bEnd);
+      const key = [a.courseCode, a.activityType, a.groupNumber, a.day, a.startTime, b.courseCode, b.activityType, b.groupNumber, b.startTime].sort().join('|');
+      problems.push({
+        key,
+        message: `${a.day}, ${clock(start)}–${clock(end)}: ${a.courseCode} ${a.activityType} group ${a.groupNumber} overlaps ${b.courseCode} ${b.activityType} group ${b.groupNumber}.`
+      });
+    }
+  }));
+  return [...new Map(problems.map(problem => [problem.key, problem])).values()];
+}
+
+function useScheduleTemplateSplitter() {
+  const [formWidth, setFormWidth] = useState(50);
+  const drag = useRef(null);
+  const start = event => {
+    if (event.button > 0) return;
+    const container = event.currentTarget.parentElement;
+    if (!container) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {x: event.clientX, width: formWidth, containerWidth: container.getBoundingClientRect().width};
+  };
+  const move = event => {
+    if (!drag.current) return;
+    const {x, width, containerWidth} = drag.current;
+    setFormWidth(Math.min(68, Math.max(32, width + (event.clientX - x) / containerWidth * 100)));
+  };
+  const end = () => { drag.current = null; };
+  const resizeWithKeys = event => {
+    const step = event.shiftKey ? 10 : 2;
+    const change = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
+    if (!change) return;
+    event.preventDefault();
+    setFormWidth(width => Math.min(68, Math.max(32, width + change)));
+  };
+  return {formWidth, start, move, end, resizeWithKeys};
+}
+
+function ScheduleTemplateFormPanel({children, sessionCount}) {
+  const bodyRef = useRef(null);
+  const [active, setActive] = useState(0);
+  const sections = [{title: 'Template details', icon: 'users'}, {title: 'Sessions', icon: 'calendar'}];
+
+  function track() {
+    const body = bodyRef.current;
+    if (!body) return;
+    const nodes = [...body.querySelectorAll('[data-section]')];
+    const top = body.getBoundingClientRect().top + 26;
+    setActive(Math.max(0, nodes.filter(node => node.getBoundingClientRect().top <= top).length - 1));
+  }
+
+  function go(index) {
+    const body = bodyRef.current;
+    const node = body?.querySelector(`[data-section="${sections[index].title}"]`);
+    if (!body || !node) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    body.scrollTo({
+      top: body.scrollTop + node.getBoundingClientRect().top - body.getBoundingClientRect().top - 18,
+      behavior: reduced ? 'auto' : 'smooth'
+    });
+  }
+
+  return <div className="st-editor-form-shell">
+    <div className="ed-main">
+      <nav className="ed-rail" aria-label="Form sections">
+        {sections.map((section, index) => <button type="button" key={section.title}
+          className={active === index ? 'is-active' : ''} aria-current={active === index ? 'step' : undefined}
+          onClick={() => go(index)}>
+          <Icon name={section.icon} size={18}/><span>{section.title}</span>
+          {section.title === 'Sessions' && sessionCount > 0 && <em>{sessionCount}</em>}
+        </button>)}
+      </nav>
+      <div className="ed-body" ref={bodyRef} onScroll={track}>{children}</div>
+    </div>
+  </div>;
+}
+
+function ScheduleTemplateCreatePage({ base, token, onCreated, onOpenExistingTemplate, onClose }) {
   const [count, setCount] = useState(0);
-  return <EditorDialog kicker="Schedule templates" title="Create schedule template" icon="plus" busy={busy} counts={{ Sessions: count }} onClose={onClose} closeLabel="Close create schedule template">
-    <ScheduleTemplateForm editor mode="create" base={base} token={token} title="Create schedule template" onCreated={onCreated} onBusyChange={setBusy} onCancel={onClose} onCountChange={setCount}/>
-  </EditorDialog>;
+  const [previewSessions, setPreviewSessions] = useState([]);
+  const splitter = useScheduleTemplateSplitter();
+  const conflicts = findTemplateScheduleConflicts(previewSessions);
+  const previewMessage = conflicts.length
+    ? `${conflicts.length} schedule conflict${conflicts.length === 1 ? '' : 's'} found. See where they overlap below.`
+    : previewSessions.length ? 'No schedule conflicts. This group is free.' : 'Choose a course group to preview the schedule.';
+  const titleId = useId();
+
+  return <section className="eh-page st-template-editor-page" aria-labelledby={titleId}>
+    <header className="st-template-editor-heading ed-head">
+      <PageTitleBack onBack={onClose} label="Back to schedule templates" noHelp>
+        <div><span>SCHEDULE TEMPLATES</span><h1 id={titleId}>Create schedule template</h1></div>
+      </PageTitleBack>
+      <span>{count} session{count === 1 ? '' : 's'}</span>
+    </header>
+    <div className="st-editor-split" style={{'--st-form-width': `${splitter.formWidth}%`}}>
+      <div className="st-editor-form">
+        <ScheduleTemplateFormPanel sessionCount={count}>
+          <ScheduleTemplateForm editor mode="create" base={base} token={token} title="Create schedule template"
+            onCreated={onCreated} onOpenExistingTemplate={onOpenExistingTemplate}
+            onSchedulePreviewChange={setPreviewSessions} inlineConfirm onCancel={onClose} onCountChange={setCount}/>
+        </ScheduleTemplateFormPanel>
+      </div>
+      <div className="st-editor-splitter" role="separator" tabIndex={0} aria-label="Resize form and schedule preview"
+        aria-valuemin={32} aria-valuemax={68} aria-valuenow={Math.round(splitter.formWidth)}
+        aria-valuetext={`Form ${Math.round(splitter.formWidth)}%, schedule preview ${100 - Math.round(splitter.formWidth)}%`}
+        onPointerDown={splitter.start} onPointerMove={splitter.move} onPointerUp={splitter.end}
+        onPointerCancel={splitter.end} onLostPointerCapture={splitter.end} onKeyDown={splitter.resizeWithKeys}>
+        <span aria-hidden="true"/>
+      </div>
+      <aside className="st-editor-preview" aria-label="Live schedule preview">
+        <header><h2>Schedule preview</h2><p className={conflicts.length ? 'has-conflicts' : ''} role={conflicts.length ? 'alert' : 'status'}>{previewMessage}</p></header>
+        {conflicts.length > 0 && <ul className="st-preview-conflicts">{conflicts.map(problem => <li key={problem.key}>{problem.message}</li>)}</ul>}
+        <div className={`general-schedule-inline-preview${previewSessions.length ? '' : ' is-empty'}`}>
+          <WeeklyTimetable week={scheduleWeek(previewSessions)} showHeading={false} showTimeHint={false} label="New general schedule preview"/>
+        </div>
+      </aside>
+    </div>
+  </section>;
 }
 
 function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClose }) {
   const titleId = useId();
+  const splitter = useScheduleTemplateSplitter();
   const [major, setMajor] = useState(template.major || '');
   const [semester, setSemester] = useState(String(template.semester ?? ''));
   const [studyGroup, setStudyGroup] = useState(template.studyGroup || '');
@@ -52,6 +209,8 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [offerings, setOfferings] = useState([]);
+  const [offeringsLoading, setOfferingsLoading] = useState(true);
+  const [offeringsError, setOfferingsError] = useState('');
   const [removal, setRemoval] = useState(null);
   const initialRows = useMemo(() => {
     // A template stores one session per weekly meeting; the form shows one row per group.
@@ -82,6 +241,8 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   // Published course offerings, so sessions can only be picked from real ones.
   useEffect(() => {
     const controller = new AbortController();
+    setOfferingsLoading(true);
+    setOfferingsError('');
     (async () => {
       try {
         const response = await fetch(`${root}/api/offerings?status=published`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal });
@@ -89,7 +250,9 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
         if (!response.ok) throw new Error('Could not load the published course offerings.');
         if (!controller.signal.aborted) setOfferings(data.offerings || []);
       } catch (failure) {
-        if (!controller.signal.aborted) setError(failure.message);
+        if (!controller.signal.aborted) setOfferingsError(failure.message);
+      } finally {
+        if (!controller.signal.aborted) setOfferingsLoading(false);
       }
     })();
     return () => controller.abort();
@@ -121,6 +284,34 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
       .map(other => other.groupNumber));
     return [...new Set(eligibleSlots(row).filter(slot => !taken.has(String(slot.groupNumber))).map(slot => String(slot.groupNumber)))].sort((a, b) => Number(a) - Number(b));
   };
+  const previewSessions = rows.flatMap(row => {
+    const offering = offeringOf(row);
+    if (!offering || !row.activityType || !row.groupNumber) return [];
+    return eligibleSlots(row)
+      .filter(slot => String(slot.groupNumber) === String(row.groupNumber))
+      .map(slot => ({
+        courseCode: offering.courseCode,
+        courseName: offering.courseName,
+        activityType: row.activityType,
+        type: row.activityType,
+        groupNumber: String(row.groupNumber),
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        room: slot.room
+      }));
+  });
+  const previewConflicts = findTemplateScheduleConflicts(previewSessions);
+  const allRowsSelected = rows.length > 0 && rows.every(row => row.courseCode && row.activityType && row.groupNumber);
+  const unavailableSelection = rows.some(row => row.courseCode && row.activityType && row.groupNumber
+    && !eligibleSlots(row).some(slot => String(slot.groupNumber) === String(row.groupNumber)));
+  const canSave = !offeringsLoading && !offeringsError && allRowsSelected && !unavailableSelection && !previewConflicts.length;
+  const previewMessage = offeringsLoading ? 'Loading published course offerings…'
+    : offeringsError ? offeringsError
+      : previewConflicts.length ? `${previewConflicts.length} schedule conflict${previewConflicts.length === 1 ? '' : 's'} found. See where they overlap below.`
+        : unavailableSelection ? 'Unavailable sessions are hidden from the preview. Choose a currently offered group.'
+          : allRowsSelected && previewSessions.length ? 'No schedule conflicts. This group is free.'
+            : 'Choose a course group to preview the schedule.';
   const typeName = type => type.charAt(0).toUpperCase() + type.slice(1);
   const setRow = (index, patch) => { setError(''); setRows(old => old.map((row, i) => i === index ? { ...row, ...patch } : row)); };
 
@@ -133,6 +324,7 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
     const complete = rows.filter(row => row.courseCode && row.activityType && row.groupNumber !== '');
     if (complete.length !== rows.length) return setError('Finish or remove the incomplete session rows.');
     if (!complete.length) return setError('An update needs at least one session.');
+    if (!canSave) return;
     const payload = {};
     if (major.trim().toUpperCase() !== originalMajor.toUpperCase()) payload.major = major.trim().toUpperCase();
     if (semesterNumber !== Number(template.semester)) payload.semester = semesterNumber;
@@ -171,10 +363,18 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
     ? `No ${row.activityType} group under study group ${studyGroup.trim()} in this course.`
     : 'Day, time and room appear once a group is chosen.';
 
-  return <>
-    <EditorDialog kicker="Schedule templates" title="Update schedule template" icon="edit" busy={busy} counts={{ Sessions: rows.length }} onClose={onClose} closeLabel="Close update schedule template">
+  return <section className="eh-page st-template-editor-page" aria-labelledby={titleId}>
+    <header className="st-template-editor-heading ed-head">
+      <PageTitleBack onBack={onClose} label="Back to schedule templates" noHelp>
+        <div><span>SCHEDULE TEMPLATES</span><h1 id={titleId}>Update schedule template</h1></div>
+      </PageTitleBack>
+      <span>{rows.length} session{rows.length === 1 ? '' : 's'}</span>
+    </header>
+    <div className="st-editor-split" style={{'--st-form-width': `${splitter.formWidth}%`}}>
+      <div className="st-editor-form">
+      <ScheduleTemplateFormPanel sessionCount={rows.length}>
       <form className="st-form" noValidate onSubmit={submit}>
-        <fieldset disabled={busy}><legend className="header-sr-only">Schedule template details</legend>
+        <fieldset disabled={busy || Boolean(confirmation) || removal !== null}><legend className="header-sr-only">Schedule template details</legend>
           <FormSection title="Template details" icon="users" note="Term, major, semester and study group" className="st-section is-violet">
             <div className="st-term">
               <span className="st-term-icon" aria-hidden="true"><Icon name="calendar" size={20}/></span>
@@ -230,15 +430,39 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
           </FormSection>
         </fieldset>
         <div className="catalogue-form-actions pe-actions">
-          <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancel</button>
-          <button type="submit" className="primary-button" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save changes'}</button>
+          <button type="button" className="secondary-button" disabled={busy || Boolean(confirmation) || removal !== null} onClick={onClose}>Cancel</button>
+          <button type="submit" className="primary-button" disabled={busy || Boolean(confirmation) || removal !== null || !changed || !canSave}>{busy ? 'Saving…' : 'Save changes'}</button>
         </div>
       </form>
-    </EditorDialog>
-    {error && <ErrorToast message={error} dismissLabel="Dismiss schedule template error" onDismiss={() => setError('')}/>}
-    {removal !== null && <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setError(''); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); }}/>}
-    {confirmation && <AccountStatusConfirmation className="schedule-template-confirmation" message={confirmationMessage} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>}
-  </>;
+        {error && <ErrorToast message={error} dismissLabel="Dismiss schedule template error" onDismiss={() => setError('')}/>}
+        {removal !== null && <div className="st-inline-confirm" role="group" aria-label="Confirm session removal">
+          <p>Remove session {removal + 1}?</p>
+          <button type="button" className="secondary-button" onClick={() => setRemoval(null)}>Cancel</button>
+          <button type="button" className="primary-button" onClick={() => { const index = removal; setRemoval(null); setError(''); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); }}>Remove session</button>
+        </div>}
+        {confirmation && <div className="st-inline-confirm" role="group" aria-label="Confirm schedule template update">
+          <p>{confirmationMessage}</p>
+          <button type="button" className="secondary-button" onClick={() => setConfirmation(null)}>Cancel</button>
+          <button type="button" className="primary-button" disabled={busy} onClick={() => { const target = confirmation; setConfirmation(null); save(target); }}>Confirm update</button>
+        </div>}
+      </ScheduleTemplateFormPanel>
+      </div>
+        <div className="st-editor-splitter" role="separator" tabIndex={0} aria-label="Resize form and schedule preview"
+          aria-valuemin={32} aria-valuemax={68} aria-valuenow={Math.round(splitter.formWidth)}
+          aria-valuetext={`Form ${Math.round(splitter.formWidth)}%, schedule preview ${100 - Math.round(splitter.formWidth)}%`}
+          onPointerDown={splitter.start} onPointerMove={splitter.move} onPointerUp={splitter.end}
+          onPointerCancel={splitter.end} onLostPointerCapture={splitter.end} onKeyDown={splitter.resizeWithKeys}>
+          <span aria-hidden="true"/>
+        </div>
+        <aside className="st-editor-preview" aria-label="Live schedule preview">
+          <header><h2>Schedule preview</h2><p className={`${previewConflicts.length || offeringsError ? 'has-conflicts' : ''}${unavailableSelection ? ' has-unavailable' : ''}`} role={offeringsError || previewConflicts.length || unavailableSelection ? 'alert' : 'status'}>{previewMessage}</p></header>
+          {previewConflicts.length > 0 && <ul className="st-preview-conflicts">{previewConflicts.map(problem => <li key={problem.key}>{problem.message}</li>)}</ul>}
+          <div className={`general-schedule-inline-preview${previewSessions.length ? '' : ' is-empty'}`}>
+            <WeeklyTimetable week={scheduleWeek(previewSessions)} showHeading={false} showTimeHint={false} label="Updated general schedule preview"/>
+          </div>
+        </aside>
+    </div>
+  </section>;
 }
 
 export default function ScheduleTemplatesPage({ base, token }) {
@@ -253,6 +477,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [createOpen, setCreateOpen] = useState(false);
   const [updatingTemplate, setUpdatingTemplate] = useState(null);
+  const [viewingTemplate, setViewingTemplate] = useState(null);
   const [success, setSuccess] = useState('');
   const [successVersion, setSuccessVersion] = useState(0);
   const id = useId();
@@ -300,19 +525,37 @@ export default function ScheduleTemplatesPage({ base, token }) {
   const activeFilterCount = useMemo(() => Object.values(filters).filter(Boolean).length, [filters]);
   const refresh = useCallback(() => setReload(value => value + 1), []);
 
-  const createDialog = createOpen && <ScheduleTemplateCreateDialog base={base} token={token} onCreated={({message}) => {
+  const handleTemplateCreated = ({message}) => {
       setCreateOpen(false);
       setSuccessVersion(value => value + 1);
       setSuccess(message);
       refresh();
-    }} onClose={() => setCreateOpen(false)}/>;
+    };
   const createAction = <button type="button" className="primary-button" disabled={loading} onClick={() => setCreateOpen(true)}><span aria-hidden="true">+</span> Create template</button>;
-  const updateDialog = updatingTemplate && <ScheduleTemplateUpdateDialog template={updatingTemplate} base={base} token={token} onClose={() => setUpdatingTemplate(null)} onUpdated={updated => {
+  const handleTemplateUpdated = updated => {
       setUpdatingTemplate(null);
       setSuccessVersion(value => value + 1);
       setSuccess(`Schedule template updated for ${updated.major}, semester ${updated.semester}, study group ${updated.studyGroup}.`);
       refresh();
-    }}/>;
+    };
+
+  if (createOpen) {
+    return <ScheduleTemplateCreatePage base={base} token={token} onCreated={handleTemplateCreated}
+      onOpenExistingTemplate={template => { setCreateOpen(false); setUpdatingTemplate(template); }}
+      onClose={() => setCreateOpen(false)}/>;
+  }
+  if (updatingTemplate) {
+    return <ScheduleTemplateUpdateDialog template={updatingTemplate} base={base} token={token}
+      onClose={() => setUpdatingTemplate(null)} onUpdated={handleTemplateUpdated}/>;
+  }
+  if (viewingTemplate) {
+    return <>
+      <GeneralSchedulePage template={viewingTemplate} base={base} token={token}
+        onBack={() => setViewingTemplate(null)}
+        onUpdate={() => { setViewingTemplate(null); setUpdatingTemplate(viewingTemplate); }}/>
+      {success && <LoginSuccessToast key={successVersion} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
+    </>;
+  }
 
   if (enhanced) {
     const open = filteredTemplates.find(template => templateKey(template) === openKey);
@@ -333,7 +576,10 @@ export default function ScheduleTemplatesPage({ base, token }) {
         rows={filteredTemplates.map(template => ({ id: templateKey(template), mark: <TemplateMark template={template}/>, name: `${displayValue(template.major)} · Semester ${displayValue(template.semester)}`, sub: `${template.term} ${template.academicYear}`, cells: [`${template.term} ${template.academicYear}`, `Study group ${displayValue(template.studyGroup)}`], badge: [`${(template.sessions || []).length} session${(template.sessions || []).length === 1 ? '' : 's'}`, (template.sessions || []).length ? 'violet' : 'neutral'], label: `${template.major} semester ${template.semester}, study group ${template.studyGroup}, ${template.term} ${template.academicYear}` }))}
         selectedId={openKey} onSelect={row => setOpenKey(openKey === row.id ? null : row.id)} detailLabel="Schedule template"
         detail={open && <>
-          <DetailHead name={`${displayValue(open.major)} · Semester ${displayValue(open.semester)}`} mark={<TemplateMark template={open}/>} kicker="SCHEDULE TEMPLATE" sub={`Study group ${displayValue(open.studyGroup)} · ${open.term} ${open.academicYear}`} onClose={() => setOpenKey(null)} actions={<button type="button" className="primary-button st-update" aria-label={`Update template for ${open.major} semester ${open.semester}, study group ${open.studyGroup}`} onClick={() => setUpdatingTemplate(open)}><Icon name="edit" size={16}/>Update</button>}/>
+          <DetailHead name={`${displayValue(open.major)} · Semester ${displayValue(open.semester)}`} mark={<TemplateMark template={open}/>} kicker="SCHEDULE TEMPLATE" sub={`Study group ${displayValue(open.studyGroup)} · ${open.term} ${open.academicYear}`} onClose={() => setOpenKey(null)} actions={<>
+            <button type="button" className="secondary-button" onClick={() => setViewingTemplate(open)}>View general schedule</button>
+            <button type="button" className="primary-button st-update" aria-label={`Update template for ${open.major} semester ${open.semester}, study group ${open.studyGroup}`} onClick={() => setUpdatingTemplate(open)}><Icon name="edit" size={16}/>Update</button>
+          </>}/>
           <div className="admin-directory-content st-detail">
             <div className="st-tiles">
               {[['calendar', 'Term', `${open.term} ${open.academicYear}`], ['users', 'Study group', displayValue(open.studyGroup)], ['book', 'Courses', courses.length], ['clock', 'Weekly sessions', sessions.length]].map(([icon, label, value]) => <div className="st-tile" key={label}>
@@ -354,8 +600,6 @@ export default function ScheduleTemplatesPage({ base, token }) {
             </section>}
           </div>
         </>}/>
-      {createDialog}
-      {updateDialog}
     </section>;
   }
 
@@ -384,7 +628,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
       {createAction}
     </div>
     {loadError ? <div className="catalogue-state" role="alert"><p>{loadError}</p><button type="button" className="secondary-button" onClick={refresh}>Try again</button></div>
-      : loading ? <div className="catalogue-state">Loading schedule templates…</div>
+      : loading ? <ListSkeleton inset rows={6} label="Loading schedule templates…"/>
       : !filteredTemplates.length ? <div className="catalogue-state">{templates.length ? 'No schedule templates match your search or filters.' : 'No schedule templates have been created yet.'}</div>
       : <div className="catalogue-list">{filteredTemplates.map(template => {
         const sessions = Array.isArray(template.sessions) ? template.sessions : [];
@@ -396,6 +640,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
               <div className="catalogue-snippet"><span>{sessions.length} session{sessions.length === 1 ? '' : 's'}</span><span>Ready for normal-student schedules</span></div>
             </div>
             <div className="catalogue-card-actions">
+              <button type="button" className="secondary-button" onClick={() => setViewingTemplate(template)}>View general schedule</button>
               <button type="button" className="catalogue-edit" aria-label={`Update template for ${template.major} semester ${template.semester}, study group ${template.studyGroup}`} onClick={() => setUpdatingTemplate(template)}>Update</button>
             </div>
           </header>
@@ -407,7 +652,5 @@ export default function ScheduleTemplatesPage({ base, token }) {
           </details>}
         </article>;
       })}</div>}
-    {createDialog}
-    {updateDialog}
   </section>;
 }

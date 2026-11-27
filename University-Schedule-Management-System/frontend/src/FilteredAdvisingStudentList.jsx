@@ -91,9 +91,26 @@ export default function FilteredAdvisingStudentList({ base, token, role }) {
     setError('');
     try {
       const query = buildQuery(currentFilters);
-      const data = await request(base, `/api/advisors/students${query ? `?${query}` : ''}`, token);
+      const [data, directoryData] = await Promise.all([
+        request(base, `/api/advisors/students${query ? `?${query}` : ''}`, token),
+        request(base, '/api/students?studentType=advising', token)
+      ]);
       if (id !== version.current) return;
-      const nextStudents = data.students || [];
+      const directoryStudentsById = new Map();
+      for (const student of directoryData.students || []) {
+        for (const key of [student.id, student.studentId]) {
+          if (key !== null && key !== undefined) directoryStudentsById.set(String(key), student);
+        }
+      }
+      const nextStudents = (data.students || []).map((student) => {
+        const directoryStudent = directoryStudentsById.get(String(student.id))
+          || directoryStudentsById.get(String(student.studentId));
+        return {
+          ...student,
+          gpa: directoryStudent?.gpa ?? null,
+          studyGroup: directoryStudent?.studyGroup ?? null
+        };
+      });
       setStudents(nextStudents);
       setFilterOptions(data.filterOptions || {});
       if (selected && !nextStudents.some((student) => student.id === selected.id)) {
@@ -217,8 +234,8 @@ export default function FilteredAdvisingStudentList({ base, token, role }) {
     faculty: personal.faculty || selected?.faculty,
     major: personal.major || selected?.major,
     currentSemester: personal.currentSemester ?? selected?.currentSemester,
-    gpa: personal.gpa ?? selected?.gpa,
-    studyGroup: personal.studyGroup ?? selected?.studyGroup,
+    gpa: selected?.gpa,
+    studyGroup: selected?.studyGroup,
     academicStanding: personal.academicStanding || selected?.academicStanding,
     accountStatus: personal.accountStatus || selected?.accountStatus,
     workflowStatus: advising.workflowStatus || selected?.workflowStatus,
