@@ -12,3 +12,7 @@
 .schedule-page > .asb-tabs button:focus-visible { border-radius: 10px; outline: 2px solid var(--md-primary); outline-offset: -4px; }
 .schedule-page > .tab-hub-tabs-row > .asb-tabs button:focus-visible { border-radius: 10px; outline: 2px solid var(--md-primary); outline-offset: -4px; }
 .schedule-page > .calendar-sync-card { margin-top: 24px; }
+
+/* The ⓘ beside the main page title (advisor hubs): centred on the title line, at the right edge. */
+.eh > .feature-view-head:has(> .tab-hub-help) { align-items: center; }
+.eh > .feature-view-head > .tab-hub-help { margin-left: auto; }
