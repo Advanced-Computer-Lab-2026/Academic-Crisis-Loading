@@ -46,7 +46,9 @@ function useHistory(base, token, path, reload) {
   return state;
 }
 
-export function ExtraHoursRequestTimeline({ base, token, requestId, onError }) {
+// showHistory = false hides the step-by-step "History" list (coordinators see the decision, course
+// statuses and settlement records only).
+export function ExtraHoursRequestTimeline({ base, token, requestId, onError, showHistory = true }) {
   const enhanced = useEnhanced();
   const [reload, setReload] = useState(0);
   const { loading, error, data } = useHistory(base, token, `${requestId}/history`, reload);
@@ -73,13 +75,13 @@ export function ExtraHoursRequestTimeline({ base, token, requestId, onError }) {
           <div><b>{record.courses.join(', ') || 'Request charge'}</b><small>{money(record.amount, record.currency)} · {record.settlementOption === 'next-installment' ? 'Next installment' : record.settlementOption === 'pay-now' ? 'Pay now' : 'Payment option not chosen'}</small>{record.reference && <small>Reference: {record.reference}</small>}</div>
           <Status value={record.status}/>
         </li>)}</ul></section>}
-        <section><h4>History</h4><ol className="fx-steps">{request.history.map((entry, index) => <li className={`is-${TONES[tone(entry.status)] || 'neutral'}`} key={`${entry.kind}-${entry.recordId || ''}-${index}`}>
+        {showHistory && <section><h4>History</h4><ol className="fx-steps">{request.history.map((entry, index) => <li className={`is-${TONES[tone(entry.status)] || 'neutral'}`} key={`${entry.kind}-${entry.recordId || ''}-${index}`}>
           <div><Status value={entry.status}/><time>{dateTime(entry.at)}</time></div>
           {entry.kind === 'decision' && <b>Coordinator decision{entry.actor ? ` · ${entry.actor}` : ''}</b>}
           {entry.kind === 'submission' && entry.actor && <b>Submitted by {entry.actor}</b>}
           {entry.courses.length > 0 && <span>{entry.courses.join(', ')}</span>}
           {entry.note && <p>{entry.note}</p>}
-        </li>)}</ol></section>
+        </li>)}</ol></section>}
       </>}
     </section>;
   }
@@ -104,13 +106,13 @@ export function ExtraHoursRequestTimeline({ base, token, requestId, onError }) {
         <span>{money(record.amount, record.currency)} · {record.settlementOption === 'next-installment' ? 'Next installment' : record.settlementOption === 'pay-now' ? 'Pay now' : 'Payment option not chosen'}</span>
         {record.reference && <small>Reference: {record.reference}</small>}
       </li>)}</ul></>}
-      <h4>History</h4><ol className="ehr-timeline">{request.history.map((entry, index) => <li key={`${entry.kind}-${entry.recordId || ''}-${index}`}>
+      {showHistory && <><h4>History</h4><ol className="ehr-timeline">{request.history.map((entry, index) => <li key={`${entry.kind}-${entry.recordId || ''}-${index}`}>
         <div><Badge status={entry.status} /><time>{dateTime(entry.at)}</time></div>
         {entry.kind === 'decision' && <b>Coordinator decision{entry.actor ? ` · ${entry.actor}` : ''}</b>}
         {entry.kind === 'submission' && entry.actor && <b>Submitted by {entry.actor}</b>}
         {entry.courses.length > 0 && <span>{entry.courses.join(', ')}</span>}
         {entry.note && <p>{entry.note}</p>}
-      </li>)}</ol>
+      </li>)}</ol></>}
     </>}
   </section>;
 }
@@ -225,7 +227,7 @@ export default function ExtraHoursRequestHistoryPage({ base, token, role, studen
               <div><dt>Request reference</dt><dd className="fx-ref">{open.id}</dd></div>
             </dl>
             <section className="sc-block"><h3>Courses</h3>{open.courses.length ? <div className="fx-chips">{open.courses.map((course, index) => <span key={index}>{course.code}</span>)}</div> : <p className="muted">Course details unavailable</p>}</section>
-            <ExtraHoursRequestTimeline key={open.id} base={base} token={token} requestId={open.id}/>
+            <ExtraHoursRequestTimeline key={open.id} base={base} token={token} requestId={open.id} showHistory={role !== 'coordinator'}/>
           </div>
           {role === 'advisor' && open.decision.status === 'pending' && <div className="sc-details-foot"><button type="button" className="sc-withdraw" disabled={Boolean(withdrawing) || !open.student.studentId} onClick={() => { setToast(null); setConfirmation(open); }}><Icon name="undo" size={18}/>{withdrawing === open.id ? 'Withdrawing…' : 'Withdraw request'}</button></div>}
         </div>}/>}
@@ -265,7 +267,7 @@ export default function ExtraHoursRequestHistoryPage({ base, token, role, studen
           </div>
         </footer>
         <div id={`ehr-history-${request.id}`} hidden={selectedId !== request.id}>
-          {selectedId === request.id && <><p className="ehr-request-reference">Request reference: {request.id}</p><ExtraHoursRequestTimeline key={request.id} base={base} token={token} requestId={request.id} onError={message => notify('error', message)} /></>}
+          {selectedId === request.id && <><p className="ehr-request-reference">Request reference: {request.id}</p><ExtraHoursRequestTimeline key={request.id} base={base} token={token} requestId={request.id} onError={message => notify('error', message)} showHistory={role !== 'coordinator'} /></>}
         </div>
       </article>)}</div>
     </>}

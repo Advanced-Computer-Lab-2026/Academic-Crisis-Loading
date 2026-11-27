@@ -153,7 +153,8 @@ export function bachelorLoadProblems(courses) {
 // The student's bachelor project in the draft's term and year (or the project entry of the draft itself), or null.
 export async function bachelorProjectInTerm(db, studentId, draft) {
   if (!draft) return null;
-  if ((draft.entries || []).some((entry) => entry.isBachelorProject)) return { term: draft.term, academicYear: draft.academicYear };
+  // An entry counts as the project by its flag or by its course (an entry added outside the bachelor-project flow).
+  if ((draft.entries || []).some((entry) => entry.isBachelorProject || isProjectCourse(entry))) return { term: draft.term, academicYear: draft.academicYear };
   const year = String(draft.academicYear ?? '').replace('-', '/');
   return db.collection('bachelorprojects').findOne({
     student: studentId, term: draft.term, academicYear: { $in: [year, year.replace('/', '-')] }

@@ -21,10 +21,7 @@ export function RemovalBasisSelect({ eligibility, courseCode, termId, draft, val
       </option>)}
     </select>
     {error && <span className="advising-field-error" role="alert">{error}</span>}
-    {!reasons.length ? <small className="removal-basis-hint">Choose a course and term to see the applicable removal reasons.</small>
-      : reasons.some(reason => !reason.eligible) && <span className="removal-basis-explanations">
-        {reasons.filter(reason => !reason.eligible).map(reason => <small key={reason.value}>{reason.label}: {reason.explanation}</small>)}
-      </span>}
+    {!reasons.length && <small className="removal-basis-hint">Choose a course and term to see the applicable removal reasons.</small>}
   </label>;
 }
 

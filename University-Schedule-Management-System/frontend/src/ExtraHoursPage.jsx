@@ -160,13 +160,12 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
           <span className={`pill ${r.decision.status}`}>{label(DECISION_LABELS, r.decision.status)}</span>
           {(r.settlement.statuses?.length ? r.settlement.statuses : [label(STATUS_LABELS, r.settlement.status)]).map(value => <span className="pill" key={value}>{value}</span>)}
         </>}
-        chips={[{ label: 'Student ID', value: r.student.studentId }, { label: 'Term', value: r.term ? `${r.term.season} ${r.term.academicYear}` : null },
-          { label: 'Hours requested', value: r.requestedHours }, { label: 'Total cost', value: money(r.cost.total, r.cost.currency) }]} />
+        chips={[{ label: 'Term', value: r.term ? `${r.term.season} ${r.term.academicYear}` : null },
+          { label: 'Hours requested', value: r.requestedHours }, { label: 'Total cost', value: money(r.cost.total, r.cost.currency) },
+          { label: 'Settlement option', value: r.settlement.option ? label(OPTION_LABELS, r.settlement.option) : 'Not chosen yet' }]} />
 
+      {/* Name, student ID and email are in the header above. */}
       <Section tone="violet" icon="user" title="Student"><Facts>
-        <Row name="Name">{r.student.name}</Row>
-        <Row name="Student ID">{r.student.studentId}</Row>
-        <Row name="GUC email">{r.student.email}</Row>
         <Row name="Major">{r.student.major}</Row>
         <Row name="GPA">{r.student.gpa}</Row>
         <Row name="Academic standing">{r.student.academicStanding}</Row>
@@ -181,7 +180,6 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
       </Facts></Section>
 
       <Section tone="blue" icon="book" title="Requested courses and hours" wide>
-        <Facts><Row name="Term">{r.term ? `${r.term.season} ${r.term.academicYear}` : null}</Row></Facts>
         <TableWrap><table className="eh-mini">
           <thead>
             <tr>
@@ -265,26 +263,16 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
         </table></TableWrap>
       </Section>
 
-      <Section tone={statusTone(r.decision.status)} icon="check" title="Coordinator decision"><Facts>
-        <Row name="Decision">{label(DECISION_LABELS, r.decision.status)}</Row>
-        <Row name="Decided by">{r.decision.decidedBy?.name}</Row>
-        <Row name="Decided on">{r.decision.decidedAt ? formatDateTime(r.decision.decidedAt) : null}</Row>
-        <Row name="Note">{r.decision.note}</Row>
-      </Facts></Section>
-
-      <Section tone="blue" icon="wallet" title="Settlement"><Facts>
-        <Row name="Option">{r.settlement.option ? label(OPTION_LABELS, r.settlement.option) : 'Not chosen yet'}</Row>
-        <Row name="Status">{r.settlement.statuses?.join(' · ') || label(STATUS_LABELS, r.settlement.status)}</Row>
-      </Facts></Section>
-
-      <Section tone="violet" icon="clock" title="Submission"><Facts>
+      {/* The decision (who, when, note) and the settlement records are in the history below;
+          the decision and settlement statuses are the pills at the top. */}
+      <Section tone="violet" icon="clock" title="Request"><Facts>
         <Row name="Request ID">{r.id}</Row>
         <Row name="Submitted">{formatDateTime(r.submittedAt)}</Row>
         <Row name="Last updated">{formatDateTime(r.updatedAt)}</Row>
         <Row name="Advisor’s reason">{r.reason || 'No reason recorded'}</Row>
       </Facts></Section>
 
-      <ExtraHoursRequestTimeline onError={message => onNotify('error', message)} key={`${r.id}-${r.decision.status}`} base={base} token={token} requestId={r.id} />
+      <ExtraHoursRequestTimeline onError={message => onNotify('error', message)} key={`${r.id}-${r.decision.status}`} base={base} token={token} requestId={r.id} showHistory={false} />
   </div>;
   // Same request as DecisionPanel, for the enhanced list.
   async function decide(decision, note) {
@@ -307,7 +295,7 @@ function Details({ request: r, onClose, root, token, onDecided, base, onConfirm,
     <dialog ref={dialogRef} className="rr-detail eh-request-dialog eh-coordinator-request-detail" aria-labelledby="eh-request-title"
       onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
       <header className="rr-detail-head"><div><span>EXTRA CREDIT-HOURS REQUEST</span>
-        <h2 id="eh-request-title">Request details</h2><p>{r.student.name} · {r.student.studentId}</p></div>
+        <h2 id="eh-request-title">Request details</h2><p>{[r.student.name, r.student.studentId, r.student.email].filter(Boolean).join(' · ')}</p></div>
         <button type="button" className="rr-modal-x" aria-label="Close request details" disabled={saving} onClick={onClose}>&times;</button>
       </header>
       <div className="rr-detail-content">

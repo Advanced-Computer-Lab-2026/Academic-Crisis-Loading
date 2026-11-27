@@ -52,7 +52,7 @@ export async function syncBachelorExtraHours({ studentId, season, academicYear, 
   const requestedHours = items.reduce((total, item) => total + item.hours, 0);
 
   const facts = await loadExtraHoursFacts(student, { term, courses: items });
-  const result = evaluateExtraHours(facts, requestedHours);
+  const result = evaluateExtraHours(facts, requestedHours, { requireFullAllowance: false });
   const eligibility = {
     source: BACHELOR_SOURCE,
     note: 'Courses taken with the bachelor project are extra hours (requirement 60).',

@@ -7,6 +7,7 @@ import { CourseOffering } from '../models/CourseOffering.js';
 import AdvisingSlotChangeRequest from '../models/AdvisingSlotChangeRequest.js';
 import { getCurrentWorkflow, recordWorkflowAction } from './workflowController.js';
 import { notifyUser } from '../services/notificationService.js';
+import { currentTermDraftStatus, applyDraftStatus } from '../services/currentDraftStatus.js';
 
 const componentTypes = ['lecture', 'tutorial', 'lab'];
 const days = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -43,7 +44,11 @@ async function loadCurrentTerm() {
     .lean();
 }
 
-function statusResult(workflow, student) {
+function statusResult(workflow, student, draftStatus = null) {
+  return applyDraftStatus(workflowStatusResult(workflow, student), draftStatus);
+}
+
+function workflowStatusResult(workflow, student) {
   const statuses = [student.workflowStatus, student.scheduleStatus, workflow?.workflowStatus];
   if (statuses.some(status => ['Ready for Student Review', 'ready_for_student_review'].includes(status))) {
     return 'Ready for Student Review';
@@ -114,6 +119,7 @@ export async function getMyScheduleChangeRequests(req, res, next) {
     if (!student) return;
 
     const workflow = await getCurrentWorkflow({ ...student, _id: new mongoose.Types.ObjectId(req.user.id) });
+    const draftStatus = await currentTermDraftStatus(req.user.id);
     const requests = await AdvisingSlotChangeRequest.find({
       student: req.user.id
     })
@@ -126,13 +132,13 @@ export async function getMyScheduleChangeRequests(req, res, next) {
     if (!term) {
       return res.json({
         eligible: false,
-        status: statusResult(workflow, student),
+        status: statusResult(workflow, student, draftStatus),
         message: 'No term is currently in progress',
         requests: requests.map(publicRequest)
       });
     }
 
-    const currentStatus = statusResult(workflow, student);
+    const currentStatus = statusResult(workflow, student, draftStatus);
     const now = new Date();
     const beforeDeadline = Boolean(term.advisingDeadline) && now < new Date(term.advisingDeadline);
     const eligible = currentStatus === 'Ready for Student Review' && beforeDeadline;
@@ -163,7 +169,8 @@ export async function createScheduleChangeRequest(req, res, next) {
     if (!student) return;
 
     const workflow = await getCurrentWorkflow({ ...student, _id: new mongoose.Types.ObjectId(req.user.id) });
-    const currentStatus = statusResult(workflow, student);
+    const draftStatus = await currentTermDraftStatus(req.user.id);
+    const currentStatus = statusResult(workflow, student, draftStatus);
     if (currentStatus !== 'Ready for Student Review') {
       return res.status(403).json({
         message: 'A schedule change can be requested only while your schedule is Ready for Student Review'

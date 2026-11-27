@@ -304,7 +304,7 @@ export function AdvisorWorkspace({base,token,mode='requests'}){
    event?.preventDefault();setRequestFeedback(null);
   const errors={};
   if(type==='exit-exam'&&failedCourses.length!==1){notify('error','An exit exam can only be requested for a student with exactly one remaining failed course.');return;}
-  if(!term)errors.term='Please select a term.';
+  if(type!=='exit-exam'&&!term)errors.term='Please select a term.';
   if(type==='extra-hours'){
    if(!selected.length)errors.courses='Please select at least one course.';
   }else if(!course)errors.course=type==='exit-exam'?'Please select a failed course.':'Please select a course.';
@@ -317,7 +317,7 @@ export function AdvisorWorkspace({base,token,mode='requests'}){
   if(!confirmed){const actionName=type==='mandatory-removal'?'submit this mandatory course removal request':type==='extra-hours'?'submit this extra credit-hours request':'submit this exit-exam request';askConfirmation(`Are you sure you want to ${actionName}?`,()=>sendRequest(null,true));return;}
   setBusy(true);setError('');setSuccess('');
   try{
-   await call('/requests','POST',{type,term,reason,...(type==='extra-hours'?{courses:selected}:{courseCode:course,...(type==='mandatory-removal'?{reasonType}:{})})});
+   await call('/requests','POST',{type,...(type==='exit-exam'?{}:{term}),reason,...(type==='extra-hours'?{courses:selected}:{courseCode:course,...(type==='mandatory-removal'?{reasonType}:{})})});
    setRequestFeedback({ok:true,message:'Request submitted successfully. It is now awaiting review.'});notify('success','Request submitted successfully. It is now awaiting review.');
    try{await load();}catch(e){setRequestFeedback({ok:true,message:'Request submitted successfully, but the history could not be refreshed. Reload the page to view it.'});notify('error','Request submitted, but request history could not be refreshed.');}
   }catch(e){setRequestFeedback({ok:false,message:e.message||'Unable to submit the request. Please try again.'});notify('error',e.message||'Unable to submit the request. Please try again.');if(type==='exit-exam'){try{const workspace=await load();if(!(workspace.failed||[]).some(record=>String(record.course?.code||'').replace(/\s+/g,'').toUpperCase()===String(course).replace(/\s+/g,'').toUpperCase()))setCourse('');}catch{/* Preserve the submission error. */}}}
@@ -353,7 +353,8 @@ export function AdvisorWorkspace({base,token,mode='requests'}){
   </section>
   :<form className={`advising-form advisee-request-form is-${type}`} noValidate onSubmit={sendRequest} onChange={e=>{setRequestFeedback(null);const name=e.target.name;setFieldErrors(previous=>{const next={...previous};delete next[name];return next;});}}>
     <div className={`advisee-request-row${type==='mandatory-removal'?' has-three':''}`}>
-      <label className="form-field">Term<select name="term" aria-invalid={Boolean(fieldErrors.term)} aria-describedby={fieldErrors.term?'request-term-error':undefined} required value={term} onChange={e=>{setTerm(e.target.value);setReasonType('');}}><option value="">Choose term</option>{data.terms.map(t=><option key={t._id} value={t._id}>{t.season} {t.academicYear}</option>)}</select>{fieldErrors.term&&<span id="request-term-error" className="advising-field-error" role="alert">{fieldErrors.term}</span>}</label>
+      {type==='exit-exam'?<div className="form-field"><span>Terms checked</span><p className="muted" style={{margin:0}}>The course must have no valid placement in any of the next terms: <b>{data.terms.map(t=>`${t.season} ${t.academicYear}`).join(', ')||'none configured'}</b>.</p></div>
+      :<label className="form-field">Term<select name="term" aria-invalid={Boolean(fieldErrors.term)} aria-describedby={fieldErrors.term?'request-term-error':undefined} required value={term} onChange={e=>{setTerm(e.target.value);setReasonType('');}}><option value="">Choose term</option>{(type==='extra-hours'?(data.extraHoursTerms||data.terms):data.terms).map(t=><option key={t._id} value={t._id}>{t.season} {t.academicYear}{type==='extra-hours'&&data.extraHoursTerms?.[0]?._id===t._id&&!data.terms.some(n=>n._id===t._id)?' (current term)':''}</option>)}</select>{fieldErrors.term&&<span id="request-term-error" className="advising-field-error" role="alert">{fieldErrors.term}</span>}</label>}
       {type!=='extra-hours'&&<label className="form-field">Course<select name="course" aria-invalid={Boolean(fieldErrors.course)} aria-describedby={fieldErrors.course?'request-course-error':undefined} required disabled={!requestCourses.length} value={course} onChange={e=>{setCourse(e.target.value);setReasonType('');}}><option value="">{type==='exit-exam'?'Choose the failed course':requestCourses.length?'Choose a mandatory course':'No mandatory courses'}</option>{requestCourses.map(c=><option key={code(c)} value={code(c)}>{code(c)}{c.name||c.title?` — ${c.name||c.title}`:''}</option>)}</select>{fieldErrors.course&&<span id="request-course-error" className="advising-field-error" role="alert">{fieldErrors.course}</span>}</label>}
       {type==='mandatory-removal'&&<RemovalBasisSelect eligibility={data.removalEligibility} courseCode={course} termId={term} value={reasonType} onChange={setReasonType} error={fieldErrors.reasonType} disabled={busy}/>}
     </div>

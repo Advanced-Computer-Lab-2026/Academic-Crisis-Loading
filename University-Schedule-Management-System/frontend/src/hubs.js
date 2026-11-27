@@ -7,7 +7,7 @@ export const HUBS = {
     finance: { title: 'Finance', tabs: [['89', 'My wallet'], ['extra-hours-payment-history', 'Extra-hours payment history']] }
   },
   advisor: {
-    'advisor-scheduling': { title: 'Scheduling', tabs: [['31', 'Student schedules'], ['schedule-planner', 'Schedule builder'], ['58', 'Scheduling preferences']] },
+    'advisor-scheduling': { title: 'Scheduling', tabs: [['31', 'Student schedules'], ['schedule-planner', 'Schedule builder']] },
     'advisor-students': { title: 'Advising students', tabs: [['50', 'Advising students'], ['54', 'Academic history'], ['55', 'Transcripts']] },
     // Two groups, each with its own sections; subtabNotes shows the sections as cards with an icon.
     'advisor-requests': {

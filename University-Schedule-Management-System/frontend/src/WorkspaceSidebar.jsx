@@ -6,7 +6,7 @@ import { pageAddress } from './hubs.js';
 const GROUPS = [
   // Advisor sidebar, in display order. Every group is one link (flat): its pages are tabs inside the page it opens (see HUBS in hubs.js).
   { key: 'advisor-students', label: 'Advising students', icon: 'people', flat: true, roles: ['advisor'], anchor: ['50'], ids: ['50', '54', '55'], titles: { 50: 'Advising students', 54: 'Academic history', 55: 'Transcripts' } },
-  { key: 'advisor-scheduling', label: 'Scheduling', icon: 'calplus', flat: true, roles: ['advisor'], anchor: ['schedule-planner'], absorb: ['123'], ids: ['31', 'schedule-planner', '58'], titles: { 'schedule-planner': 'Schedule builder', 31: 'Student schedules', 58: 'Scheduling preferences' } },
+  { key: 'advisor-scheduling', label: 'Scheduling', icon: 'calplus', flat: true, roles: ['advisor'], anchor: ['schedule-planner'], absorb: ['123', '58'], ids: ['31', 'schedule-planner'], titles: { 'schedule-planner': 'Schedule builder', 31: 'Student schedules' } },
   { key: 'advisor-requests', label: 'Requests & plans', icon: 'inbox', flat: true, roles: ['advisor'], anchor: ['103'], ids: ['103', '84', '63', 'advisee-graduation-plans', '110'], titles: { 103: 'Submit a request', 84: 'Extra-hours requests', 63: 'Slot change requests', 'advisee-graduation-plans': 'Graduation plans', 110: 'Submitted plans' } },
   { key: 'advisor-bachelor', label: 'Bachelor project', icon: 'cap', roles: ['advisor'], anchor: ['60'], ids: ['60'], titles: { 60: 'Bachelor project' } },
   // Coordinator sidebar, in display order (the Dashboard, a plain page, comes first). Flat groups are one link: their pages

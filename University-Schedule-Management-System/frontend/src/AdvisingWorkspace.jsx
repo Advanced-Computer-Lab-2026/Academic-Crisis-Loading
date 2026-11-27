@@ -126,7 +126,7 @@ function CreditBar({ hours }) {
       </div>
       <ul className="aw-credit-legend">
         <li><i className="is-mandatory" />Mandatory <b>{mandatory} h</b></li>
-        <li><i className="is-other" />Other <b>{other} h</b></li>
+        <li><i className="is-other" />Extra <b>{other} h</b></li>
         {over > 0 ? <li><i className="is-over" />Over the limit <b>{over} h</b></li> : <li><i className="is-free" />Remaining <b>{remaining} h</b></li>}
       </ul>
       {!over && hours.mandatoryConsumesAllHours && !hours.probation && <p className="aw-note">Mandatory courses use all allowed hours. Other courses need approved extra hours.</p>}
@@ -412,7 +412,9 @@ function CheckView({ ctx, draft, student, tick, labels, renderRequests, onBack }
     `${draft.term} ${draft.academicYear}`, plural(slotCount, 'slot'), '', `${draft.creditHours?.selectedHours ?? 0} of ${draft.creditHours?.totalAllowedHours ?? 0} h`
   ];
   const known = CHECKS.flatMap(([, codes]) => codes);
-  const others = issues.filter((i) => !known.includes(i.code));
+  const others = issues.filter((i) => !known.includes(i.code) && i.severity === 'blocking');
+  // Non-blocking notes, e.g. a mandatory course that only runs in another season.
+  const notes = issues.filter((i) => !known.includes(i.code) && i.severity !== 'blocking');
   const failing = CHECKS.filter(([, codes]) => issues.some((i) => codes.includes(i.code))).length + (others.length ? 1 : 0);
   const lastReopen = (draft.history || []).find((h) => /reopen/i.test(h.action));
 
@@ -458,6 +460,7 @@ function CheckView({ ctx, draft, student, tick, labels, renderRequests, onBack }
                 </li>;
               })}
               {others.length > 0 && <li className="is-bad"><div className="aw-check-row"><span>{I.cross}</span><b>Other problems</b><small>{plural(others.length, 'problem')}</small></div>{issueList(others)}</li>}
+              {notes.length > 0 && <li className="is-ok"><div className="aw-check-row"><span>{I.check}</span><b>For information</b><small>{plural(notes.length, 'note')} · not blocking</small></div>{issueList(notes)}</li>}
             </ul>
           </>}
         </section>
@@ -479,6 +482,18 @@ function CheckView({ ctx, draft, student, tick, labels, renderRequests, onBack }
               onClick={() => ctx.confirm('Are you sure you want to process this schedule?', () => post('process', undefined, 'Schedule processed.'))}>
               <b>Process schedule</b><small>Makes it final. The student can then view and download it.</small>
             </button>}
+            {phase === 'ready' && <form className="aw-reopen" onSubmit={(e) => {
+              e.preventDefault();
+              if (reason.trim().length < 3) { setAttempts((n) => n + 1); return; }
+              ctx.confirm('Send this schedule back to draft? It is hidden from the student until it is ready for review again.', async () => { const res = await post('return-to-draft', { reason: reason.trim() }, 'Schedule sent back to draft.'); if (res) { setReason(''); setAttempts(0); } });
+            }}>
+              <p className="aw-note">A schedule that is Ready for review can't be edited. To change it, send it back to draft.</p>
+              <label className="form-field"><span>What needs to change?</span>
+                <textarea rows={2} value={reason} aria-invalid={attempts > 0 && reason.trim().length < 3 || undefined} onChange={(e) => setReason(e.target.value)} placeholder="e.g. remove a course that breaks the bachelor-project limit" />
+                {attempts > 0 && reason.trim().length < 3 && <FieldError key={attempts}>{reason.trim() ? 'Please enter a reason of at least 3 characters.' : 'This field is required'}</FieldError>}
+              </label>
+              <button type="submit" className="aw-btn" disabled={ctx.busy}>Back to draft</button>
+            </form>}
             {phase === 'processed' && <form className="aw-reopen" onSubmit={(e) => {
               e.preventDefault();
               if (reason.trim().length < 3) { setAttempts((n) => n + 1); return; }

@@ -20,6 +20,7 @@ import {
   markReady,
   processSchedule,
   reopenSchedule,
+  returnToDraft,
   requestOfferingPublish,
   requestMandatoryRemoval,
   withdrawOfferingPublish,
@@ -63,6 +64,7 @@ router.get(`${base}/validation`, getValidation); //                       req 79
 router.post(`${base}/ready`, markReady); //                               req 80
 router.post(`${base}/process`, processSchedule); //                       req 81
 router.post(`${base}/reopen`, reopenSchedule); //                         req 82
+router.post(`${base}/return-to-draft`, returnToDraft); //                 Ready -> Draft (with a reason)
 router.post('/students/:studentId/request-publish', requestOfferingPublish);
 router.post('/students/:studentId/request-removal', requestMandatoryRemoval);
 router.post(`${base}/withdraw-publish`, withdrawOfferingPublish);

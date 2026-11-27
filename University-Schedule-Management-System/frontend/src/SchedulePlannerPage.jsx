@@ -121,7 +121,7 @@ function HoursMeter({ hours, compact = false }) {
     <div className="sp-hours-bar" aria-hidden="true"><i className="is-mandatory" style={{ width: `${mandatoryPct}%` }} /><i style={{ width: `${Math.max(0, pct - mandatoryPct)}%`, left: `${mandatoryPct}%` }} /></div>
     {!compact && <div className="sp-hours-legend">
       <span><i className="is-mandatory" />Mandatory {hours.mandatoryHours || 0} h</span>
-      <span><i />Other {hours.nonMandatoryHours || 0} h</span>
+      <span><i />Extra {hours.nonMandatoryHours || 0} h</span>
       <span>Allowed {hours.allowedHours} h{hours.extraHoursApproved ? ` + ${hours.extraHoursApproved} h extra` : ''}</span>
     </div>}
   </div>;
@@ -179,6 +179,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
   // ---- notices ----
   const [toast, setToast] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [errorList, setErrorList] = useState([]);
   const toastTimer = useRef(null);
   const notify = message => { window.clearTimeout(toastTimer.current); setToast({ message, stamp: Date.now() }); toastTimer.current = window.setTimeout(() => setToast(null), 5000); };
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
@@ -287,6 +288,26 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
     finally { setBusy(false); }
   }
 
+  // The schedule can change in another tab or by another staff member (e.g. sent back to draft):
+  // reload it whenever this window regains focus, so the page never stays locked on an old status.
+  const draftId = draft?.id, studentId = student?.id;
+  useEffect(() => {
+    if (!draftId || !studentId) return undefined;
+    let stale = false;
+    const refresh = async () => {
+      if (document.visibilityState === 'hidden') return;
+      try {
+        const data = await api('GET', `${API}/students/${enc(studentId)}?draftId=${enc(draftId)}`);
+        if (stale || !data?.draft) return;
+        setDraft(current => current && current.id === data.draft.id && (current.status !== data.draft.status || current.updatedAt !== data.draft.updatedAt) ? data.draft : current);
+      } catch { /* keep what is on screen */ }
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { stale = true; window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftId, studentId]);
+
   async function createSchedule() {
     if (!newTerm) return;
     setBusy(true);
@@ -324,8 +345,10 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
       if (message) notify(typeof message === 'function' ? message(data) : message);
       return data;
     } catch (e) {
-      const details = e.data?.errors?.length ? `\n\n• ${e.data.errors.join('\n• ')}` : '';
-      setErrorMessage(`${e.message}${details}`);
+      // The message is a short headline; the reasons come once, as a list under it.
+      const reasons = [...(e.data?.issues || []), ...(e.data?.errors || [])].map(x => x?.message || String(x)).filter(x => x && x !== e.message);
+      setErrorList([...new Set(reasons)]);
+      setErrorMessage(e.message);
       return null;
     } finally { setBusy(false); }
   }
@@ -374,7 +397,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
           </div>
         </>}
       </div>} />
-    {errorMessage && <ErrorDialog message={errorMessage} onClose={() => setErrorMessage('')} />}
+    {errorMessage && <ErrorDialog message={errorMessage} onClose={() => { setErrorMessage(''); setErrorList([]); }}>{errorList.length > 0 && <ul>{errorList.map((item, i) => <li key={i}>{item}</li>)}</ul>}</ErrorDialog>}
     {toast && <LoginSuccessToast key={toast.stamp} topLayer message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)} />}
   </section>;
 
@@ -415,7 +438,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
 
     {dialog && <PlannerDialog dialog={dialog} busy={busy} onCancel={() => setDialog(null)} />}
     {leave && <LeaveDialog changes={changes} failed={leave.failed} busy={busy} onSave={saveAndLeave} onDiscard={discardAndLeave} onCancel={() => setLeave(null)} onLeaveAnyway={leaveAnyway} />}
-    {errorMessage && <ErrorDialog message={errorMessage} onClose={() => setErrorMessage('')} />}
+    {errorMessage && <ErrorDialog message={errorMessage} onClose={() => { setErrorMessage(''); setErrorList([]); }}>{errorList.length > 0 && <ul>{errorList.map((item, i) => <li key={i}>{item}</li>)}</ul>}</ErrorDialog>}
     {toast && <LoginSuccessToast key={toast.stamp} topLayer message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)} />}
   </section>;
 }
@@ -481,6 +504,9 @@ function CoursesStep({ api, on, draft, editable, busy, run, setDialog, onNext })
       {c.isMandatory ? <span className="sp-tag is-mandatory" title="Mandatory courses can only be removed through an approved removal request">Mandatory</span>
         : editable && <button type="button" className="sp-icon-btn is-danger" aria-label={`Remove ${c.courseCode}`} title="Remove" disabled={busy} onClick={() => removeCourse(c)}><Icon name="x" size={16} /></button>}
     </li>)}</ul> : <div className="sp-empty"><Icon name="book" size={22} /><b>No courses yet</b><small>Start with the mandatory courses, then add eligible ones.</small></div>}
+    {draft.courses.some(c => /bachelor\s*project/i.test(c.courseName || '')) && <p className="sp-note is-warn"><Icon name="info" size={16} />
+      With the bachelor project in this schedule, at most 4 other courses can be added (2 core and 2 humanities), and they count as extra hours.
+      {editable ? ' If the project is not taken this term, remove it here to unlock the other courses.' : ''}</p>}
     {draft.courses.length > 0 && <button type="button" className="sp-btn is-primary sp-next" onClick={onNext}>Continue to slots<Icon name="arrow" size={16} /></button>}
   </section>;
 
@@ -694,13 +720,18 @@ function ReviewStep({ api, on, draft, busy, run, setDialog, goTo }) {
     message: 'This finalizes the schedule. The student can view and download it, and can no longer request slot changes.',
     onConfirm: async () => { await run(() => api('POST', on('/process')), 'The schedule is processed.', 'settle'); setDialog(null); }
   });
+  const backToDraft = () => setDialog({
+    title: 'Send this schedule back to draft?', icon: 'undo', tone: 'red', confirm: 'Back to draft', reason: true, reasonPlaceholder: 'What needs to change?',
+    message: 'It is hidden from the student and can be edited again. Mark it ready for review once it is fixed.',
+    onConfirm: async reason => { await run(() => api('POST', on('/return-to-draft'), { reason }), 'The schedule is back in Draft.', 'settle'); setDialog(null); }
+  });
   const reopen = () => setDialog({
     title: 'Reopen this schedule?', icon: 'undo', tone: 'red', confirm: 'Reopen schedule', reason: true, reasonPlaceholder: 'Why does the schedule need to change?',
     message: 'It goes back to Draft and is hidden from the student until it is completed and marked ready again.',
     onConfirm: async reason => { await run(() => api('POST', on('/reopen'), { reason }), 'The schedule is back in Draft.', 'settle'); setDialog(null); }
   });
 
-  const passed = Boolean(check) && !check.error && issues.length === 0;
+  const passed = Boolean(check) && !check.error && blocking.length === 0;
   return <div className="sp-two is-review">
     <div className="sp-col">
     <section className="sp-panel" aria-labelledby="sp-check-title">
@@ -715,7 +746,7 @@ function ReviewStep({ api, on, draft, busy, run, setDialog, goTo }) {
               <Icon name="alert" size={16} />
               {/* The message usually starts with the course code, which is already shown in bold. */}
               <span>{issue.courseCode && <b>{issue.courseCode}</b>}{issue.courseCode && String(issue.message).startsWith(issue.courseCode) ? cap(String(issue.message).slice(issue.courseCode.length).trim()) : issue.message}</span>
-              {phase === 'draft' && <button type="button" className="sp-link" onClick={() => goTo(target)}>Fix in {target === 'slots' ? 'Slots' : 'Courses'}</button>}
+              {phase === 'draft' && issue.severity === 'blocking' && <button type="button" className="sp-link" onClick={() => goTo(target)}>Fix in {target === 'slots' ? 'Slots' : 'Courses'}</button>}
             </li>;
           })}</ul>
         </>}
@@ -749,6 +780,8 @@ function ReviewStep({ api, on, draft, busy, run, setDialog, goTo }) {
           {phase === 'ready' && <>
             <button type="button" className="sp-btn is-primary" disabled={busy || blocking.length > 0} onClick={process}><Icon name="check" />Process schedule</button>
             <small className="sp-why">Processing is blocked while a slot-change request is pending or an approval or payment choice is unresolved.</small>
+            <button type="button" className="sp-btn is-danger-outline" disabled={busy} onClick={backToDraft}><Icon name="undo" />Back to draft</button>
+            {blocking.length > 0 && <small className="sp-why">The schedule can't be edited while it is Ready for review. Send it back to draft to fix the {blocking.length} blocking issue{blocking.length === 1 ? '' : 's'}.</small>}
           </>}
           {phase === 'processed' && <>
             <p className="sp-ok-line"><Icon name="check" size={16} />Processed {when(draft.processedAt)}</p>

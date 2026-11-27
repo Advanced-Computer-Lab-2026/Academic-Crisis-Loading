@@ -5,6 +5,7 @@ import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js'
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
 import { Instructor } from '../models/Instructor.js';
 import { latestTermOfCourses } from '../services/swapService.js';
+import { currentTermDraftStatus, applyDraftStatus } from '../services/currentDraftStatus.js';
 
 const ObjectId = mongoose.Types.ObjectId;
 
@@ -35,7 +36,11 @@ const isReviewReady = (status) => REVIEW_READY_STATUSES.includes(status);
 const isFinalProcessed = (status) => FINAL_PROCESSED_STATUSES.includes(status);
 const statusKind = (status) => isFinalProcessed(status) ? 'processed' : isReviewReady(status) ? 'review-ready-draft' : 'draft';
 
-export function advisingScheduleStatus(student, latestWorkflow, workflow) {
+export function advisingScheduleStatus(student, latestWorkflow, workflow, draftStatus = null) {
+  return applyDraftStatus(workflowScheduleStatus(student, latestWorkflow, workflow), draftStatus);
+}
+
+function workflowScheduleStatus(student, latestWorkflow, workflow) {
   const visibleStatus = [
     student.workflowStatus,
     student.scheduleStatus,
@@ -103,7 +108,7 @@ export async function buildWeeklySchedule(req) {
     const latestWorkflow = (await latestWorkflowByStudent([student._id])).get(String(student._id));
     const workflow = calculateWorkflow(student, latestWorkflow);
     const status = isAdvising
-      ? advisingScheduleStatus(student, latestWorkflow, workflow)
+      ? advisingScheduleStatus(student, latestWorkflow, workflow, await currentTermDraftStatus(student._id))
       : latestWorkflow?.toStatus ||
         student.scheduleStatus ||
         workflow.workflowStatus ||

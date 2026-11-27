@@ -74,7 +74,10 @@ export async function loadExtraHoursFacts(student, request) {
   return extraHoursFacts(student, plans.has(String(student._id)), registeredHours);
 }
 
-export function evaluateExtraHours(facts, requestedHours) {
+// requireFullAllowance: extra hours exist only on top of a full standard allowance; while the term's schedule
+// is below it, courses are added to the schedule directly. Courses taken with the bachelor project are extra
+// hours by definition (requirement 60), so that flow passes false.
+export function evaluateExtraHours(facts, requestedHours, { requireFullAllowance = true } = {}) {
   const { academicStanding, gpa, standardAllowance: standard, graduatingWithinOneYear: graduating, registeredHours = 0 } = facts;
   const probation = /probation/i.test(academicStanding ?? '') || (gpa !== null && gpa >= PROBATION_GPA);
   const standingKnown = academicStanding !== null || gpa !== null;
@@ -89,6 +92,14 @@ export function evaluateExtraHours(facts, requestedHours) {
       detail: !standingKnown ? 'Academic standing and GPA are not recorded'
         : academicStanding !== null && !(probation && !/probation/i.test(academicStanding)) ? `Academic standing is ${academicStanding}` : `GPA is ${gpa}`
     },
+    ...(requireFullAllowance ? [{
+      key: 'standard-allowance-reached',
+      label: 'Schedule already uses the full standard allowance',
+      passed: standard !== null && registeredHours >= standard,
+      detail: standard === null ? 'The current semester is not recorded, so the standard allowance is unknown'
+        : `${registeredHours} of ${standard} standard hours are scheduled for this term` +
+          (registeredHours >= standard ? '' : `; the remaining ${standard - registeredHours} hours are added to the schedule directly, not as extra hours`)
+    }] : []),
     {
       key: 'within-max-total-hours',
       label: `Total hours do not exceed ${MAX_TOTAL_HOURS}`,

@@ -126,7 +126,7 @@ export function shapeRequest(doc, users, financeRecords = [], facts = null) {
   const courses = doc.courses || [];
   const pending = (doc.decision ?? 'pending') === 'pending';
   const eligibility = pending && facts
-    ? { ...doc.eligibility, ...evaluateExtraHours(facts, courses.reduce((sum, c) => sum + (Number(c.hours) || 0), 0)) }
+    ? { ...doc.eligibility, ...evaluateExtraHours(facts, courses.reduce((sum, c) => sum + (Number(c.hours) || 0), 0), { requireFullAllowance: doc.eligibility?.source !== 'bachelor-project' }) }
     : doc.eligibility || {};
   const cost = doc.cost || {};
   const items = cost.items || [];
@@ -292,7 +292,8 @@ export function verifyForApproval(doc, facts) {
     problems.push('The student account was not found.');
     return { ok: false, problems, checks: [], cost, requestedHours: requested };
   }
-  const { problems: ruleProblems, eligible, ...result } = evaluateExtraHours(facts, requested);
+  // Courses taken with the bachelor project are extra hours by definition (requirement 60).
+  const { problems: ruleProblems, eligible, ...result } = evaluateExtraHours(facts, requested, { requireFullAllowance: doc.eligibility?.source !== 'bachelor-project' });
   problems.push(...ruleProblems);
   return { ...result, ok: problems.length === 0, problems, cost };
 }

@@ -15,6 +15,9 @@ import './schedule-template-editor.css';
 //  - Create: sessions are optional. Update: at least one session is required.
 
 const yearKey = (year) => String(year || '').replace('/', '-');
+// Only the current academic year and later ones can get a new or edited template.
+export const yearStart = (year) => Number(/^(\d{4})[-/]\d{4}$/.exec(String(year || '').trim())?.[1]);
+export const fallbackCurrentYear = () => { const now = new Date(); const start = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1; return `${start}-${start + 1}`; };
 const sameCode = (a, b) => String(a ?? '').replace(/\s+/g, '').toUpperCase() === String(b ?? '').replace(/\s+/g, '').toUpperCase();
 const COHORT = ['academicYear', 'term', 'major', 'semester'];
 const LABELS = {
@@ -66,6 +69,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
   const [success, setSuccess] = useState('');
   const [removal, setRemoval] = useState(null);
   const [dismissedError, setDismissedError] = useState('');
+  const [currentYear, setCurrentYear] = useState(fallbackCurrentYear());
   const id = useId();
   const dismissSuccess = useCallback(() => setSuccess(''), []);
 
@@ -82,7 +86,9 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
       if (!off.ok) throw new Error('Could not load the published course offerings.');
       if (!tpl.ok) throw new Error('Could not load the existing schedule templates.');
       setOfferings((await off.json()).offerings || []);
-      setTemplates((await tpl.json()).templates || []);
+      const tplData = await tpl.json();
+      setTemplates(tplData.templates || []);
+      if (tplData.currentAcademicYear) setCurrentYear(tplData.currentAcademicYear);
     } catch (error) {
       setLoadError(error.message);
     } finally {
@@ -93,9 +99,11 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
 
   // Every cohort that exists. Create: cohorts that have a published offering.
   // Update: cohorts that already have a template.
+  // Past academic years are left out entirely.
   const combos = useMemo(() => {
+    const open = (year) => yearStart(year) >= yearStart(currentYear);
     if (update) {
-      return templates.map((t) => ({
+      return templates.filter((t) => open(t.academicYear)).map((t) => ({
         academicYear: t.academicYear,
         term: t.term,
         major: t.major,
@@ -103,7 +111,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
         studyGroup: t.studyGroup
       }));
     }
-    return offerings.flatMap((o) =>
+    return offerings.filter((o) => open(o.academicYear)).flatMap((o) =>
       (o.eligibleGroups || []).map((g) => ({
         academicYear: yearKey(o.academicYear),
         term: o.term,
@@ -111,7 +119,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
         semester: String(g.semester)
       }))
     );
-  }, [update, offerings, templates]);
+  }, [update, offerings, templates, currentYear]);
 
   const matches = (combo, picked) => Object.entries(picked).every(([key, value]) => combo[key] === value);
 

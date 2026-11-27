@@ -33,6 +33,28 @@ describe('advising weekly schedule visibility status', () => {
     assert.equal(status, 'Ready for Student Review');
   });
 
+  it('keeps the schedule hidden while the current-term draft is still a Draft, even if the workflow log says ready', () => {
+    const status = advisingScheduleStatus(
+      { workflowStatus: 'Not Started', scheduleStatus: 'Draft' },
+      { toStatus: 'Change Request Pending' },
+      { workflowStatus: 'Change Request Pending' },
+      'Draft'
+    );
+
+    assert.equal(status, 'Draft');
+  });
+
+  it('keeps the schedule visible when the current-term draft is ready', () => {
+    const status = advisingScheduleStatus(
+      { workflowStatus: 'Change Request Pending' },
+      { toStatus: 'Change Request Pending' },
+      { workflowStatus: 'Change Request Pending' },
+      'Ready for Student Review'
+    );
+
+    assert.equal(status, 'Ready for Student Review');
+  });
+
   it('keeps an advising schedule hidden when no status source says it is ready or processed', () => {
     const status = advisingScheduleStatus(
       { workflowStatus: 'Not Started' },

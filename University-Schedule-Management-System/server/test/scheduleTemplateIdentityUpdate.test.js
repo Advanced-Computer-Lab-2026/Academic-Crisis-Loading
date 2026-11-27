@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import app from '../src/app.js';
 import { CourseOffering } from '../src/models/CourseOffering.js';
 import { StandardScheduleTemplate } from '../src/models/StandardScheduleTemplate.js';
+import { Term } from '../src/models/Term.js';
 
 const coordinatorId = 'a'.repeat(24);
 const token = jwt.sign({ id: coordinatorId, role: 'coordinator' }, process.env.JWT_SECRET || 'supersecretkey123');
@@ -41,7 +42,11 @@ describe('Coordinator schedule-template identity updates', () => {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   });
 
+  let currentTermYear;
+
   beforeEach(() => {
+    currentTermYear = '2025-2026';
+    mock.method(Term, 'findOne', () => ({ sort: () => ({ lean: async () => ({ academicYear: currentTermYear }) }) }));
     template = { _id: 'b'.repeat(24), ...identity, sessions: [] };
     collision = null;
     offerings = [];
@@ -80,6 +85,15 @@ describe('Coordinator schedule-template identity updates', () => {
 
     assert.equal(response.status, 409);
     assert.match(response.body.message, /already exists/i);
+    assert.equal(updateCall, null);
+  });
+
+  it('refuses to update a template of a past academic year', async () => {
+    currentTermYear = '2026-2027';
+    const response = await request({ major: 'MET', semester: 2, studyGroup: '3' });
+
+    assert.equal(response.status, 400);
+    assert.match(response.body.message, /current or a future academic year \(2026-2027 onward\)/);
     assert.equal(updateCall, null);
   });
 

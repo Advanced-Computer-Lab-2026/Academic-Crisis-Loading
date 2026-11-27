@@ -501,6 +501,16 @@ export const selectMandatoryCourses = route(
     if (errors.length) {
       return res.status(400).json({ message: errors.join('; '), errors });
     }
+    // Requirement 60: with the bachelor project, at most four other courses (two core and two humanities).
+    if (toAdd.length && await bachelorProjectInTerm(mongoose.connection.db, student._id, draft)) {
+      const current = (draft.entries || []).map((entry) => catalog.byId.get(String(entry.course))).filter(Boolean);
+      const load = bachelorLoadProblems([...current, ...toAdd.map((x) => x.candidate.course)]);
+      if (load.problems.length) {
+        return res.status(409).json({
+          message: `With the bachelor project a student may take at most ${BACHELOR_MAX_COURSES} courses (${BACHELOR_MAX_CORE} core and ${BACHELOR_MAX_HUMANITIES} humanities). Adding ${toAdd.map((x) => x.candidate.course.code).join(', ')} would make ${load.problems.join(' and ')}.`
+        });
+      }
+    }
     // Nothing could be added and something was skipped: report it instead of a silent 200.
     if (!toAdd.length && skipped.length) {
       return res.status(409).json({
@@ -900,11 +910,14 @@ export const processSchedule = route(async ({ res, actor, student, draft }) => {
   if (blocking.length) {
     return res.status(409).json({ message: `The schedule is not valid: ${blocking.length} blocking issue(s)`, issues: blocking });
   }
-  const unresolved = await unresolvedApprovals(s);
-  if (unresolved.length) {
+  // Requirement 81: processing is blocked only by blocking validation issues (above), pending slot-change
+  // requests and unresolved approvals or payment choices. The allowance does not have to be filled.
+  const problems = await unresolvedApprovals(s);
+  if (problems.length) {
+    // Short headline; each reason is listed once in `errors` (clients show them under the headline).
     return res.status(409).json({
-      message: `The schedule cannot be processed yet: ${unresolved.join('; ')}`,
-      errors: unresolved
+      message: `The schedule cannot be processed yet. ${problems.length === 1 ? '1 item needs' : `${problems.length} items need`} attention:`,
+      errors: problems
     });
   }
 
@@ -954,6 +967,36 @@ export const reopenSchedule = route(async ({ req, res, actor, student, draft }) 
   });
   await respond(res, 200, draft, student, { message: 'The schedule is back in Draft and hidden from the student' });
 });
+// ---------------------------------------------------------------------------------
+// Back to draft: a schedule Ready for Student Review can no longer be edited, so when it needs a fix
+// (e.g. a course that breaks a rule) the advisor sends it back to Draft with a reason. Like reopening,
+// it is hidden from the student until it is completed, validated and marked Ready again.
+// POST .../return-to-draft   body { reason }
+// ---------------------------------------------------------------------------------
+export const returnToDraft = route(async ({ req, res, actor, student, draft }) => {
+  const { value, error } = reopenSchema.validate(req.body, { abortEarly: false });
+  if (error) return res.status(400).json({ message: `A reason is required to send the schedule back to draft (${error.message})` });
+  if (phaseOf(draft.status) !== 'ready') {
+    return res.status(409).json({ message: 'Only a schedule that is Ready for Student Review can be sent back to draft', status: draft.status });
+  }
+  // Slot-change requests are made against the review-ready schedule: settle them first.
+  const pending = await mongoose.connection.db.collection('advisingslotchangerequests')
+    .countDocuments({ student: student._id, status: { $in: ['pending', 'Pending'] } });
+  if (pending) {
+    return res.status(409).json({ message: `Approve or reject the student's ${pending} pending slot-change request${pending === 1 ? '' : 's'} first, then send the schedule back to draft.` });
+  }
+
+  draft.readyAt = undefined;
+  await transition({ student, draft, actor, action: 'Returned to Draft', toStatus: STATUS.DRAFT, reason: value.reason });
+  await Student.updateOne({ _id: student._id }, { $set: { schedule: [] } });
+  await notifyAdvisingStudent(student._id, {
+    type: NT.SCHEDULE_REOPENED,
+    title: 'Your schedule is being changed',
+    message: `Your advisor sent your schedule back to draft to make changes. Reason: ${value.reason}. It will be hidden until it is ready for review again.`
+  });
+  await respond(res, 200, draft, student, { message: 'The schedule is back in Draft and hidden from the student' });
+});
+
 // Student-specific history: advisor ownership is enforced in the database query.
 export const getStudentRemovalRequests = route(async ({ res, actor, student }) => {
   const filter = { student: student._id };

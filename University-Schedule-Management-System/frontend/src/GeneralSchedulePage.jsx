@@ -63,7 +63,7 @@ export default function GeneralSchedulePage({template, base, token, onBack, onUp
         <PageTitleBack onBack={onBack} label="Back to schedule templates" noHelp>
           <h1 id="general-schedule-title">General schedule</h1>
         </PageTitleBack>
-        <button type="button" className="primary-button" onClick={onUpdate}>Update</button>
+        {onUpdate && <button type="button" className="primary-button" onClick={onUpdate}>Update</button>}
       </div>
       <p>{title}</p>
     </header>

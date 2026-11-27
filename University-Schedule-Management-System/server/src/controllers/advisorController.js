@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 import Joi from 'joi';
 import * as StudentModule from '../models/Student.js';
 import { User } from '../models/User.js';
-import { ALL_STATUSES } from '../models/Workflow.js';
+import Workflow, { ALL_STATUSES } from '../models/Workflow.js';
+import { ScheduleDraft } from '../models/ScheduleDraft.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
 import { userFilter, resolveUserId } from '../utils/resolveRef.js';
 import { notifyUser } from '../services/notificationService.js';
@@ -226,24 +227,44 @@ const emailSchema = Joi.object({
     .pattern(/^[^@]+@guc\.edu\.eg$/).required()
 });
 
+// REQUIREMENT: when a valid email is entered, the advisor's FULL name is displayed.
 function publicAdvisor(advisor) {
   return {
     id: advisor._id.toString(),
-    name: advisor.name || advisor.fullName,
+    name: advisor.fullName || advisor.name,
     email: advisor.email,
     isAdvisingAdvisor: advisor.isAdvisingAdvisor === true
   };
 }
 
+// What a membership change touches: students that would be unassigned on removal, and the
+// schedule activity this advisor recorded (kept in the history whatever happens to membership).
+export async function advisorMembershipImpact(advisorId) {
+  const [assignedStudents, workflowActions, draftActions] = await Promise.all([
+    User.countDocuments({ assignedAdvisor: advisorId }),
+    Workflow.countDocuments({ performedBy: advisorId }),
+    ScheduleDraft.aggregate([
+      { $match: { 'history.by': advisorId } },
+      { $project: { n: { $size: { $filter: { input: '$history', cond: { $eq: ['$$this.by', advisorId] } } } } } },
+      { $group: { _id: null, n: { $sum: '$n' } } }
+    ])
+  ]);
+  return {
+    assignedStudents,
+    activityRecords: Math.max(workflowActions, draftActions[0]?.n ?? 0)
+  };
+}
+
+// GET /api/advisors/lookup?email=...
 export async function lookupAdvisor(req, res, next) {
   try {
     const { value, error } = emailSchema.validate(req.query, { abortEarly: false });
-    if (error) return res.status(400).json({ message: error.message });
+    if (error) return res.status(400).json({ message: 'Enter a valid GUC staff email (name@guc.edu.eg)' });
 
     const advisor = await User.findOne({ email: value.email, role: 'advisor' });
-    if (!advisor) return res.status(404).json({ message: 'Advisor not found' });
+    if (!advisor) return res.status(404).json({ message: 'No advisor account uses this GUC email' });
 
-    res.json({ advisor: publicAdvisor(advisor) });
+    res.json({ advisor: publicAdvisor(advisor), impact: await advisorMembershipImpact(advisor._id) });
   } catch (err) {
     next(err);
   }
@@ -362,9 +383,13 @@ export async function removeAdvisor(req, res, next) {
       return res.status(409).json({ message: 'Advisor is already removed from the advising system' });
     }
 
+    // REQUIREMENT: removing an advisor does not delete their previous actions from the schedule
+    // activity history. Only the membership flag changes; the account, workflow entries and
+    // schedule-draft history (which also keep a name/email snapshot) are left untouched.
     advisor.isAdvisingAdvisor = false;
     advisor.removedFromAdvisingSystemAt = new Date();
     await advisor.save();
+    const { activityRecords } = await advisorMembershipImpact(advisor._id);
 
     const unassignment = await User.updateMany(
       { assignedAdvisor: advisor._id },
@@ -386,6 +411,7 @@ export async function removeAdvisor(req, res, next) {
 
     res.json({
       advisor: removedAdvisorResponse(advisor, unassignment.modifiedCount || 0),
+      preservedActivityRecords: activityRecords,
       message: 'Advisor removed from the advising system'
     });
   } catch (err) { next(err); }

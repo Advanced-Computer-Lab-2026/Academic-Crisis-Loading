@@ -5,6 +5,15 @@ import { latestTermOfCourses } from '../services/swapService.js';
 import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { overlaps } from '../services/offeringService.js';
+import { currentAcademicYear, isCurrentOrFutureYear } from '../services/academicYear.js';
+
+// Templates can only be created or edited for the current academic year or a later one.
+async function pastYearError(academicYear) {
+  const current = await currentAcademicYear();
+  return isCurrentOrFutureYear(academicYear, current)
+    ? null
+    : `Schedule templates can only be created or edited for the current or a future academic year (${current} onward). ${academicYear} has already passed.`;
+}
 
 // A session is a REFERENCE to a slot of a published course offering. Only
 // courseCode, activityType and groupNumber are required; day, times, room and the
@@ -165,6 +174,8 @@ export async function createStandardScheduleTemplate(req, res, next) {
   try {
     const { value, error } = createSchema.validate(req.body, { abortEarly: false, convert: true });
     if (error) return res.status(400).json({ message: error.message });
+    const pastYear = await pastYearError(value.academicYear);
+    if (pastYear) return res.status(400).json({ message: pastYear });
     const resolved = value.sessions.length
       ? await resolveSessionsFromOfferings(value.sessions, value)
       : { sessions: [] };
@@ -246,6 +257,8 @@ export async function updateStandardScheduleTemplate(req, res, next) {
       convert: true
     });
     if (idError) return res.status(400).json({ message: idError.message });
+    const pastYear = await pastYearError(identity.academicYear);
+    if (pastYear) return res.status(400).json({ message: pastYear });
 
     const { value: body, error: bodyError } = updateSchema.validate(req.body, {
       abortEarly: false,
@@ -362,6 +375,7 @@ export async function listStandardScheduleTemplates(req, res, next) {
       .sort({ academicYear: -1, term: 1, major: 1, semester: 1, studyGroup: 1 })
       .lean();
     res.json({
+      currentAcademicYear: await currentAcademicYear(),
       templates: templates.map(t => ({
         academicYear: t.academicYear,
         term: t.term,

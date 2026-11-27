@@ -3,6 +3,7 @@ import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from
 import ExitExamRequest from '../models/ExitExamRequest.js';
 import { User } from '../models/User.js';
 import { Term } from '../models/Term.js';
+import { nextThreeTerms } from '../services/academicYear.js';
 
 // Drafts are private to their advisor, so the coordinator only ever sees the other statuses.
 export const VIEWABLE_STATUSES = GraduationPlan.schema.path('status').enumValues.filter((s) => s !== 'draft');
@@ -185,11 +186,9 @@ export async function completionCheck(doc, student) {
   const checks = [];
 
   // 1. within the next three terms
-  const all = (await Term.find().lean()).filter((t) => t.termStart).sort((a, b) => new Date(a.termStart) - new Date(b.termStart));
+  // The next Winter, Spring and Summer terms after the one in progress at submission, in academic order.
   const at = new Date(doc.submittedAt ?? doc.updatedAt ?? Date.now());
-  let current = -1;
-  all.forEach((t, i) => { if (new Date(t.termStart) <= at) current = i; });
-  const allowed = current >= 0 ? all.slice(current + 1, current + 1 + NEXT_TERMS) : [];
+  const allowed = nextThreeTerms(await Term.find().lean(), at).slice(0, NEXT_TERMS);
   const label = (t) => `${t.season} ${t.academicYear}`;
   if (!allowed.length) {
     checks.push({ key: 'within-one-year', label: 'Within the next three terms', passed: null, detail: 'The terms needed for this check are not available' });

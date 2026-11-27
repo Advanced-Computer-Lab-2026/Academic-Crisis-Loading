@@ -841,6 +841,26 @@ function ReviewTab({ ctx, draft, tick }) {
             </button>
           </div>
         )}
+        {phaseOf(status) === 'ready' && (
+          <>
+            <label className="form-field">
+              <span>To change it, send it back to draft. What needs to change?</span>
+              <textarea rows={2} value={reason} aria-invalid={attempts > 0 && reason.trim().length < 3 || undefined}
+                onChange={(e) => setReason(e.target.value)} placeholder="e.g. remove a course that breaks the bachelor-project limit" />
+              {attempts > 0 && reason.trim().length < 3 && <FieldError key={attempts}>{reason.trim() ? 'Please enter a reason of at least 3 characters.' : 'This field is required'}</FieldError>}
+            </label>
+            <button type="button" className="secondary-button" disabled={ctx.busy}
+              onClick={() => {
+                if (reason.trim().length < 3) { setAttempts((n) => n + 1); return; }
+                ctx.confirm('Send this schedule back to draft? It is hidden from the student until it is ready for review again.', async () => {
+                  const res = await post('return-to-draft', { reason: reason.trim() }, 'Schedule sent back to draft.');
+                  if (res) { setReason(''); setAttempts(0); }
+                });
+              }}>
+              Back to draft
+            </button>
+          </>
+        )}
         {phaseOf(status) === 'processed' && (
           <>
             <p className="muted">

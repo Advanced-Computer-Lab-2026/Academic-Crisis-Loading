@@ -7,7 +7,7 @@ import ErrorToast from './ErrorToast.jsx';
 import ListSkeleton from './ListSkeleton.jsx';
 import GeneralSchedulePage from './GeneralSchedulePage.jsx';
 import PageTitleBack from './PageTitleBack.jsx';
-import ScheduleTemplateForm, { TemplateSession } from './ScheduleTemplateForm.jsx';
+import ScheduleTemplateForm, { TemplateSession, yearStart, fallbackCurrentYear } from './ScheduleTemplateForm.jsx';
 import { FormSection } from './EditorDialog.jsx';
 import { Icon } from './CourseHubParts.jsx';
 import SearchBar from './SearchBar.jsx';
@@ -467,6 +467,10 @@ export default function ScheduleTemplatesPage({ base, token }) {
   const [openKey, setOpenKey] = useState(null);
   const root = String(base || '').replace(/\/$/, '');
   const [templates, setTemplates] = useState([]);
+  // Templates of past academic years stay viewable but can no longer be updated.
+  const [currentYear, setCurrentYear] = useState(fallbackCurrentYear());
+  const editable = template => yearStart(template?.academicYear) >= yearStart(currentYear);
+  const PAST_YEAR_NOTE = `Past academic year: templates can only be updated for ${currentYear} onward.`;
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
@@ -490,7 +494,10 @@ export default function ScheduleTemplatesPage({ base, token }) {
         const response = await fetch(`${root}/api/schedule-templates`, { headers, signal: controller.signal });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.message || data.error || 'Could not load schedule templates.');
-        if (!controller.signal.aborted) setTemplates(Array.isArray(data.templates) ? data.templates : []);
+        if (!controller.signal.aborted) {
+          setTemplates(Array.isArray(data.templates) ? data.templates : []);
+          if (data.currentAcademicYear) setCurrentYear(data.currentAcademicYear);
+        }
       } catch (error) {
         if (!controller.signal.aborted) setLoadError(error.message);
       } finally {
@@ -549,7 +556,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
     return <>
       <GeneralSchedulePage template={viewingTemplate} base={base} token={token}
         onBack={() => setViewingTemplate(null)}
-        onUpdate={() => { setViewingTemplate(null); setUpdatingTemplate(viewingTemplate); }}/>
+        onUpdate={editable(viewingTemplate) ? () => { setViewingTemplate(null); setUpdatingTemplate(viewingTemplate); } : undefined}/>
       {success && <LoginSuccessToast key={successVersion} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
     </>;
   }
@@ -575,7 +582,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
         detail={open && <>
           <DetailHead name={`${displayValue(open.major)} · Semester ${displayValue(open.semester)}`} mark={<TemplateMark template={open}/>} kicker="SCHEDULE TEMPLATE" sub={`Study group ${displayValue(open.studyGroup)} · ${open.term} ${open.academicYear}`} onClose={() => setOpenKey(null)} actions={<>
             <button type="button" className="secondary-button" onClick={() => setViewingTemplate(open)}>View general schedule</button>
-            <button type="button" className="primary-button st-update" aria-label={`Update template for ${open.major} semester ${open.semester}, study group ${open.studyGroup}`} onClick={() => setUpdatingTemplate(open)}><Icon name="edit" size={16}/>Update</button>
+            <button type="button" className="primary-button st-update" aria-label={`Update template for ${open.major} semester ${open.semester}, study group ${open.studyGroup}`} disabled={!editable(open)} title={editable(open) ? undefined : PAST_YEAR_NOTE} onClick={() => setUpdatingTemplate(open)}><Icon name="edit" size={16}/>Update</button>
           </>}/>
           <div className="admin-directory-content st-detail">
             <div className="st-tiles">
@@ -638,7 +645,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
             </div>
             <div className="catalogue-card-actions">
               <button type="button" className="secondary-button" onClick={() => setViewingTemplate(template)}>View general schedule</button>
-              <button type="button" className="catalogue-edit" aria-label={`Update template for ${template.major} semester ${template.semester}, study group ${template.studyGroup}`} onClick={() => setUpdatingTemplate(template)}>Update</button>
+              <button type="button" className="catalogue-edit" aria-label={`Update template for ${template.major} semester ${template.semester}, study group ${template.studyGroup}`} disabled={!editable(template)} title={editable(template) ? undefined : PAST_YEAR_NOTE} onClick={() => setUpdatingTemplate(template)}>Update</button>
             </div>
           </header>
           {sessions.length > 0 && <details className="schedule-template-session-details">

@@ -70,6 +70,14 @@ Every account uses the team's shared test password. The current term is **Winter
 - **Graduation plans**: draft 9, submitted 5, accepted 3.
 - **Schedule history**: 47 Processed/Reopened rows across 8 students and 7 staff.
 
+## Advising schedules in Winter 2026/27 (seed9)
+
+- Every advising student can fill their credit-hour allowance this term. Each course they can take has two clean groups, **A** and **B**, for every component. All-A and all-B are both clash-free for any selection of that student's courses, and they're added next to the existing groups.
+- Language courses (English and German) run every season; CSEN 605 (curriculum semester 5) also runs in Winter.
+- A mandatory course of another season (e.g. ELCT 201, Spring) is shown as a non-blocking note in Winter instead of blocking the schedule.
+- Karim's and Hana Khaled's Ready for Student Review schedules are complete (23/23 h and 30/30 h) and can be processed once Karim's pending change request is resolved.
+- `node scripts/sprint2/exportMongosh.mjs` writes `fullDatabase.mongosh.js`, which recreates the whole database in an empty one.
+
 ## Scripts (run from `server/`)
 
 - `node scripts/sprint2/audit.mjs` – coverage summary (read-only)

@@ -559,26 +559,51 @@ export function requiredTypes(offering, course) {
   );
 }
 
+// A course runs in a season when its catalogue offering seasons include it (no seasons recorded = any season).
+export const offeredInSeason = (course, season) =>
+  !(course?.offeringSeasons ?? []).length || course.offeringSeasons.includes(season);
+
+// Mandatory courses split by the draft's season: a failed / unattended course is mandatory in the terms
+// whose season offers it. One that only runs in another season (e.g. a Spring course during Winter) stays
+// mandatory, but for that season's schedule, so it does not block this term.
+export function splitMandatoryBySeason(candidates, season) {
+  const now = new Map();
+  const later = new Map();
+  for (const [id, item] of candidates) (offeredInSeason(item.course, season) ? now : later).set(id, item);
+  return { now, later };
+}
+
+export const outOfSeasonMandatoryMessage = (course, reason, draft) =>
+  `${course.code} is mandatory (${reason}) but is only offered in ${(course.offeringSeasons ?? []).join(' / ')}, ` +
+  `not in ${draft.term}. It is not required in this schedule; schedule it in a ${(course.offeringSeasons ?? []).join(' or ')} term.`;
+
 export async function buildEligibilityContext({ student, draft, catalog }) {
-  const [candidates, offeringByCourse] = await Promise.all([
+  const [allCandidates, offeringByCourse] = await Promise.all([
     mandatoryCandidates(student, catalog),
     publishedOfferingsByCourse(draft)
   ]);
+  const { now, later } = splitMandatoryBySeason(allCandidates, draft.term);
   return {
     semester: parseSemester(student.currentSemester),
     major: normalizeMajor(student.major),
     season: draft.term,
     done: completedCodes(student, catalog),
-    candidates,
+    candidates: now,
+    laterMandatory: later,
     offeringByCourse,
     inDraft: new Set((draft.entries ?? []).map((e) => String(e.course)))
   };
 }
 
+const DECLARED_MAJORS = ['CSEN', 'DMET'];
+
 // Why a course cannot be added as a non-mandatory course (empty list = eligible).
 export function ineligibilityReasons(course, ctx) {
   const id = String(course._id);
   const reasons = [];
+  // Requirement 60: the project is added with its own action (eligibility check, Winter or Spring, the
+  // limit on the courses taken with it, and the extra-hours flow), never as an ordinary course.
+  if (isProjectCourse(course)) reasons.push('the bachelor project is added from the Bachelor project page, not as a course');
   if (ctx.done.has(norm(course.code))) reasons.push('it is already completed');
   if (ctx.inDraft.has(id)) reasons.push('it is already in the draft schedule');
   if (ctx.candidates.has(id)) reasons.push('it is a mandatory course');
@@ -586,12 +611,19 @@ export function ineligibilityReasons(course, ctx) {
   if (!ctx.offeringByCourse.has(id)) reasons.push('it has no published offering in this term');
   const unmet = (course.prerequisites ?? []).filter((p) => !ctx.done.has(norm(p)));
   if (unmet.length) reasons.push(`prerequisites are not met (${unmet.join(', ')})`);
-  if (course.majors?.length && ctx.major && !course.majors.includes(ctx.major)) {
-    reasons.push(`it does not belong to ${ctx.major}`);
+  if (course.majors?.length && ctx.major) {
+    if (DECLARED_MAJORS.includes(ctx.major)) {
+      if (!course.majors.includes(ctx.major)) reasons.push(`it does not belong to ${ctx.major}`);
+    } else if (!DECLARED_MAJORS.every((m) => course.majors.includes(m))) {
+      // Undeclared CS / DMET major: only the courses both majors share.
+      reasons.push('it is not common to CSEN and DMET (the student has not declared a major)');
+    }
   }
+  // Semester progression: courses of the student's semester or earlier, plus the next semester
+  // (e.g. a semester-6 student in a Winter term may take the semester-7 Winter courses).
   const courseSemester = course.recommendedSemesterByMajor?.[ctx.major] ?? course.recommendedSemester;
-  if (courseSemester != null && ctx.semester != null && courseSemester > ctx.semester) {
-    reasons.push(`it is recommended for semester ${courseSemester}, ahead of the student's semester ${ctx.semester}`);
+  if (courseSemester != null && ctx.semester != null && courseSemester > ctx.semester + 1) {
+    reasons.push(`it is recommended for semester ${courseSemester}, more than one semester ahead of the student's semester ${ctx.semester}`);
   }
   return reasons;
 }
@@ -610,6 +642,26 @@ export function eligibleCourseList(ctx, catalog) {
       offeringId: String(ctx.offeringByCourse.get(String(c._id))._id)
     }))
     .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+}
+
+// Hours still missing from the student's standard allowance (0 = the allowance is filled).
+// The allowance is filled when the selected hours reach it, or when no course the student could
+// still add (an eligible course or an unselected mandatory course of this term) fits in the hours
+// left — e.g. a probation allowance of 23 h when every remaining course is 4 h or more.
+export async function unfilledAllowanceHours(student, draft, catalog, hours) {
+  const left = (hours.allowedHours ?? 0) - (hours.selectedHours ?? 0);
+  if (left <= 0) return 0;
+  // In the bachelor-project term the project is the student's load; the (at most four) other courses are
+  // extra hours, so the standard allowance does not have to be filled.
+  if (await bachelorProjectInTerm(mongoose.connection.db, student._id, draft)) return 0;
+  const ctx = await buildEligibilityContext({ student, draft, catalog });
+  const addable = [
+    ...eligibleCourseList(ctx, catalog).map((c) => Number(c.creditHours) || 0),
+    ...[...ctx.candidates.entries()]
+      .filter(([id]) => !ctx.inDraft.has(id) && ctx.offeringByCourse.has(id))
+      .map(([, { course }]) => Number(course.creditHours ?? course.credits) || 0)
+  ];
+  return addable.some((h) => h > 0 && h <= left) ? left : 0;
 }
 
 // Mandatory courses that are not selected yet but could be (they have a published offering).
@@ -864,13 +916,19 @@ export async function validateDraft({ student, draft, catalog }) {
   const entries = draft.entries ?? [];
   if (!entries.length) add('EMPTY_SCHEDULE', 'The schedule has no courses');
 
-  const [candidates, publishedByCourse, offerings] = await Promise.all([
+  const [allCandidates, publishedByCourse, offerings] = await Promise.all([
     mandatoryCandidates(student, catalog),
     publishedOfferingsByCourse(draft),
     loadOfferingsFor(draft)
   ]);
+  const { now: candidates, later } = splitMandatoryBySeason(allCandidates, draft.term);
   const selected = new Set(entries.map((e) => String(e.course)));
   const done = completedCodes(student, catalog);
+
+  // Mandatory courses of another season: shown for information, never blocking this term.
+  for (const [, { course, reason }] of later) {
+    add('MANDATORY_OTHER_SEASON', outOfSeasonMandatoryMessage(course, reason, draft), course.code, 'warning');
+  }
 
   // Missing mandatory courses
   for (const [id, { course, reason }] of candidates) {
@@ -945,6 +1003,22 @@ export async function validateDraft({ student, draft, catalog }) {
       `${hours.selectedHours} credit hours are selected but only ${hours.totalAllowedHours} are allowed` +
         (hours.probation ? ' (probation students cannot receive extra hours)' : ' (standard allowance plus approved extra hours)')
     );
+  }
+
+  // The project in the schedule must be the one assigned with the bachelor-project action for this very term.
+  const projectEntry = entries.find((entry) => entry.isBachelorProject || isProjectCourse(entry));
+  if (projectEntry) {
+    const year = toOfferingYear(draft.academicYear);
+    const assigned = await mongoose.connection.db.collection('bachelorprojects').findOne({ student: student._id });
+    const sameTerm = assigned && assigned.term === draft.term && toOfferingYear(assigned.academicYear) === year;
+    if (!sameTerm) {
+      add('BACHELOR_PROJECT_NOT_ASSIGNED', assigned
+        ? `${projectEntry.courseCode} is assigned to this student for ${assigned.term} ${assigned.academicYear}, not ${draft.term} ${draft.academicYear}`
+        : `${projectEntry.courseCode} was added as an ordinary course; the bachelor project must be added from the Bachelor project page`,
+      projectEntry.courseCode, 'blocking', {
+        hint: 'Remove it from this schedule. The bachelor project is added from the Bachelor project page, which checks eligibility and the Winter or Spring choice.'
+      });
+    }
   }
 
   // Requirement 60: with the bachelor project, at most four other courses (two core, two humanities), and each of

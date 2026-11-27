@@ -10,6 +10,7 @@ import { Term } from '../src/models/Term.js';
 import { Registration } from '../src/models/Registration.js';
 import { CourseOffering } from '../src/models/CourseOffering.js';
 import AdvisingSlotChangeRequest from '../src/models/AdvisingSlotChangeRequest.js';
+import { ScheduleDraft } from '../src/models/ScheduleDraft.js';
 
 const studentId = '1'.repeat(24);
 const advisorId = 'a'.repeat(24);
@@ -39,6 +40,7 @@ let offering;
 let createdRequest;
 let originalDb;
 let notifications;
+let currentDraftStatus;
 
 async function request(path, { token, body, method = 'POST' } = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -122,6 +124,10 @@ describe('Advising Student schedule change requests', () => {
     });
     mock.method(Term, 'findOne', () => ({
       sort: () => ({ lean: async () => term })
+    }));
+    currentDraftStatus = null;
+    mock.method(ScheduleDraft, 'findOne', () => ({
+      select: () => ({ lean: async () => currentDraftStatus ? { status: currentDraftStatus } : null })
     }));
     mock.method(AdvisingSlotChangeRequest, 'findOne', filter => ({
       lean: async () => existingRequests.find(item =>
@@ -228,6 +234,18 @@ describe('Advising Student schedule change requests', () => {
     assert.equal(response.status, 200);
     assert.equal(response.body.eligible, true);
     assert.equal(response.body.status, 'Ready for Student Review');
+  });
+
+  it('blocks schedule-change requests while the current-term draft is still a Draft', async () => {
+    latestWorkflowStatus = 'Change Request Pending';
+    student.workflowStatus = 'Not Started';
+    currentDraftStatus = 'Draft';
+
+    const response = await request('/api/schedule-changes/me', { token: studentToken, method: 'GET' });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.eligible, false);
+    assert.equal(response.body.status, 'Draft');
   });
 
   it('normalizes the review-ready status before checking request eligibility', async () => {

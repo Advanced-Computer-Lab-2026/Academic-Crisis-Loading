@@ -240,7 +240,7 @@
   .ac-page .ac-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ac-page .ac-banner { flex-wrap: wrap; }
   .ac-page .ac-banner-side { flex: 1 1 100%; }
-  .ac-course-controls { display: grid; grid-template-columns: minmax(0, 1fr) 140px; }
+  .ac-course-controls { display: grid; grid-template-columns: minmax(0, 1fr) 160px; }
   .ac-course-search, .ac-course-sort { width: auto; min-width: 0; padding-inline: 10px; }
   .ac-progress-head strong { font-size: 1.7rem; }
 }
@@ -250,7 +250,7 @@
 .ac-course-sort select { display: block; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 36px 0 14px !important; appearance: none; -webkit-appearance: none; border: 0 !important; border-radius: inherit; outline: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--md-on-surface); font: 500 .875rem/1.2 'DM Sans', sans-serif !important; cursor: pointer; }
 .ac-course-sort select:focus { outline: 0 !important; box-shadow: none !important; }
 .ac-course-sort .ac-sort-chevron { position: absolute; top: 50%; right: 24px; width: 16px; height: 16px; color: var(--md-on-surface); pointer-events: none; transform: translateY(-50%); }
-@container (max-width: 560px) { .ac-course-controls { grid-template-columns: minmax(0, 1fr) 144px; } .ac-course-sort { width: 100%; } }
+@container (max-width: 560px) { .ac-course-controls { grid-template-columns: minmax(0, 1fr) 160px; } .ac-course-sort { width: 100%; } }
 
 
 /* Advisor transcript first view */
@@ -383,3 +383,15 @@
 .transcript-staff-page .eh-detail .tx-overview-track { grid-row: auto; grid-column: auto; height: 6px; }
 .transcript-staff-page .eh-detail .tx-overview-bar-row > :is(b, strong) { font-size: .66rem; }
 .transcript-staff-page .eh-detail .tx-overview-chart > p { margin-top: 8px; padding-top: 10px; font-size: .62rem; }
+
+/* Sort control: the app-wide custom dropdown (.ss) sits inside this pill, so it takes the pill's
+   look: no second border, no second arrow (the pill's own chevron stays), room for the full label. */
+.ac-course-controls .ac-course-sort { width: 172px; max-width: 100%; }
+.ac-course-controls .ac-course-sort .ss { width: 100%; height: 100%; }
+.ac-course-controls .ac-course-sort .ss input { box-sizing: border-box; width: 100%; height: 100%; min-height: 0 !important; margin: 0; padding: 0 38px 0 14px !important; border: 0 !important; border-radius: inherit; outline: 0; background-color: transparent !important; background-image: none !important; box-shadow: none !important; color: var(--md-on-surface) !important; font: 500 .875rem/1.2 'DM Sans', sans-serif !important; text-overflow: ellipsis; cursor: pointer; }
+.ac-course-controls .ac-course-sort .ac-sort-chevron { right: 14px; transition: transform .15s ease; }
+.ac-course-controls .ac-course-sort:has(.ss-open) .ac-sort-chevron { transform: translateY(-50%) rotate(180deg); }
+.academic-history-page .eh-detail .ac-course-controls .ac-course-sort { width: 150px; }
+.academic-history-page .eh-detail .ac-course-controls .ac-course-sort .ss input { padding: 0 32px 0 10px !important; font-size: .72rem !important; }
+.academic-history-page .eh-detail .ac-course-controls .ac-course-sort .ac-sort-chevron { right: 10px; }
+@container (max-width: 560px) { .ac-course-controls .ac-course-sort { width: 100%; } }

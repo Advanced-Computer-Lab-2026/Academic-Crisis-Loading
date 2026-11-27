@@ -81,7 +81,8 @@ describe('Extra-hours request status and decision history for three roles', () =
       return { matchedCount: 1 };
     });
     mock.method(GraduationPlan, 'find', () => ({ select: () => ({ lean: async () => [] }) }));
-    mock.method(Registration, 'find', () => ({ populate: () => ({ lean: async () => [] }) }));
+    // The student's schedule already uses the full standard allowance (30 h in semester 5), so extra hours can be approved.
+    mock.method(Registration, 'find', () => ({ populate: () => ({ lean: async () => [{ student: id('1'), course: { code: 'R1', creditHours: 30 } }] }) }));
     mock.method(ScheduleDraft, 'find', () => ({ select: () => ({ lean: async () => [] }) }));
     mock.method(Finance, 'find', filter => ({ lean: async () => records.filter(record => matches(record, filter)) }));
   });

@@ -31,40 +31,47 @@ describe('Extra-hours rules (requirement 83)', () => {
   it('uses the allowance of the semester, not one number for everyone', () => {
     for (const [semester, standard] of [['3', 34], ['4', 34], ['5', 30], ['6th', 30], ['7', 28], ['8', 24], ['10', 24]]) assert.equal(check({ currentSemester: semester }, 1).standardAllowance, standard);
   });
+  const byKey = (result, key) => result.checks.find((c) => c.key === key);
+  it('allows extra hours only once the schedule uses the full standard allowance', () => {
+    const below = check({}, 3, false, 20); // allowance 30, only 20 scheduled
+    assert.equal(below.eligible, false);
+    assert.match(below.problems.join(), /Schedule already uses the full standard allowance: 20 of 30 standard hours/);
+    assert.match(byKey(below, 'standard-allowance-reached').detail, /remaining 10 hours are added to the schedule directly/);
+    assert.equal(check({}, 3, false, 30).eligible, true);
+    // Courses taken with the bachelor project are extra hours by definition.
+    assert.equal(evaluateExtraHours(extraHoursFacts(student(), false, 20), 3, { requireFullAllowance: false }).eligible, true);
+  });
   it('adds the request to the registered hours, not to the allowance', () => {
-    const result = check({}, 10, false, 20); // allowance 30, registered in 20
+    const result = check({}, 3, false, 30); // allowance 30, registered in 30
     assert.equal(result.eligible, true);
-    assert.equal(result.totalHoursAfter, 30);
+    assert.equal(result.totalHoursAfter, 33);
     assert.equal(result.standardAllowance, 30);
-    assert.match(result.checks[1].detail, /20 registered \+ 10 requested = 30 of 34/);
+    assert.match(byKey(result, 'within-max-total-hours').detail, /30 registered \+ 3 requested = 33 of 34/);
   });
   it('allows a total of at most three hours above the allowance before the last year', () => {
-    assert.equal(check({}, 13, false, 20).eligible, true); // 33
-    assert.equal(check({}, 14, false, 20).eligible, false); // 34
-    assert.equal(check({}, 3, false, 30).eligible, true);
-    assert.equal(check({}, 4, false, 30).eligible, false);
-    assert.equal(check({ currentSemester: '9' }, 7, false, 20).eligible, true); // 24 + 3
-    assert.equal(check({ currentSemester: '9' }, 8, false, 20).eligible, false);
+    assert.equal(check({}, 3, false, 30).eligible, true); // 33
+    assert.equal(check({}, 4, false, 30).eligible, false); // 34
+    assert.equal(check({ currentSemester: '9' }, 3, false, 24).eligible, true); // 24 + 3
+    assert.equal(check({ currentSemester: '9' }, 4, false, 24).eligible, false);
   });
   it('allows up to 34 hours in the last year', () => {
-    assert.equal(check({ currentSemester: '9', graduatingWithinOneYear: true }, 14, false, 20).eligible, true);
-    assert.equal(check({ currentSemester: '9', graduatingWithinOneYear: true }, 15, false, 20).eligible, false);
-    assert.equal(check({ currentSemester: '9' }, 14, true, 20).eligible, true); // accepted graduation plan
+    assert.equal(check({ currentSemester: '9', graduatingWithinOneYear: true }, 10, false, 24).eligible, true);
+    assert.equal(check({ currentSemester: '9', graduatingWithinOneYear: true }, 11, false, 24).eligible, false);
+    assert.equal(check({ currentSemester: '9' }, 10, true, 24).eligible, true); // accepted graduation plan
   });
   it('never exceeds 34 hours', () => {
-    assert.equal(check({ currentSemester: '4' }, 14, false, 20).eligible, true);
-    assert.equal(check({ currentSemester: '4' }, 15, false, 20).eligible, false);
+    assert.equal(check({ currentSemester: '4', graduatingWithinOneYear: true }, 1, false, 34).eligible, false);
     assert.equal(check({ currentSemester: '4' }, 1, false, 34).eligible, false);
   });
   it('refuses probation by standing or by GPA', () => {
-    assert.equal(check({ academicStanding: 'Probation' }, 1).eligible, false);
-    assert.equal(check({ gpa: 3.7 }, 1).eligible, false);
-    assert.equal(check({ gpa: 3.69 }, 1).eligible, true);
+    assert.equal(check({ academicStanding: 'Probation' }, 1, false, 30).eligible, false);
+    assert.equal(check({ gpa: 3.7 }, 1, false, 30).eligible, false);
+    assert.equal(check({ gpa: 3.69 }, 1, false, 30).eligible, true);
   });
   it('needs the semester and the standing', () => {
-    assert.equal(check({ currentSemester: undefined }, 1).eligible, false);
-    assert.equal(check({ academicStanding: undefined, gpa: undefined }, 1).eligible, false);
-    assert.equal(check({ academicStanding: undefined }, 1).eligible, true);
+    assert.equal(check({ currentSemester: undefined }, 1, false, 30).eligible, false);
+    assert.equal(check({ academicStanding: undefined, gpa: undefined }, 1, false, 30).eligible, false);
+    assert.equal(check({ academicStanding: undefined }, 1, false, 30).eligible, true);
   });
 });
 
@@ -116,11 +123,13 @@ describe('Coordinator decision on an extra-hours request (requirement 87)', () =
     assert.equal((await decide()).status, 200);
   });
   it('counts the hours the student is registered in now', async () => {
-    registrations = [registered(20)]; row = request([course(13)]);
+    registrations = [registered(30)]; row = request([course(3)]);
     assert.equal((await call(`/${id('3')}`)).body.eligibility.totalHoursAfter, 33);
     assert.equal((await decide()).status, 200);
-    assert.equal(updates[0].eligibility.registeredHours, 20);
-    row = request([course(13)]); registrations = [registered(21)];
+    assert.equal(updates[0].eligibility.registeredHours, 30);
+    row = request([course(3)]); registrations = [registered(31)];
+    assert.equal((await decide()).status, 422);
+    row = request([course(3)]); registrations = [registered(29)]; // below the allowance: no extra hours
     assert.equal((await decide()).status, 422);
   });
   it('refuses a student who entered probation after the request', async () => {
@@ -139,7 +148,7 @@ describe('Coordinator decision on an extra-hours request (requirement 87)', () =
     assert.equal(body.eligibility.eligible, false);
     assert.equal(body.eligibility.standardAllowance, 30);
     assert.equal(body.eligibility.totalHoursAfter, 34);
-    assert.equal(body.eligibility.checks.length, 3);
+    assert.equal(body.eligibility.checks.length, 4);
     assert.equal((await call()).body.requests[0].eligibility.eligible, false);
   });
   it('rejects only with a note', async () => {
@@ -171,6 +180,7 @@ describe('Advisor extra-hours request (requirement 83)', () => {
     mock.method(User, 'findOne', () => chain(learner));
     mock.method(User, 'find', () => chain([]));
     mock.method(Term, 'find', () => chain(terms));
+    mock.method(Term, 'findOne', () => chain(null)); // no term in progress
     mock.method(Course, 'find', () => chain(courses));
     mock.method(StudentCourse, 'find', () => chain([]));
     mock.method(Registration, 'find', () => chain(registrations));
@@ -189,16 +199,24 @@ describe('Advisor extra-hours request (requirement 83)', () => {
     assert.equal(status, 201, JSON.stringify(body));
     assert.equal(created.eligibility.standardAllowance, 30);
     assert.equal(created.eligibility.totalHoursAfter, 32);
-    assert.equal(created.eligibility.checks.length, 3);
+    assert.equal(created.eligibility.checks.length, 4);
     assert.equal(created.cost.total, 1600);
   });
   it('adds the courses to the registered hours and charges repeated courses as repeated', async () => {
-    registrations = [registered(20)]; learner.completedCourses = [{ code: 'A', grade: 'F' }];
+    // Semester 8 (allowance 24) graduating within a year: the full allowance plus both courses stays within 34.
+    registrations = [registered(24)]; learner.currentSemester = '8'; learner.graduatingWithinOneYear = true; learner.completedCourses = [{ code: 'A', grade: 'F' }];
     const { status, body } = await submit(['A', 'B']);
     assert.equal(status, 201, JSON.stringify(body));
-    assert.equal(created.eligibility.totalHoursAfter, 26);
-    assert.equal(created.eligibility.registeredHours, 20);
+    assert.equal(created.eligibility.totalHoursAfter, 30);
+    assert.equal(created.eligibility.registeredHours, 24);
     assert.equal(created.cost.total, 2 * 1000 + 4 * 800);
+  });
+  it('refuses extra hours while the schedule is below the standard allowance', async () => {
+    registrations = [registered(20)];
+    const { status, body } = await submit(['A']);
+    assert.equal(status, 400);
+    assert.match(body.message, /Schedule already uses the full standard allowance: 20 of 30/);
+    assert.equal(created, null);
   });
   it('refuses at once what could never be approved', async () => {
     const { status, body } = await submit(['B']);
