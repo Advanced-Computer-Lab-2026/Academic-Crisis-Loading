@@ -88,7 +88,7 @@ export default function SearchBar({
         className="sb-input"
         type="search"
         value={value}
-        disabled={disabled}
+        readOnly={disabled}
         placeholder={placeholder}
         aria-label={ariaLabel || placeholder}
         autoComplete="off"
