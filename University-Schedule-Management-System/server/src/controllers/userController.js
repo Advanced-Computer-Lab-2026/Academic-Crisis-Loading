@@ -813,6 +813,10 @@ export async function upsertMySchedulingPreferences(req, res, next) {
       if (!record) return res.status(404).json({ message: 'Scheduling preference submission not found' });
       Object.assign(record, value, { note: value.note || '', updatedAt: now });
     } else {
+      // A student has one scheduling preference: create it once, then keep updating it.
+      if (submissions.length) {
+        return res.status(409).json({ message: 'You already have a scheduling preference. Update it instead of adding a new one.' });
+      }
       record = { ...value, note: value.note || '', submittedAt: now, updatedAt: now };
       submissions.push(record);
       record = submissions[submissions.length - 1];

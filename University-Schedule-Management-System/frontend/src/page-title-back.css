@@ -8,3 +8,7 @@
 /* A single page's ⓘ help sits at the far end of the title row. */
 .page-title-back-row.has-help { flex: 1 1 auto; }
 .page-title-back-row.has-help > .tab-hub-help { margin-left: auto; }
+/* The title row usually sits in a wrapper inside the page header: let that wrapper and the row take the
+   full header width, so the ⓘ lands at the right-most edge, level with the title. */
+.feature-view-head > div:has(> .page-title-back-row.has-help) { flex: 1 1 auto; min-width: 0; }
+.page-title-back-row.has-help { width: 100%; }

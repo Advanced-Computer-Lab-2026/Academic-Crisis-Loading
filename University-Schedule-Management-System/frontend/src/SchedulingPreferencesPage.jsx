@@ -299,9 +299,9 @@ export default function SchedulingPreferencesPage({ base, token }) {
           <h1>Scheduling preferences</h1>
 
         </div>
-        <div className="preferences-page-actions">
-          <button type="button" className="action-submit" disabled={loading || !canEdit} onClick={openAdd}>+ Add a scheduling preference</button>
-        </div>
+        {!loading && !submissions.length && <div className="preferences-page-actions">
+          <button type="button" className="action-submit" disabled={!canEdit} onClick={openAdd}>+ Add a scheduling preference</button>
+        </div>}
       </div>}
 
       {deadline && !(enhanced && deadlineClosed) && (
@@ -312,7 +312,8 @@ export default function SchedulingPreferencesPage({ base, token }) {
           {enhanced && <button type="button" className="preference-deadline-close" aria-label="Close advising deadline message" title="Close" onClick={closeDeadline}><Icon name="close" size={18}/></button>}
         </div>
       )}
-      {enhanced && <PageHead actions={<button type="button" className="primary-button pe-open" disabled={loading || !canEdit} onClick={openAdd}>+ Add</button>}/>}
+      {/* One scheduling preference per student: "+ Add" only while none exists, then it is updated. */}
+      {enhanced && !loading && !submissions.length && <PageHead actions={<button type="button" className="primary-button pe-open" disabled={!canEdit} onClick={openAdd}>+ Add</button>}/>}
 
       {loading ? (
         <Loading label="Loading your saved preferences…"><div className="preferences-loading" role="status"><span className="transcript-spinner" />Loading your saved preferences…</div></Loading>

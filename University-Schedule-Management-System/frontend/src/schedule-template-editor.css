@@ -134,3 +134,7 @@
   .st-editor-form-shell .ed-body > form > fieldset { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .st-course { transition: none; } .st-course:hover { transform: none; } }
+
+/* Course / Activity type / Group: three columns when there is room, otherwise they wrap (each at least
+   ~170px wide), so the chosen course, type and group stay readable next to the schedule preview. */
+.st-session-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }

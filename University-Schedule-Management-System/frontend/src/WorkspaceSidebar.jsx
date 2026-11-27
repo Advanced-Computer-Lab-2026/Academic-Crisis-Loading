@@ -23,7 +23,7 @@ const GROUPS = [
   { key: 'schedule', label: 'Schedule', icon: 'calendar', ids: ['31', '34', '119', '33', '57', '63', '61', '60', '65', '123'] },
   { key: 'people', label: 'People', icon: 'people', ids: ['6', '50', '103', 'advisee-graduation-plans', '83', '11', '15', '13', '10', '66'] },
   { key: 'academics', label: 'Academics', icon: 'cap', ids: ['54', '55', '56', 'accepted-graduation-plan', 'my-exit-exam-requests', '110', '111', '109', '112'] },
-  { key: 'finance', label: 'Finance', icon: 'wallet', excludeRoles: ['coordinator'], ids: ['89', '90', '84', 'extra-hours-payment-history', 'extra-hours-request-history', '98'] },
+  { key: 'finance', label: 'Finance', icon: 'wallet', excludeRoles: ['coordinator'], ids: ['89', '90', '84', 'extra-hours-request-history', '98'] },
   { key: 'courses-admin', label: 'Courses & terms', icon: 'book', roles: ['administrator'], anchor: ['16'], absorb: ['19', '23', '128'], ids: ['16'], titles: { 16: 'Courses & terms' } },
   { key: 'courses', label: 'Courses & terms', icon: 'book', ids: ['16', '19', '23', '128'] }
 ];
@@ -36,7 +36,9 @@ const EXTRA_IDS = { academics: ['90'] };
 
 const hidden = (item, role) => {
   const id = String(item.id);
-  return id === '4' || id === '5' || id === '49' || (role === 'advisor' && ['51', '52', '53'].includes(id)) || (role === 'coordinator' && ['advising-students', '66', '83'].includes(id)) || (role === 'advisor' && ['61', '66', 'extra-hours-request-history'].includes(id));
+  return id === '4' || id === '5' || id === '49' || (role === 'advisor' && ['51', '52', '53'].includes(id)) || (role === 'coordinator' && ['advising-students', '66', '83'].includes(id)) || (role === 'advisor' && ['61', '66', 'extra-hours-request-history'].includes(id))
+    // Payments are shown in Finance -> Extra Hours records; the separate payment-history page is not listed.
+    || id === 'extra-hours-payment-history';
 };
 
 // The group a page was last opened from, so a page shared by two groups (weekly schedule) keeps the right tabs.

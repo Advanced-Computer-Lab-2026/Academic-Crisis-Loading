@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { CourseOffering, SLOT_TYPES } from '../models/CourseOffering.js';
 
 // ---- Room naming rules (edit these two lines if your campus changes) ----
@@ -433,12 +434,49 @@ export function findPublishedOfferings(filter = {}) {
   return CourseOffering.find({ ...filter, status: 'published' });
 }
 
-// Unpublishing must not invalidate an active or processed schedule.
-// There is no schedule data in this project yet, so this returns no blockers.
-// When the schedule feature exists, query it here and return one short message per
-// blocking schedule (for example "2 active schedules use this offering").
-// Both the single and the whole-term unpublish already call this function.
-// eslint-disable-next-line no-unused-vars
+// Unpublishing must not invalidate an active or processed schedule (requirement 27).
+// Both the single and the whole-term unpublish call this; one short message per kind of schedule.
+//  - Advising students: a schedule (Draft, Ready for Student Review or Processed) with an entry on this offering.
+//  - Normal students: a processed standard schedule, built from the template of the student's major, semester
+//    and study group for this year and term, that contains this course the student is registered in.
+const codeKey = (code) => String(code ?? '').replace(/\s+/g, '').toUpperCase();
+const yearForms = (year) => { const y = String(year ?? ''); return [...new Set([y, y.replace('-', '/'), y.replace('/', '-')])]; };
+const names = (list) => list.slice(0, 3).join(', ') + (list.length > 3 ? ` and ${list.length - 3} more` : '');
+
 export async function schedulesBlockingUnpublish(offering) {
-  return [];
+  const db = mongoose.connection.db;
+  const blockers = [];
+
+  // Advising schedules that use this offering.
+  const drafts = await db.collection('scheduledrafts').find({ 'entries.offering': offering._id }).project({ student: 1, status: 1 }).toArray();
+  if (drafts.length) {
+    const users = await db.collection('users').find({ _id: { $in: drafts.map((d) => d.student) } }).project({ fullName: 1, name: 1, studentId: 1 }).toArray();
+    const who = new Map(users.map((u) => [String(u._id), `${u.fullName || u.name || 'a student'}${u.studentId ? ` (${u.studentId})` : ''}`]));
+    const label = drafts.map((d) => `${who.get(String(d.student)) || 'a student'} – ${d.status}`);
+    blockers.push(`${drafts.length} advising student schedule${drafts.length === 1 ? ' uses' : 's use'} it: ${names(label)}`);
+  }
+
+  // Processed standard schedules of normal students that include this course in this term.
+  const templates = await db.collection('standardscheduletemplates').find({
+    academicYear: { $in: yearForms(offering.academicYear) },
+    term: offering.term,
+    'sessions.courseCode': { $exists: true }
+  }).project({ major: 1, semester: 1, studyGroup: 1, sessions: 1 }).toArray();
+  const withCourse = templates.filter((t) => (t.sessions || []).some((s) => codeKey(s.courseCode) === codeKey(offering.courseCode)));
+  if (withCourse.length) {
+    const registered = await db.collection('registered_courses').find({ course: offering.course }).project({ student: 1 }).toArray();
+    const students = registered.length ? await db.collection('users').find({
+      _id: { $in: registered.map((r) => r.student) },
+      role: { $in: ['normal_student', 'normal-student'] }
+    }).project({ fullName: 1, name: 1, studentId: 1, major: 1, currentSemester: 1, studyGroup: 1 }).toArray() : [];
+    const affected = students.filter((s) => withCourse.some((t) =>
+      String(t.major).toUpperCase() === String(s.major ?? '').toUpperCase() &&
+      Number(t.semester) === Number(s.currentSemester) &&
+      String(t.studyGroup).trim() === String(s.studyGroup ?? '').trim()));
+    if (affected.length) {
+      const label = affected.map((s) => `${s.fullName || s.name || 'a student'}${s.studentId ? ` (${s.studentId})` : ''}`);
+      blockers.push(`${affected.length} normal student processed schedule${affected.length === 1 ? ' uses' : 's use'} it: ${names(label)}`);
+    }
+  }
+  return blockers;
 }

@@ -437,11 +437,7 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
       </form>
         {error && <ErrorToast message={error} dismissLabel="Dismiss schedule template error" onDismiss={() => setError('')}/>}
         {removal !== null && <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setError(''); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); }}/>}
-        {confirmation && <div className="st-inline-confirm" role="group" aria-label="Confirm schedule template update">
-          <p>{confirmationMessage}</p>
-          <button type="button" className="secondary-button" onClick={() => setConfirmation(null)}>Cancel</button>
-          <button type="button" className="primary-button" disabled={busy} onClick={() => { const target = confirmation; setConfirmation(null); save(target); }}>Confirm update</button>
-        </div>}
+        {confirmation && <AccountStatusConfirmation className="schedule-template-confirmation" message={confirmationMessage} dismissLabel="Close schedule template update confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>}
       </ScheduleTemplateFormPanel>
       </div>
         <div className="st-editor-splitter" role="separator" tabIndex={0} aria-label="Resize form and schedule preview"

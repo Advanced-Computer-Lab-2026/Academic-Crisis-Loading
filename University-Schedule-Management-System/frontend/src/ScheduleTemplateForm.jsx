@@ -348,13 +348,8 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
   );
 
   const removalDialog = removal !== null && <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); setResult(null); if (!inlineConfirm) setSuccess(`Session ${index + 1} removed successfully.`); }}/>;
-  const confirmDialog = confirmation && (inlineConfirm
-    ? <div className="st-inline-confirm" role="group" aria-label="Confirm schedule template creation">
-      <p>{confirmationMessage(confirmation)}</p>
-      <button type="button" className="secondary-button" onClick={() => setConfirmation(null)}>Cancel</button>
-      <button type="button" className="primary-button" onClick={() => { const target = confirmation; setConfirmation(null); save(target); }}>Confirm creation</button>
-    </div>
-    : <AccountStatusConfirmation className="schedule-template-confirmation" message={confirmationMessage(confirmation)} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>);
+  // Always the project's standard confirmation pop-up (also in the inline editor).
+  const confirmDialog = confirmation && <AccountStatusConfirmation className="schedule-template-confirmation" message={confirmationMessage(confirmation)} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>;
   const sessionHint = (row, i) => !studyGroup
     ? 'Choose the study group first.'
     : row.activityType && !groupsOf(row, i).length && !row.groupNumber

@@ -117,11 +117,8 @@ export default function OfferingForm({ offering, duplicate, courses, terms, inst
     {(validation || error) && (inline
       ? <div className="ct-offering-inline-error" role="alert"><p>{validation || error}</p><button type="button" className="secondary-button" onClick={() => { setValidation(''); onChange?.(); }}>Dismiss</button></div>
       : <OfferingErrorToast message={validation || error} onDismiss={() => { setValidation(''); onChange?.(); }}/>)}
-    {saveConfirmation && <div className="ct-offering-confirmation" role="group" aria-label="Confirm course offering save">
-      <p>{saveConfirmation}</p>
-      <button type="button" className="secondary-button" disabled={busy} onClick={onCancelSave}>Cancel</button>
-      <button type="button" className="primary-button" disabled={busy} onClick={onConfirmSave}>Confirm</button>
-    </div>}
+    {/* Same confirmation pop-up as everywhere else in the project ("Are you sure you want to add this course offering?"). */}
+    {saveConfirmation && <AccountStatusConfirmation className="offering-confirmation-dialog" message={saveConfirmation} dismissLabel="Close save confirmation" onCancel={onCancelSave} onConfirm={onConfirmSave}/>}
     <div className="catalogue-form-actions"><button type="button" className="secondary-button" disabled={busy || Boolean(removal) || Boolean(saveConfirmation)} onClick={onCancel}>Cancel</button><button type="submit" className="primary-button" disabled={busy || Boolean(removal) || Boolean(saveConfirmation) || Boolean(offering && !Object.keys(detailsPatch(offering, form)).length && !hasMeetingChanges)}>{busy ? 'Saving…' : offering ? 'Save changes' : duplicate ? 'Duplicate' : 'Add'}</button></div>
     {removalSuccess && <LoginSuccessToast key={removalSuccess} topLayer message={removalSuccess} onDismiss={dismissRemovalSuccess} dismissLabel="Dismiss removal notification"/>}
     {removal && <AccountStatusConfirmation className="offering-confirmation-dialog" message={removal.message} dismissLabel="Close removal confirmation" onCancel={() => setRemoval(null)} onConfirm={confirmRemoval}/>}

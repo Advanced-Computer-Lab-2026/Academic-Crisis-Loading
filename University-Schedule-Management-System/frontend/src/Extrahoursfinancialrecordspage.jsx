@@ -185,7 +185,7 @@ export default function ExtraHoursFinancialRecordsPage({base, token, onBackToDas
 
   return <section className="financial-records-page">
     {enhanced ? <PageHelp/> : <div className="feature-view-head">
-      <div><div className="breadcrumb">University services <span>›</span> Financial Records</div><PageTitleBack onBack={onBackToDashboard}><h1>Financial Records</h1></PageTitleBack></div>
+      <div><div className="breadcrumb">University services <span>›</span> Financial Records</div><PageTitleBack onBack={onBackToDashboard} noHelp><h1>Financial Records</h1></PageTitleBack></div>
       <PageHelp/>
     </div>}
 

@@ -18,7 +18,9 @@ const CloseIcon = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="no
 // Page title with the back arrow. Inside a tab the title is the tab itself, so only the introduction and actions are shown.
 export function PageHead({ title, intro, actions }) {
   const enhanced = useEnhanced();
-  if (enhanced?.onBack) return <>
+  // Without a title (a page shown inside a section, whose own header already has the back arrow and ⓘ),
+  // no title row is drawn: only the intro and actions below.
+  if (enhanced?.onBack && title) return <>
     <div className="feature-view-head"><PageTitleBack onBack={enhanced.onBack}><h1>{title}</h1></PageTitleBack>{actions}</div>
     {intro && <p className="eh-intro">{intro}</p>}
   </>;

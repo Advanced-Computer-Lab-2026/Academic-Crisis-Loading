@@ -176,7 +176,14 @@ export default function CourseOfferingsPage({ base, token }) {
   const filtered = Object.values(filters).some(Boolean);
   const locked = busy || preparing || Boolean(editor);
   const selected = visible.find(offering => offering.id === selectedId);
-  const sourceTerms = references.terms.filter(term => ['Winter', 'Spring', 'Summer'].includes(term.season));
+  // Requirement 24: offerings are duplicated FROM a previous term, so only the current term (the one in
+  // progress, otherwise the one that ended most recently) and earlier terms can be the source.
+  const now = Date.now();
+  const order = term => termOrder(term.academicYear, term.season);
+  const inProgress = references.terms.filter(term => term.termStart && term.termEnd && new Date(term.termStart) <= now && new Date(term.termEnd) >= now).sort((a, b) => order(a) - order(b));
+  const ended = references.terms.filter(term => term.termEnd && new Date(term.termEnd) < now).sort((a, b) => new Date(b.termEnd) - new Date(a.termEnd));
+  const currentTerm = inProgress[0] || ended[0] || null;
+  const sourceTerms = references.terms.filter(term => ['Winter', 'Spring', 'Summer'].includes(term.season) && currentTerm && order(term) <= order(currentTerm));
   const publicationTerm = references.terms.find(term => term.id === publicationTermId);
   const termOfferings = publicationTerm ? offerings.filter(offering => normalYear(offering.academicYear) === normalYear(publicationTerm.academicYear) && offering.term === publicationTerm.season) : [];
   const duplicateSourceTerm = sourceTerms.find(term => term.id === duplicateSourceTermId);

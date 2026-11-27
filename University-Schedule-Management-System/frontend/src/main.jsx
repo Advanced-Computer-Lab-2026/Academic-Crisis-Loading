@@ -94,8 +94,13 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
       if (!list) return;
       const r = input.getBoundingClientRect();
       const below = innerHeight - r.bottom - 12;
-      list.style.left = r.left + 'px';
-      list.style.width = Math.max(r.width, 160) + 'px';
+      // As wide as its options need (long course names stay readable in narrow fields), at least as wide
+      // as the field, at most 440px and never past the screen edge.
+      list.style.width = 'max-content';
+      list.style.minWidth = Math.max(r.width, 160) + 'px';
+      list.style.maxWidth = Math.max(Math.min(440, innerWidth - 24), Math.max(r.width, 160)) + 'px';
+      const width = list.offsetWidth || r.width;
+      list.style.left = Math.max(12, Math.min(r.left, innerWidth - 12 - width)) + 'px';
       list.style.top = r.bottom + 6 + 'px';
       list.style.bottom = '';
       list.style.maxHeight = Math.max(MIN_H, Math.min(MAX_H, below)) + 'px';
