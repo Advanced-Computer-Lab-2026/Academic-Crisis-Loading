@@ -516,7 +516,8 @@ const [capsOn,setCapsOn]=useState(false);
  const dismissRecoveryToast=useCallback(()=>setRecoveryToast(''),[]);
  const [resetFieldErrors,setResetFieldErrors]=useState({});
  const [resetEmailLocked,setResetEmailLocked]=useState(false);
- const signInEmailRef=useRef(null);
+  const signInEmailRef=useRef(null);
+ const navigationHistory=useRef([]);
  const [signInErrors,setSignInErrors]=useState({});
  const [otpStatus,setOtpStatus]=useState('');
  const otpCheckRef=useRef(0); // only the latest code check may change the form
