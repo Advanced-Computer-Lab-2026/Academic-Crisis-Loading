@@ -2,7 +2,7 @@ import {useCallback, useEffect, useId, useRef, useState} from 'react';
 import WeeklyTimetable from './WeeklyTimetable.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
-import ErrorToast from './ErrorToast.jsx';
+import ErrorDialog from './ErrorDialog.jsx';
 import ListSkeleton from './ListSkeleton.jsx';
 import './schedule-swap.css';
 
@@ -297,7 +297,7 @@ export default function SwapPage({base, token, user, embedded = false}) {
       </div>
 
       {flash?.kind === 'success' && <LoginSuccessToast message={flash.text} onDismiss={dismissFlash} dismissLabel="Dismiss swap notification" topLayer />}
-      {flash?.kind === 'error' && <ErrorToast message={flash.text} onDismiss={dismissFlash} dismissLabel="Dismiss swap error" />}
+      {flash?.kind === 'error' && <ErrorDialog message={flash.text} onClose={dismissFlash} />}
       {busy && <div className="swap-action-progress" role="status">{busy === 'submit' ? 'Submitting swap request…' : busy.startsWith('w') ? 'Withdrawing swap request…' : 'Completing schedule swap…'}</div>}
       {loading && !schedule && !mine.length && <ListSkeleton label="Loading…" />}
 
@@ -305,7 +305,7 @@ export default function SwapPage({base, token, user, embedded = false}) {
       {tab === 'groups' && (
         <div className="swap-panel swap-find-panel">
           {scheduleError && <Note>{scheduleError}</Note>}
-          {groups.error && <Note>{groups.error}</Note>}
+          {groups.error && groups.error !== scheduleError && <Note>{groups.error}</Note>}
           {schedule && <>
             <div className="swap-current-banner">
               <span className="swap-current-group" aria-hidden="true">{schedule.currentGroup}</span>
@@ -394,8 +394,10 @@ export default function SwapPage({base, token, user, embedded = false}) {
                   <p className="swap-muted">
                     {r.submittedAt ? `Submitted ${fmtDate(r.submittedAt)}` : ''}
                     {r.completedAt ? ` · Completed ${fmtDate(r.completedAt)}` : ''}
-                    {r.withdrawnAt ? ` · Withdrawn ${fmtDate(r.withdrawnAt)}` : ''}
-                    {r.expiredAt ? ` · Expired ${fmtDate(r.expiredAt)}` : ''}
+                    {/* An expired request stores its end date as withdrawnAt: label it by its status. */}
+                    {r.status === 'Expired'
+                      ? (r.expiredAt || r.withdrawnAt ? ` · Expired ${fmtDate(r.expiredAt || r.withdrawnAt)}` : '')
+                      : r.withdrawnAt ? ` · Withdrawn ${fmtDate(r.withdrawnAt)}` : ''}
                   </p>
                 </div>
                 {r.role === 'requester' && r.status === 'Open' && (

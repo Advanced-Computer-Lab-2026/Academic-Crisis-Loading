@@ -69,13 +69,13 @@ await step('pending-slot-changes', async () => {
     const current = offering.slots.find(x => x.type === type && Number(x.groupNumber) === Number(from));
     if (!offering.slots.some(x => x.type === type && Number(x.groupNumber) === to)) throw new Error(`${code} has no ${type} group ${to}`);
     const submittedAt = new Date(Date.UTC(2026, 10, 22 + day++, 9 + day, 10));
-    const note = `${s.fullName} ${sid}: ${code} ${type} ${from} -> ${to} (pending)`;
+    const note = `${s.fullName} ${sid}: ${code} ${type} ${from} (prefers ${to}, pending)`;
     await insert(db, 'advisingslotchangerequests', {
       student: s._id, registration: registration._id, course: course._id, courseOffering: offering._id,
-      activityType: type, fromGroupNumber: from, toGroupNumber: to,
+      activityType: type, fromGroupNumber: from, toGroupNumber: null, // the student cannot pick a group (req. 40): it is a preference note
       term: termDoc._id, academicYear: offering.academicYear, season: offering.term, courseCode: offering.courseCode || code, courseName: offering.courseName || course.name,
       currentSlot: current ? { groupNumber: current.groupNumber, day: current.day, startTime: current.startTime, endTime: current.endTime, room: current.room || '' } : undefined,
-      preferenceNote: '', reason, status: 'pending', submittedAt, createdAt: submittedAt, updatedAt: submittedAt, __v: 0
+      preferenceNote: `I would prefer ${type} group ${to}.`, reason, status: 'pending', submittedAt, createdAt: submittedAt, updatedAt: submittedAt, __v: 0
     }, note);
     if (s.assignedAdvisor) {
       const since = new Date();

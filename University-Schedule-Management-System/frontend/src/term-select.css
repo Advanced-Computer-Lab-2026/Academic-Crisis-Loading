@@ -27,3 +27,14 @@
 @keyframes term-select-down { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes term-select-up { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .term-select-list { animation: none; } .term-select-chevron { transition: none; } }
+
+/* Compact variant (CourseSelect in filter panels): same height and look as the other filter fields. */
+.term-select.is-compact .term-select-box { min-height: 48px; padding: 6px 14px 6px 8px; border-radius: 12px; font-size: .78rem; }
+.term-select.is-compact .term-select-box:is(:focus-visible, .is-open) { border-color: var(--md-primary); outline: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-primary) 14%, transparent); }
+.term-select.is-compact .term-select-value { gap: 10px; }
+.term-select.is-compact .term-select-value .term-select-icon { width: 30px; height: 30px; border-radius: 9px; }
+.term-select.is-compact .term-select-value .term-select-placeholder { padding-left: 6px; color: var(--md-on-surface); }
+.term-select.is-compact .term-select-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term-select-list .term-select-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.styled-select-sub { color: var(--md-on-surface-v); font-weight: 500; }
+.term-select-list li.is-active .styled-select-sub { color: inherit; opacity: .85; }

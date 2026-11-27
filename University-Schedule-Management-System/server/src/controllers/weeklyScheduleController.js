@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
-import { Registration } from '../models/Registration.js';
-import { visibleRegistrations } from './registeredCoursesController.js';
+import { findCurrentRegistrations } from '../services/registeredCoursesService.js';
 import { findUserByRef } from '../utils/resolveRef.js';
 import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
@@ -111,7 +110,7 @@ export async function buildWeeklySchedule(req) {
         DEFAULT_NORMAL_STATUS;
     const blockingStep = workflow.blockingStep ?? student.blockingStep ?? null;
 
-    const registrations = await Registration.find(visibleRegistrations(studentId, student.studentType));
+    const registrations = await findCurrentRegistrations(studentId, student.studentType); // current term only
     const courseIds = registrations.map((r) => r.course);
 
     const courses = courseIds.length

@@ -360,3 +360,7 @@
 .sp-lock-link { display: block; margin-top: 4px; }
 .sp-lock-link button { padding: 0; border: 0; background: none; color: var(--md-primary); font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .sp-lock-link button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; border-radius: 3px; }
+
+/* Preferences header: when the student last submitted or updated them. */
+.sp-prefs-toggle > .sp-prefs-updated { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: var(--t-inset); color: var(--md-on-surface-v); font-size: .62rem; font-weight: 600; white-space: nowrap; }
+@media (max-width: 560px) { .sp-prefs-toggle { flex-wrap: wrap; } }

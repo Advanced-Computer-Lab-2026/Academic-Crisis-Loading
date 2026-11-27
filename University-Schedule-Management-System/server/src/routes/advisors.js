@@ -1,6 +1,5 @@
 import {presentExtraRequest,withdrawableExtraFilter} from '../services/requestCompatibility.js';
 import { GraduationPlan, AdvisorRequest, ExitExamRequest, ExtraHoursRecord, MandatoryRemovalRequest } from '../models/AdvisorRequest.js';
-import slotChangeRequests from './slotChangeRequests.js';
 import { loadRemovalEligibility, checkRemovalReason, removalReasonType } from '../services/mandatoryRemovalPolicy.js';
 import { Router } from 'express';
 import { getAdvisingStudents, getStudentDetails, lookupAdvisor, addAdvisor, removeAdvisor } from '../controllers/advisorController.js';
@@ -174,7 +173,6 @@ studentAdvisorRouter.post('/plans/:id/submit',wrap(async(req,res)=>{
 
 const router = Router();
 router.use('/students/:studentId/sprint2', studentAdvisorRouter);
-router.use('/slot-change-requests', slotChangeRequests);
 
 
 function coordinatorOnly(req, res, next) {

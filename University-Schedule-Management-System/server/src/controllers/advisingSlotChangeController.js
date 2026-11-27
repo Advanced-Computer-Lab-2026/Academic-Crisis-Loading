@@ -408,12 +408,11 @@ export async function decideSlotChangeRequest(req, res) {
     }
 
     /* ----- approve: revalidate everything ----- */
+    // Requirement 47: the approver selects the exact replacement slot. The group the student asked for is a preference,
+    // so any group can be chosen; capacity and clashes are revalidated below for the chosen one.
     const selectedGroup = Number(replacementGroupNumber);
-    if (!Number.isInteger(selectedGroup) ||
-      (request.toGroupNumber != null && selectedGroup !== Number(request.toGroupNumber))) {
-      throw httpError(400, request.toGroupNumber == null
-        ? 'Select a replacement group'
-        : 'Select the exact replacement group requested');
+    if (!Number.isInteger(selectedGroup)) {
+      throw httpError(400, 'Select a replacement group');
     }
 
     const activityType = normalizeActivityType(request.activityType);

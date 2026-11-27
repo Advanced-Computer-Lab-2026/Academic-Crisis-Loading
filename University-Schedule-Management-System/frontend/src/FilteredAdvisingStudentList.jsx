@@ -6,6 +6,7 @@ import AdvisingSummaryDetailsDialog from './AdvisingSummaryDetailsDialog.jsx';
 import StudentDetailPanel from './StudentDetailPanel.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './filtered-advising-student-list.css';
+import { StyledSelect } from './CourseSelect.jsx';
 
 const EMPTY_FILTERS = {
   search: '',
@@ -51,7 +52,16 @@ function buildQuery(filters) {
 
 const SummaryIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h16M7 20v-8M12 20V4M17 20v-11"/></svg>;
 
+// Last update in the advisor's list: the date, and how long ago on a second line.
+function LastUpdate({ value }) {
+  const time = value ? new Date(value) : null;
+  if (!time || Number.isNaN(time.getTime())) return <span className="fa-muted">—</span>;
+  const days = Math.floor((Date.now() - time.getTime()) / 86400000);
+  return <span className="fa-when"><span>{time.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span><small>{days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`}</small></span>;
+}
+
 export default function FilteredAdvisingStudentList({ base, token, role }) {
+  const statusLabel = role === 'advisor' ? 'Workflow status' : 'Schedule status';
   const enhanced = useEnhanced();
   const coordinatorView = role === 'coordinator';
   const [students, setStudents] = useState([]);
@@ -169,9 +179,21 @@ export default function FilteredAdvisingStudentList({ base, token, role }) {
       {otherAdvisors.map((advisor) => <option key={advisor.id} value={advisor.id}>{advisor.name}{advisor.email ? ` (${advisor.email})` : ''}</option>)}
     </>],
     major: ['Major', 'Any major', majors.map((value) => <option key={value}>{value}</option>)],
-    scheduleStatus: ['Schedule status', 'Any status', scheduleStatuses.map((value) => <option key={value}>{value}</option>)],
+    scheduleStatus: [statusLabel, 'Any status', scheduleStatuses.map((value) => <option key={value}>{value}</option>)],
     reason: ['Advising reason', 'Any reason', advisingReasons.map((value) => <option key={value}>{value}</option>)],
     requestType: ['Pending request type', 'Any request', pendingRequestTypes.map((value) => <option key={value}>{value}</option>)]
+  };
+  // The same filters for the styled drop-downs: label, "any" text, icon and plain options.
+  const plain = (values) => values.map((value) => ({ value, label: value }));
+  const styledDropdowns = {
+    advisor: ['Advisor', 'Any advisor', 'users', [
+      ...(filterOptions.currentAdvisorId ? [{ value: 'me', label: 'My assigned students' }] : []),
+      ...otherAdvisors.map((advisor) => ({ value: advisor.id, label: advisor.name, sub: advisor.email || '' }))
+    ]],
+    major: ['Major', 'Any major', 'cap', plain(majors)],
+    reason: ['Advising reason', 'Any reason', 'note', plain(advisingReasons)],
+    scheduleStatus: [statusLabel, 'Any status', 'clock', plain(scheduleStatuses)],
+    requestType: ['Pending request type', 'Any request', 'swap', plain(pendingRequestTypes)]
   };
   const renderDropdown = (key) => {
     const [label, any, options] = dropdowns[key];
@@ -250,7 +272,7 @@ export default function FilteredAdvisingStudentList({ base, token, role }) {
   const pendingRequest = advising.pendingRequestType || selected?.pendingRequestType;
   const advisingFacts = d ? [
     ['Advising reason', valueOrDash(advising.advisingReason || selected?.advisingReason)],
-    ['Schedule status', <span className={`sdp-pill sdp-${scheduleStatusTone(scheduleStatus) || 'neutral'}`}>{valueOrDash(scheduleStatus)}</span>],
+    [statusLabel, <span className={`sdp-pill sdp-${scheduleStatusTone(scheduleStatus) || 'neutral'}`}>{valueOrDash(scheduleStatus)}</span>],
     ['Pending request', pendingRequest ? <span className="sdp-pill sdp-amber">{sentence(pendingRequest)}</span> : <span className="sdp-pill sdp-green">None</span>]
   ] : null;
 
@@ -263,13 +285,21 @@ export default function FilteredAdvisingStudentList({ base, token, role }) {
   if (enhanced) return <section className="eh-page">
     <PageHead title="Advising students"/>
     <SearchBar value={filters.search} onChange={v => setFilter('search')({ target: { value: v } })} ariaLabel="Search students" placeholder="Search by student ID, full name or GUC email" activeCount={Object.entries(filters).filter(([key, value]) => key !== 'search' && value).length}>
-      {['advisor', 'major', 'reason', 'scheduleStatus', 'requestType'].map(key => { const [label, any, options] = dropdowns[key]; return <label key={key} className="form-field"><span>{label}</span><select data-native-select value={filters[key]} onChange={setFilter(key)}><option value="">{any}</option>{options}</select></label>; })}
+      {['advisor', 'major', 'reason', 'scheduleStatus', 'requestType'].map(key => { const [label, any, icon, options] = styledDropdowns[key]; return <StyledSelect key={key} label={label} placeholder={any} icon={icon} options={options} value={filters[key]} onChange={value => setFilters(current => ({ ...current, [key]: value }))}/>; })}
       <ClearButton className="secondary-button" onClear={clearFilters} disabled={loading || !Object.values(filters).some(Boolean)}>Clear</ClearButton>
     </SearchBar>
     <Directory className={`eh-advising-students eh-advising-list${coordinatorView ? ' eh-coordinator-advising-students' : ''}`} label="Advising students" head={`${students.length} student${students.length === 1 ? '' : 's'}`} loading={loading} loadingLabel="Loading students…" error={error} onRetry={() => load()} empty="No students match these filters."
       actions={filterOptions.currentAdvisorId && <label className="eh-check"><input type="checkbox" checked={filters.advisor === 'me'} disabled={loading} onChange={event => setFilters({ ...filters, advisor: event.target.checked ? 'me' : '' })}/>My assigned students</label>}
-      columns={['Student', 'Student ID', 'Major', 'Advisor', 'Schedule status']} template="minmax(230px, 1.5fr) minmax(120px, .8fr) minmax(90px, .5fr) minmax(150px, 1fr) minmax(150px, 1fr)"
-      rows={students.map((student, index) => ({ id: student.id || index, student, name: student.fullName, sub: student.studentId || student.studentEmail, cells: [student.studentId || student.studentEmail, valueOrDash(student.major), advisorName(student.assignedAdvisor) || 'Unassigned'], badge: [valueOrDash(student.scheduleStatus), scheduleStatusTone(student.scheduleStatus)] }))}
+      {...(role === 'advisor'
+        // Advisor (requirement 49): workflow status, blocking step and last update time; the student ID sits under the name.
+        ? { columns: ['Student', 'Advisor', 'Blocking step', 'Last update', statusLabel], template: 'minmax(220px, 1.4fr) minmax(150px, 1fr) minmax(170px, 1.1fr) minmax(120px, .7fr) minmax(150px, .9fr)',
+            rows: students.map((student, index) => ({ id: student.id || index, student, name: student.fullName, sub: student.studentId || student.studentEmail,
+              cells: [advisorName(student.assignedAdvisor) || <span className="fa-muted">Unassigned</span>,
+                student.blockingStep ? <span className="fa-blocker" title={student.blockingStep}>{student.blockingStep}</span> : <span className="fa-muted">None</span>,
+                <LastUpdate value={student.lastUpdate}/>],
+              badge: [valueOrDash(student.scheduleStatus), scheduleStatusTone(student.scheduleStatus)] })) }
+        : { columns: ['Student', 'Student ID', 'Major', 'Advisor', statusLabel], template: 'minmax(230px, 1.5fr) minmax(120px, .8fr) minmax(90px, .5fr) minmax(150px, 1fr) minmax(150px, 1fr)',
+            rows: students.map((student, index) => ({ id: student.id || index, student, name: student.fullName, sub: student.studentId || student.studentEmail, cells: [student.studentId || student.studentEmail, valueOrDash(student.major), advisorName(student.assignedAdvisor) || 'Unassigned'], badge: [valueOrDash(student.scheduleStatus), scheduleStatusTone(student.scheduleStatus)] })) })}
       selectedId={selected?.id} onSelect={row => choose(row.student)} onDeselect={clearSelection} detailLabel="Student details"
       detail={selected && (summaryOpen
         ? <AdvisingSummaryDetailsDialog inline student={selected} selected={summary} loading={summaryLoading} error={summaryError} onBack={() => setSummaryOpen(false)} onClose={clearSelection}/>
@@ -312,7 +342,7 @@ export default function FilteredAdvisingStudentList({ base, token, role }) {
           <label className="form-field"><span>Advising reason</span><select value={filters.reason} onChange={setFilter('reason')}>
             <option value="">Any reason</option>{advisingReasons.map((value) => <option key={value}>{value}</option>)}
           </select></label>
-          <label className="form-field"><span>Schedule status</span><select value={filters.scheduleStatus} onChange={setFilter('scheduleStatus')}>
+          <label className="form-field"><span>{statusLabel}</span><select value={filters.scheduleStatus} onChange={setFilter('scheduleStatus')}>
             <option value="">Any status</option>{scheduleStatuses.map((value) => <option key={value}>{value}</option>)}
           </select></label>
           <label className="form-field"><span>Pending request type</span><select value={filters.requestType} onChange={setFilter('requestType')}>

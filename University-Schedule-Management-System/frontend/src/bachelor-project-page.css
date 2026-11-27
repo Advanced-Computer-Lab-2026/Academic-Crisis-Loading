@@ -100,3 +100,31 @@
 @keyframes bp-confirm-in { from { opacity: 0; transform: translateY(4px); } }
 @media (max-width: 480px) { .bp-actions-end, .bp-actions-end .bp-btn { flex: 1 1 auto; } }
 @media (prefers-reduced-motion: reduce) { .bp-btn, .bp-btn svg, .bp-actions.is-confirming { transition: none; animation: none; } }
+
+/* Requirement 60: the rules for the courses taken with the project, and the next step after adding it. */
+.bp-rules { display: grid; gap: 6px; margin: 0 0 14px; padding: 12px 14px 12px 32px; border-radius: 12px; background: var(--t-inset); color: var(--md-on-surface); font-size: .74rem; line-height: 1.5; }
+.bp-rules b { color: var(--md-primary); }
+.bp-next { margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--status-amber-bar); border-radius: 0 10px 10px 0; background: var(--status-amber-bg); color: var(--status-amber-text); font-size: .74rem; line-height: 1.5; }
+
+/* Rules box with a close button (the choice is remembered for this tab). */
+.bp-rules-box { position: relative; }
+.bp-rules-box .bp-rules { padding-right: 44px; }
+.bp-rules-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--md-on-surface-v); cursor: pointer; }
+.bp-rules-close:hover { background: var(--md-primary-c); color: var(--md-on-primary-c); }
+.bp-rules-close:focus-visible, .bp-rules-show:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.bp-rules-show { margin: 0 0 12px; padding: 4px 0; border: 0; background: none; color: var(--md-primary); font: 700 .72rem Manrope, sans-serif; text-decoration: underline; cursor: pointer; }
+
+/* No eligible students: the rule, and each advising student's reasons. */
+.bp-why { display: grid; gap: 14px; margin-top: 16px; padding: 18px 20px; border: 1px solid var(--md-outline-v); border-radius: 18px; background: var(--t-card); }
+.bp-why > header { display: flex; gap: 14px; align-items: flex-start; }
+.bp-why-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--md-primary-c); color: var(--md-primary); }
+.bp-why h3 { margin: 0 0 4px; font: 700 .9rem Manrope, sans-serif; }
+.bp-why header p { margin: 0; color: var(--md-on-surface-v); font-size: .76rem; line-height: 1.5; }
+.bp-why h4 { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: var(--md-on-surface); font: 700 .8rem Manrope, sans-serif; }
+.bp-why h4 em { display: grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font: 800 .64rem/1 Manrope, sans-serif; font-style: normal; }
+.bp-why-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.bp-why-list > li { display: flex; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--t-inset); }
+.bp-why-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--md-primary-c); color: var(--md-on-primary-c); font: 800 .68rem Manrope, sans-serif; }
+.bp-why-list b { font-size: .8rem; }
+.bp-why-list small { color: var(--md-on-surface-v); font-size: .68rem; }
+.bp-why-list ul { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 16px; color: var(--status-red-text); font-size: .72rem; line-height: 1.45; }

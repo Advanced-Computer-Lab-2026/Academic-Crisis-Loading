@@ -142,6 +142,7 @@ function Preferences({ prefs }) {
   return <section className={`sp-prefs${open ? ' is-open' : ''}`}>
     <button type="button" className="sp-prefs-toggle" aria-expanded={open} onClick={() => setOpen(v => !v)} disabled={!prefs.hasSubmitted}>
       <Icon name="heart" /><span><b>Student’s preferences</b><small>{prefs.hasSubmitted ? 'Satisfy them when you can; academic rules come first.' : 'The student has not submitted any preferences.'}</small></span>
+      {prefs.hasSubmitted && (p.updatedAt || p.submittedAt) && <span className="sp-prefs-updated" title="When the student last submitted or updated these preferences"><Icon name="clock" size={14} />Last updated {new Date(p.updatedAt || p.submittedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>}
       {prefs.hasSubmitted && <Icon name="chevron" />}
     </button>
     {open && <div className="sp-prefs-body">

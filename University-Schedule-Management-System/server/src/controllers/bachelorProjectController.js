@@ -3,27 +3,16 @@ import User from '../models/User.js';
 import BachelorProject from '../models/BachelorProject.js';
 import { Registration } from '../models/Registration.js';
 import { resolveUserId } from '../utils/resolveRef.js';
-import { bachelorEligibility, buildCourseIndex } from '../services/advisingRules.js';
+import { syncBachelorExtraHours } from '../services/bachelorExtraHours.js';
+import { bachelorEligibility, buildCourseIndex, courseRecordsByStudent, bachelorLoadProblems, isProjectCourse, BACHELOR_MAX_CORE, BACHELOR_MAX_HUMANITIES, BACHELOR_MAX_COURSES } from '../services/advisingRules.js';
 
 const SEASONS = ['Winter', 'Spring'];
 const ADVISING_ROLES = ['advising_student', 'advising-student'];
-const MAX_OTHER_COURSES = 4; // courses allowed together with the project
-const MAX_CORE = 2;
-const MAX_HUMA = 2;
-
-// Optional exact catalogue code of the project course; otherwise it is found by name.
-const PROJECT_CODE = process.env.BACHELOR_PROJECT_CODE || '';
-
 const normRole = (r) => String(r || '').replace(/-/g, '_');
 const httpError = (status, message) => Object.assign(new Error(message), { status });
-const noSpace = (s) => String(s ?? '').replace(/\s+/g, '').toUpperCase();
 
-// Humanities = German courses, Seminar, Introduction to Management, Project Management
-const HUMA_NAME = /german|seminar|introduction to management|project management/i;
-const isHuma = (c) => c.courseType === 'huma' || HUMA_NAME.test(c.name || '');
-const isCore = (c) => c.courseType === 'core' && !isHuma(c);
-const isProject = (c) =>
-  PROJECT_CODE ? noSpace(c.code) === noSpace(PROJECT_CODE) : /bachelor\s*project/i.test(c.name || '');
+// The project course and the limits on the courses taken with it are shared (services/advisingRules.js).
+const isProject = isProjectCourse;
 
 // POST /api/schedule-draft/:studentId/bachelor-project   body: { season: 'Winter' | 'Spring' }
 export async function addBachelorProject(req, res) {
@@ -52,9 +41,13 @@ export async function addBachelorProject(req, res) {
 
     const db = mongoose.connection.db;
 
-    /* ---- the student's editable draft for the chosen term (optional) ---- */
+    /* ---- the chosen season's current or next term (never a past one), and the student's draft for it ---- */
+    const termDoc = await db.collection('terms').find({ season: term, termEnd: { $gte: new Date() } }).sort({ termStart: 1 }).limit(1).next();
+    if (!termDoc) throw httpError(409, `No current or upcoming ${term} term is defined`);
+    const year = String(termDoc.academicYear).replace('-', '/');
+    const years = [year, year.replace('/', '-')];
     const draft = await db.collection('scheduledrafts').findOne(
-      { student: student._id, term, status: 'Draft' },
+      { student: student._id, term, academicYear: { $in: years }, status: 'Draft' },
       { sort: { createdAt: -1 } }
     );
 
@@ -63,16 +56,15 @@ export async function addBachelorProject(req, res) {
     const project = courses.find(isProject);
     if (!project) throw httpError(404, 'The bachelor project course was not found in the course catalogue');
 
-    const eligibility = bachelorEligibility(student, buildCourseIndex(courses));
+    const records = (await courseRecordsByStudent(db, [student._id])).get(String(student._id));
+    const eligibility = bachelorEligibility(student, buildCourseIndex(courses), records);
     if (!eligibility.eligible) {
       throw httpError(409, `The student is not eligible for the bachelor project: ${eligibility.reasons.join('; ')}.`);
     }
 
-    const offeringFilter = { course: project._id, term, status: 'published' };
-    if (draft) offeringFilter.academicYear = draft.academicYear;
-    const offering = await db.collection('courseofferings').findOne(offeringFilter, { sort: { createdAt: -1 } });
+    const offering = await db.collection('courseofferings').findOne({ course: project._id, term, academicYear: { $in: years }, status: 'published' }, { sort: { createdAt: -1 } });
     if (!offering) {
-      throw httpError(409, `The bachelor project has no published offering for ${draft ? `${draft.academicYear} ` : ''}${term}`);
+      throw httpError(409, `The bachelor project has no published offering for ${term} ${year}`);
     }
 
     const existing = await BachelorProject.findOne({ student: student._id, course: project._id });
@@ -94,15 +86,9 @@ export async function addBachelorProject(req, res) {
     const ids = new Set([...registrations.map((r) => String(r.course)), ...entries.map((e) => String(e.course))]);
     ids.delete(String(project._id));
     const others = [...ids].map((id) => byId.get(id)).filter(Boolean);
-    const core = others.filter(isCore).length;
-    const huma = others.filter(isHuma).length;
-
-    const problems = [];
-    if (others.length > MAX_OTHER_COURSES) problems.push(`more than ${MAX_OTHER_COURSES} other courses (${others.length})`);
-    if (core > MAX_CORE) problems.push(`more than ${MAX_CORE} core courses (${core})`);
-    if (huma > MAX_HUMA) problems.push(`more than ${MAX_HUMA} humanities courses (${huma})`);
+    const { problems, core, humanities: huma } = bachelorLoadProblems(others);
     if (problems.length) {
-      throw httpError(409, `A student may take at most ${MAX_CORE} core and ${MAX_HUMA} humanities courses (${MAX_OTHER_COURSES} in total) with the bachelor project. This student has ${problems.join(' and ')}. Remove courses first.`);
+      throw httpError(409, `A student may take at most ${BACHELOR_MAX_COURSES} courses with the bachelor project: ${BACHELOR_MAX_CORE} core and ${BACHELOR_MAX_HUMANITIES} humanities. This student has ${problems.join(' and ')}. Remove courses first.`);
     }
 
     /* ---- add it: record, registration, then draft entry (undone together if a step fails) ---- */
@@ -153,7 +139,7 @@ export async function addBachelorProject(req, res) {
         addedBy: viewer._id
       });
 
-      registration = await Registration.create({ student: student._id, course: project._id });
+      registration = await Registration.create({ student: student._id, course: project._id, bachelorProject: true, projectTerm: term });
 
       if (draft) {
         const update = await db.collection('scheduledrafts').updateOne(
@@ -171,8 +157,17 @@ export async function addBachelorProject(req, res) {
       throw err;
     }
 
+    // The courses taken with the project are extra hours: open (or update) their extra-hours request for the Coordinator.
+    let extraHours = { action: 'none' };
+    try {
+      extraHours = await syncBachelorExtraHours({ studentId: student._id, season: term, academicYear: offering.academicYear, courseIds: [...ids], actorId: viewer._id });
+    } catch (syncError) {
+      extraHours = { action: 'failed', message: syncError.message };
+    }
+
     return res.status(201).json({
-      message: `Bachelor project added to the schedule for ${term}${draft ? ' (and its draft)' : ''}`,
+      extraHours,
+      message: `Bachelor project added to the schedule for ${term}${draft ? ' (and its draft)' : ''}${extraHours.action === 'created' || extraHours.action === 'updated' ? `. An extra-hours request for the ${extraHours.requestedHours} hours taken with it was sent to the Coordinator` : ''}`,
       draftId: draft?._id ?? null,
       addedToDraft: Boolean(draft),
       bachelorProjectId: record._id,

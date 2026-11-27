@@ -20,6 +20,7 @@ export const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
 // Status labels (picked from ALL_STATUSES) and the stage of a stored status.
 export { STATUS, phaseOf, isWorkflowStatus } from './scheduleStatus.js';
 import { phaseOf } from './scheduleStatus.js';
+import { bachelorProjectInTerm, bachelorLoadProblems, isProjectCourse, BACHELOR_MAX_COURSES, BACHELOR_MAX_CORE, BACHELOR_MAX_HUMANITIES } from './advisingRules.js';
 
 // Course codes are compared without spaces or case ("CSEN 102" == "csen102").
 export const norm = (code) => String(code ?? '').replace(/\s+/g, '').toUpperCase();
@@ -944,6 +945,25 @@ export async function validateDraft({ student, draft, catalog }) {
       `${hours.selectedHours} credit hours are selected but only ${hours.totalAllowedHours} are allowed` +
         (hours.probation ? ' (probation students cannot receive extra hours)' : ' (standard allowance plus approved extra hours)')
     );
+  }
+
+  // Requirement 60: with the bachelor project, at most four other courses (two core, two humanities), and each of
+  // them is extra hours: it needs an approved extra-hours request that is settled (paid or deferred) for this term.
+  if (await bachelorProjectInTerm(mongoose.connection.db, student._id, draft)) {
+    const others = entries.map((entry) => catalog.byId.get(String(entry.course)) || { code: entry.courseCode, name: entry.courseName })
+      .filter((course) => !isProjectCourse(course));
+    const load = bachelorLoadProblems(others);
+    if (load.problems.length) {
+      add('BACHELOR_COURSE_LIMIT', `With the bachelor project a student may take at most ${BACHELOR_MAX_COURSES} courses (${BACHELOR_MAX_CORE} core and ${BACHELOR_MAX_HUMANITIES} humanities); this schedule has ${load.problems.join(' and ')}`);
+    }
+    const settled = await activeExtraHours(student, draft);
+    for (const course of others) {
+      if (!settled.codes.has(norm(course.code))) {
+        add('BACHELOR_EXTRA_HOURS', `${course.code} is taken with the bachelor project, so it counts as extra hours: it needs an approved extra-hours request that the student has paid or deferred`, course.code, 'blocking', {
+          hint: 'Submit an extra-hours request for it; once the Coordinator approves it and the student pays or defers it, this issue clears.'
+        });
+      }
+    }
   }
 
   return { issues, hours };

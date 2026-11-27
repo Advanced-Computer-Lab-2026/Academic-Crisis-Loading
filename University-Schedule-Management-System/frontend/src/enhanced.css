@@ -186,3 +186,12 @@
 .eh .eh-advising-requests .eh-detail :is(.rr-detail-section, .dx-block, .ehr-detail, .admin-directory-info-section, .result-panel) { padding-top: 30px; padding-bottom: 30px; }
 .eh .eh-advising-requests .eh-page .result-list li { padding-top: 15px; padding-bottom: 15px; }
 
+
+/* Staff transcript opened inside a section's tabs: the way back to the academic years (the page header is hidden there). */
+/* Same look as "Back to student details" (.asv-back): a plain text link, highlighted on hover. */
+.eh-page .tx-back { display: inline-flex; align-items: center; gap: 6px; width: max-content; min-height: 30px; margin: 0 0 12px -8px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--md-primary); font: 700 .78rem Manrope, sans-serif; cursor: pointer; }
+.eh-page .tx-back:hover { background: var(--md-primary-c); }
+.eh-page .tx-back svg { transition: transform .18s ease; }
+.eh-page .tx-back:hover svg { transform: translateX(-2px); }
+.eh-page .tx-back:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .eh-page .tx-back svg { transition: none; } }

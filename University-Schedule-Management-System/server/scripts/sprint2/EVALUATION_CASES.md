@@ -9,8 +9,8 @@ Every account uses the team's shared test password. The current term is **Winter
 | Administrator | mark.elbadry@guc.edu.eg | Accounts (activate/deactivate), terms, catalogue, offerings, financial records, schedule history |
 | Administrator | hossam.elbadry@guc.edu.eg | Second admin |
 | Coordinator | sara.nabil@guc.edu.eg | Decisions on extra hours, exit exams, mandatory removals and graduation plans; advisor assignment; templates; publish requests |
-| Advising advisor | tarek.ibrahim@guc.edu.eg | 6 advisees: Hana Khaled, Salma, Mazen, Omar, Karim, Ali |
-| Advising advisor | mona.hegazy@guc.edu.eg | Adam, Dana ×2 |
+| Advising advisor | tarek.ibrahim@guc.edu.eg | 8 advisees: Hana Khaled, Salma, Mazen, Omar, Karim, Ali, **Adam, Lila** (bachelor project cases) |
+| Advising advisor | mona.hegazy@guc.edu.eg | Dana ×2 |
 | Advising advisor | noha.hamid@guc.edu.eg (name on the account: Dr. Ahmed Mahmoud Reda) | Jana Hazem, Bassel, Hana Sherif |
 | Advising advisor | rania.fouad@guc.edu.eg | Jana Hossam, Ziad |
 | Advisor (not advising) | yasser.mansour@, heba.salah@, wael.soliman@guc.edu.eg | Coordinator demo: add an advisor to advising |
@@ -22,15 +22,15 @@ Every account uses the team's shared test password. The current term is **Winter
 | Jana Hazem Hassan 64-12345 | ali.elfarargy@student.guc.edu.eg | **Probation**; **unattended mandatory DE 303** and failed ELCT 201 → mandatory courses in her Winter 26/27 draft (**incomplete draft**); pending mandatory-removal request; exit exam **not eligible** (other courses can't be placed) |
 | Karim Tarek Salem 64-20456 | karim.salem@student.guc.edu.eg | Probation; schedule **Ready for Student Review** (Winter 26/27); pending schedule-change request |
 | Dana Ali Mostafa 61-12345 | dana.ali@student.guc.edu.eg | Probation (no extra hours); **completed draft** (Winter 26/27) |
-| Dana Ali Mostafa 61-1234567 | danaa.ali@student.guc.edu.eg | **Processed** schedule; **2 pending slot changes** (CSEN 501 tut 1→3, CSEN 502 tut 1→2): approve one, the student withdraws the other |
-| Mazen Ibrahim Adel 55-41872 | mazen.adel@student.guc.edu.eg | Pending slot changes (DMET 702 tut 3→2 can be approved); pending extra hours; **failed gateway payment**; deferred payment |
-| Salma Wael Fathy 55-31234 | salma.fathy@student.guc.edu.eg | Pending slot change CSEN 501 tut 1→2 **clashes** with her timetable → **reject** path; awaiting payment, **insufficient wallet** (EGP 1,000 vs 3,000) |
+| Dana Ali Mostafa 61-1234567 | danaa.ali@student.guc.edu.eg | **Processed** schedule; **2 pending slot changes** (CSEN 501 tutorial 1, note "prefer group 3"; CSEN 502 tutorial 1, note "prefer group 2"): the approver picks the replacement and approves one, the student withdraws the other |
+| Mazen Ibrahim Adel 55-41872 | mazen.adel@student.guc.edu.eg | Pending slot changes (DMET 702 tutorial 3, note "prefer group 2": approve with group 2); pending extra hours; **failed gateway payment**; deferred payment |
+| Salma Wael Fathy 55-31234 | salma.fathy@student.guc.edu.eg | Pending slot change CSEN 501 tutorial 1, note "prefer group 2": group 2 **clashes** with her timetable, so it can't be approved with group 2 (pick another group or **reject**); awaiting payment, **insufficient wallet** (EGP 1,000 vs 3,000) |
 | Hana Khaled Gamal 52-50219 | hana.gamal@student.guc.edu.eg | **Exit-exam eligible** (only failed course CSEN 501): the advisor submits one live; awaiting payment, insufficient wallet (0 vs 2,400) |
 | Ziad Osama Hamdy 58-91265 | ziad.hamdy@student.guc.edu.eg | Exit-exam eligible (COMM 401) with a **pending exit-exam request** for the Coordinator to approve or reject; awaiting payment, insufficient wallet |
-| Jana Hossam Zaki 58-90127 | jana.zaki@student.guc.edu.eg | **Bachelor-project eligible**; graduation plan **accepted**; approved extra hours CSEN 1003 awaiting payment with a **sufficient wallet** (EGP 54,000 vs 3,200); paid and refunded records |
-| Adam Sherif Nabil 52-60733 | adam.nabil@student.guc.edu.eg | Bachelor-project eligible; **paid** (wallet and gateway), deferred and awaiting-choice records; graduation plan **submitted** |
-| Hana Sherif Nabil 52-60777 | hana.nabil@student.guc.edu.eg | Bachelor-project eligible; pending extra hours; graduation plan submitted |
-| Lila Sherif Nabil 58-60777 | lila.nabil@student.guc.edu.eg | Bachelor-project eligible; **no schedule**; **no advisor assigned** (Coordinator assigns one) |
+| Jana Hossam Zaki 58-90127 | jana.zaki@student.guc.edu.eg | **Bachelor-project eligible; adding the project is refused** (CSEN 701–704 = 4 core, at most 2); graduation plan **accepted**; approved extra hours CSEN 1003 awaiting payment with a **sufficient wallet** (EGP 54,000 vs 3,200); paid and refunded records |
+| Adam Sherif Nabil 52-60733 | adam.nabil@student.guc.edu.eg | Advisor **Eng. Tarek**. **Bachelor-project eligible; adding the project succeeds** (CSEN 901 + CSEN 903 = 2 core); **paid** (wallet and gateway), deferred and awaiting-choice records; graduation plan **submitted** |
+| Hana Sherif Nabil 52-60777 | hana.nabil@student.guc.edu.eg | No advisor (the **Coordinator** adds it). **Bachelor-project eligible; adding the project succeeds** (DE 101 = 1 humanities); pending extra hours; graduation plan submitted |
+| Lila Sherif Nabil 58-60777 | lila.nabil@student.guc.edu.eg | Advisor **Eng. Tarek**. **Bachelor-project eligible; adding the project is refused** (CSEN 901 + CSEN 903 + DMET 901 = 3 core, at most 2); **no schedule**; **no advisor assigned** (Coordinator assigns one) |
 | Laila Amr Hegazy 49-70518 | laila.hegazy@student.guc.edu.eg | **No schedule**; no advisor assigned; deferred payment; graduation plan **draft** |
 | Bassel Mahmoud Reda 49-80344 | bassel.reda@student.guc.edu.eg | Pending extra hours EGP 4,800 vs wallet 3,000 (insufficient after approval); refunded records |
 | Omar Ahmed Hassan 55-41999 | omar.hassan@student.guc.edu.eg | Good standing; several drafts (no academic history recorded) |

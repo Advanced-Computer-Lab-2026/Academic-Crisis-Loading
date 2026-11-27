@@ -60,11 +60,43 @@ export default function BachelorProjectPage({
   const [addErrorToast, setAddErrorToast] = useState('');
   const [sort, setSort] = useState('name');
   const [result, setResult] = useState(null);
+  const [upcoming, setUpcoming] = useState({}); // season -> its current or next term, as the server resolves it
+  const [others, setOthers] = useState([]); // advising students who are not eligible, with the reasons
+  const [rulesOpen, setRulesOpen] = useState(() => { try { return sessionStorage.getItem('ussmBpRulesHidden') !== '1'; } catch { return true; } });
+  const hideRules = () => { setRulesOpen(false); try { sessionStorage.setItem('ussmBpRulesHidden', '1'); } catch { /* not stored */ } };
+  const showRules = () => { setRulesOpen(true); try { sessionStorage.removeItem('ussmBpRulesHidden'); } catch { /* not stored */ } };
 
   const requestId = useRef(0);
+  const addingRef = useRef(false); // blocks a second add request while one is running
   const autoOpenedStudentId = useRef('');
   const normalizedBase = String(base || '').replace(/\/$/, '');
 
+  // Winter / Spring mean the current or next term of that season (never a past one), like bachelorProjectController.js.
+  useEffect(() => {
+    let live = true;
+    fetch(`${normalizedBase}/api/terms`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then(response => response.json())
+      .then(data => {
+        if (!live) return;
+        const now = Date.now();
+        const next = {};
+        for (const season of ['Winter', 'Spring']) {
+          const found = (data.terms || [])
+            .filter(t => t.season === season && new Date(t.termEnd).getTime() >= now)
+            .sort((a, b) => new Date(a.termStart) - new Date(b.termStart))[0];
+          if (found) next[season] = found;
+        }
+        setUpcoming(next);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [normalizedBase, token]);
+  const termLabel = season => (upcoming[season] ? `${season} ${String(upcoming[season].academicYear).replace('-', '/')}` : season);
+  const termDates = season => {
+    const t = upcoming[season];
+    const day = value => new Date(value).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+    return t ? `${day(t.termStart)} – ${day(t.termEnd)}` : '';
+  };
   const load = useCallback(
     async (query = search) => {
       const request = ++requestId.current;
@@ -92,12 +124,14 @@ export default function BachelorProjectPage({
 
         const rows = (data.students || []).filter(
           item =>
-            item.bachelorProject?.eligible &&
-            !addedIds.includes(String(item.id)) &&
+            (item.bachelorProject?.eligible || item.bachelorProject?.added) &&
             (!studentId || String(item.studentId) === String(studentId)),
         );
 
         setStudents(rows);
+        setOthers((data.students || []).filter(
+          item => !item.bachelorProject?.eligible && !item.bachelorProject?.added && (!studentId || String(item.studentId) === String(studentId)),
+        ));
       } catch (err) {
         if (request === requestId.current) {
           setError(err.message || 'Could not load eligible students.');
@@ -168,8 +202,8 @@ export default function BachelorProjectPage({
   }
 
   async function addProject() {
-    if (!student || !term || busy) return;
-
+    if (!student || !term || busy || addingRef.current) return;
+    addingRef.current = true;
     setBusy(true);
     setError('');
     setAddErrorToast('');
@@ -197,13 +231,14 @@ export default function BachelorProjectPage({
 
       setConfirmation(false);
       setAddedIds(current => [...current, String(student.id)]);
-      setStudents(current =>
-        current.filter(item => String(item.id) !== String(student.id)),
-      );
+      setStudents(current => current.map(item => String(item.id) !== String(student.id) ? item : {
+        ...item,
+        bachelorProject: { ...item.bachelorProject, added: { term: data.project?.term || term, academicYear: data.project?.academicYear || '', addedAt: new Date().toISOString() } },
+      }));
 
       const message =
         data.message ||
-        `Bachelor project added for ${student.fullName} in ${term}.`;
+        `Bachelor project added for ${student.fullName} in ${termLabel(term)}.`;
 
       setToast(message);
 
@@ -219,10 +254,10 @@ export default function BachelorProjectPage({
         err.message || 'Could not add the bachelor project.',
       );
     } finally {
+      addingRef.current = false;
       setBusy(false);
     }
   }
-
   const sorted = useMemo(
     () =>
       [...students].sort((a, b) => {
@@ -278,7 +313,7 @@ export default function BachelorProjectPage({
         >
           <p>
             Are you sure you want to add the bachelor project to{' '}
-            <b>{student.fullName}</b> for <b>{term}</b>?
+            <b>{student.fullName}</b> for <b>{termLabel(term)}</b>?
           </p>
           <footer>
             <button
@@ -360,7 +395,23 @@ export default function BachelorProjectPage({
         />
 
         <div className="admin-directory-content">
-          {result ? (
+          {!result && student.bachelorProject?.added ? (
+            <section className="admin-directory-info-section bp-done" role="status">
+              <span className="bp-done-icon">
+                <Check />
+              </span>
+              <h3>Bachelor project already added</h3>
+              <p>
+                The project is in this student's schedule for{' '}
+                <b>{student.bachelorProject.added.term} {student.bachelorProject.added.academicYear}</b>
+                {student.bachelorProject.added.addedAt ? ` (added ${new Date(student.bachelorProject.added.addedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })})` : ''}.
+                A student has the bachelor project once.
+              </p>
+              <p className="bp-next">
+                <b>Next step:</b> the courses taken with the project are extra hours. Their extra-hours request was sent to the Coordinator automatically and follows any change to these courses; once it is approved and the student pays or defers it, the schedule can be processed.
+              </p>
+            </section>
+          ) : result ? (
             <section
               className="admin-directory-info-section bp-done"
               role="status"
@@ -395,7 +446,19 @@ export default function BachelorProjectPage({
                       : 'No draft for this term'}
                   </dd>
                 </div>
+                {result.otherCourses && (
+                  <div>
+                    <dt>Courses with the project</dt>
+                    <dd>
+                      {result.otherCourses.total} of 4 · {result.otherCourses.core} core,{' '}
+                      {result.otherCourses.humanities} humanities
+                    </dd>
+                  </div>
+                )}
               </dl>
+              <p className="bp-next">
+                <b>Next step:</b> the courses taken with the project are extra hours. Their extra-hours request was sent to the Coordinator automatically and follows any change to these courses; once it is approved and the student pays or defers it, the schedule can be processed.
+              </p>
               <button
                 type="button"
                 className="secondary-button"
@@ -407,6 +470,17 @@ export default function BachelorProjectPage({
           ) : (
             <section className="admin-directory-info-section bp-add">
               <h3>Add the bachelor project</h3>
+              {!rulesOpen && <button type="button" className="bp-rules-show" onClick={showRules}>Show the rules for courses taken with the project</button>}
+              {rulesOpen && <div className="bp-rules-box">
+              <button type="button" className="bp-rules-close" aria-label="Hide the rules" title="Hide" onClick={hideRules}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+              </button>
+              <ul className="bp-rules" aria-label="Rules for the courses taken with the project">
+                <li>With the project the student may take up to <b>4 courses</b>: at most <b>2 core</b> and <b>2 humanities</b>.</li>
+                <li>Humanities are German courses, Seminar, Introduction to Management and Project Management.</li>
+                <li>These courses are <b>extra hours</b>: an extra-hours request for them is sent to the Coordinator automatically and kept up to date; the schedule can be processed once it is approved and the student pays or defers it.</li>
+              </ul>
+              </div>}
               <form
                 onSubmit={event => {
                   event.preventDefault();
@@ -433,8 +507,8 @@ export default function BachelorProjectPage({
                         {value[0]}
                       </span>
                       <span>
-                        <b>{value}</b>
-                        <small>{note}</small>
+                        <b>{termLabel(value)}</b>
+                        <small>{termDates(value) || note}</small>
                       </span>
                       <span className="bp-term-tick" aria-hidden="true">
                         <Check />
@@ -491,7 +565,7 @@ export default function BachelorProjectPage({
                         className="action-submit bp-btn is-primary"
                         disabled={busy || !term}
                       >
-                        {term ? `Continue with ${term}` : 'Choose a term'}
+                        {term ? `Continue with ${termLabel(term)}` : 'Choose a term'}
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                       </button>
                     )}
@@ -582,9 +656,7 @@ export default function BachelorProjectPage({
           label="Eligible students"
           detailLabel="Student details"
           className="bp-directory"
-          head={`${students.length} eligible ${
-            students.length === 1 ? 'student' : 'students'
-          }`}
+          head={`${students.length} eligible ${students.length === 1 ? 'student' : 'students'}${students.some(item => item.bachelorProject?.added) ? ` · ${students.filter(item => item.bachelorProject?.added).length} added` : ''}`}
           actions={
             students.length > 1 && (
               <label>
@@ -629,7 +701,9 @@ export default function BachelorProjectPage({
               item.major || '—',
               item.currentSemester ?? '—',
             ],
-            badge: ['Eligible', 'green'],
+            badge: item.bachelorProject?.added
+              ? [`Added · ${item.bachelorProject.added.term} ${item.bachelorProject.added.academicYear}`.trim(), 'blue']
+              : ['Eligible', 'green'],
           }))}
           selectedId={student?.id}
           onDeselect={closeTermPanel}
@@ -643,6 +717,36 @@ export default function BachelorProjectPage({
           }}
           detail={detail}
         />
+        {!loading && !error && !students.length && !search && (
+          <section className="bp-why" aria-label="Who can take the bachelor project">
+            <header>
+              <span className="bp-why-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m2 9 10-5 10 5-10 5ZM6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/></svg>
+              </span>
+              <div>
+                <h3>Who can take the bachelor project</h3>
+                <p>Every course of semesters 1–6 completed, and all English courses passed (AS 102, SM 101, CPS 402, RPW 401). One or two failed courses from semesters 1–6 are allowed.</p>
+              </div>
+            </header>
+            {others.length > 0 && <>
+              <h4>Why {role === 'advisor' ? 'your advising students are' : 'advising students are'} not eligible <em>{others.length}</em></h4>
+              <ul className="bp-why-list">
+                {others.map(item => {
+                  const reasons = item.bachelorProject?.reasons || [];
+                  return (
+                    <li key={item.id}>
+                      <span className="bp-why-avatar" aria-hidden="true">{String(item.fullName || '?').split(/s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span>
+                      <div>
+                        <b>{item.fullName}</b> <small>{item.studentId} · semester {item.currentSemester ?? '—'}</small>
+                        <ul>{(reasons.length ? reasons : ['Not eligible']).map(reason => <li key={reason}>{reason}</li>)}</ul>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>}
+          </section>
+        )}
       </section>
     );
   }
