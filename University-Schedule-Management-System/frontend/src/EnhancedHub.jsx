@@ -112,13 +112,13 @@ function StudentsTab({ base, token, students, loading, error, onRetry, selectedI
 
 // Page of a sidebar group: every service of the group, one tab each, in its enhanced layout.
 // scheduleStudent: a student to open straight away in Student schedules (from a "view the most updated schedule" link).
-export default function EnhancedHub({ hub, role, base, token, user, removalSelection, scheduleStudent, onNavigate, renderPage }) {
+export default function EnhancedHub({ hub, role, base, token, user, removalSelection, scheduleStudent, onNavigate, onBack, renderPage }) {
   const scoped = hub.scope === 'student';
   const showSearchBarHost = scoped || role === 'coordinator';
   const studentSelected = scoped && Boolean(hub.student);
   const [searchBarTarget, setSearchBarTarget] = useState(null);
   const [tabActionsTarget, setTabActionsTarget] = useState(null);
-  const context = useMemo(() => ({ embedded: true, studentSelected, searchBarTarget, tabActionsTarget }), [studentSelected, searchBarTarget, tabActionsTarget]);
+  const context = useMemo(() => ({ embedded: true, studentSelected, searchBarTarget, tabActionsTarget, onBack }), [studentSelected, searchBarTarget, tabActionsTarget, onBack]);
   const [success, setSuccess] = useState(''); // kept here so it outlives the move to another tab
   const dismissSuccess = useCallback(() => setSuccess(''), []);
   const [payment, setPayment] = useState(null); // the semester being paid
@@ -176,7 +176,7 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
   // helpTabs: the ⓘ shows only on these tabs, in the tab row (otherwise on every tab, beside the title).
   const helpShown = Boolean(hub.help) && (!hub.helpTabs || hub.helpTabs.includes(hub.id));
   return <EnhancedContext.Provider value={context}>
-    <TabHub key={hub.key} className={`eh${studentSelected ? ' eh-student-selected' : ''}`} title={hub.title} hideBreadcrumb help={helpShown && <ol>{hub.help.map(([name, text]) => <li key={name}><b>{name}{text ? ':' : ''}</b>{text ? ` ${text}` : ''}</li>)}</ol>} onBackToDashboard={() => onNavigate('home')} activeTab={hub.id} onTabChange={open}
+    <TabHub key={hub.key} className={`eh${studentSelected ? ' eh-student-selected' : ''}`} title={hub.title} hideBreadcrumb help={helpShown && <ol>{hub.help.map(([name, text]) => <li key={name}><b>{name}{text ? ':' : ''}</b>{text ? ` ${text}` : ''}</li>)}</ol>} onBackToDashboard={onBack || (() => onNavigate('home'))} activeTab={hub.id} onTabChange={open}
       tabsActions={role === 'coordinator' ? <div className="tab-hub-tabs-actions" ref={setTabActionsTarget}/> : <></>}
       beforeTabs={selectedStudentCard}
       tabs={hub.tabs.map(([id, label]) => [id, label, () => {

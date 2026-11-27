@@ -73,15 +73,15 @@
 .st-slot em { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; color: var(--md-on-surface-v); font-style: normal; }
 .st-add { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; border-style: dashed; border-radius: 12px; border-color: var(--violet-300, #b9a6f3); }
 .st-template-editor-page { min-width: 0; gap: 14px; }
-.st-template-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 88px; padding: 16px 22px; border-radius: 18px; background: var(--violet-gradient); color: #fff; box-shadow: 0 10px 24px rgb(var(--t-shadow, 40 30 90) / .12); }
+.st-template-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 88px; padding: 16px 22px; border-radius: 18px; background: var(--md-primary); color: var(--md-on-primary); box-shadow: 0 10px 24px rgb(var(--t-shadow, 40 30 90) / .12); }
 .st-template-editor-heading::after { top: -90px; right: 60px; }
 .st-template-editor-heading .page-title-back-row { flex: 1; }
-.st-template-editor-heading .page-title-back-button { color: #fff; }
-.st-template-editor-heading .page-title-back-button:hover { background: rgb(255 255 255 / .14); }
-.st-template-editor-heading .page-title-back-button:focus-visible { outline-color: #fff; }
-.st-template-editor-heading h1 { margin: 3px 0 0; color: #fff; font-size: 1.2rem; line-height: 1.35; }
-.st-template-editor-heading .page-title-back-row > div > span { color: rgb(255 255 255 / .8); font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
-.st-template-editor-heading > span { flex: none; padding: 7px 11px; border: 1px solid rgb(255 255 255 / .3); border-radius: 999px; background: rgb(255 255 255 / .14); color: #fff; font-size: .7rem; font-weight: 700; }
+.st-template-editor-heading .page-title-back-button { color: var(--md-on-primary); }
+.st-template-editor-heading .page-title-back-button:hover { background: color-mix(in srgb, var(--md-on-primary) 14%, transparent); }
+.st-template-editor-heading .page-title-back-button:focus-visible { outline-color: var(--md-on-primary); }
+.st-template-editor-heading h1 { margin: 3px 0 0; color: var(--md-on-primary); font-size: 1.2rem; line-height: 1.35; }
+.st-template-editor-heading .page-title-back-row > div > span { color: color-mix(in srgb, var(--md-on-primary) 80%, transparent); font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
+.st-template-editor-heading > span { flex: none; padding: 7px 11px; border: 1px solid color-mix(in srgb, var(--md-on-primary) 30%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--md-on-primary) 14%, transparent); color: var(--md-on-primary); font-size: .7rem; font-weight: 700; }
 .st-editor-split { display: grid; grid-template-columns: minmax(0, var(--st-form-width, 50%)) 14px minmax(0, 1fr); align-items: start; gap: 8px; min-width: 0; }
 .st-editor-form { min-width: 0; max-height: min(74vh, 820px); overflow: hidden; overscroll-behavior: contain; }
 .st-editor-form-shell { min-width: 0; height: min(74vh, 820px); overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 18px; background: var(--t-card); box-shadow: 0 8px 22px rgb(var(--t-shadow, 40 30 90) / .06); }

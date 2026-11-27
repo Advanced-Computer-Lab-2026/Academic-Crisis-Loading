@@ -39,19 +39,22 @@
 .offering-duplicate-skipped-list { margin-top: 10px; }
 .offering-duplicate-skipped-list p { margin: 0; padding: 10px 13px; color: #8792a4; font-size: .6875rem; line-height: 1.55; }
 .ct-inline-offering-editor { display: grid; gap: 14px; min-width: 0; }
-.ct-inline-offering-heading { min-height: 88px; padding: 16px 22px; border-radius: 18px; background: var(--violet-gradient); box-shadow: 0 10px 24px rgb(var(--t-shadow, 40 30 90) / .12); }
+.ct-inline-offering-heading { min-height: 88px; padding: 16px 22px; border-radius: 18px; background: var(--md-primary); color: var(--md-on-primary); box-shadow: 0 10px 24px rgb(var(--t-shadow, 40 30 90) / .12); }
 .ct-inline-offering-heading .page-title-back-row { flex: 1; }
-.ct-inline-offering-heading .page-title-back-button { color: #fff; }
-.ct-inline-offering-heading .page-title-back-button:hover { background: rgb(255 255 255 / .14); }
-.ct-inline-offering-heading .page-title-back-button:focus-visible { outline-color: #fff; }
-.ct-inline-offering-heading .page-title-back-row > div > span { color: rgb(255 255 255 / .8); font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
-.ct-inline-offering-heading h1 { margin: 3px 0 0; color: #fff; font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; }
+.ct-inline-offering-heading .page-title-back-button { color: var(--md-on-primary); }
+.ct-inline-offering-heading .page-title-back-button:hover { background: color-mix(in srgb, var(--md-on-primary) 14%, transparent); }
+.ct-inline-offering-heading .page-title-back-button:focus-visible { outline-color: var(--md-on-primary); }
+.ct-inline-offering-heading .page-title-back-row > div > span { color: color-mix(in srgb, var(--md-on-primary) 80%, transparent); font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
+.ct-inline-offering-heading h1 { margin: 3px 0 0; color: var(--md-on-primary); font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; }
 .ct-inline-offering-shell { height: min(76vh, 860px); min-height: 360px; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 18px; background: var(--t-card); box-shadow: 0 8px 22px rgb(var(--t-shadow, 40 30 90) / .06); }
 .ct-inline-offering-shell .ed-main { height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 .ct-inline-offering-shell .ed-rail { flex-direction: row; padding: 10px 14px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--md-outline-v); }
 .ct-inline-offering-shell .ed-rail button { flex: none; width: auto; min-width: 0; padding: 9px 12px; white-space: nowrap; }
 .ct-inline-offering-shell .ed-rail button.is-active::before { display: none; }
 .ct-inline-offering-shell .ed-section-icon { display: none; }
+.ct-inline-offering-shell .offering-hours-instructors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ct-inline-offering-shell .offering-hours-instructors > .ed-section { min-width: 0; }
+.ct-inline-offering-shell .offering-hours-instructors [data-section="Weekly teaching hours"] .ed-hours { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ct-inline-offering-shell .offering-draft-meetings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .ct-inline-offering-shell .offering-draft-meeting { min-width: 0; }
 .ct-inline-offering-shell .ed-body > form { display: flex; flex-direction: column; min-height: 100%; }
@@ -138,6 +141,8 @@
   .ct-inline-offering-shell .ed-body > form > .catalogue-form-actions { padding: 12px 14px; }
   .ct-inline-offering-shell .ed-body > form > .catalogue-form-actions > button { flex: 1; min-width: 0; }
   .ct-inline-offering-shell .offering-draft-meetings { grid-template-columns: minmax(0, 1fr); }
+  .ct-inline-offering-shell .offering-hours-instructors { grid-template-columns: minmax(0, 1fr); }
+  .ct-inline-offering-shell .offering-hours-instructors [data-section="Weekly teaching hours"] .ed-hours { grid-template-columns: minmax(0, 1fr); }
   .ct-offering-confirmation, .ct-offering-inline-error { margin-inline: 14px; }
   .offering-term-tabs button { padding-inline: 10px; font-size: .6875rem; }
   .offering-term-action-card { padding: 15px; }

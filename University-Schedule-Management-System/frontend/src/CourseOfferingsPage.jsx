@@ -11,6 +11,8 @@ import PageTitleBack from './PageTitleBack.jsx';
 import { OFFERING_HOURS, OFFERING_TERMS, OFFERING_TYPES, capitalise, displayOfferingValue as show, normalYear, offeringCode, offeringLabel, offeringName, sortedMeetings, termOrder } from './offeringUi.js';
 import './course-catalogues.css';
 import './course-offerings.css';
+import './offering-meetings.css';
+import useMeetingAccordion from './useMeetingAccordion.js';
 
 const emptyFilters = { search: '', year: '', term: '', status: '' };
 const requestError = (data, fallback) => data.message || data.error || fallback;
@@ -64,6 +66,7 @@ function InlineOfferingEditor({ title, onClose, children }) {
   const titleId = useId();
   const [sections, setSections] = useState([]);
   const [active, setActive] = useState(0);
+  useMeetingAccordion(bodyRef);
 
   useEffect(() => {
     const nodes = [...(bodyRef.current?.querySelectorAll('[data-section]') || [])];

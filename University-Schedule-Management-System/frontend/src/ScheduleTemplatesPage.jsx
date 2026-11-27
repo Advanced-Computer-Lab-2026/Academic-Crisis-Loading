@@ -1,5 +1,6 @@
 import { DetailHead, Directory, useEnhanced } from './Enhanced.jsx';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import ClearButton from './ClearButton.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import ErrorToast from './ErrorToast.jsx';
@@ -435,11 +436,7 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
         </div>
       </form>
         {error && <ErrorToast message={error} dismissLabel="Dismiss schedule template error" onDismiss={() => setError('')}/>}
-        {removal !== null && <div className="st-inline-confirm" role="group" aria-label="Confirm session removal">
-          <p>Remove session {removal + 1}?</p>
-          <button type="button" className="secondary-button" onClick={() => setRemoval(null)}>Cancel</button>
-          <button type="button" className="primary-button" onClick={() => { const index = removal; setRemoval(null); setError(''); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); }}>Remove session</button>
-        </div>}
+        {removal !== null && <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setError(''); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); }}/>}
         {confirmation && <div className="st-inline-confirm" role="group" aria-label="Confirm schedule template update">
           <p>{confirmationMessage}</p>
           <button type="button" className="secondary-button" onClick={() => setConfirmation(null)}>Cancel</button>

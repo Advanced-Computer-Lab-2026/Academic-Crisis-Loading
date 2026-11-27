@@ -339,13 +339,7 @@ export default function ScheduleTemplateForm({mode, base, token, title, onCreate
     </label>
   );
 
-  const removalDialog = removal !== null && (inlineConfirm
-    ? <div className="st-inline-confirm" role="group" aria-label="Confirm session removal">
-      <p>Remove session {removal + 1}?</p>
-      <button type="button" className="secondary-button" onClick={() => setRemoval(null)}>Cancel</button>
-      <button type="button" className="primary-button" onClick={() => { const index = removal; setRemoval(null); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); setResult(null); }}>Remove session</button>
-    </div>
-    : <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); setResult(null); setSuccess(`Session ${index + 1} removed successfully.`); }}/>);
+  const removalDialog = removal !== null && <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); setResult(null); if (!inlineConfirm) setSuccess(`Session ${index + 1} removed successfully.`); }}/>;
   const confirmDialog = confirmation && (inlineConfirm
     ? <div className="st-inline-confirm" role="group" aria-label="Confirm schedule template creation">
       <p>{confirmationMessage(confirmation)}</p>
