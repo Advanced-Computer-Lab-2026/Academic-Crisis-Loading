@@ -30,6 +30,7 @@ import {
 import { CurriculumHours, hoursKey } from '../models/CurriculumHours.js';
 import { Instructor } from '../models/Instructor.js';
 import { termFilter } from '../utils/resolveRef.js';
+import { currentTermOf } from '../services/academicYear.js';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const objectId = () => Joi.string().hex().length(24);
@@ -455,6 +456,15 @@ export async function duplicateOfferings(req, res, next) {
     }
     if (termOrder(sourceYear, value.sourceSeason) >= termOrder(targetYear, targetTerm.season)) {
       return res.status(400).json({ message: 'Choose a source term that comes before the target term' });
+    }
+    // Requirement 24: offerings are copied from a PREVIOUS term, so the source is the current term at the latest.
+    const current = currentTermOf(await Term.find().lean());
+    if (!current || termOrder(sourceYear, value.sourceSeason) > termOrder(normalizeYear(current.academicYear), current.season)) {
+      return res.status(400).json({
+        message: current
+          ? `Choose the current term (${current.season} ${current.academicYear}) or an earlier one as the source; ${value.sourceSeason} ${sourceYear} has not started yet.`
+          : 'Choose a term that has already started as the source.'
+      });
     }
 
     const sourceOfferings = await CourseOffering.find({

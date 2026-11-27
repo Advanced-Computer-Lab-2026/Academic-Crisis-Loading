@@ -28,14 +28,19 @@ export const termRank = (term) => academicYearStart(term?.academicYear) * 3 + (S
 
 // The next Winter, Spring and Summer terms after the one in progress at `at` (requirements 103, 108, 113),
 // in academic order. Without a term in progress, the last term that has already ended is the reference.
-export function nextThreeTerms(terms, at = new Date()) {
+// The current term at `at`: the term in progress (the earliest in academic order if dates overlap), otherwise
+// the term that ended most recently. Either way a wrongly dated later term cannot become the reference.
+export function currentTermOf(terms, at = new Date()) {
   const valid = (terms || []).filter((t) => Number.isFinite(termRank(t))).sort((a, b) => termRank(a) - termRank(b));
   const when = new Date(at);
-  // Reference term: the term in progress (the earliest in academic order if dates overlap), otherwise the term
-  // that ended most recently. Either way a wrongly dated later term cannot become the reference.
   const inProgress = valid.filter((t) => t.termStart && t.termEnd && new Date(t.termStart) <= when && new Date(t.termEnd) >= when);
   const ended = valid.filter((t) => t.termEnd && new Date(t.termEnd) < when).sort((a, b) => new Date(b.termEnd) - new Date(a.termEnd));
-  const reference = inProgress[0] || ended[0] || null;
+  return inProgress[0] || ended[0] || null;
+}
+
+export function nextThreeTerms(terms, at = new Date()) {
+  const valid = (terms || []).filter((t) => Number.isFinite(termRank(t))).sort((a, b) => termRank(a) - termRank(b));
+  const reference = currentTermOf(valid, at);
   const after = reference ? termRank(reference) : -Infinity;
   const next = [];
   for (const t of valid) {

@@ -201,7 +201,7 @@
 .pw-eh .pw-group{border-left:1px solid var(--md-outline-v)}
 .pw-eh .pw-group-head{grid-template-columns:minmax(180px,.9fr) minmax(0,2fr) auto}
 .pw-eh .pw-group-stats{min-width:0}
-.pw-eh .pw-chips{flex-wrap:nowrap;justify-content:flex-end;overflow-x:auto;scrollbar-width:none}
+.pw-eh .pw-chips{flex-wrap:wrap;justify-content:flex-end;overflow:visible}
 .pw-eh .pw-chips::-webkit-scrollbar{display:none}
 .pw-eh .pw-chip{flex:none}
 @media(max-width:900px){.pw-eh .pw-group-head{grid-template-columns:1fr auto}.pw-eh .pw-chips{justify-content:flex-start}}

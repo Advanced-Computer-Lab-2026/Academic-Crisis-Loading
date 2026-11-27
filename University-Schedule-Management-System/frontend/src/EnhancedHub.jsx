@@ -123,7 +123,7 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
   const dismissSuccess = useCallback(() => setSuccess(''), []);
   const [payment, setPayment] = useState(null); // the semester being paid
   // A successful payment leads to the payment history.
-  const showPaid = message => { setPayment(null); setSuccess(message); onNavigate(hubAddress('finance', 'extra-hours-payment-history')); };
+  const showPaid = message => { setPayment(null); setSuccess(message); onNavigate(hubAddress('finance', '90')); };
   const [visit, setVisit] = useState(0); // pressing the open tab again opens it again
   const clearStudent = () => { selectStudent(hub.key, ''); onNavigate(hubAddress(hub.key, '6')); };
   const open = id => {
@@ -178,6 +178,8 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
   return <EnhancedContext.Provider value={context}>
     <TabHub key={hub.key} className={`eh${studentSelected ? ' eh-student-selected' : ''}`} title={hub.title} hideBreadcrumb help={helpShown && <ol>{hub.help.map(([name, text]) => <li key={name}><b>{name}{text ? ':' : ''}</b>{text ? ` ${text}` : ''}</li>)}</ol>} onBackToDashboard={onBack || (() => onNavigate('home'))} activeTab={hub.id} onTabChange={open}
       // No tab-row actions for advisors and advising students, so their ⓘ sits beside the main page title, not in the tab row.
+      // Coordinators keep the tab-row slot for page actions, but their ⓘ also sits at the right of the page header.
+      helpInHead={role === 'coordinator'}
       tabsActions={role === 'coordinator' ? <div className="tab-hub-tabs-actions" ref={setTabActionsTarget}/> : ['advisor', 'advising-student'].includes(role) ? undefined : <></>}
       beforeTabs={selectedStudentCard}
       tabs={hub.tabs.map(([id, label]) => [id, label, () => {

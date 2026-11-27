@@ -1,6 +1,12 @@
 import Joi from 'joi';
 import { Term } from '../models/Term.js';
 import { termFilter } from '../utils/resolveRef.js';
+import { syncAdvisingDeadlineReminders } from '../services/advisingDeadlineReminders.js';
+
+// A new or changed advising deadline updates the advisors' and coordinators' reminders at once
+// (requirement 121) instead of at the next hourly check. It never delays or fails the term request.
+const refreshDeadlineReminders = () =>
+  syncAdvisingDeadlineReminders().catch((err) => console.error('Advising deadline reminders failed:', err));
 
 const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
 const date = () => Joi.date().iso();
@@ -91,6 +97,7 @@ export async function createTerm(req, res, next) {
 
     const term = await Term.create(value);
     res.status(201).json({ term: publicTerm(term) });
+    refreshDeadlineReminders();
   } catch (err) { next(err); }
 }
 
@@ -141,5 +148,6 @@ export async function updateTerm(req, res, next) {
     Object.assign(term, value);
     await term.save();
     res.json({ term: publicTerm(term) });
+    refreshDeadlineReminders();
   } catch (err) { next(err); }
 }

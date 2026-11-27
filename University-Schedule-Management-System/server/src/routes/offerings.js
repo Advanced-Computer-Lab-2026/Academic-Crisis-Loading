@@ -34,13 +34,21 @@ router.post('/duplicate', protect, administratorOnly, duplicateOfferings);
 
 // Existing offering write routes retain their current authorization behavior.
 router.post('/', createOffering);
+// Requirement 27: only an Administrator publishes or unpublishes course offerings.
+function administratorsPublish(req, res, next) {
+  if (String(req.user?.role || '').replace(/_/g, '-') !== 'administrator') {
+    return res.status(403).json({ message: 'Only administrators can publish or unpublish course offerings' });
+  }
+  next();
+}
+
 // Publish / unpublish every offering of an academic term at once
-router.patch('/term/:termId/publish', publishTermOfferings);
-router.patch('/term/:termId/unpublish', unpublishTermOfferings);
+router.patch('/term/:termId/publish', protect, administratorsPublish, publishTermOfferings);
+router.patch('/term/:termId/unpublish', protect, administratorsPublish, unpublishTermOfferings);
 
 router.patch('/:id', updateOffering);
-router.patch('/:id/publish', publishOffering);
-router.patch('/:id/unpublish', unpublishOffering);
+router.patch('/:id/publish', protect, administratorsPublish, publishOffering);
+router.patch('/:id/unpublish', protect, administratorsPublish, unpublishOffering);
 router.delete('/:id', deleteOffering);
 
 // One lecture / tutorial / lab group at a time

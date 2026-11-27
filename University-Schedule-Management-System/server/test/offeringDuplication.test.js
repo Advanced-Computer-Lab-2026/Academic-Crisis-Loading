@@ -85,6 +85,8 @@ describe('Administrator course-offering duplication', () => {
     targetTerm = { _id: targetTermId, academicYear: '2026-2027', season: 'Winter' };
 
     mock.method(Term, 'findById', async id => id === targetTermId ? targetTerm : null);
+    // The current term (in progress): the source must be this term or an earlier one.
+    mock.method(Term, 'find', () => ({ lean: async () => [{ _id: 'current', academicYear: '2025-2026', season: 'Spring', termStart: new Date(Date.now() - 86400000), termEnd: new Date(Date.now() + 86400000) }] }));
     mock.method(CourseOffering, 'findById', () => ({
       populate: async () => sourceOffering
     }));
@@ -167,6 +169,17 @@ describe('Administrator course-offering duplication', () => {
     const body = { sourceAcademicYear: '2025/2026', sourceSeason: 'Winter', targetTermId };
     assert.equal((await request('/api/offerings/duplicate', { body })).status, 401);
     assert.equal((await request('/api/offerings/duplicate', { token: advisorToken, body })).status, 403);
+  });
+
+  it('rejects a source term that comes after the current term', async () => {
+    targetTerm = { _id: targetTermId, academicYear: '2027-2028', season: 'Winter' };
+    const response = await request('/api/offerings/duplicate', {
+      token: adminToken,
+      body: { sourceAcademicYear: '2026/2027', sourceSeason: 'Winter', targetTermId }
+    });
+    assert.equal(response.status, 400);
+    assert.match(response.body.message, /current term \(Spring 2025-2026\) or an earlier one/);
+    assert.equal(createCalls.length, 0);
   });
 
   it('rejects source terms that are not earlier than the target', async () => {

@@ -10,8 +10,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 // Statuses and stages come from the server (derived from logged workflow actions).
 const VIEWS = [
   ['students', 'Students'],
-  ['requests', 'Awaiting action']
+  ['requests', 'Awaiting action'],
+  ['studentType', 'By student type'],
+  ['requestType', 'By request type'],
+  ['advisor', 'By advisor']
 ];
+const GROUP_VIEWS = ['studentType', 'requestType', 'advisor'];
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
@@ -185,7 +189,7 @@ function RequestTags({ pending, max = 2 }) {
 }
 const BlockerCell = ({ step }) => (step
   ? <span className="pw-blocker"><AlertIcon />{step}</span>
-  : <span className="pw-noblock"><CheckIcon />None</span>);
+  : <span className="pw-none">None</span>); // same plain "None" as the requests column
 const studentName = (name, studentId, type) => (
   <span className="pw-name">
     <span>{name || '—'}</span>
@@ -671,6 +675,52 @@ export default function PendingWorkPage({ base, token }) {
             </SearchBar>
   ) : null;
 
+  // Req 122 "grouped by student type, request type and Advisor": one tab per grouping, each group opens to its students/requests.
+  const groupViews = !data ? null : <>
+    {view === 'studentType' &&
+      data.groups.studentType.map((g) => (
+        <Group
+          key={g.key}
+          title={g.label}
+          subtitle={`${g.students} students · ${g.open} open · ${g.completed} completed · ${g.blocked} blocked`}
+          stats={<StatusChips items={g.byStage} />}
+        >
+          <StudentsByStatus students={data.students.filter((s) => s.studentType === g.key)} statuses={data.statuses} stages={stages} stageKeys={g.stages} />
+        </Group>
+      ))}
+
+    {view === 'requestType' &&
+      data.groups.requestType.map((g) => (
+        <Group
+          key={g.key}
+          title={g.label}
+          subtitle={`${g.count} request${g.count === 1 ? '' : 's'} · ${g.students} student${g.students === 1 ? '' : 's'} · waiting for ${
+            g.awaitingFrom || 'workflow status (shown from the blocking step)'
+          }`}
+        >
+          <RequestsTable requests={data.requests.filter((r) => r.type === g.key)} showType={false} />
+        </Group>
+      ))}
+
+    {view === 'advisor' &&
+      data.groups.advisor.map((g) => {
+        const key = g.key === 'none' ? null : g.key;
+        return (
+          <Group
+            key={g.key}
+            title={g.advisor ? g.advisor.name || g.advisor.email || 'Advisor' : 'No advisor assigned'}
+            subtitle={`${g.students} students · ${g.open} open · ${g.completed} completed · ${g.awaitingRequests} awaiting action`}
+            stats={<StatusChips items={g.byRequestType} />}
+          >
+            <h4 className="pw-sub">Requests awaiting action</h4>
+            <RequestsTable requests={data.requests.filter((r) => (r.advisor?.id ?? null) === key)} />
+            <h4 className="pw-sub">Students</h4>
+            <StudentsByStatus students={data.students.filter((s) => (s.advisor?.id ?? null) === key)} statuses={data.statuses} stages={stages} />
+          </Group>
+        );
+      })}
+  </>;
+
   if (enhanced) {
     const chosen = students.find((s) => s.id === openId);
     const openedRequest = requests.find((r) => r.key === openRequest);
@@ -707,7 +757,9 @@ export default function PendingWorkPage({ base, token }) {
               </div>
             </div>
 
-            {filterBar}
+            {!GROUP_VIEWS.includes(view) && filterBar}
+
+            {groupViews}
 
             {view === 'students' && (
               <Directory
@@ -878,48 +930,7 @@ export default function PendingWorkPage({ base, token }) {
               <div className="gp-empty">Nothing is awaiting action.</div>
             ))}
 
-          {view === 'studentType' &&
-            data.groups.studentType.map((g) => (
-              <Group
-                key={g.key}
-                title={g.label}
-                subtitle={`${g.students} students · ${g.open} open · ${g.completed} completed · ${g.blocked} blocked`}
-                stats={<StatusChips items={g.byStage} />}
-              >
-                <StudentsByStatus students={data.students.filter((s) => s.studentType === g.key)} statuses={data.statuses} stages={stages} stageKeys={g.stages} />
-              </Group>
-            ))}
-
-          {view === 'requestType' &&
-            data.groups.requestType.map((g) => (
-              <Group
-                key={g.key}
-                title={g.label}
-                subtitle={`${g.count} request${g.count === 1 ? '' : 's'} · ${g.students} student${g.students === 1 ? '' : 's'} · waiting for ${
-                  g.awaitingFrom || 'workflow status (shown from the blocking step)'
-                }`}
-              >
-                <RequestsTable requests={data.requests.filter((r) => r.type === g.key)} showType={false} />
-              </Group>
-            ))}
-
-          {view === 'advisor' &&
-            data.groups.advisor.map((g) => {
-              const key = g.key === 'none' ? null : g.key;
-              return (
-                <Group
-                  key={g.key}
-                  title={g.advisor ? g.advisor.name || g.advisor.email || 'Advisor' : 'No advisor assigned'}
-                  subtitle={`${g.students} students · ${g.open} open · ${g.completed} completed · ${g.awaitingRequests} awaiting action`}
-                  stats={<StatusChips items={g.byRequestType} />}
-                >
-                  <h4 className="pw-sub">Requests awaiting action</h4>
-                  <RequestsTable requests={data.requests.filter((r) => (r.advisor?.id ?? null) === key)} />
-                  <h4 className="pw-sub">Students</h4>
-                  <StudentsByStatus students={data.students.filter((s) => (s.advisor?.id ?? null) === key)} statuses={data.statuses} stages={stages} />
-                </Group>
-              );
-            })}
+          {groupViews}
         </>
       )}
     </section>

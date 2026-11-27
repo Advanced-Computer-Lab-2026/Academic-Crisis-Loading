@@ -6,7 +6,7 @@ import { useSectionHelp } from './sectionHelp.jsx';
 
 // Shared layout for pages that merge several services into one page, one tab each.
 // tabs: [[key, label, render()], ...]. Pass activeTab and onTabChange to control the open tab from outside.
-export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb = false, onBackToDashboard, activeTab, onTabChange, beforeTabs, tabsActions, className = '' }) {
+export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb = false, onBackToDashboard, activeTab, onTabChange, beforeTabs, tabsActions, helpInHead = false, className = '' }) {
   const [ownTab, setOwnTab] = useState(tabs.some(t => t[0] === initialTab) ? initialTab : tabs[0][0]);
   const tab = activeTab ?? ownTab;
   const [helpOpen, setHelpOpen] = useState(false);
@@ -40,11 +40,11 @@ export default function TabHub({ title, tabs, initialTab, help, hideBreadcrumb =
           {!hideBreadcrumb && <div className="breadcrumb">University services › {title}</div>}
           {onBackToDashboard ? <PageTitleBack onBack={onBackToDashboard} noHelp><h1>{title}</h1></PageTitleBack> : <h1>{title}</h1>}
         </div>
-        {!tabsActions && helpButton}
+        {(!tabsActions || helpInHead) && helpButton}
       </div>
       {beforeTabs}
       {tabsActions
-        ? <div className="tab-hub-tabs-row">{tabList}{helpButton}{tabsActions}</div>
+        ? <div className="tab-hub-tabs-row">{tabList}{!helpInHead && helpButton}{tabsActions}</div>
         : tabList}
       <div role="tabpanel">{current[2]()}</div>
     </section>
