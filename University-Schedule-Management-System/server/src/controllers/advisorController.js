@@ -186,7 +186,9 @@ export async function getStudentDetails(req, res, next) {
           major: s.major,
           currentSemester: s.currentSemester,
           academicStanding: s.academicStanding,
-          faculty: s.faculty
+          faculty: s.faculty,
+          gpa: s.gpa ?? s.academicHistory?.gpa ?? null,
+          studyGroup: s.studyGroup ?? null
         },
         advisingInfo: {
           assignedAdvisor: s.assignedAdvisor ? {

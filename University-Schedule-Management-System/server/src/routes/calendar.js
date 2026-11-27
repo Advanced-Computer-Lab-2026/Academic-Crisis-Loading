@@ -58,6 +58,8 @@ async function pickTerm() {
 }
 
 // One weekly recurring Google event per session (course code+name, slot type, time, room, instructor).
+// Calendar cells show the title, the time and the location, so the short facts come first and everything is visible
+// without opening the event: title = "CODE · Type · Name", location = "Room · Instructor: Name". The description repeats all of it.
 export function buildEvents(week, term, uid) {
   const start = ms(localDate(term.teachingStart));
   const end = ms(localDate(term.teachingEnd));
@@ -69,12 +71,11 @@ export function buildEvents(week, term, uid) {
     if (first > end) continue;
     const count = Math.floor((end - first) / (7 * DAY_MS)) + 1;
     for (const s of sessions) {
-      const name = [s.courseCode, s.courseName].filter(Boolean).join(' ');
       const type = cap(s.type);
       out.push({
-        summary: `${name} - ${type}`,
+        summary: [s.courseCode, type, s.courseName].filter(Boolean).join(' · '),
         instructor: s.instructor || '',
-        location: s.room || undefined,
+        location: [s.room || 'Room TBA', s.instructor ? `Instructor: ${s.instructor}` : null].filter(Boolean).join(' · '),
         description: [
           `Course: ${[s.courseCode, s.courseName].filter(Boolean).join(' - ')}`,
           `Slot type: ${type}${s.groupNumber ? ` (group ${s.groupNumber})` : ''}`,
@@ -232,7 +233,7 @@ async function graph(path, token, options = {}) {
 export function toOutlook(e, uid) {
   const date = e.start.dateTime.slice(0, 10);
   return {
-    subject: e.instructor ? `${e.summary} — Instructor: ${e.instructor}` : e.summary,
+    subject: e.summary, // the instructor is already in the location
     location: e.location ? { displayName: e.location } : undefined,
     body: { contentType: 'text', content: e.description },
     start: { dateTime: e.start.dateTime, timeZone: msZone() },

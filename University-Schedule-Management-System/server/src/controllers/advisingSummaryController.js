@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import { latestWorkflowByStudent, calculateWorkflow } from './workflowController.js';
-import { calculateAllowance, bachelorEligibility, buildCourseIndex } from '../services/advisingRules.js';
+import { calculateAllowance, bachelorEligibility, buildCourseIndex, courseRecordsByStudent } from '../services/advisingRules.js';
 
 const ALLOWED = ['advisor', 'coordinator', 'administrator', 'admin'];
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -47,6 +47,11 @@ export async function getAdvisingSummaries(req, res, next) {
       .toArray();
     const index = buildCourseIndex(courses);
     const wfMap = await latestWorkflowByStudent(students.map((s) => s._id));
+    const records = await courseRecordsByStudent(mongoose.connection.db, students.map((s) => s._id));
+    // A bachelor project already added for the student (requirement 60), so it is not offered again.
+    const projects = new Map((await mongoose.connection.db.collection('bachelorprojects')
+      .find({ student: { $in: students.map((s) => s._id) } }).project({ student: 1, term: 1, academicYear: 1, createdAt: 1 }).toArray())
+      .map((p) => [String(p.student), { term: p.term, academicYear: p.academicYear, addedAt: p.createdAt || null }]));
 
     const result = students.map((s) => {
       const wf = calculateWorkflow(s, wfMap.get(String(s._id)));
@@ -68,7 +73,7 @@ export async function getAdvisingSummaries(req, res, next) {
         scheduleStatus: wf.workflowStatus,
         blockingStep: wf.blockingStep,
         lastUpdate: wf.lastUpdate,
-        bachelorProject: bachelorEligibility(s, index)
+        bachelorProject: { ...bachelorEligibility(s, index, records.get(String(s._id))), added: projects.get(String(s._id)) || null }
       };
     });
 

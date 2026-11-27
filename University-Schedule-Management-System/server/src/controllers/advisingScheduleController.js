@@ -1,5 +1,13 @@
 import Joi from 'joi';
 import mongoose from 'mongoose';
+import { bachelorProjectInTerm, bachelorLoadProblems, isProjectCourse, BACHELOR_MAX_COURSES, BACHELOR_MAX_CORE, BACHELOR_MAX_HUMANITIES } from '../services/advisingRules.js';
+import { syncBachelorExtraHours } from '../services/bachelorExtraHours.js';
+
+// Requirement 60: when a bachelor student's courses of the project term change, their extra-hours request follows.
+async function syncBachelorCourses(student, draft, actor) {
+  if (!(await bachelorProjectInTerm(mongoose.connection.db, student._id, draft))) return;
+  await syncBachelorExtraHours({ studentId: student._id, season: draft.term, academicYear: draft.academicYear, courseIds: (draft.entries || []).map((entry) => entry.course), actorId: actor._id });
+}
 import MandatoryCourseRemovalRequest from '../models/MandatoryCourseRemovalRequest.js';
 import { loadRemovalEligibility } from '../services/mandatoryRemovalPolicy.js';
 import { notifyAdvisingStudent, ADVISING_STUDENT_NOTIFICATION_TYPES as NT } from '../services/notificationService.js';
@@ -522,6 +530,7 @@ export const selectMandatoryCourses = route(
     const remaining = [...ctx.candidates.entries()]
       .filter(([id]) => !draft.entries.some((e) => String(e.course) === id))
       .map(([, c]) => c.course.code);
+    await syncBachelorCourses(student, draft, actor);
     await respond(res, 200, draft, student, {
       added: toAdd.map((x) => x.candidate.course.code),
       skipped,
@@ -601,6 +610,17 @@ export const addCourse = route(
       return res.status(400).json({ message: `${course.code} cannot be added: ${reasons.join('; ')}`, errors: reasons });
     }
 
+    // Requirement 60: with the bachelor project, at most four other courses (two core and two humanities).
+    if (!isProjectCourse(course) && await bachelorProjectInTerm(mongoose.connection.db, student._id, draft)) {
+      const current = (draft.entries || []).map((entry) => catalog.byId.get(String(entry.course))).filter(Boolean);
+      const load = bachelorLoadProblems([...current, course]);
+      if (load.problems.length) {
+        return res.status(409).json({
+          message: `${course.code} cannot be added: with the bachelor project a student may take at most ${BACHELOR_MAX_COURSES} courses (${BACHELOR_MAX_CORE} core and ${BACHELOR_MAX_HUMANITIES} humanities). Adding it would make ${load.problems.join(' and ')}.`
+        });
+      }
+    }
+
     // Mandatory courses consume the allowed hours; anything beyond needs approved extra hours.
     const hours = await creditSummary(s, draft);
     const courseHours = course.creditHours ?? course.credits ?? 0;
@@ -640,6 +660,7 @@ export const addCourse = route(
     draft.updatedBy = actor._id;
     await draft.save();
     await mirrorRegistration(student._id, findEntry(draft, course.code));
+    await syncBachelorCourses(student, draft, actor);
     await respond(res, 201, draft, student);
   },
   { edit: true }
@@ -664,6 +685,7 @@ export const removeCourse = route(
     await draft.save();
     await releaseEntrySeats(removed);
     await removeRegistration(student._id, removed.course);
+    await syncBachelorCourses(student, draft, actor);
     await respond(res, 200, draft, student, { removed: removed.courseCode });
   },
   { edit: true }

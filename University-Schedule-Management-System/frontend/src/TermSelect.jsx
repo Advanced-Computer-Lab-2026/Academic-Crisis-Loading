@@ -35,23 +35,22 @@ export default function TermSelect({ label, placeholder, terms, value, onChange,
   // The list is shown above everything else, under the box or over it when there is more room.
   useLayoutEffect(() => {
     if (!open) return undefined;
-    const list = listRef.current;
+    const popup = listRef.current;
+    // Always opens downwards; when there is little room below, the list gets shorter and scrolls.
     const place = () => {
       const box = buttonRef.current.getBoundingClientRect();
-      const below = window.innerHeight - box.bottom - 20;
-      const above = box.top - 20;
-      const up = below < Math.min(260, list.scrollHeight) && above > below;
-      list.style.left = `${box.left}px`;
-      list.style.width = `${box.width}px`;
-      list.style.maxHeight = `${Math.max(120, Math.min(340, up ? above : below))}px`;
-      list.style.top = up ? 'auto' : `${box.bottom + 8}px`;
-      list.style.bottom = up ? `${window.innerHeight - box.top + 8}px` : 'auto';
-      list.dataset.up = up;
+      const width = box.width;
+      popup.style.left = `${Math.max(12, Math.min(box.left, window.innerWidth - width - 12))}px`;
+      popup.style.width = `${width}px`;
+      popup.style.maxHeight = `${Math.max(160, Math.min(340, window.innerHeight - box.bottom - 20))}px`;
+      popup.style.top = `${box.bottom + 8}px`;
+      popup.style.bottom = 'auto';
+      popup.dataset.up = false;
     };
-    const outside = event => { if (!list.contains(event.target) && !buttonRef.current.contains(event.target)) setOpen(false); };
-    list.showPopover?.();
+    const outside = event => { if (!popup.contains(event.target) && !buttonRef.current.contains(event.target)) setOpen(false); };
+    popup.showPopover?.();
     place();
-    list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    popup.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
     document.addEventListener('pointerdown', outside);
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);

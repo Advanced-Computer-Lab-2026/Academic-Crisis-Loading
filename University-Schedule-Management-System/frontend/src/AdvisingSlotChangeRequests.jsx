@@ -3,6 +3,7 @@ import ErrorDialog from './ErrorDialog.jsx';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import { useEffect, useState } from 'react';
+import CourseSelect from './CourseSelect.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './advising-slot-change-requests.css';
@@ -20,6 +21,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
 
   const [requests, setRequests] = useState([]);
   const [advisors, setAdvisors] = useState([]);
+  const [courseOptions, setCourseOptions] = useState([]); // every course in the requests this user can see, for the Course code filter
   const [selectedId, setSelectedId] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
   const [details, setDetails] = useState(null);
@@ -76,6 +78,19 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
     }
   }
 
+  // Course code filter: built once from all visible requests, so the list does not shrink while other filters are applied.
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest(API).then(data => {
+      if (cancelled) return;
+      const byCode = new Map();
+      for (const r of data.requests || []) if (r.course?.code && !byCode.has(r.course.code)) byCode.set(r.course.code, r.course.name || '');
+      setCourseOptions([...byCode.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })));
+    }).catch(() => { if (!cancelled) setCourseOptions([]); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, token]);
+
   async function openRequest(request) {
     try {
       setLoading(true);
@@ -86,7 +101,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
       const data = await apiRequest(`${API}/${request._id}`);
       setDetails(data);
       setResponseNote('');
-      setReplacementGroupNumber(data.request?.toGroupNumber == null ? '' : String(data.request.toGroupNumber));
+      setReplacementGroupNumber(''); // the approver picks the replacement; the student only gives a preference note
     } catch (error) {
       setSelectedId(null);
       setSelectedRow(null);
@@ -111,7 +126,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
       setNotice(null);
       const body = { decision, responseNote };
       if (decision === 'approve') {
-        body.replacementGroupNumber = details.request.toGroupNumber ?? Number(replacementGroupNumber);
+        body.replacementGroupNumber = Number(replacementGroupNumber); // the group chosen in the window
       }
       const data = await apiRequest(`${API}/${selectedId}/decision`, { method: 'PATCH', body: JSON.stringify(body) });
       closeDetails();
@@ -144,9 +159,8 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
   }, [filters]);
 
   const isPending = details?.request?.status === 'pending';
-  const recordedReplacementGroup = details?.request?.status === 'approved'
-    ? details.request.replacementSlot?.groupNumber
-    : details?.request?.toGroupNumber;
+  // Approved: the group that was given. Pending: the group being chosen in this window. Rejected / withdrawn: none.
+  const recordedReplacementGroup = details?.request?.status === 'approved' ? details.request.replacementSlot?.groupNumber : null;
   const selectedReplacementGroup = recordedReplacementGroup ?? replacementGroupNumber;
   const requestedAlternative = details?.alternatives?.find(
     (a) => Number(a.groupNumber) === Number(selectedReplacementGroup)
@@ -165,9 +179,8 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
               <option value="withdrawn">Withdrawn</option>
             </select>
           </label>
-          <label className="form-field"><span>Course code</span>
-            <input type="text" placeholder="e.g. CSEN 701" value={filters.course} onChange={setFilter('course')} />
-          </label>
+          <CourseSelect label="Course code" options={filters.course && !courseOptions.some(([code]) => code === filters.course) ? [...courseOptions, [filters.course, '']] : courseOptions}
+            value={filters.course} onChange={course => setFilters(old => ({ ...old, course }))}/>
           {isCoordinator && (
             <label className="form-field"><span>Advisor</span>
               <select data-native-select value={filters.advisorId} onChange={setFilter('advisorId')}>
@@ -178,7 +191,9 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
           )}
           {isAdvisor && (
             <label className="form-field"><span>Advisor</span>
-              <input type="text" value={advisorName} readOnly aria-readonly="true" />
+              <select data-native-select value="me" disabled title="Advisors see the requests of their own students only">
+                <option value="me">{advisorName}</option>
+              </select>
             </label>
           )}
           <label className="form-field"><span>Submitted at</span>
@@ -187,11 +202,13 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
           <ClearButton className="secondary-button" disabled={loading || !Object.values(filters).some(Boolean)} onClear={() => setFilters(EMPTY_FILTERS)}>Clear</ClearButton>
   </>;
   const STATUS_TONES = { pending: 'amber', approved: 'green', rejected: 'red', withdrawn: 'neutral' };
-  const choosingReplacement = isPending && details?.request?.toGroupNumber == null;
+  // Requirements 40 / 47: the student asks for a change (with an optional preference note); approval selects the exact replacement.
+  const choosingReplacement = isPending;
+  const decidedWithoutReplacement = !isPending && details?.request?.status !== 'approved';
   const approveBlocker = !details || !isPending ? '' :
     details.request.currentGroupChanged ? 'The student’s group changed since this request was submitted.' :
     !details.request.offeringPublished ? 'The course offering is no longer published.' :
-    !requestedAlternative ? (choosingReplacement ? 'Choose a replacement group to approve.' : 'The requested replacement group no longer exists.') :
+    !requestedAlternative ? 'Choose a replacement group to approve.' :
     requestedAlternative.remainingSeats <= 0 ? 'The replacement group has no seats left.' :
     requestedAlternative.hasClashes ? 'The replacement group clashes with the student’s timetable.' : '';
   const SlotRows = ({ slots }) => slots?.length ? <ul className="scr-slots">{slots.map(slot => <li key={slot.id}>
@@ -225,14 +242,14 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
       </article>
       <span className="scr-arrow" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
       <article className={`scr-slot-card is-replacement${requestedAlternative ? (requestedAlternative.hasClashes || requestedAlternative.remainingSeats <= 0 ? ' is-bad' : ' is-good') : ''}`}>
-        <header><span className="scr-label">{choosingReplacement ? 'Replacement' : 'Requested'}</span><b>{selectedReplacementGroup === '' || selectedReplacementGroup == null ? 'Not chosen' : `Group ${selectedReplacementGroup}`}</b></header>
+        <header><span className="scr-label">{details.request.status === 'approved' ? 'Approved replacement' : 'Replacement'}</span><b>{selectedReplacementGroup === '' || selectedReplacementGroup == null ? (decidedWithoutReplacement ? 'None' : 'Not chosen') : `Group ${selectedReplacementGroup}`}</b></header>
         {choosingReplacement && <label className="scr-select"><span className="sr-only">Replacement group</span>
           <select data-native-select required value={replacementGroupNumber} onChange={event => setReplacementGroupNumber(event.target.value)}>
             <option value="">Choose an available group</option>
             {details.alternatives?.map(alternative => <option key={alternative.groupNumber} value={alternative.groupNumber}>Group {alternative.groupNumber} · {alternative.remainingSeats} seats{alternative.hasClashes ? ' · clash' : ''}</option>)}
           </select>
         </label>}
-        {selectedReplacementGroup === '' || selectedReplacementGroup == null ? <p className="scr-muted">Pick a group from the alternatives below.</p>
+        {selectedReplacementGroup === '' || selectedReplacementGroup == null ? <p className="scr-muted">{decidedWithoutReplacement ? `No replacement: the request was ${details.request.status}.` : 'Pick a group from the alternatives below.'}</p>
           : requestedAlternative ? <>
             <div className="scr-pills">
               <span className={`scr-pill ${requestedAlternative.remainingSeats > 0 ? 'is-good' : 'is-bad'}`}>{requestedAlternative.remainingSeats} {requestedAlternative.remainingSeats === 1 ? 'seat' : 'seats'} left</span>
@@ -256,7 +273,7 @@ export default function AdvisingSlotChangeRequests({ base, token, user, studentI
         </>;
         return choosingReplacement
           ? <button type="button" key={a.groupNumber} className={`scr-alt${chosen ? ' is-chosen' : ''}`} aria-pressed={chosen} onClick={() => setReplacementGroupNumber(current => current === String(a.groupNumber) ? '' : String(a.groupNumber))}>{body}</button>
-          : <div key={a.groupNumber} className={`scr-alt${chosen ? ' is-chosen' : ''}`}>{body}{chosen && <span className="scr-alt-tag">Requested</span>}</div>;
+          : <div key={a.groupNumber} className={`scr-alt${chosen ? ' is-chosen' : ''}`}>{body}{chosen && <span className="scr-alt-tag">Approved</span>}</div>;
       })}</div>
     </section>}
 

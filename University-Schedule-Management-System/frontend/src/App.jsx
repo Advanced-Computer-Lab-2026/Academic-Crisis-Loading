@@ -61,6 +61,7 @@ import ExtraHoursPage from './ExtraHoursPage.jsx';
 import BachelorProjectPage from './BachelorProjectPage.jsx';
 
 import LoginStage, { skipOpening } from './LoginStage.jsx';
+import { isDuplicateTab } from './tabSession.js';
 import EnhancedHub from './EnhancedHub.jsx';
 import { EnhancedContext, useEnhanced } from './Enhanced.jsx';
 import { STANDALONE, enhancedAddress, hubAddress, parseHub } from './hubs.js';
@@ -525,8 +526,29 @@ const [capsOn,setCapsOn]=useState(false);
  const [active, setActive] = useState(() =>
   new URLSearchParams(window.location.search).has('calendar')
     ? enhancedAddress(normalizeRole(savedUser()?.role), '31')
-    : new URLSearchParams(window.location.search).has('extraHoursPayment') ? enhancedAddress(normalizeRole(savedUser()?.role), '90') : 'home'
+    : new URLSearchParams(window.location.search).has('extraHoursPayment') ? enhancedAddress(normalizeRole(savedUser()?.role), '90')
+    // A browser refresh reopens the page this tab was on.
+    : (sessionStorage.getItem('ussmToken') && sessionStorage.getItem('ussmActive')) || 'home'
  );
+ // Remember the open page for a refresh of this tab.
+ useEffect(() => { if (user) sessionStorage.setItem('ussmActive', String(active)); }, [active, user]);
+ // A duplicated tab copies this tab's session: it signs out of the copy and shows the login form (without the opening).
+ const [tabChecked, setTabChecked] = useState(() => !sessionStorage.getItem('ussmToken'));
+ useEffect(() => {
+  if (tabChecked) return;
+  let live = true;
+  isDuplicateTab().then(duplicate => {
+   if (!live) return;
+   if (duplicate) {
+    ['ussmToken', 'ussmUser', 'ussmActive'].forEach(key => sessionStorage.removeItem(key));
+    skipOpening();
+    setToken(''); setUser(null); setActive('home');
+   }
+   setTabChecked(true);
+  });
+  return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, []);
 
  const [removalSelection, setRemovalSelection] = useState(null);
  const [scheduleStudent, setScheduleStudent] = useState(null); // student to open in Student schedules
@@ -669,8 +691,9 @@ async function signIn(event){event.preventDefault();setBusy(true);setAuthError('
      setBusy(false);
    }
  }
- async function signOut(){skipOpening();setShowLoginSuccess(false);setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');setToken('');setUser(null);setActive('home');setNotificationsReturn('home');setBusy(false);}}
+ async function signOut(){skipOpening();setShowLoginSuccess(false);setBusy(true);try{await fetch(`${base}/api/auth/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});}catch{}finally{sessionStorage.removeItem('ussmToken');sessionStorage.removeItem('ussmUser');sessionStorage.removeItem('ussmActive');setToken('');setUser(null);setActive('home');setNotificationsReturn('home');setBusy(false);}}
 
+if (!tabChecked) return null; // a moment while this tab checks it is not a duplicate
 if (!user) return (
   <LoginStage>
     {recoveryToast && <LoginSuccessToast key={recoveryToast} message={recoveryToast} onDismiss={dismissRecoveryToast} dismissLabel={recovery?'Dismiss OTP notification':'Dismiss password change notification'} />}

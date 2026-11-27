@@ -896,6 +896,9 @@ function StaffTranscriptBrowser({ base, token, user, studentId = '' }) {
 
     </header>
 
+    {/* Inside a section's tabs the page header above is hidden, so the way back is shown here. */}
+    {enhanced && <button type="button" className="tx-back" onClick={closeModal}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Back to academic years</button>}
+
     {downloadError && <div className="transcript-download-error" role="alert">{downloadError}</div>}
 
     {modal.loading
@@ -908,7 +911,8 @@ function StaffTranscriptBrowser({ base, token, user, studentId = '' }) {
 
         : <div ref={transcriptDocumentRef} className="transcript-full-page-document">
 
-            <TranscriptDocument transcript={modal.transcript} student={modal.student} studentId={modal.student.studentId}/>
+            <TranscriptDocument transcript={modal.transcript} student={modal.student} studentId={modal.student.studentId}
+              action={enhanced && <button className="ac-glass" type="button" data-html2canvas-ignore onClick={downloadTranscript} disabled={downloading}><Icon name="download" size={18}/>{downloading ? 'Preparing PDF…' : 'Download PDF'}</button>}/>
 
           </div>}
 
