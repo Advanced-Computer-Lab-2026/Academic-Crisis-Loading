@@ -169,7 +169,10 @@ function WeekPreview({ courses }) {
   </section>;
 }
 
-export default function SchedulePlannerPage({ base, token, onOpenSchedule }) {
+// role: an Advisor plans their own advisees; a Coordinator plans any advising student. initialStudent: open this student (id) straight away.
+export default function SchedulePlannerPage({ base, token, onOpenSchedule, role = 'advisor', initialStudent = '' }) {
+  const coordinator = role === 'coordinator';
+  const people = coordinator ? { one: 'student', many: 'advising students', list: 'Advising students', none: 'There are no advising students.' } : { one: 'advisee', many: 'advisees', list: 'Your advisees', none: 'You have no assigned advisees.' };
   const api = useCallback((method, path, body) => request(base, token, method, path, body), [base, token]);
 
   // ---- notices ----
@@ -243,10 +246,10 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule }) {
 
   const loadStudents = useCallback(async () => {
     setStudentsLoading(true); setStudentsError('');
-    try { const data = await api('GET', '/api/advisors/students?advisor=me'); setStudents(data.students || []); }
+    try { const data = await api('GET', coordinator ? '/api/advisors/students' : '/api/advisors/students?advisor=me'); setStudents(data.students || []); }
     catch (e) { setStudentsError(e.message); }
     finally { setStudentsLoading(false); }
-  }, [api]);
+  }, [api, coordinator]);
   useEffect(() => { loadStudents(); }, [loadStudents]);
   useEffect(() => { api('GET', '/api/terms').then(d => setTerms(d.terms || [])).catch(() => setTerms([])); }, [api]);
 
@@ -254,6 +257,13 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule }) {
     const q = query.trim().toLowerCase();
     return students.filter(s => !q || `${nameOf(s)} ${s.studentId} ${s.studentEmail || s.email || ''} ${s.major || ''}`.toLowerCase().includes(q));
   }, [students, query]);
+
+  const opened = useRef('');
+  useEffect(() => {
+    if (!initialStudent || opened.current === String(initialStudent) || !students.length) return;
+    const match = students.find(s => [s.id, s._id, s.studentId].map(String).includes(String(initialStudent)));
+    if (match) { opened.current = String(initialStudent); pickStudent(match); }
+  }, [initialStudent, students]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function pickStudent(s) {
     if (student?.id === s.id) { setStudent(null); setDrafts(null); return; }
@@ -331,9 +341,9 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule }) {
   // ---------------- picking a student and a term ----------------
   if (!draft) return <section className="eh-page sp-page">
     <PageHead title="Schedule builder" />
-    <SearchBar value={query} onChange={setQuery} ariaLabel="Search your advisees" placeholder="Search by student name, ID, email or major" />
-    <Directory className="sp-directory" label="Your advisees" head={`${shown.length} ${shown.length === 1 ? 'advisee' : 'advisees'}`} note="Choose a student to plan their schedule" loading={studentsLoading} loadingLabel="Loading your advisees…" error={studentsError} onRetry={loadStudents}
-      empty={query ? `No advisees match “${query}”.` : 'You have no assigned advisees.'}
+    <SearchBar value={query} onChange={setQuery} ariaLabel={`Search ${coordinator ? 'advising students' : 'your advisees'}`} placeholder="Search by student name, ID, email or major" />
+    <Directory className="sp-directory" label={people.list} head={`${shown.length} ${shown.length === 1 ? people.one : people.many}`} note="Choose a student to plan their schedule" loading={studentsLoading} loadingLabel={`Loading ${coordinator ? people.many : 'your advisees'}…`} error={studentsError} onRetry={loadStudents}
+      empty={query ? `No ${people.many} match “${query}”.` : people.none}
       columns={['Student', 'Student ID', 'Major', 'Advising reason', 'Schedule status']}
       rows={studentRows} selectedId={student?.id} onSelect={row => pickStudent(row.student)} detailLabel="Schedules of the student"
       detail={student && <div className="sp-terms">

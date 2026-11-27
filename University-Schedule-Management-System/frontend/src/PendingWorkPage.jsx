@@ -1,5 +1,5 @@
 import SearchBar from './SearchBar.jsx';
-import { DetailHead, DetailSection, Directory, Loading, PageHead, initialsOf, useEnhanced } from './Enhanced.jsx';
+import { DetailHead, Directory, Loading, PageHead, initialsOf, useEnhanced } from './Enhanced.jsx';
 import './pending-work-dashboard.css';
 import FinancialStatistics from './FinancialStatistics.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,10 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 // Statuses and stages come from the server (derived from logged workflow actions).
 const VIEWS = [
   ['students', 'Students'],
-  ['requests', 'Awaiting action'],
-  ['studentType', 'By student type'],
-  ['requestType', 'By request type'],
-  ['advisor', 'By advisor']
+  ['requests', 'Awaiting action']
 ];
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -171,56 +168,100 @@ function Stepper({ student }) {
 const TYPE_LABEL = { advising: 'Advising', normal: 'Normal' };
 // Badge colour of a student: red when something blocks them, green when done, amber while work is open.
 const toneOf = (s) => (s.workflow.blockingStep ? 'red' : s.workflow.state === 'completed' ? 'green' : 'amber');
-// One small size for every text cell of the tables, like the Student directory.
-const CELL_TEXT = { fontSize: '.75rem', fontWeight: 500, color: 'var(--md-on-surface-v)' };
-const cellText = (value) => <span style={CELL_TEXT}>{value}</span>;
-const personName = (name, studentId) => (
-  <>
-    <span style={{ fontSize: '.82rem' }}>{name || '—'}</span>
-    <small style={{ display: 'block', marginTop: 2, fontSize: '.7rem', fontWeight: 500, opacity: 0.7 }}>{studentId || '—'}</small>
-  </>
-);
-const dateCell = (value) => (
-  <span style={CELL_TEXT}>
-    {formatDate(value)}
-    {value ? <small className={`pw-age ${ageTone(value)}`} style={{ display: 'block', marginTop: 2, fontSize: '.7rem' }}>{daysAgo(value)}</small> : null}
+const AlertIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4 3 20h18L12 4Z" /><path d="M12 10v4M12 17h.01" /></svg>;
+const CheckIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
+const TypeTag = ({ type }) => <span className={`pw-type is-${type || 'other'}`}>{TYPE_LABEL[type] || type || 'Student'}</span>;
+const ReqTag = ({ type, label }) => <span className={`pw-req-tag tone-${toneFor(type)}`}>{label}</span>;
+// Requests of one row: at most two tags, the rest as "+N" (named in its tooltip).
+function RequestTags({ pending, max = 2 }) {
+  if (!pending.length) return <span className="pw-none">None</span>;
+  const rest = pending.slice(max);
+  return (
+    <span className="pw-tags">
+      {pending.slice(0, max).map((p, i) => <ReqTag key={`${p.type}-${i}`} type={p.type} label={p.typeLabel} />)}
+      {rest.length > 0 && <span className="pw-more" title={rest.map((p) => p.typeLabel).join(', ')}>+{rest.length}</span>}
+    </span>
+  );
+}
+const BlockerCell = ({ step }) => (step
+  ? <span className="pw-blocker"><AlertIcon />{step}</span>
+  : <span className="pw-noblock"><CheckIcon />None</span>);
+const studentName = (name, studentId, type) => (
+  <span className="pw-name">
+    <span>{name || '—'}</span>
+    <small>{studentId || '—'}{type ? <TypeTag type={type} /> : null}</small>
   </span>
 );
-const advisorCell = (advisor) =>
-  advisor?.name ? (
-    <span style={CELL_TEXT}>
-      {advisor.name}
-      {advisor.email ? <small style={{ display: 'block', marginTop: 2, fontSize: '.7rem' }}>{advisor.email}</small> : null}
-    </span>
-  ) : (
-    <span style={CELL_TEXT}>—</span>
-  );
+const advisorName = (advisor) => (advisor?.name
+  ? <span className="pw-advisor-cell" title={advisor.email || undefined}>{advisor.name}</span>
+  : <span className="pw-none">Unassigned</span>);
+const sinceCell = (value) => (
+  <span className="pw-since">
+    {formatDate(value)}
+    {value ? <small className={`pw-age ${ageTone(value)}`}>{daysAgo(value)}</small> : null}
+  </span>
+);
 
-const STUDENT_COLUMNS = ['Student', 'Advisor', 'Type', 'Blocking step', 'Requests awaiting action', 'Workflow'];
-const STUDENT_TEMPLATE =
-  'minmax(200px, 1.4fr) minmax(170px, 1.1fr) minmax(90px, .6fr) minmax(150px, 1fr) minmax(180px, 1.1fr) minmax(130px, .8fr)';
-const COMPACT_COLUMNS = ['Student', 'Advisor', 'Type', 'Blocking step', 'Requests awaiting action', 'Workflow'];
-const COMPACT_TEMPLATE = 'minmax(190px, 1.3fr) minmax(160px, 1fr) minmax(90px, .6fr) minmax(130px, .9fr) minmax(180px, 1.1fr) minmax(125px, .8fr)';
+const STUDENT_COLUMNS = ['Student', 'Advisor', 'Blocking step', 'Requests awaiting action', 'Workflow status'];
+const STUDENT_TEMPLATE = 'minmax(230px, 1.4fr) minmax(160px, 1fr) minmax(180px, 1.1fr) minmax(210px, 1.2fr) minmax(150px, .8fr)';
+const COMPACT_COLUMNS = STUDENT_COLUMNS;
+const COMPACT_TEMPLATE = STUDENT_TEMPLATE;
 
-function studentRow(s, stages, compact = false) {
-  const blocking = <Blocking step={s.workflow.blockingStep} />;
-  const pending = <PendingList pending={s.pending} brief />;
-  const typeLabel = cellText(TYPE_LABEL[s.studentType] || s.studentType || '—');
+function studentRow(s) {
   return {
     id: s.id,
     mark: initialsOf(s.name),
-    name: personName(s.name, s.studentId),
+    name: studentName(s.name, s.studentId, s.studentType),
     label: `Show details of ${s.name || 'student'}`,
-    cells: compact
-      ? [advisorCell(s.advisor), typeLabel, blocking, pending]
-      : [
-          advisorCell(s.advisor),
-          typeLabel,
-          blocking,
-          pending
-        ],
+    cells: [advisorName(s.advisor), <BlockerCell step={s.workflow.blockingStep} />, <RequestTags pending={s.pending} />],
     badge: [s.workflow.status, toneOf(s)]
   };
+}
+
+// The window of one student: where they are, what blocks them, what waits on whom, and the whole workflow.
+function StudentDetail({ student, stages, onClose }) {
+  const tone = toneOf(student);
+  return (
+    <>
+      <DetailHead name={student.name || '—'} kicker="STUDENT" sub={[student.studentId, student.email].filter(Boolean).join(' · ')} onClose={onClose} closeLabel="Close student details" />
+      <div className="admin-directory-content pw-detail">
+        <section className={`pw-sum is-${tone}`} aria-label="Workflow summary">
+          <div className="pw-sum-top">
+            <span className={`admin-directory-badge ${tone}`}>{student.workflow.status}</span>
+            <TypeTag type={student.studentType} />
+          </div>
+          {student.workflow.blockingStep
+            ? <div className="pw-sum-block" role="note"><AlertIcon /><div><b>Blocking step</b><p>{student.workflow.blockingStep}</p></div></div>
+            : <p className="pw-sum-ok"><CheckIcon />Nothing is blocking this student.</p>}
+          <dl className="pw-sum-facts">
+            <div><dt>Stage</dt><dd>{stageLabel(stages, student.workflow.stage)}</dd></div>
+            <div><dt>Last update</dt><dd>{formatDate(student.workflow.lastUpdate)}{student.workflow.lastUpdate ? <small>{daysAgo(student.workflow.lastUpdate)}</small> : null}</dd></div>
+            <div><dt>Advisor</dt><dd>{student.advisor?.name || 'Unassigned'}{student.advisor?.email ? <small>{student.advisor.email}</small> : null}</dd></div>
+          </dl>
+        </section>
+
+        <section className="pw-sec">
+          <h4><span>Requests awaiting action</span><em>{student.pending.length}</em></h4>
+          {student.pending.length ? (
+            <ul className="pw-req-cards">
+              {student.pending.map((p, i) => (
+                <li key={`${p.type}-${i}`}>
+                  <ReqTag type={p.type} label={p.typeLabel} />
+                  {p.summary ? <p>{p.summary}</p> : null}
+                  <small>Waiting for <b>{p.awaitingFrom || 'the workflow step above'}</b></small>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="pw-empty-note">Nothing is awaiting action for this student.</p>}
+        </section>
+
+        <section className="pw-sec">
+          <h4><span>Workflow progress</span><small>{TYPE_LABEL[student.studentType] || 'Student'} workflow</small></h4>
+          <Stepper student={student} />
+        </section>
+      </div>
+    </>
+  );
 }
 
 // The table used inside one status block.
@@ -330,7 +371,7 @@ function StudentsByStatus({ students, statuses, stages, stageKeys = [] }) {
   });
 }
 
-function RequestsTable({ requests, showType = true }) {
+function RequestsTable({ requests, showType = true, selectedId = null, onSelect, detail = null }) {
   const enhanced = useEnhanced();
   if (!requests.length) return <p className="muted pw-empty">Nothing is awaiting action here.</p>;
   if (enhanced)
@@ -338,25 +379,29 @@ function RequestsTable({ requests, showType = true }) {
       <Directory
         className="pw-directory"
         label="Requests awaiting action"
-        head={`${requests.length} request${requests.length === 1 ? '' : 's'}`}
-        columns={showType ? ['Student', 'Request', 'Advisor', 'Details', 'Waiting for', 'Since'] : ['Student', 'Advisor', 'Details', 'Waiting for', 'Since']}
-        template={
-          showType
-            ? 'minmax(170px, 1fr) minmax(230px, 1.3fr) minmax(190px, 1fr) minmax(170px, 1fr) minmax(130px, .8fr) minmax(110px, .7fr)'
-            : 'minmax(200px, 1.3fr) minmax(160px, 1fr) minmax(200px, 1.3fr) minmax(130px, .8fr) minmax(105px, .7fr)'
-        }
+        head={`${requests.length} request${requests.length === 1 ? '' : 's'} awaiting action`}
+        note="Newest first. Select a request to see the student's workflow"
+        columns={showType ? ['Student', 'Request', 'Advisor', 'Waiting for', 'Since', 'Student type'] : ['Student', 'Advisor', 'Waiting for', 'Since', 'Student type']}
+        template={showType
+          ? 'minmax(200px, 1.1fr) minmax(240px, 1.5fr) minmax(150px, .9fr) minmax(130px, .8fr) minmax(115px, .7fr) minmax(110px, .6fr)'
+          : 'minmax(220px, 1.3fr) minmax(160px, 1fr) minmax(140px, .8fr) minmax(120px, .7fr) minmax(110px, .6fr)'}
         rows={requests.map((r) => ({
           id: r.key,
           mark: initialsOf(r.student.name),
-          name: personName(r.student.name, r.student.studentId),
+          name: studentName(r.student.name, r.student.studentId),
+          badge: [TYPE_LABEL[r.student.studentType] || 'Student', r.student.studentType === 'normal' ? 'teal' : 'blue'],
+          label: `Show the workflow of ${r.student.name || 'the student'}`,
           cells: [
-            ...(showType ? [<span className={`pw-req-tag tone-${toneFor(r.type)}`}>{r.typeLabel}</span>] : []),
-            advisorCell(r.advisor),
-            cellText(r.summary || '—'),
-            cellText(r.awaitingFrom || (r.source === 'workflow' ? 'See blocking step' : '—')),
-            dateCell(r.since)
+            ...(showType ? [<span className="pw-request"><ReqTag type={r.type} label={r.typeLabel} />{r.summary ? <small>{r.summary}</small> : null}</span>] : []),
+            advisorName(r.advisor),
+            <span className={`pw-wait is-${String(r.awaitingFrom || 'workflow').toLowerCase()}`}>{r.awaitingFrom || 'Blocking step'}</span>,
+            sinceCell(r.since)
           ]
         }))}
+        selectedId={selectedId}
+        onSelect={onSelect}
+        detailLabel="Student pending work"
+        detail={detail}
         empty="Nothing is awaiting action here."
       />
     );
@@ -430,6 +475,7 @@ export default function PendingWorkPage({ base, token }) {
   const [activeStat, setActiveStat] = useState('');
   const [filters, setFilters] = useState(EMPTY);
   const [openId, setOpenId] = useState(null);
+  const [openRequest, setOpenRequest] = useState(null); // request whose student is open in Awaiting action
   const enhanced = useEnhanced();
   const latest = useRef(0);
 
@@ -567,6 +613,17 @@ export default function PendingWorkPage({ base, token }) {
                 </select>
               </label>
               <label className="form-field">
+                <span>Request type</span>
+                <select value={filters.requestType} onChange={setFilter('requestType')}>
+                  <option value="">All</option>
+                  {requestTypes.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="form-field">
                 <span>Advisor</span>
                 <select value={filters.advisor} onChange={setFilter('advisor')}>
                   <option value="">All advisors</option>
@@ -576,17 +633,6 @@ export default function PendingWorkPage({ base, token }) {
                     </option>
                   ))}
                   <option value="none">No advisor</option>
-                </select>
-              </label>
-              <label className="form-field">
-                <span>Request type</span>
-                <select value={filters.requestType} onChange={setFilter('requestType')}>
-                  <option value="">All</option>
-                  {requestTypes.map((r) => (
-                    <option key={r.key} value={r.key}>
-                      {r.label}
-                    </option>
-                  ))}
                 </select>
               </label>
               <label className="form-field">
@@ -627,16 +673,13 @@ export default function PendingWorkPage({ base, token }) {
 
   if (enhanced) {
     const chosen = students.find((s) => s.id === openId);
+    const openedRequest = requests.find((r) => r.key === openRequest);
+    const requestStudent = openedRequest ? data?.students.find((s) => s.id === openedRequest.student.id) : null;
     return (
       <section className="eh-page eh pw-page pw-eh">
         <PageHead
           title="Pending Work Dashboard"
           intro={data ? `Updated ${new Date(data.generatedAt).toLocaleTimeString('en-GB')}` : ''}
-          actions={
-            <button type="button" className="secondary-button" disabled={busy} onClick={load}>
-              {busy ? 'Refreshing…' : 'Refresh'}
-            </button>
-          }
         />
 
         {error && (
@@ -652,15 +695,17 @@ export default function PendingWorkPage({ base, token }) {
 
         {data && (
           <>
-            <div className="asb-tabs" role="tablist">
-              {VIEWS.map(([key, label]) => (
-                <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'is-active' : ''} onClick={() => selectView(key)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-
             {statisticsPanel}
+
+            <div className="pw-views">
+              <div className="asb-tabs" role="tablist">
+                {VIEWS.map(([key, label]) => (
+                  <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'is-active' : ''} onClick={() => selectView(key)}>
+                    {label}<span className="pw-count">{tabCount(key)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {filterBar}
 
@@ -668,102 +713,27 @@ export default function PendingWorkPage({ base, token }) {
               <Directory
                 label="Students"
                 head={`${students.length} of ${data.students.length} students`}
-                note="Select a student to see the workflow and the requests waiting on them"
+                note="Select a student to see their workflow, blocking step and the requests waiting on them"
                 columns={STUDENT_COLUMNS}
                 template={STUDENT_TEMPLATE}
                 empty="No students match these filters."
-                rows={students.map((s) => studentRow(s, stages))}
+                rows={students.map((s) => studentRow(s))}
                 selectedId={openId}
                 onSelect={(row) => setOpenId((current) => (current === row.id ? null : row.id))}
                 detailLabel="Student pending work"
-                detail={
-                  chosen && (
-                    <>
-                      <DetailHead
-                        name={chosen.name || '—'}
-                        kicker="STUDENT"
-                        sub={[chosen.studentId, chosen.email].filter(Boolean).join(' · ')}
-                        onClose={() => setOpenId(null)}
-                        closeLabel="Close student details"
-                      />
-                      <div className="admin-directory-content">
-                        <DetailSection title="Progress">
-                          <Stepper student={chosen} />
-                        </DetailSection>
-                        <DetailSection
-                          title="Workflow"
-                          fields={[
-                            ['Stage', stageLabel(stages, chosen.workflow.stage)],
-                            ['Status', chosen.workflow.status],
-                            ['Blocking step', chosen.workflow.blockingStep],
-                            ['Last update', formatDate(chosen.workflow.lastUpdate)]
-                          ]}
-                        />
-                        <DetailSection
-                          title="Student"
-                          fields={[
-                            ['Type', TYPE_LABEL[chosen.studentType]],
-                            ['Advisor', chosen.advisor?.name],
-                            ['Advisor email', chosen.advisor?.email]
-                          ]}
-                        />
-                        <DetailSection title="Requests awaiting action" aside={chosen.pending.length ? String(chosen.pending.length) : undefined}>
-                          {chosen.pending.length ? <PendingList pending={chosen.pending} /> : <p className="muted">Nothing is awaiting action for this student.</p>}
-                        </DetailSection>
-                      </div>
-                    </>
-                  )
-                }
+                detail={chosen && <StudentDetail student={chosen} stages={stages} onClose={() => setOpenId(null)} />}
               />
             )}
 
-            {view === 'requests' && <RequestsTable requests={requests} />}
+            {view === 'requests' && (
+              <RequestsTable
+                requests={requests}
+                selectedId={openRequest}
+                onSelect={(row) => setOpenRequest((current) => (current === row.id ? null : row.id))}
+                detail={requestStudent && <StudentDetail student={requestStudent} stages={stages} onClose={() => setOpenRequest(null)} />}
+              />
+            )}
 
-            {view === 'studentType' &&
-              data.groups.studentType.map((g) => (
-                <Group
-                  key={g.key}
-                  tone={g.key === 'advising' ? 'blue' : g.key === 'normal' ? 'teal' : toneFor(g.key)}
-                  title={g.label}
-                  subtitle={`${g.students} students · ${g.open} open · ${g.completed} completed · ${g.blocked} blocked`}
-                  stats={<StatusChips items={g.byStage} />}
-                >
-                  <StudentsByStatus students={data.students.filter((x) => x.studentType === g.key)} statuses={data.statuses} stages={stages} stageKeys={g.stages} />
-                </Group>
-              ))}
-
-            {view === 'requestType' &&
-              data.groups.requestType.map((g) => (
-                <Group
-                  key={g.key}
-                  tone={toneFor(g.key)}
-                  title={g.label}
-                  subtitle={`${g.count} request${g.count === 1 ? '' : 's'} · ${g.students} student${g.students === 1 ? '' : 's'} · waiting for ${
-                    g.awaitingFrom || 'workflow status (shown from the blocking step)'
-                  }`}
-                >
-                  <RequestsTable requests={data.requests.filter((r) => r.type === g.key)} showType={false} />
-                </Group>
-              ))}
-
-            {view === 'advisor' &&
-              data.groups.advisor.map((g) => {
-                const key = g.key === 'none' ? null : g.key;
-                return (
-                  <Group
-                    key={g.key}
-                    tone={toneFor(g.key)}
-                    title={g.advisor ? g.advisor.name || g.advisor.email || 'Advisor' : 'No advisor assigned'}
-                    subtitle={`${g.students} students · ${g.open} open · ${g.completed} completed · ${g.awaitingRequests} awaiting action`}
-                    stats={<StatusChips items={g.byRequestType} />}
-                  >
-                    <h4 className="pw-sub">Requests awaiting action</h4>
-                    <RequestsTable requests={data.requests.filter((r) => (r.advisor?.id ?? null) === key)} />
-                    <h4 className="pw-sub">Students</h4>
-                    <StudentsByStatus students={data.students.filter((x) => (x.advisor?.id ?? null) === key)} statuses={data.statuses} stages={stages} />
-                  </Group>
-                );
-              })}
           </>
         )}
       </section>

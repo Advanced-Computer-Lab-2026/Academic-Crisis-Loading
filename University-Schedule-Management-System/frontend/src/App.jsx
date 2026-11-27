@@ -549,6 +549,11 @@ const [capsOn,setCapsOn]=useState(false);
  const workspaceActive = requestsTab ? '61' : role === 'coordinator' && String(active) === '14' ? '11' : role === 'coordinator' && String(active) === '29' ? '28' : role === 'administrator' && String(active) === '17' ? '16' : role === 'administrator' && ['18', '20', '21'].includes(String(active)) ? '19' : role === 'administrator' && ['22', '25', '26'].includes(String(active)) ? '23' : active;
  const selected = features.find(item => String(item.id) === String(workspaceActive));
  const hub = parseHub(active, role);
+ // Coordinator: a student opened from the Student directory opens in the Advising students workspace, on the schedule builder.
+ const openAdvisingStudent = student => {
+   const reference = student.id || student._id;
+   if (reference) navigateFeature(hubAddress('advising-students', '64', undefined, String(reference)));
+ };
  const standalone = useMemo(() => ({ onBack: () => requestLeave(() => { setRemovalSelection(null); setActive('home'); }) }), []);
  function openRecovery() {
    const enteredEmail = email.trim().toLowerCase();
@@ -778,8 +783,8 @@ if (!user) return (
           <SchedulingPreferencesPage base={base} token={token} />
         ) : selected && role === 'administrator' && [6, 31, 123].includes(selected.id) ? (
           <TabHub key={selected.id} title="Student directory" hideBreadcrumb onBackToDashboard={() => navigateFeature('home')} initialTab={{6: 'students', 31: 'schedules', 123: 'activity'}[selected.id]} help={<span className="tab-hub-help-text">Find students, view schedules, or check schedule activity history.</span>} tabs={[
-            ['students', 'All students', () => <AdministratorStudentDirectory base={base} token={token} user={user} embedded />],
-            ['schedules', "Students' Schedules", () => <StudentScheduleListPage base={base} token={token} user={user} embedded />],
+            ['students', 'All students', () => <AdministratorStudentDirectory base={base} token={token} user={user} embedded onOpenAdvisingStudent={role === 'coordinator' ? openAdvisingStudent : undefined} />],
+            ['schedules', "Students' Schedules", () => <StudentScheduleListPage key={scheduleStudent || 'all'} base={base} token={token} user={user} embedded initialStudentId={scheduleStudent || null} />],
             ['activity', 'Schedule Activity history', () => <ScheduleActivityHistoryPage base={base} token={token} embedded />]
           ]} />
         ) : selected && role === 'normal-student' && [31, 34].includes(selected.id) ? (
@@ -808,7 +813,7 @@ if (!user) return (
         ) : selected &&
           selected.id === 58 &&
           ['advisor', 'coordinator'].includes(role) ? (
-          <SubmittedPreferencesPage base={base} token={token} />
+          <SubmittedPreferencesPage key={student?.studentId || 'all'} base={base} token={token} fixedStudent={student?.studentId || ''} />
         ) : selected &&
           role === 'advisor' &&
           selected.id === 50 ? (
@@ -835,10 +840,7 @@ if (!user) return (
           <FilteredAdvisingStudentList base={base} token={token} role={role} />
         ) : selected && selected.id === 6 ? (
           <StudentDirectory base={base} token={token} onBackToDashboard={() => navigateFeature('home')}
-            onOpenAdvisingStudent={role === 'coordinator' ? student => {
-              const reference = student.id || student._id;
-              if (reference) navigateFeature(hubAddress('advising-students', '64', undefined, String(reference)));
-            } : undefined} />
+            onOpenAdvisingStudent={role === 'coordinator' ? openAdvisingStudent : undefined} />
         ) : selected && selected.id === 49 ? (
           <ProcessedSchedulePage base={base} token={token} user={user} />
         ) : selected &&
@@ -900,8 +902,8 @@ if (!user) return (
             user={user}
             studentId={student?.studentId || undefined}
           />
-        ) : selected && role === 'advisor' && selected.id === 'schedule-planner' ? (
-          <SchedulePlannerPage key={token} base={base} token={token} onOpenSchedule={studentId => requestLeave(() => { setRemovalSelection(null); setScheduleStudent(studentId); setActive(enhancedAddress(role, '31')); })} />
+        ) : selected && ((role === 'advisor' && selected.id === 'schedule-planner') || (role === 'coordinator' && selected.id === 64)) ? (
+          <SchedulePlannerPage key={`${token}-${student?.id || ''}`} base={base} token={token} role={role} initialStudent={student?.id || ''} onOpenSchedule={studentId => requestLeave(() => { setRemovalSelection(null); setScheduleStudent(studentId); setActive(enhancedAddress(role, '31')); })} />
         ) : selected &&
           selected.id === 64 &&
           ['advisor', 'coordinator'].includes(role) ? (
@@ -915,7 +917,7 @@ if (!user) return (
               : undefined}
             onOpenRemovalRequest={selection => {
               setRemovalSelection(selection);
-              setActive(hub ? hubAddress(hub.key, '65') : '65');
+              setActive(enhancedAddress(role, '65'));
             }}
             onOpenSchedule={studentId => {
               setRemovalSelection(null);
@@ -984,7 +986,7 @@ return (
     </header>
 
     <div className="page-layout">
-      <WorkspaceSidebar isOpen={sidebarOpen} isPinnedExpanded={desktopWorkspace && sidebarPinnedExpanded} features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : role === 'administrator' && ['19', '23', '128'].includes(String(workspaceActive)) ? '16' : workspaceActive} onNavigate={navigateFeature} role={role} onSignOut={() => requestLeave(() => setShowSignOutConfirmation(true))} busy={busy} />
+      <WorkspaceSidebar isOpen={sidebarOpen} isPinnedExpanded={desktopWorkspace && sidebarPinnedExpanded} features={features} active={role === 'normal-student' && String(active) === '34' ? '31' : role === 'administrator' && ['19', '23', '128'].includes(String(workspaceActive)) ? '16' : role === 'administrator' && ['31', '123'].includes(String(workspaceActive)) ? '6' : workspaceActive} onNavigate={navigateFeature} role={role} onSignOut={() => requestLeave(() => setShowSignOutConfirmation(true))} busy={busy} />
 
       <main className="workspace">
         <SectionHelpContext.Provider value={sectionHelpFor(role, hub, String(workspaceActive))}>

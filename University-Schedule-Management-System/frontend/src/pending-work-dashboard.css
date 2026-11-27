@@ -263,3 +263,70 @@
 .pw-eh .pw-stepper li.is-current span{animation:pw-step-pulse 2s ease-in-out infinite}
 .pw-eh .pw-stepper li:hover{transform:translateX(4px);color:var(--md-primary)}
 @media (prefers-reduced-motion:reduce){.pw-eh .pw-stepper li,.pw-eh .pw-stepper li::after,.pw-eh .pw-stepper li span{animation:none!important}.pw-eh .pw-stepper li:hover{transform:none}}
+/* Tabs under the filters, with the number of rows each one shows. */
+.pw-eh .pw-views { margin: 0 0 4px; }
+.pw-eh .pw-views .asb-tabs button { display: inline-flex; align-items: center; gap: 8px; }
+.pw-eh .pw-count { display: grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--t-inset); color: var(--md-on-surface-v); font: 800 .64rem/1 Manrope, sans-serif; }
+.pw-eh .pw-views .asb-tabs button.is-active .pw-count { background: var(--md-primary); color: #fff; }
+
+
+/* ---- Lists and student window (display only; statistics, search and filters unchanged) ---- */
+/* Student cell: name, then ID and a small type tag. */
+.pw-eh .pw-name { display: grid; gap: 3px; min-width: 0; }
+.pw-eh .pw-name > span { overflow: hidden; color: var(--md-on-surface); font: 700 .84rem/1.3 Manrope, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.pw-eh .pw-name small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--md-on-surface-v); font-size: .7rem; font-weight: 500; }
+.pw-eh .pw-type { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--status-blue-bg); color: var(--status-blue-text); font: 700 .62rem/1.5 Manrope, sans-serif; }
+.pw-eh .pw-type.is-normal { background: var(--status-teal-bg, #d3f7f1); color: var(--status-teal-text, #135c57); }
+.pw-eh .pw-advisor-cell { color: var(--md-on-surface); font-size: .78rem; font-weight: 500; }
+.pw-eh .pw-none { color: var(--md-on-surface-v); font-size: .75rem; font-style: italic; }
+
+/* Blocking step: red when something blocks, a quiet check when nothing does. */
+.pw-eh .pw-blocker { display: inline-flex; align-items: flex-start; gap: 6px; max-width: 100%; padding: 5px 10px; border-radius: 10px; background: var(--status-red-bg); color: var(--status-red-text); font-size: .74rem; font-weight: 600; line-height: 1.35; }
+.pw-eh .pw-blocker svg { flex: none; margin-top: 1px; }
+.pw-eh .pw-noblock { display: inline-flex; align-items: center; gap: 6px; color: var(--status-green-text); font-size: .74rem; font-weight: 600; }
+
+/* Request tags: at most two, then +N. */
+.pw-eh .pw-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.pw-eh .pw-tags .pw-req-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .68rem; }
+.pw-eh .pw-more { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--t-inset); color: var(--md-on-surface-v); font: 800 .66rem/1 Manrope, sans-serif; cursor: help; }
+
+/* Awaiting action: the request with its details, who it waits for, and its age. */
+.pw-eh .pw-request { display: grid; justify-items: start; gap: 5px; min-width: 0; }
+.pw-eh .pw-request small { display: -webkit-box; overflow: hidden; color: var(--md-on-surface-v); font-size: .72rem; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.pw-eh .pw-wait { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--t-inset); color: var(--md-on-surface); font: 700 .68rem/1.4 Manrope, sans-serif; }
+.pw-eh .pw-wait.is-coordinator { background: var(--md-primary-c); color: var(--md-on-primary-c); }
+.pw-eh .pw-wait.is-student { background: var(--status-amber-bg); color: var(--status-amber-text); }
+.pw-eh .pw-since { display: grid; gap: 2px; color: var(--md-on-surface); font-size: .75rem; font-weight: 500; }
+.pw-eh .pw-since small { font-size: .68rem; }
+
+/* Student window. */
+.pw-eh .pw-detail { display: grid; gap: 14px; }
+.pw-eh .pw-sum { --accent: var(--status-amber-bar); position: relative; display: grid; gap: 12px; overflow: hidden; padding: 16px 18px 16px 22px; border: 1px solid var(--md-outline-v); border-radius: 15px; background: var(--t-card); }
+.pw-eh .pw-sum::before { position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--accent); content: ""; }
+.pw-eh .pw-sum.is-red { --accent: var(--status-red-bar); }
+.pw-eh .pw-sum.is-green { --accent: var(--status-green-bar); }
+.pw-eh .pw-sum-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pw-eh .pw-sum-block { display: flex; gap: 10px; padding: 10px 14px; border-radius: 11px; background: var(--status-red-bg); color: var(--status-red-text); }
+.pw-eh .pw-sum-block svg { flex: none; margin-top: 2px; }
+.pw-eh .pw-sum-block b { font-size: .7rem; letter-spacing: .02em; }
+.pw-eh .pw-sum-block p { margin: 2px 0 0; font-size: .8rem; font-weight: 600; line-height: 1.4; }
+.pw-eh .pw-sum-ok { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--status-green-text); font-size: .78rem; font-weight: 600; }
+.pw-eh .pw-sum-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.pw-eh .pw-sum-facts > div { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 9px 12px; border-radius: 11px; background: var(--t-inset); }
+.pw-eh .pw-sum-facts dt { color: var(--md-on-surface-v); font-size: .62rem; font-weight: 700; letter-spacing: .03em; }
+.pw-eh .pw-sum-facts dd { margin: 0; color: var(--md-on-surface); font-size: .8rem; font-weight: 700; overflow-wrap: break-word; }
+.pw-eh .pw-sum-facts dd small { display: block; margin-top: 2px; color: var(--md-on-surface-v); font-size: .68rem; font-weight: 500; }
+.pw-eh .pw-sec { display: grid; gap: 12px; padding: 14px 16px 16px; border: 1px solid var(--md-outline-v); border-radius: 15px; background: var(--t-card); }
+.pw-eh .pw-sec > h4 { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--md-on-surface); font: 700 .84rem/1.3 Manrope, sans-serif; }
+.pw-eh .pw-sec > h4 em { display: grid; place-items: center; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--md-primary); color: #fff; font: 800 .66rem/1 Manrope, sans-serif; font-style: normal; }
+.pw-eh .pw-sec > h4 small { margin-left: auto; color: var(--md-on-surface-v); font-size: .68rem; font-weight: 600; }
+.pw-eh .pw-req-cards { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pw-eh .pw-req-cards li { display: grid; justify-items: start; gap: 6px; padding: 11px 14px; border-radius: 12px; background: var(--t-inset); }
+.pw-eh .pw-req-cards p { margin: 0; color: var(--md-on-surface); font-size: .78rem; line-height: 1.45; }
+.pw-eh .pw-req-cards small { color: var(--md-on-surface-v); font-size: .7rem; }
+.pw-eh .pw-req-cards small b { color: var(--md-on-surface); }
+.pw-eh .pw-empty-note { margin: 0; padding: 14px; border: 1px dashed var(--md-outline-v); border-radius: 12px; color: var(--md-on-surface-v); font-size: .76rem; text-align: center; }
+
+@media (max-width: 560px) {
+  .pw-eh .pw-sum-facts { grid-template-columns: minmax(0, 1fr); }
+}

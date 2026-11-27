@@ -24,7 +24,10 @@ const SECTION_ICONS = {
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   swap: 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
   plan: 'M9 4h6l1 2h3v15H5V6h3zM9 11h6M9 15h4',
-  check: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.5 2.5L16 9.5'
+  check: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.5 2.5L16 9.5',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  cap: 'm2 9 10-5 10 5-10 5ZM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5',
+  history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2'
 };
 
 // Second row of a tab as described cards (used when the page defines subtabNotes): icon, name, one-line purpose.
@@ -153,13 +156,13 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
         {(chosen.studentEmail || chosen.email) && <span>{chosen.studentEmail || chosen.email}</span>}
       </span>
     </div>
-    <button type="button" className="secondary-button" onClick={clearStudent}>Back to students</button>
+    <button type="button" className="secondary-button" onClick={clearStudent}>Show all students</button>
   </div>;
   const own = {
     6: scoped ? () => <StudentsTab base={base} token={token} students={list.students} loading={list.loading} error={list.error} onRetry={() => setReload(n => n + 1)} selectedId={hub.student} onSelect={pickStudent} onClear={clearStudent}/> : null,
     31: () => role === 'advising-student'
       ? <MyWeeklySchedule base={base} token={token} user={user} onSubmitted={message => { setSuccess(message); open('119'); }}/>
-      : <StudentScheduleListPage key={scheduleStudent || 'all'} base={base} token={token} user={user} embedded initialStudentId={scheduleStudent || null}/>,
+      : <StudentScheduleListPage key={scheduleStudent || chosen?.studentId || 'all'} base={base} token={token} user={user} embedded initialStudentId={scheduleStudent || chosen?.studentId || null}/>,
     89: () => <WalletPage key={visit} base={base} token={token} user={user}/>,
     90: () => <ExtraHoursJourneyPage base={base} token={token} onPay={semester => { setSuccess(''); setPayment(semester); }} onPaid={showPaid}/>,
     'extra-hours-payment-history': () => <ExtraHoursPaymentHistoryPage base={base} token={token}/>,

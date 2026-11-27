@@ -1,7 +1,10 @@
 // Shared building blocks for the coordinator's request details (removal, exit exam, extra hours,
 // graduation plan). Details always open inline in the page: nothing here is a pop-up.
-// Styles live in coordinator-detail.css.
+// Same simple look as the advisor's request windows (slot-change details): one summary card with the
+// status and key facts, then plain titled sections of label / value pairs, then the decision form.
+// Base styles: slot-change-details.css (summary) and coordinator-detail.css (cdx-*).
 import { isValidElement } from 'react';
+import './slot-change-details.css';
 import './coordinator-detail.css';
 
 const STATUS_TONE = { pending: 'amber', submitted: 'blue', approved: 'green', accepted: 'green', rejected: 'red', withdrawn: 'red', deferred: 'orange' };
@@ -19,41 +22,34 @@ const ICONS = {
   wallet: <><path d="M3 7h16a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2z" /><path d="M3 7l12-3v3M16 14h2" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>
 };
+const Icon = ({ name }) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[name] || ICONS.file}</svg>;
 
-function Icon({ name }) {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS[name] || ICONS.file}</svg>;
-}
-
-// Status at a glance: coloured by the request status, with the key facts as chips.
+// Status and key facts, as in the advisor's request summary, with a thin accent in the status colour.
 export function Hero({ tone = 'violet', pills, chips = [] }) {
   const shown = chips.filter((chip) => chip.value !== null && chip.value !== undefined && chip.value !== '');
   return (
-    <header className={`cd-hero cd-tone-${tone}`}>
-      <div className="cd-hero-pills">{pills}</div>
+    <section className={`scr-summary cdx-summary is-${tone}`} aria-label="Request summary">
+      <div className="scr-summary-top">{pills}</div>
       {shown.length > 0 && (
-        <ul className="cd-chips">
-          {shown.map((chip) => <li className="cd-chip" key={chip.label}><span>{chip.label}</span><b>{chip.value}</b></li>)}
-        </ul>
+        <dl className="scr-facts">
+          {shown.map((chip) => <div key={chip.label}><dt>{chip.label}</dt><dd title={typeof chip.value === 'string' ? chip.value : undefined}>{chip.value}</dd></div>)}
+        </dl>
       )}
-    </header>
-  );
-}
-
-// One coloured card per topic. `wide` makes it span the full width of the details.
-export function Section({ tone = 'violet', icon = 'file', title, aside, wide = false, children }) {
-  return (
-    <section className={`cd-sec cd-tone-${tone}${wide ? ' cd-wide' : ''}`}>
-      <h4 className="cd-sec-head">
-        <span className="cd-ico"><Icon name={icon} /></span>
-        <span className="cd-sec-title">{title}</span>
-        {aside && <span className="cd-aside">{aside}</span>}
-      </h4>
-      <div className="cd-sec-body">{children}</div>
     </section>
   );
 }
 
-export const Facts = ({ children }) => <dl className="cd-facts">{children}</dl>;
+// A titled card of facts with a small icon. Only a red tone (a failed check) changes its colours, as the advisor's alert style.
+export function Section({ tone, icon = 'file', title, aside, children }) {
+  return (
+    <section className={`cdx-sec${tone === 'red' ? ' is-alert' : ''}`}>
+      <h4 className="cdx-head"><span className="cdx-icon"><Icon name={icon}/></span><span className="cdx-title">{title}</span>{aside && <span className="cdx-aside">{aside}</span>}</h4>
+      {children}
+    </section>
+  );
+}
+
+export const Facts = ({ children }) => <dl className="cdx-facts">{children}</dl>;
 
 function textLength(value) {
   if (value === null || value === undefined || typeof value === 'boolean') return 0;
@@ -63,16 +59,16 @@ function textLength(value) {
 }
 
 export function Fact({ label, wide = false, children }) {
-  const fillRow = wide || textLength(children) > 72;
+  const fillRow = wide || textLength(children) > 40;
   return (
-    <div className={`cd-fact${fillRow ? ' cd-fact-wide' : ''}`}>
+    <div className={fillRow ? 'cdx-wide' : undefined}>
       <dt>{label}</dt>
       <dd>{children ?? '—'}</dd>
     </div>
   );
 }
 
-export const TableWrap = ({ children }) => <div className="cd-table-wrap">{children}</div>;
+export const TableWrap = ({ children }) => <div className="cdx-table">{children}</div>;
 
-// The coordinator's own decision form, set apart from the facts above it.
-export const Action = ({ children }) => <div className="cd-action">{children}</div>;
+// The coordinator's decision form, below the facts.
+export const Action = ({ children }) => <div className="cdx-action">{children}</div>;

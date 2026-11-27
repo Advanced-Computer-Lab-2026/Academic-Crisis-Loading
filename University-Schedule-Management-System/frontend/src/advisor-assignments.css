@@ -19,3 +19,11 @@
 @media (max-width: 480px) { .assignment-student-contact { align-items: flex-start; flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .assignment-student-toggle svg, .assignment-history-chevron svg { transition: none; } }
 .advisor-assignments-page .student-detail-panel { scrollbar-gutter: stable; overflow-anchor: none; }
+
+/* Detail panel of the enhanced page: facts read left to right, the advisor sits in a card, the form follows. */
+.eh-page.advisor-assignments-page .admin-directory-info-fields { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px 20px; }
+.eh-page.advisor-assignments-page .admin-directory-info-fields > div { text-align: left; padding: 12px 14px; border-radius: 12px; background: var(--t-inset, #f6f5fb); }
+.eh-page.advisor-assignments-page .admin-directory-info-fields dd { margin-top: 6px; font-size: .86rem; }
+.eh-page.advisor-assignments-page .aa-advisor-card { padding: 14px 16px; border: 1px solid var(--md-outline-v, #e4e1ec); border-radius: 14px; background: var(--md-surface, #fff); }
+.eh-page.advisor-assignments-page .aa-advisor-card b { font-size: .9rem; }
+.eh-page.advisor-assignments-page .aa-empty-advisor { margin: 0; padding: 14px 16px; border: 1px dashed var(--status-amber-text, #835800); border-radius: 14px; background: var(--status-amber-bg, #fff1cc); color: var(--status-amber-text, #835800); font-size: .8rem; font-weight: 600; }

@@ -15,6 +15,7 @@ export default function workspaceFeatures(role) {
       if (role === 'administrator' && item.id === 16) return { ...item, title: 'Academic Terms' };
       if (role === 'administrator' && item.id === 19) return { ...item, title: 'Course Catalogues' };
       if (role === 'administrator' && item.id === 23) return { ...item, title: 'Course Offerings' };
+      if (role === 'coordinator' && item.id === 122) return { ...item, title: 'Pending dashboard' };
       if (role === 'coordinator' && item.id === 28) return { ...item, title: 'Normal student schedule template' };
       if (role === 'coordinator' && item.id === 11) return { ...item, title: 'Advisor management' };
       if (role === 'coordinator' && item.id === 111) return { ...item, title: 'Search / filter submitted graduation plans' };

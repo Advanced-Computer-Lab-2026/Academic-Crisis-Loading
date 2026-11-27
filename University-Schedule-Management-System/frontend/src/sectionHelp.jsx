@@ -12,12 +12,12 @@ export const SECTION_HELP = {
   },
   coordinator: {
     122: 'See every student’s workflow status and the requests waiting for action.',
-    6: 'Search all students and open their details.',
-    'advising-students': 'Build advising students’ schedules and manage their courses, requests and history.',
-    'advisors-coord': 'Assign advisors to students and handle advisor requests.',
-    'build-normal': 'Create schedule templates and assign normal students to groups.',
-    'requests-coord': 'Review extra-hours, exit-exam and graduation-plan requests and financial records.',
-    'academics-coord': 'View any advising student’s academic history and transcripts.'
+    'student-directory': 'Find any student and open their details, academic history and transcripts.',
+    'advising-students': 'View any student’s schedule, build advising schedules, manage normal-student templates and groups, and check the schedule history.',
+    60: 'Add the bachelor project to an eligible student’s Winter or Spring schedule.',
+    'requests-coord': 'Decide slot-change, removal, exit-exam and extra-hours requests, and review submitted graduation plans.',
+    98: 'Search, export, refund or cancel extra-hours financial records.',
+    'advisors-coord': 'Add or remove advisors, assign them to students and view advisor requests.'
   },
   administrator: {
     6: 'Find students, view schedules, or check schedule activity history.',

@@ -1,0 +1,80 @@
+/* Schedule templates (Coordinator): list mark, detail panel, and the create / update windows (EditorDialog).
+   Same visual language as the advising student's scheduling preferences: tinted section headers, rounded cards, count pills. */
+
+/* ---- list mark: semester over major, tinted per major ---- */
+.schedule-templates-page .admin-directory-avatar.is-mark:has(.st-mark) { width: 46px; height: 46px; padding: 0; border-radius: 14px; background: none; }
+.st-mark { --mark: var(--violet-gradient, linear-gradient(135deg, #6d4ae0, #8f6cf0)); display: grid; place-content: center; width: 100%; height: 100%; border-radius: inherit; background: var(--mark); color: #fff; line-height: 1; text-align: center; box-shadow: 0 6px 14px rgb(var(--t-shadow, 40 30 90) / .14); }
+.st-mark.is-dmet { --mark: linear-gradient(135deg, #0f8f86, #2bb3a6); }
+.st-mark b { font: 800 .95rem/1 Manrope, sans-serif; letter-spacing: -.01em; }
+.st-mark small { margin-top: 3px; font: 700 .5rem/1 Manrope, sans-serif; letter-spacing: .06em; opacity: .9; }
+.admin-directory-avatar.large:has(.st-mark) { padding: 0; background: none; }
+.admin-directory-avatar.large .st-mark b { font-size: 1.25rem; }
+.admin-directory-avatar.large .st-mark small { font-size: .62rem; }
+
+/* ---- detail panel ---- */
+.st-update { display: inline-flex; align-items: center; gap: 8px; }
+.st-detail { display: grid; gap: 18px; }
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.st-tile { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid var(--md-outline-v); border-radius: 15px; background: var(--t-card); }
+.st-tile > span { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--md-primary-c); color: var(--md-on-primary-c); }
+.st-tile > div { display: grid; gap: 3px; min-width: 0; }
+.st-tile small { color: var(--md-on-surface-v); font-size: .7rem; }
+.st-tile b { color: var(--md-on-surface); font: 700 .9rem/1.3 Manrope, sans-serif; overflow-wrap: anywhere; }
+.st-ready { display: inline-flex; align-items: center; justify-self: start; gap: 7px; padding: 7px 13px; border-radius: 999px; background: var(--status-green-bg); color: var(--status-green-text); font: 700 .72rem/1.3 Manrope, sans-serif; }
+.st-ready.is-empty { background: var(--status-amber-bg); color: var(--status-amber-text); }
+.st-courses h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font: 700 .95rem Manrope, sans-serif; }
+.st-courses h3 em, .st-course header em { display: grid; place-items: center; box-sizing: border-box; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 999px; background: var(--md-primary); color: #fff; font: 800 .7rem/1 Manrope, sans-serif; font-style: normal; }
+.st-course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.st-course { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 17px; background: var(--t-card); transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease; }
+.st-course:hover { border-color: var(--violet-300, #b9a6f3); transform: translateY(-2px); box-shadow: 0 12px 26px rgb(var(--t-shadow, 40 30 90) / .08); }
+.st-course > header { display: flex; align-items: center; gap: 11px; padding: 12px 14px; background: var(--md-primary-c); color: var(--md-on-primary-c); }
+.st-course > header > span { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--t-card); color: var(--md-primary); }
+.st-course > header > div { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.st-course > header b { font: 800 .84rem/1.3 Manrope, sans-serif; }
+.st-course > header small { overflow: hidden; color: inherit; font-size: .68rem; opacity: .85; text-overflow: ellipsis; white-space: nowrap; }
+.st-course ul { display: grid; margin: 0; padding: 4px 14px 8px; list-style: none; }
+.st-course li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 0; font-size: .74rem; }
+.st-course li + li { border-top: 1px solid var(--md-outline-v); }
+.st-when { color: var(--md-on-surface); font-variant-numeric: tabular-nums; }
+.st-when b { font-weight: 800; }
+.st-room { display: inline-flex; align-items: center; gap: 4px; color: var(--md-on-surface-v); font-size: .7rem; white-space: nowrap; }
+
+/* Activity type chips, also used on the session cards of the windows. */
+.st-type, .st-session-type { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--status-blue-bg); color: var(--status-blue-text); font: 700 .66rem/1.3 Manrope, sans-serif; white-space: nowrap; }
+.st-type.is-tutorial, .st-session.is-tutorial .st-session-type { background: var(--status-green-bg); color: var(--status-green-text); }
+.st-type.is-lab, .st-session.is-lab .st-session-type { background: var(--status-amber-bg); color: var(--status-amber-text); }
+
+/* ---- create / update windows ---- */
+.st-section { --tone: var(--md-primary); --tone-bg: var(--md-primary-c); --tone-text: var(--md-on-primary-c); }
+.st-section.is-blue { --tone: var(--status-blue-bar); --tone-bg: var(--status-blue-bg); --tone-text: var(--status-blue-text); }
+.st-section > header .ed-section-icon { background: var(--tone-bg); color: var(--tone-text); }
+.st-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+.st-empty { margin: 0 0 14px; padding: 16px; border: 1px dashed var(--md-outline-v); border-radius: 13px; color: var(--md-on-surface-v); font-size: .76rem; text-align: center; }
+.st-term { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 14px; border: 1px dashed var(--md-outline-v); border-radius: 13px; background: var(--t-inset); }
+.st-term-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--md-primary-c); color: var(--md-on-primary-c); }
+.st-term div { display: grid; gap: 2px; }
+.st-term small { color: var(--md-on-surface-v); font-size: .68rem; }
+.st-term b { font: 700 .86rem Manrope, sans-serif; }
+.st-sessions { display: grid; gap: 12px; margin-bottom: 14px; }
+.st-session { --type: var(--md-outline-v); --type-bg: var(--t-inset); overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 15px; background: var(--t-card); }
+.st-session.is-lecture { --type: var(--status-blue-bar); --type-bg: var(--status-blue-bg); }
+.st-session.is-tutorial { --type: var(--status-green-bar); --type-bg: var(--status-green-bg); }
+.st-session.is-lab { --type: var(--status-amber-bar); --type-bg: var(--status-amber-bg); }
+.st-session > header { display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 14px; border-left: 5px solid var(--type); background: var(--type-bg); }
+.st-session > header b { flex: 1; font: 700 .8rem Manrope, sans-serif; }
+.st-session-number { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--t-card); color: var(--md-on-surface); font: 800 .7rem/1 Manrope, sans-serif; }
+.st-session-remove { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--md-outline-v); border-radius: 10px; background: var(--t-card); color: var(--status-red-text, #b3261e); cursor: pointer; }
+.st-session-remove:hover:not(:disabled) { border-color: var(--status-red-bar, #d93025); background: var(--status-red-bg, #fde7e6); }
+.st-session-remove:disabled { opacity: .5; cursor: default; }
+.st-session-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 14px 16px 6px; }
+.st-session-slots { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 16px 14px; }
+.st-session-slots small { color: var(--md-on-surface-v); font-size: .7rem; }
+.st-slot { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--t-inset); color: var(--md-on-surface); font-size: .72rem; font-variant-numeric: tabular-nums; }
+.st-slot em { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; color: var(--md-on-surface-v); font-style: normal; }
+.st-add { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; border-style: dashed; border-radius: 12px; border-color: var(--violet-300, #b9a6f3); }
+
+@media (max-width: 700px) {
+  .st-session-fields { grid-template-columns: minmax(0, 1fr); }
+  .st-course li { grid-template-columns: 1fr; gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .st-course { transition: none; } .st-course:hover { transform: none; } }

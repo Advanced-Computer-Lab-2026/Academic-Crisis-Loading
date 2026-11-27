@@ -1,10 +1,12 @@
-import { DetailHead, DetailSection, Directory, useEnhanced } from './Enhanced.jsx';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { DetailHead, Directory, useEnhanced } from './Enhanced.jsx';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import ClearButton from './ClearButton.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import ErrorToast from './ErrorToast.jsx';
-import ScheduleTemplateForm from './ScheduleTemplateForm.jsx';
+import ScheduleTemplateForm, { TemplateSession } from './ScheduleTemplateForm.jsx';
+import EditorDialog, { FormSection } from './EditorDialog.jsx';
+import { Icon } from './CourseHubParts.jsx';
 import SearchBar from './SearchBar.jsx';
 import './course-catalogues.css';
 import './schedule-template-list.css';
@@ -13,48 +15,34 @@ const EMPTY_FILTERS = { academicYear: '', term: '', major: '', semester: '', stu
 const yearKey = value => String(value || '').trim().replace(/\s*\/\s*/, '-');
 const templateKey = template => [template.academicYear, template.term, template.major, template.semester, template.studyGroup].join('|');
 const displayValue = value => value == null || value === '' ? 'Not provided' : String(value);
+const TYPE_ORDER = { lecture: 0, tutorial: 1, lab: 2 };
+const DAY_ORDER = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const cap = value => String(value || '').charAt(0).toUpperCase() + String(value || '').slice(1);
+// Square mark of a template in the list and the detail header: the semester, with the major under it, tinted per major.
+const TemplateMark = ({ template }) => <span className={`st-mark is-${String(template.major || '').toLowerCase()}`}><b>S{displayValue(template.semester)}</b><small>{template.major || '—'}</small></span>;
+// One entry per course, its meetings ordered lecture → tutorial → lab, then by day and time.
+function byCourse(sessions) {
+  const map = new Map();
+  for (const session of sessions) {
+    const code = session.courseCode || 'Course';
+    if (!map.has(code)) map.set(code, { code, name: session.courseName || '', meetings: [] });
+    map.get(code).meetings.push(session);
+  }
+  return [...map.values()].sort((a, b) => a.code.localeCompare(b.code)).map(course => ({
+    ...course,
+    meetings: course.meetings.sort((a, b) => (TYPE_ORDER[a.activityType] ?? 9) - (TYPE_ORDER[b.activityType] ?? 9) || DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day) || String(a.startTime).localeCompare(String(b.startTime)))
+  }));
+}
 
 function ScheduleTemplateCreateDialog({ base, token, onCreated, onClose }) {
-  const dialogRef = useRef(null);
-  const titleId = useId();
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const previousFocus = document.activeElement;
-    const dialog = dialogRef.current;
-    dialog.showModal();
-    dialog.querySelector('select')?.focus();
-    return () => {
-      dialog.close();
-      if (previousFocus?.isConnected && !previousFocus.disabled) previousFocus.focus();
-    };
-  }, []);
-
-  function keepFocus(event) {
-    if (event.defaultPrevented || event.key !== 'Tab' || event.target.closest('dialog') !== dialogRef.current) return;
-    const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')].filter(control => control.getClientRects().length);
-    const first = controls[0];
-    const last = controls[controls.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-  }
-
-  return <dialog ref={dialogRef} className="schedule-template-dialog" aria-labelledby={titleId}
-    onKeyDown={keepFocus} onCancel={event => { if (event.target !== dialogRef.current) return; event.preventDefault(); if (!busy) onClose(); }}>
-    <header className="schedule-template-dialog-header">
-      <div><span className="schedule-template-dialog-kicker">Schedule templates</span><h2 id={titleId}>Create normal student schedule template</h2></div>
-      <button type="button" className="schedule-template-dialog-close" aria-label="Close create schedule template" disabled={busy} onClick={onClose}>
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-      </button>
-    </header>
-    <div className="schedule-template-dialog-body">
-      <ScheduleTemplateForm mode="create" base={base} token={token} title="Create normal student schedule template" onCreated={onCreated} onBusyChange={setBusy}/>
-    </div>
-  </dialog>;
+  const [count, setCount] = useState(0);
+  return <EditorDialog kicker="Schedule templates" title="Create schedule template" icon="plus" busy={busy} counts={{ Sessions: count }} onClose={onClose} closeLabel="Close create schedule template">
+    <ScheduleTemplateForm editor mode="create" base={base} token={token} title="Create schedule template" onCreated={onCreated} onBusyChange={setBusy} onCancel={onClose} onCountChange={setCount}/>
+  </EditorDialog>;
 }
 
 function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClose }) {
-  const dialogRef = useRef(null);
   const titleId = useId();
   const [major, setMajor] = useState(template.major || '');
   const [semester, setSemester] = useState(String(template.semester ?? ''));
@@ -90,17 +78,6 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
     || studyGroup.trim() !== originalStudyGroup;
   const changed = detailsChanged || sessionsChanged;
   const valid = Boolean(major.trim()) && Number.isInteger(semesterNumber) && semesterNumber >= 1 && semesterNumber <= 20 && Boolean(studyGroup.trim());
-
-  useEffect(() => {
-    const previousFocus = document.activeElement;
-    const dialog = dialogRef.current;
-    dialog.showModal();
-    dialog.querySelector('input')?.focus();
-    return () => {
-      dialog.close();
-      if (previousFocus?.isConnected && !previousFocus.disabled) previousFocus.focus();
-    };
-  }, []);
 
   // Published course offerings, so sessions can only be picked from real ones.
   useEffect(() => {
@@ -147,15 +124,6 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
   const typeName = type => type.charAt(0).toUpperCase() + type.slice(1);
   const setRow = (index, patch) => { setError(''); setRows(old => old.map((row, i) => i === index ? { ...row, ...patch } : row)); };
 
-  function keepFocus(event) {
-    if (confirmation || removal !== null || event.defaultPrevented || event.key !== 'Tab' || event.target.closest('dialog') !== dialogRef.current) return;
-    const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')].filter(control => control.getClientRects().length);
-    const first = controls[0];
-    const last = controls[controls.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-  }
-
   function submit(event) {
     event.preventDefault();
     setAttempted(true);
@@ -199,42 +167,40 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
       : `Are you sure you want to update the sessions of this schedule template (${confirmation.sessionCount} session${confirmation.sessionCount === 1 ? '' : 's'})?`
     : '';
 
-  return <dialog ref={dialogRef} className="schedule-template-dialog schedule-template-update-dialog" aria-labelledby={titleId}
-    onKeyDown={keepFocus} onCancel={event => { if (event.target !== dialogRef.current) return; event.preventDefault(); if (!busy) onClose(); }}>
-    <header className="schedule-template-dialog-header">
-      <div><span className="schedule-template-dialog-kicker">Schedule templates</span><h2 id={titleId}>Update schedule template</h2></div>
-      <button type="button" className="schedule-template-dialog-close" aria-label="Close update schedule template" disabled={busy} onClick={onClose}>
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-      </button>
-    </header>
-    <div className="schedule-template-update-body">
-      <div className="schedule-template-fixed-term"><span>Academic year</span><strong>{template.academicYear}</strong><span>Term</span><strong>{template.term}</strong></div>
-      <form className="schedule-template-edit-form" noValidate onSubmit={submit}>
-        <label className="catalogue-field"><span>Major <i className="required-mark">Required</i></span>
-          <input required maxLength={60} value={major} aria-invalid={majorMissing || undefined} aria-describedby={majorMissing ? `${titleId}-major-error` : undefined} onChange={event => { setMajor(event.target.value); setError(''); }}/>
-          {majorMissing && <small id={`${titleId}-major-error`} className="schedule-template-field-error">This field is required</small>}
-        </label>
-        <label className="catalogue-field"><span>Semester <i className="required-mark">Required</i></span>
-          <input required type="number" min="1" max="20" step="1" value={semester} aria-invalid={semesterInvalid || undefined} aria-describedby={semesterInvalid ? `${titleId}-semester-error` : undefined} onChange={event => { setSemester(event.target.value); setError(''); }}/>
-          {semesterInvalid && <small id={`${titleId}-semester-error`} className="schedule-template-field-error">{semester.trim() ? 'Choose a whole number from 1 to 20' : 'This field is required'}</small>}
-        </label>
-        <label className="catalogue-field"><span>Study group <i className="required-mark">Required</i></span>
-          <input required maxLength={30} value={studyGroup} aria-invalid={studyGroupMissing || undefined} aria-describedby={studyGroupMissing ? `${titleId}-group-error` : undefined} onChange={event => { setStudyGroup(event.target.value); setError(''); }}/>
-          {studyGroupMissing && <small id={`${titleId}-group-error`} className="schedule-template-field-error">This field is required</small>}
-        </label>
-        <div className="schedule-template-edit-sessions">
-          <span className="schedule-template-edit-sessions-title">Sessions <i className="required-mark">Required</i></span>
-          {!available.length && offerings.length > 0 && <p className="schedule-template-edit-sessions-note">No published course offering is open to this major and semester in this term.</p>}
-          {rows.map((row, index) => {
-            const offering = offeringOf(row);
-            const slots = slotsOf(row);
-            const groups = groupsOf(row, index);
-            return <div className="schedule-template-edit-session" key={index}>
-              <div className="schedule-template-edit-session-heading">
-                <b>Session {index + 1}</b>
-                <button type="button" className="secondary-button" disabled={busy} onClick={() => setRemoval(index)}>Remove</button>
-              </div>
-              <div className="schedule-template-edit-session-fields">
+  const hint = (row, index) => row.activityType && !groupsOf(row, index).length && !row.groupNumber
+    ? `No ${row.activityType} group under study group ${studyGroup.trim()} in this course.`
+    : 'Day, time and room appear once a group is chosen.';
+
+  return <>
+    <EditorDialog kicker="Schedule templates" title="Update schedule template" icon="edit" busy={busy} counts={{ Sessions: rows.length }} onClose={onClose} closeLabel="Close update schedule template">
+      <form className="st-form" noValidate onSubmit={submit}>
+        <fieldset disabled={busy}><legend className="header-sr-only">Schedule template details</legend>
+          <FormSection title="Template details" icon="users" note="Term, major, semester and study group" className="st-section is-violet">
+            <div className="st-term">
+              <span className="st-term-icon" aria-hidden="true"><Icon name="calendar" size={20}/></span>
+              <div><small>Term · cannot change</small><b>{template.term} {template.academicYear}</b></div>
+            </div>
+            <div className="st-fields">
+              <label className="catalogue-field"><span>Major <i className="required-mark">Required</i></span>
+                <input required maxLength={60} value={major} aria-invalid={majorMissing || undefined} aria-describedby={majorMissing ? `${titleId}-major-error` : undefined} onChange={event => { setMajor(event.target.value); setError(''); }}/>
+                {majorMissing && <small id={`${titleId}-major-error`} className="schedule-template-field-error">This field is required</small>}
+              </label>
+              <label className="catalogue-field"><span>Semester <i className="required-mark">Required</i></span>
+                <input required type="number" min="1" max="20" step="1" value={semester} aria-invalid={semesterInvalid || undefined} aria-describedby={semesterInvalid ? `${titleId}-semester-error` : undefined} onChange={event => { setSemester(event.target.value); setError(''); }}/>
+                {semesterInvalid && <small id={`${titleId}-semester-error`} className="schedule-template-field-error">{semester.trim() ? 'Choose a whole number from 1 to 20' : 'This field is required'}</small>}
+              </label>
+              <label className="catalogue-field"><span>Study group <i className="required-mark">Required</i></span>
+                <input required maxLength={30} value={studyGroup} aria-invalid={studyGroupMissing || undefined} aria-describedby={studyGroupMissing ? `${titleId}-group-error` : undefined} onChange={event => { setStudyGroup(event.target.value); setError(''); }}/>
+                {studyGroupMissing && <small id={`${titleId}-group-error`} className="schedule-template-field-error">This field is required</small>}
+              </label>
+            </div>
+          </FormSection>
+          <FormSection title="Sessions" icon="calendar" note="At least one · from published offerings" className="st-section is-blue">
+            {!available.length && offerings.length > 0 && <p className="st-empty">No published course offering is open to this major and semester in this term.</p>}
+            {!rows.length ? <p className="st-empty">No sessions. Add at least one before saving.</p> : <div className="st-sessions">{rows.map((row, index) => {
+              const offering = offeringOf(row);
+              const groups = groupsOf(row, index);
+              return <TemplateSession key={index} index={index} type={row.activityType} disabled={busy} onRemove={() => setRemoval(index)} slots={slotsOf(row)} hint={hint(row, index)}>
                 <label className="catalogue-field"><span>Course</span>
                   <select data-native-select value={offering?.courseCode ?? row.courseCode} disabled={busy} onChange={event => setRow(index, { courseCode: event.target.value, activityType: '', groupNumber: '' })}>
                     <option value="">Choose a course</option>
@@ -258,28 +224,21 @@ function ScheduleTemplateUpdateDialog({ template, base, token, onUpdated, onClos
                     {groups.map(group => <option key={group} value={group}>Group {group}</option>)}
                     {row.groupNumber && !groups.includes(row.groupNumber) && <option value={row.groupNumber}>Group {row.groupNumber}</option>}
                   </select></label>
-              </div>
-              <small className="schedule-template-edit-session-slots">
-                {slots.length
-                  ? slots.map((slot, k) => <span key={k}>{slot.day} · {slot.startTime}–{slot.endTime} · Room {slot.room}</span>)
-                  : row.activityType && !groups.length && !row.groupNumber
-                    ? `No ${row.activityType} group under study group ${studyGroup.trim()} in this course.`
-                    : 'Day, time and room appear once a group is chosen.'}
-              </small>
-            </div>;
-          })}
-          <button type="button" className="secondary-button schedule-template-edit-add-session" disabled={busy || !available.length} onClick={() => { setError(''); setRows(old => [...old, { courseCode: '', activityType: '', groupNumber: '' }]); }}>+ Add session</button>
-        </div>
-        {error && <ErrorToast message={error} dismissLabel="Dismiss schedule template error" onDismiss={() => setError('')}/>}
-        <div className="schedule-template-edit-actions">
+              </TemplateSession>;
+            })}</div>}
+            <button type="button" className="secondary-button st-add" disabled={busy || !available.length} onClick={() => { setError(''); setRows(old => [...old, { courseCode: '', activityType: '', groupNumber: '' }]); }}><Icon name="plus" size={17}/>Add session</button>
+          </FormSection>
+        </fieldset>
+        <div className="catalogue-form-actions pe-actions">
           <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancel</button>
           <button type="submit" className="primary-button" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save changes'}</button>
         </div>
       </form>
-    </div>
+    </EditorDialog>
+    {error && <ErrorToast message={error} dismissLabel="Dismiss schedule template error" onDismiss={() => setError('')}/>}
     {removal !== null && <AccountStatusConfirmation className="schedule-template-confirmation" message={`Are you sure you want to remove session ${removal + 1}?`} dismissLabel="Close session removal confirmation" onCancel={() => setRemoval(null)} onConfirm={() => { const index = removal; setRemoval(null); setError(''); setRows(old => old.filter((_, rowIndex) => rowIndex !== index)); }}/>}
     {confirmation && <AccountStatusConfirmation className="schedule-template-confirmation" message={confirmationMessage} dismissLabel="Close schedule template confirmation" onCancel={() => setConfirmation(null)} onConfirm={() => { const target = confirmation; setConfirmation(null); save(target); }}/>}
-  </dialog>;
+  </>;
 }
 
 export default function ScheduleTemplatesPage({ base, token }) {
@@ -358,6 +317,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
   if (enhanced) {
     const open = filteredTemplates.find(template => templateKey(template) === openKey);
     const sessions = Array.isArray(open?.sessions) ? open.sessions : [];
+    const courses = byCourse(sessions);
     return <section className="eh-page schedule-templates-page">
       {success && <LoginSuccessToast key={successVersion} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
       <SearchBar value={search} onChange={setSearch} placeholder="Search…" ariaLabel="Search schedule templates" activeCount={activeFilterCount}>
@@ -370,13 +330,28 @@ export default function ScheduleTemplatesPage({ base, token }) {
       </SearchBar>
       <Directory label="Schedule templates" head={`${filteredTemplates.length}${search || filtersActive ? ` of ${templates.length}` : ''} schedule template${filteredTemplates.length === 1 ? '' : 's'}`} actions={createAction} loading={loading} loadingLabel="Loading schedule templates…" error={loadError} onRetry={refresh}
         empty={templates.length ? 'No schedule templates match your search or filters.' : 'No schedule templates have been created yet.'} columns={['Template', 'Term', 'Study group', 'Sessions']} template="minmax(240px, 1.4fr) minmax(170px, 1fr) minmax(120px, .7fr) minmax(110px, .6fr)"
-        rows={filteredTemplates.map(template => ({ id: templateKey(template), name: `${displayValue(template.major)} · Semester ${displayValue(template.semester)}`, sub: `${template.term} ${template.academicYear}`, cells: [`${template.term} ${template.academicYear}`, `Study group ${displayValue(template.studyGroup)}`], badge: [`${(template.sessions || []).length} session${(template.sessions || []).length === 1 ? '' : 's'}`, (template.sessions || []).length ? 'violet' : 'neutral'], label: `${template.major} semester ${template.semester}, study group ${template.studyGroup}, ${template.term} ${template.academicYear}` }))}
+        rows={filteredTemplates.map(template => ({ id: templateKey(template), mark: <TemplateMark template={template}/>, name: `${displayValue(template.major)} · Semester ${displayValue(template.semester)}`, sub: `${template.term} ${template.academicYear}`, cells: [`${template.term} ${template.academicYear}`, `Study group ${displayValue(template.studyGroup)}`], badge: [`${(template.sessions || []).length} session${(template.sessions || []).length === 1 ? '' : 's'}`, (template.sessions || []).length ? 'violet' : 'neutral'], label: `${template.major} semester ${template.semester}, study group ${template.studyGroup}, ${template.term} ${template.academicYear}` }))}
         selectedId={openKey} onSelect={row => setOpenKey(openKey === row.id ? null : row.id)} detailLabel="Schedule template"
         detail={open && <>
-          <DetailHead name={`${displayValue(open.major)} · Semester ${displayValue(open.semester)}`} kicker="SCHEDULE TEMPLATE" sub="Ready for normal-student schedules" onClose={() => setOpenKey(null)} actions={<button type="button" className="primary-button" aria-label={`Update template for ${open.major} semester ${open.semester}, study group ${open.studyGroup}`} onClick={() => setUpdatingTemplate(open)}>Update</button>}/>
-          <div className="admin-directory-content">
-            <DetailSection title="Template" fields={[['Term', `${open.term} ${open.academicYear}`], ['Study group', displayValue(open.studyGroup)], ['Sessions', sessions.length]]}/>
-            {sessions.length > 0 && <DetailSection title="Sessions"><ul className="eh-sessions eh-rise">{sessions.map((session, index) => <li key={`${session.courseCode || 'session'}-${session.activityType || ''}-${session.groupNumber || ''}-${index}`}><b>{displayValue(session.courseCode)}</b><span>{session.activityType ? `${session.activityType} group ${displayValue(session.groupNumber)}` : `Group ${displayValue(session.groupNumber)}`}</span></li>)}</ul></DetailSection>}
+          <DetailHead name={`${displayValue(open.major)} · Semester ${displayValue(open.semester)}`} mark={<TemplateMark template={open}/>} kicker="SCHEDULE TEMPLATE" sub={`Study group ${displayValue(open.studyGroup)} · ${open.term} ${open.academicYear}`} onClose={() => setOpenKey(null)} actions={<button type="button" className="primary-button st-update" aria-label={`Update template for ${open.major} semester ${open.semester}, study group ${open.studyGroup}`} onClick={() => setUpdatingTemplate(open)}><Icon name="edit" size={16}/>Update</button>}/>
+          <div className="admin-directory-content st-detail">
+            <div className="st-tiles">
+              {[['calendar', 'Term', `${open.term} ${open.academicYear}`], ['users', 'Study group', displayValue(open.studyGroup)], ['book', 'Courses', courses.length], ['clock', 'Weekly sessions', sessions.length]].map(([icon, label, value]) => <div className="st-tile" key={label}>
+                <span aria-hidden="true"><Icon name={icon} size={18}/></span><div><small>{label}</small><b>{value}</b></div>
+              </div>)}
+            </div>
+            <span className={`st-ready${sessions.length ? '' : ' is-empty'}`}><Icon name={sessions.length ? 'check' : 'alert'} size={15}/>{sessions.length ? 'Ready for normal-student schedules' : 'No sessions yet: update the template to add them'}</span>
+            {courses.length > 0 && <section className="st-courses" aria-label="Sessions by course">
+              <h3>Sessions <em>{sessions.length}</em></h3>
+              <div className="st-course-grid">{courses.map(course => <article className="st-course" key={course.code}>
+                <header><span aria-hidden="true"><Icon name="book" size={17}/></span><div><b>{course.code}</b>{course.name && <small>{course.name}</small>}</div><em>{course.meetings.length}</em></header>
+                <ul>{course.meetings.map((meeting, index) => <li key={index}>
+                  <span className={`st-type is-${meeting.activityType || 'other'}`}>{cap(meeting.activityType) || 'Session'} {displayValue(meeting.groupNumber)}</span>
+                  <span className="st-when">{meeting.day ? <><b>{meeting.day.slice(0, 3)}</b> {meeting.startTime}–{meeting.endTime}</> : '—'}</span>
+                  <span className="st-room"><Icon name="pin" size={13}/>{meeting.room || '—'}</span>
+                </li>)}</ul>
+              </article>)}</div>
+            </section>}
           </div>
         </>}/>
       {createDialog}

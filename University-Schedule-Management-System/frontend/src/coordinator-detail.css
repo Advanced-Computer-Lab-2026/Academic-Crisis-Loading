@@ -128,29 +128,64 @@
 .eh-coordinator-requests .cd > .cd-sec.cd-wide { grid-column: 1 / -1; }
 .eh-coordinator-requests .cd .cd-sec-body { padding: 16px 18px; }
 .eh-coordinator-requests .cd .cd-action { padding: 22px 24px; }
-.eh-coordinator-requests .fx-history { width: 100%; min-width: 0; gap: 18px; }
-.eh-coordinator-requests .fx-history > section { min-width: 0; padding: 16px 18px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-inset); }
-.eh-coordinator-requests .fx-history > section h4 { margin-bottom: 12px; }
-.eh-coordinator-requests .fx-history .sc-response { padding: 18px 20px; background: var(--t-card); }
-.eh-coordinator-requests .fx-history .fx-rows li { padding: 14px 16px; background: var(--t-card); }
-.eh-coordinator-requests .fx-list.has-detail { grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); width: 100%; min-width: 0; }
-.eh-coordinator-requests .fx-list.has-detail :is(.admin-directory-list, .admin-directory-detail) { height: min(78vh, 840px); min-height: 0; }
 @container (min-width: 1000px) {
   .eh-coordinator-requests .cd { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 440px) {
   .cd .cd-facts { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 760px) {
-  .eh-coordinator-requests .fx-list.has-detail { grid-template-columns: minmax(0, 1fr); }
-  .eh-coordinator-requests .fx-list.has-detail .admin-directory-list { height: min(38vh, 320px); }
-  .eh-coordinator-requests .fx-list.has-detail .admin-directory-detail { height: auto; }
-  .eh-coordinator-requests .fx-list.has-detail .sc-details { height: auto; }
-  .eh-coordinator-requests .fx-list.has-detail .sc-details-body { flex: none; overflow: visible; }
-}
 @media (max-width: 560px) {
   .eh-coordinator-requests .cd .cd-sec-body { padding: 14px; }
   .eh-coordinator-requests .cd .cd-action { padding: 16px; }
-  .eh-coordinator-requests .fx-history > section { padding: 14px; }
-  .eh-coordinator-requests .fx-history .sc-response { padding: 16px; }
+}
+/* ---- Request window (removal, exit exam, extra hours, graduation plan) ----
+   Advisor-style summary on top, then soft section cards with a small icon, readable fact tiles and quoted long text. */
+.cd, .eh-coordinator-requests .cd { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; animation: none; }
+
+/* Summary: status pills and key facts, with a thin accent in the status colour. */
+.cdx-summary { --accent: var(--md-primary); position: relative; overflow: hidden; padding: 16px 18px 16px 22px; }
+.cdx-summary::before { position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--accent); content: ""; }
+.cdx-summary.is-amber { --accent: var(--status-amber-bar); }
+.cdx-summary.is-green { --accent: var(--status-green-bar); }
+.cdx-summary.is-red { --accent: var(--status-red-bar); }
+.cdx-summary.is-blue { --accent: var(--status-blue-bar); }
+.cdx-summary.is-orange { --accent: var(--status-orange-bar, var(--status-amber-bar)); }
+.cdx-summary .scr-facts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.cdx-summary .scr-facts > div { padding: 9px 12px; border-radius: 11px; background: var(--t-inset); }
+.cdx-summary .scr-facts dt { font-size: .62rem; }
+.cdx-summary .scr-facts dd { font-size: .8rem; white-space: normal; overflow-wrap: break-word; }
+
+/* Section cards. */
+.cdx-sec { display: grid; gap: 12px; min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--md-outline-v); border-radius: 15px; background: var(--t-card); }
+.cdx-head { display: flex; align-items: center; gap: 10px; margin: 0; }
+.cdx-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--md-primary-c); color: var(--md-primary); }
+.cdx-title { color: var(--md-on-surface); font: 700 .84rem/1.3 Manrope, sans-serif; }
+.cdx-aside { margin-left: auto; padding: 3px 10px; border-radius: 999px; background: var(--t-inset); color: var(--md-on-surface-v); font-size: .66rem; font-weight: 700; }
+
+/* Facts: label over value; long text (notes, explanations) reads as a quoted block. */
+.cdx-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px 18px; margin: 0; }
+.cdx-facts > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.cdx-facts dt { color: var(--md-on-surface-v); font-size: .64rem; font-weight: 700; letter-spacing: .03em; }
+.cdx-facts dd { margin: 0; color: var(--md-on-surface); font-size: .8rem; font-weight: 600; line-height: 1.45; overflow-wrap: break-word; word-break: normal; }
+.cdx-facts dd a { color: var(--md-primary); }
+.cdx-facts > .cdx-wide { grid-column: 1 / -1; }
+.cdx-facts > .cdx-wide dd { padding: 10px 14px; border-left: 3px solid var(--violet-300, #b9a6f3); border-radius: 0 10px 10px 0; background: var(--t-inset); font-weight: 500; line-height: 1.6; white-space: pre-wrap; }
+
+/* A failed check keeps the advisor's alert colours. */
+.cdx-sec.is-alert { border-color: color-mix(in srgb, var(--status-red-bar) 35%, var(--md-outline-v)); border-left: 4px solid var(--status-red-bar); background: var(--status-red-bg); }
+.cdx-sec.is-alert .cdx-icon { background: var(--t-card); color: var(--status-red-text); }
+
+.cdx-table { min-width: 0; overflow-x: auto; }
+.cdx-action { padding: 16px 18px; border: 1px solid var(--violet-300, #b9a6f3); border-radius: 15px; background: color-mix(in srgb, var(--md-primary) 4%, var(--t-card)); }
+
+/* Exit-exam check note: neutral, red only when the course is not one of the failed ones. */
+.cd .dx-hintbox { display: grid; gap: 3px; margin: 0; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--status-green-bar) 35%, var(--md-outline-v)); border-left: 4px solid var(--status-green-bar); border-radius: 12px; background: var(--status-green-bg); color: var(--status-green-text); box-shadow: none; }
+.cd .dx-hintbox b { font-size: .78rem; }
+.cd .dx-hintbox small { font-size: .7rem; opacity: .9; }
+.cd .dx-hintbox.warn { border-color: color-mix(in srgb, var(--status-red-bar) 35%, var(--md-outline-v)); border-left-color: var(--status-red-bar); background: var(--status-red-bg); color: var(--status-red-text); }
+
+@container (min-width: 1000px) { .eh-coordinator-requests .cd { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .cdx-facts, .cdx-summary .scr-facts { grid-template-columns: minmax(0, 1fr); }
+  .cdx-sec, .cdx-action { padding: 12px 14px; }
 }

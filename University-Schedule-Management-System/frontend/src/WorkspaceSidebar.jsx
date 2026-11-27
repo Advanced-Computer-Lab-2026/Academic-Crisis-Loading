@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react';
 import './workspace-feedback.css';
+import { pageAddress } from './hubs.js';
 
 // Related pages are grouped under dropdowns (rule: merge sidebar pages). 'My Schedule' stays first in Schedule.
 const GROUPS = [
   // Advisor sidebar, in display order. Every group is one link (flat): its pages are tabs inside the page it opens (see HUBS in hubs.js).
-  { key: 'advisor-scheduling', label: 'Scheduling', icon: 'calplus', flat: true, roles: ['advisor'], anchor: ['schedule-planner'], absorb: ['123'], ids: ['schedule-planner', '31', '58'], titles: { 'schedule-planner': 'Schedule builder', 31: 'Student schedules', 58: 'Scheduling preferences' } },
-  { key: 'advisor-bachelor', label: 'Bachelor project', icon: 'cap', roles: ['advisor'], anchor: ['60'], ids: ['60'], titles: { 60: 'Bachelor project' } },
   { key: 'advisor-students', label: 'Advising students', icon: 'people', flat: true, roles: ['advisor'], anchor: ['50'], ids: ['50', '54', '55'], titles: { 50: 'Advising students', 54: 'Academic history', 55: 'Transcripts' } },
+  { key: 'advisor-scheduling', label: 'Scheduling', icon: 'calplus', flat: true, roles: ['advisor'], anchor: ['schedule-planner'], absorb: ['123'], ids: ['schedule-planner', '31', '58'], titles: { 'schedule-planner': 'Schedule builder', 31: 'Student schedules', 58: 'Scheduling preferences' } },
   { key: 'advisor-requests', label: 'Requests & plans', icon: 'inbox', flat: true, roles: ['advisor'], anchor: ['103'], ids: ['103', '84', '63', 'advisee-graduation-plans', '110'], titles: { 103: 'Submit a request', 84: 'Extra-hours requests', 63: 'Slot change requests', 'advisee-graduation-plans': 'Graduation plans', 110: 'Submitted plans' } },
-  // Coordinator sidebar, in display order. Every group is one link (flat): its pages are tabs inside the page it opens (see HUBS in hubs.js).
-  { key: 'student-directory', label: 'Student directory', icon: 'people', roles: ['coordinator'], anchor: ['6'], absorb: ['10'], ids: ['6'], titles: { 6: 'Student directory' } },
-  { key: 'advising-students', label: 'Advising students', icon: 'calplus', flat: true, roles: ['coordinator'], anchor: ['64'], absorb: ['65', '58'], share: ['54', '55'], ids: ['64', '60', '61', '63', '54', '55', '123'], titles: { 64: 'Build schedule', 61: 'Mandatory courses', 65: 'Course Removal', 63: 'Slot change requests', 60: 'Add bachelor', 58: 'Submitted scheduling preferences', 123: 'Scheduling history', 55: 'Transcript' } },
-  { key: 'advisors-coord', label: 'Advisor Management', icon: 'userbadge', flat: true, roles: ['coordinator'], anchor: ['11'], ids: ['11', '83'], titles: { 11: 'Student assignments', 83: 'Advisor requests' } },
-  { key: 'build-normal', label: 'Normal Student Schedules', icon: 'grid', flat: true, roles: ['coordinator'], anchor: ['28'], share: ['31'], ids: ['28', '30', '31'], titles: { 28: 'Schedule template', 30: 'Assign / reassign group', 31: 'Weekly schedule' } },
-  { key: 'requests-coord', label: 'Requests', icon: 'inbox', flat: true, roles: ['coordinator'], anchor: ['84'], ids: ['84', 'extra-hours-request-history', '98', '109', '111'], titles: { 84: 'Extra Hours', 'extra-hours-request-history': 'Extra Hours Request History', 98: 'Financial Records', 109: 'Exit Exams', 111: 'Graduation Plans' } },
-  { key: 'academics-coord', label: 'Academics', icon: 'folder', flat: true, roles: ['coordinator'], anchor: ['54'], share: ['54', '55'], ids: ['54', '55'], titles: { 55: 'Academic transcript' } },
+  { key: 'advisor-bachelor', label: 'Bachelor project', icon: 'cap', roles: ['advisor'], anchor: ['60'], ids: ['60'], titles: { 60: 'Bachelor project' } },
+  // Coordinator sidebar, in display order (the Dashboard, a plain page, comes first). Flat groups are one link: their pages
+  // are tabs inside the page it opens (see HUBS in hubs.js). Student directory and Financial Records are the Administrator's
+  // pages; Bachelor project and Requests & plans follow the Advisor's.
+  { key: 'advisors-coord', label: 'Advisor management', icon: 'userbadge', flat: true, roles: ['coordinator'], anchor: ['11'], ids: ['11', '83'], titles: { 11: 'Student assignments', 83: 'Advisor requests' } },
+  { key: 'student-directory', label: 'Student directory', icon: 'people', flat: true, roles: ['coordinator'], anchor: ['6'], absorb: ['10'], ids: ['6', '54', '55'], titles: { 6: 'All students', 54: 'Academic history', 55: 'Transcripts' } },
+  { key: 'advising-students', label: 'Scheduling', icon: 'calplus', flat: true, roles: ['coordinator'], anchor: ['64'], absorb: ['61', '58'], ids: ['31', '64', '28', '30', '123'], titles: { 31: 'Student schedules', 64: 'Schedule builder', 28: 'Schedule templates', 30: 'Group assignment', 123: 'Schedule activity history' } },
+  { key: 'requests-coord', label: 'Requests & plans', icon: 'inbox', flat: true, roles: ['coordinator'], anchor: ['84'], ids: ['63', '65', '109', '84', 'extra-hours-request-history', '111'], titles: { 63: 'Slot change requests', 65: 'Course removal requests', 109: 'Exit-exam requests', 84: 'Extra-hours requests', 'extra-hours-request-history': 'Extra-hours request history', 111: 'Graduation plans' } },
+  { key: 'coordinator-bachelor', label: 'Bachelor project', icon: 'cap', roles: ['coordinator'], anchor: ['60'], ids: ['60'], titles: { 60: 'Bachelor project' } },
+  { key: 'financial-coord', label: 'Financial Records', icon: 'wallet', roles: ['coordinator'], anchor: ['98'], ids: ['98'], titles: { 98: 'Financial Records' } },
   { key: 'student-directory-admin', label: 'Student directory', icon: 'people', roles: ['administrator'], anchor: ['6'], absorb: ['31', '66', '123'], ids: ['6'], titles: { 6: 'Student directory' } },
   { key: 'accounts-admin', label: "Accounts' Management", icon: 'usershield', roles: ['administrator'], anchor: ['10'], ids: ['10'] },
   { key: 'schedule', label: 'Schedule', icon: 'calendar', ids: ['31', '34', '119', '33', '57', '63', '61', '60', '65', '123'] },
@@ -184,7 +187,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, i
     if ('overview'.includes(q)) results.push({ item: { id: 'home', title: 'Overview' }, icon: 'home', groupKey: '', groupLabel: '' });
     nav.forEach(e => {
       if (e.type === 'item') add(e.item, e.icon, '', '');
-      else e.items.forEach(i => add(e.flat ? { ...i, id: `hub:${e.key}:${i.id}` } : i, undefined, e.key, e.label));
+      else e.items.forEach(i => add(e.flat ? { ...i, id: pageAddress(role, e.key, i.id).split('@')[0] } : i, undefined, e.key, e.label));
     });
   }
   const openResult = r => { lastGroupKey = r.groupKey; setQuery(''); onNavigate(String(r.item.id)); };

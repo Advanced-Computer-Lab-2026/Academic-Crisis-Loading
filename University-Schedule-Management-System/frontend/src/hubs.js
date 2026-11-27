@@ -27,35 +27,55 @@ export const HUBS = {
       help: [['Academic requests', 'Submit requests for an advisee, track extra-hours requests, and decide slot-change requests.'], ['Graduation planning', 'Draft graduation plans per advisee, then follow the ones you submitted.']]
     }
   },
-  // Order matters for enhancedAddress(): a service listed as a tab of two hubs opens in the first one, so 'advising-students' stays last.
+  // Every page sits in exactly one place. Pages the Coordinator shares with the Administrator (student directory, student
+  // schedules, schedule activity history, financial records) look like the Administrator's; pages shared with the Advisor
+  // (bachelor project, academic history, transcripts, scheduling preferences, slot-change requests, submitted plans) look
+  // like the Advisor's. Financial records is a single page (see App.jsx), not a hub.
   coordinator: {
-    'build-normal': { title: 'Normal Student Schedules', tabs: [['28', 'Schedule template'], ['30', 'Assign / reassign group'], ['31', 'Weekly schedule']] },
-    'academics-coord': { title: 'Academics', tabs: [['54', 'Academic history'], ['55', 'Academic transcript']] },
-    'advisors-coord': { title: 'Advisor Management', tabs: [['11', 'Student assignments'], ['advisor-memberships', 'Advisor memberships'], ['83', 'Advisor requests']] },
-    'requests-coord': {
-      title: 'Requests',
-      tabs: [['84', 'Extra Hours'], ['109', 'Exit Exams'], ['111', 'Graduation Plans']],
-      subtabs: {
-        '84': [['84', 'Extra Credit Hours'], ['extra-hours-request-history', 'Request History'], ['98', 'Financial Records']]
-      }
-    },
     // scope: 'student' -> every tab lists all students' data until a student is selected, then shows that student's data.
-    // subtabs: a tab ('requests') whose content is a second row of tabs. studentOnlyTabs hide regular tabs until a student is selected; studentTabs are added then.
+    // studentTabs are added once a student is selected. Schedule builder is always shown: without a selected student it opens on its own student list.
+    // Scheduling (like the Advisor's): view any student's schedule, build advising schedules, manage normal-student templates and groups,
+    // and see the processing / reopening history.
+    // A student opened from the Student directory scopes every tab to that student (requirement 123: that student's history).
     'advising-students': {
-      title: 'Advising students',
+      title: 'Scheduling',
       scope: 'student',
-      tabs: [['6', 'Students'], ['64', 'Schedule Builder'], ['60', 'Add bachelor'], ['requests', 'Requests'], ['123', 'Scheduling history']],
-      studentOnlyTabs: ['64'],
-      studentTabs: [['54', 'Academic history'], ['55', 'Transcript']],
+      tabs: [['31', 'Student schedules'], ['64', 'Schedule builder'], ['28', 'Schedule templates'], ['30', 'Group assignment'], ['123', 'Schedule activity history']]
+    },
+    // Student directory (like the Advisor's 'Advising students'): every student, then their academic records.
+    'student-directory': { title: 'Student directory', tabs: [['6', 'All students'], ['54', 'Academic history'], ['55', 'Transcripts']] },
+    // Same layout as the Advisor's 'Requests & plans': each tab is a group whose sections are cards.
+    'requests-coord': {
+      title: 'Requests & plans',
+      tabs: [['academic-requests', 'Academic requests'], ['extra-hours', 'Extra hours'], ['111', 'Graduation plans']],
       subtabs: {
-        requests: [['65', 'Course Removal'], ['63', 'Slot changes'], ['84', 'Extra hours'], ['109', 'Exit exams'], ['111', 'Graduation plans']]
-      }
-    }
+        'academic-requests': [['63', 'Slot change requests'], ['65', 'Course removal requests'], ['109', 'Exit-exam requests']],
+        'extra-hours': [['84', 'Extra-hours requests'], ['extra-hours-request-history', 'Request history']]
+      },
+      subtabNotes: {
+        '63': ['swap'],
+        '65': ['flag'],
+        '109': ['cap'],
+        '84': ['clock'],
+        'extra-hours-request-history': ['history']
+      },
+      help: [['Academic requests', 'Decide slot-change, mandatory-course removal and exit-exam requests.'], ['Extra hours', 'Approve or reject extra-hours requests and follow their decision and payment history.'], ['Graduation plans', 'Search, filter, accept or reject submitted graduation plans.']]
+    },
+    'advisors-coord': { title: 'Advisor management', tabs: [['advisor-memberships', 'Advisor memberships'], ['11', 'Student assignments'], ['83', 'Advisor requests']] }
   }
 };
 
 // Pages outside a group: they open enhanced straight from the sidebar.
-export const STANDALONE = { 'advising-student': ['15', '33'], advisor: ['60'], coordinator: ['122', '6'] };
+export const STANDALONE = { 'advising-student': ['15', '33'], advisor: ['60'], coordinator: ['122', '60'] };
+
+// Address of a page inside a given hub: its tab, or the tab whose second row holds it.
+export function pageAddress(role, key, id) {
+  const hub = HUBS[role]?.[key];
+  id = String(id);
+  if (!hub || hub.tabs.some(([tab]) => tab === id) || hub.studentTabs?.some(([tab]) => tab === id)) return hubAddress(key, id);
+  const parent = Object.entries(hub.subtabs || {}).find(([, subs]) => subs.some(([s]) => s === id));
+  return parent ? hubAddress(key, parent[0], id) : hubAddress(key, id);
+}
 
 // Address: hub:<key>[:<tab>[:<subtab>]][@<studentId>]. 'hub:<key>' alone is a fresh visit (sidebar click): it clears the selected student.
 // The selected student is remembered per hub, so switching tabs keeps it even when a tab link carries no '@'. '@' with nothing after it clears it.
