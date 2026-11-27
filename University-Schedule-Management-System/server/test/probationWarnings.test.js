@@ -216,12 +216,12 @@ describe('Requirement 118 email claims, successful tracking and safe retries', (
     assert.equal(delivered.emails.length, 1);
   });
 
-  it('blocks an unresolved resend even when an earlier warning for that semester succeeded', async () => {
+  it('sends again after an unconfirmed delivery instead of blocking every later login', async () => {
     const context = setup();
     await context.process(id, { finalizedSemester: 2 });
     context.repo.doc.probationWarning.delivery.state = 'uncertain';
-    assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'reconciliation-required');
-    assert.equal(context.emails.length, 1);
+    assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'sent');
+    assert.equal(context.emails.length, 2);
   });
 
   it('atomically allows one email among concurrent processing attempts', async () => {
@@ -265,11 +265,11 @@ describe('Requirement 118 email claims, successful tracking and safe retries', (
     }
   });
 
-  it('holds ambiguous post-submission timeouts for reconciliation and never blindly retries', async () => {
+  it('records an ambiguous post-submission timeout as uncertain and tries again on the next qualifying login', async () => {
     const context = setup(student(), () => { throw Object.assign(new Error('SMTP timed out'), { code: 'ETIMEDOUT', command: 'DATA' }); });
     assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'uncertain');
-    assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'reconciliation-required');
-    assert.equal(context.emails.length, 1);
+    assert.equal((await context.process(id, { finalizedSemester: 2 })).status, 'uncertain');
+    assert.equal(context.emails.length, 2);
     assert.equal(context.repo.doc.probationWarning.emailSent, false);
   });
 

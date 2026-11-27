@@ -1,6 +1,6 @@
 import { Loading, PageHead, useEnhanced } from './Enhanced.jsx';
 import { useEffect, useState } from 'react';
-import { SeasonTile, seasonTone } from './CourseHubParts.jsx';
+import { Icon, SeasonTile, seasonTone } from './CourseHubParts.jsx';
 import { AcBanner, AcCourse, AcEmpty, AcError, AcNote, AcTiles } from './AcademicParts.jsx';
 import './AcceptedGraduationPlanPage.css';
 
@@ -58,9 +58,14 @@ export default function AcceptedGraduationPlanPage({ base, token }) {
         {plan.acceptanceNote && <AcNote title="Coordinator's note"><p>{plan.acceptanceNote}</p></AcNote>}
         {plan.terms.length ? <div className="ac-terms">{plan.terms.map((term, index) => <section className={`ac-term is-${seasonTone(term.season)}`} key={`${term.season}-${term.academicYear}-${index}`}>
           <header><SeasonTile season={term.season}/><h3>{term.season || 'Term'} {term.academicYear}</h3><span>{hours(term.totalCreditHours)}</span></header>
-          {term.courses.length ? <div className="ac-courses">{term.courses.map((course, courseIndex) => <AcCourse key={`${course.code}-${courseIndex}`} code={course.code || '—'} name={course.name || '—'} credits={hours(course.creditHours)}/>)}</div> : <p>No courses listed for this term.</p>}
-        </section>)}</div> : <AcEmpty icon="calendar" title="No terms are listed in this accepted plan."/>}
-        {plan.exitExam && <AcNote icon="edit" tone="amber" title="Exit exam"><p><b>{plan.exitExam.course.code}</b> {plan.exitExam.course.name}</p><p>{plan.exitExam.course.creditHours ?? '—'} credit hours, represented by an exit exam rather than a planned term.</p></AcNote>}
+          {term.courses.length ? <div className="ac-courses">{term.courses.map((course, courseIndex) => <AcCourse key={`${course.code}-${courseIndex}`} code={course.code || '—'} name={course.name || course.code || 'Course'} credits={hours(course.creditHours)}/>)}</div> : <p>No courses listed for this term.</p>}
+        </section>)}
+          {/* The failed course covered by an approved exit exam: not placed in a term, labelled as such. */}
+          {plan.exitExam && <section className="ac-term is-orange accepted-plan-exam-term">
+            <header><span className="ct-season-tile is-orange" aria-hidden="true"><Icon name="edit" size={22}/></span><h3>Exit exam</h3><span>Not placed in a term</span></header>
+            <div className="ac-courses"><AcCourse code={plan.exitExam.course.code || '—'} name={<>{plan.exitExam.course.name || plan.exitExam.course.code}<span className="accepted-plan-exam-tag">Exit exam</span></>} credits={hours(plan.exitExam.course.creditHours)}/></div>
+          </section>}
+        </div> : <AcEmpty icon="calendar" title="No terms are listed in this accepted plan."/>}
       </article>}
     </section>;
   }

@@ -251,3 +251,6 @@
   .workspace-account-controls .header-account { padding-left: 0; border-left: 0; }
   .header-account-identity { display: none; }
 }
+/* Dashboard notifications are shown in full and do not open a window: no "clickable" cues. */
+.ovd-note { cursor: default; }
+.ovd-note:hover { transform: none; }

@@ -8,6 +8,8 @@ import { isAdvisingStudent, latestRecordedProbationSemester, qualifyingProbation
 const studentEmail = Joi.string().trim().lowercase().email()
   .pattern(/^[^@]+@student\.guc\.edu\.eg$/).required();
 const selection = 'role email gpa academicHistory.gpa academicStanding probationHistory probationWarning';
+// How long an in-progress send blocks another login's send; after that it is treated as abandoned.
+export const SENDING_TIMEOUT_MS = 10 * 60 * 1000;
 
 async function collectionHistory(studentId, histories) {
   const records = await histories.find({ student: studentId })
@@ -27,14 +29,19 @@ export async function inspectSavedProbationWarning(student, finalizedSemester) {
   return inspectProbationWarning(saved, finalizedSemester ?? latestRecordedProbationSemester(saved));
 }
 
-export function inspectProbationWarning(student, finalizedSemester) {
+export function inspectProbationWarning(student, finalizedSemester, now = new Date()) {
   if (!student) return { status: 'not-found' };
   const semester = qualifyingProbationSemester(student, finalizedSemester);
   if (!semester) return { status: 'not-eligible' };
   const { error } = studentEmail.validate(student.email);
   if (error) return { status: 'invalid-email', semester };
   const warning = student.probationWarning;
-  if (['sending', 'uncertain'].includes(warning?.delivery?.state)) {
+  // Only a send that is still in progress blocks this login (two simultaneous logins must not both send).
+  // An "uncertain" or "failed" result, or a send left "sending" for longer than SENDING_TIMEOUT_MS, never
+  // blocks: the warning is sent on every qualifying login, so one unconfirmed delivery must not stop all later ones.
+  const delivery = warning?.delivery;
+  const startedAt = delivery?.startedAt ? new Date(delivery.startedAt).getTime() : NaN;
+  if (delivery?.state === 'sending' && Number.isFinite(startedAt) && new Date(now).getTime() - startedAt < SENDING_TIMEOUT_MS) {
     return { status: 'reconciliation-required', semester };
   }
   // A completed warning does not suppress the next qualifying login.
@@ -54,7 +61,7 @@ export function createProbationWarningService({ users = User, histories = Probat
   return async function processFinalizedProbationStanding(studentId, { finalizedSemester } = {}) {
     const storedStudent = await users.findById(studentId).select(selection).lean();
     const student = await loadHistory(storedStudent, histories);
-    const eligibility = inspectProbationWarning(student, finalizedSemester);
+    const eligibility = inspectProbationWarning(student, finalizedSemester, now());
     if (eligibility.status !== 'eligible') return eligibility;
     const { semester } = eligibility;
     const token = randomUUID();

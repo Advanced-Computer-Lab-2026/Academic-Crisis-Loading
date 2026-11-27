@@ -198,13 +198,14 @@ describe('Requirement 118 warning on successful Advising Student login', () => {
     assert.equal(messages.length, 3);
   });
 
-  it('keeps login successful but prevents blind resends after ambiguous SMTP delivery', async () => {
+  it('keeps login successful and still warns on the next login after an unconfirmed SMTP delivery', async () => {
     deliveryMode = 'uncertain';
     assert.equal((await login()).body.probationWarning.status, 'uncertain');
     const repeated = await login();
     assert.equal(repeated.status, 200);
-    assert.equal(repeated.body.probationWarning.status, 'reconciliation-required');
-    assert.equal(messages.length, 1);
+    // An unconfirmed delivery must not stop every later warning: the next login sends again.
+    assert.equal(repeated.body.probationWarning.status, 'uncertain');
+    assert.equal(messages.length, 2);
   });
 
   it('preserves successful login and the delivery claim if acceptance tracking cannot be saved', async () => {

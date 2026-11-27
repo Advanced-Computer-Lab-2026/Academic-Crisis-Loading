@@ -318,8 +318,10 @@ export function AdvisorWorkspace({base,token,mode='requests'}){
   setBusy(true);setError('');setSuccess('');
   try{
    await call('/requests','POST',{type,...(type==='exit-exam'?{}:{term}),reason,...(type==='extra-hours'?{courses:selected}:{courseCode:course,...(type==='mandatory-removal'?{reasonType}:{})})});
-   setRequestFeedback({ok:true,message:'Request submitted successfully. It is now awaiting review.'});notify('success','Request submitted successfully. It is now awaiting review.');
-   try{await load();}catch(e){setRequestFeedback({ok:true,message:'Request submitted successfully, but the history could not be refreshed. Reload the page to view it.'});notify('error','Request submitted, but request history could not be refreshed.');}
+   notify('success','Request submitted successfully. It is now awaiting review.');
+   // Back to the students list once the request is submitted (any request type).
+   setRequestFeedback(null);setFieldErrors({});setStudent('');setData(null);
+   window.scrollTo({top:0,behavior:'smooth'});
   }catch(e){setRequestFeedback({ok:false,message:e.message||'Unable to submit the request. Please try again.'});notify('error',e.message||'Unable to submit the request. Please try again.');if(type==='exit-exam'){try{const workspace=await load();if(!(workspace.failed||[]).some(record=>String(record.course?.code||'').replace(/\s+/g,'').toUpperCase()===String(course).replace(/\s+/g,'').toUpperCase()))setCourse('');}catch{/* Preserve the submission error. */}}}
   finally{setBusy(false);}
  }

@@ -177,8 +177,8 @@ export default function EnhancedHub({ hub, role, base, token, user, removalSelec
   const helpShown = Boolean(hub.help) && (!hub.helpTabs || hub.helpTabs.includes(hub.id));
   return <EnhancedContext.Provider value={context}>
     <TabHub key={hub.key} className={`eh${studentSelected ? ' eh-student-selected' : ''}`} title={hub.title} hideBreadcrumb help={helpShown && <ol>{hub.help.map(([name, text]) => <li key={name}><b>{name}{text ? ':' : ''}</b>{text ? ` ${text}` : ''}</li>)}</ol>} onBackToDashboard={onBack || (() => onNavigate('home'))} activeTab={hub.id} onTabChange={open}
-      // No tab-row actions for advisors, so their ⓘ sits beside the main page title, not in the tab row.
-      tabsActions={role === 'coordinator' ? <div className="tab-hub-tabs-actions" ref={setTabActionsTarget}/> : role === 'advisor' ? undefined : <></>}
+      // No tab-row actions for advisors and advising students, so their ⓘ sits beside the main page title, not in the tab row.
+      tabsActions={role === 'coordinator' ? <div className="tab-hub-tabs-actions" ref={setTabActionsTarget}/> : ['advisor', 'advising-student'].includes(role) ? undefined : <></>}
       beforeTabs={selectedStudentCard}
       tabs={hub.tabs.map(([id, label]) => [id, label, () => {
         const pageId = id === hub.id && hub.sub ? hub.sub : id; // a tab with a second row of tabs shows the chosen one

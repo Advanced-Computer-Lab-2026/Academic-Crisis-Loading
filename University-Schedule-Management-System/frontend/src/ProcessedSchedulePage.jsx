@@ -229,7 +229,12 @@ export default function ProcessedSchedulePage({
   );
   const hasSessions = rows.length > 0;
   const available = data && data.available !== false;
-  const canExport = hasSessions && available;
+  // Requirement 49: an Advising Student downloads or prints only the PROCESSED schedule, not the draft
+  // shared for review (Ready for Student Review).
+  const advisingSelf = !allowStudentSelection && String(user?.role || '').toLowerCase().replace(/_/g, '-') === 'advising-student';
+  const notProcessedYet = advisingSelf && available && data?.scheduleKind !== 'processed';
+  const canExport = hasSessions && available && !notProcessedYet;
+  const exportBlockedReason = notProcessedYet ? 'Available once your schedule is processed' : '';
   useOneLine(bannerRef, !loading && available ? `${data.status}${canExport}` : '');
   const studentTimetableExport = !allowStudentSelection && ['normal-student', 'advising-student'].includes(String(user?.role || '').toLowerCase().replace(/_/g, '-'));
   useEffect(() => {
@@ -282,7 +287,7 @@ export default function ProcessedSchedulePage({
                 type="button"
                 className="quiet-button"
                 onClick={handleDownload}
-                title="Download PDF"
+                title={exportBlockedReason || 'Download PDF'}
                 disabled={!canExport || downloading}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16" /></svg>
@@ -292,7 +297,7 @@ export default function ProcessedSchedulePage({
                 type="button"
                 className="action-submit schedule-print"
                 onClick={handlePrint}
-                title="Print"
+                title={exportBlockedReason || 'Print'}
                 disabled={!canExport}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" /><path d="M17 11h.01" /></svg>

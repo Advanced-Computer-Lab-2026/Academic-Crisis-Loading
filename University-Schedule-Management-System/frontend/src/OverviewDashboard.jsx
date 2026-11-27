@@ -186,14 +186,15 @@ export default function OverviewDashboard({ name, accountType, role, stats, swap
           {notes === null ? <div role="status"><span className="ovd-sr">Loading…</span><i className="ovd-skeleton"/><i className="ovd-skeleton"/><i className="ovd-skeleton"/></div>
             : notes.length === 0 ? <div className="ovd-empty"><span className="ovd-float"><Icon title="notification"/></span><p>No notifications yet.</p></div>
             : <ul ref={notesRef}>{notes.map((note, index) => <li key={note.id} style={{ '--i': index }}>
-              <button type="button" className={`ovd-note${note.isRead ? ' is-read' : ' is-unread'}`} aria-haspopup="dialog" aria-label={`View notification: ${note.title || 'Notification'}`} onClick={() => onOpenNote(note)}>
+              {/* Shown in full here; notifications do not open a window. */}
+              <div className={`ovd-note${note.isRead ? ' is-read' : ' is-unread'}`}>
                 <span className="ovd-note-dot" aria-hidden="true"/>
                 <span className="ovd-note-copy">
                   {note.isRead && <span className="ovd-note-head"><span>{(note.type || 'general').replace(/[_-]+/g, ' ')}</span><time dateTime={note.createdAt}>{formatTime(note.createdAt)}</time></span>}
                   <b>{note.title}</b><span className="ovd-note-message">{note.message}</span>
-                  <small>{note.isRead ? 'Read · View notification' : formatTime(note.createdAt)}</small>
+                  <small>{note.isRead ? 'Read' : formatTime(note.createdAt)}</small>
                 </span>
-              </button>
+              </div>
             </li>)}</ul>}
           {notificationsFeature && <button type="button" className="ovd-all" onClick={() => onNavigate(String(notificationsFeature.id))}>View all notifications<Arrow/></button>}
         </div>

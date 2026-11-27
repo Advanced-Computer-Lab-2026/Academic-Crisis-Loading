@@ -362,3 +362,6 @@
 @media (prefers-reduced-motion: reduce) {
   .notifications-page * { transition: none !important; }
 }
+/* Notifications are shown in full and do not open a window: no "clickable" cues. Only "Mark as read" acts. */
+.notifications-page .notification-open { cursor: default; }
+.notifications-page .notification-open:hover h3 { color: var(--np-ink); }

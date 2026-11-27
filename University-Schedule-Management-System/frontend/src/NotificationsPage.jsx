@@ -1,6 +1,5 @@
 import ListSkeleton from './ListSkeleton.jsx';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import NotificationDetailsDialog from './NotificationDetailsDialog.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import './notifications-page.css';
@@ -89,7 +88,7 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
       setSuccess('Notification marked as read.');
       if (filter === 'unread' && !selectedId) {
         requestAnimationFrame(() => {
-          const next = listRef.current?.querySelector('.notification-open') || filtersRef.current?.querySelector('[aria-pressed="true"]');
+          const next = listRef.current?.querySelector('.notification-mark-read') || filtersRef.current?.querySelector('[aria-pressed="true"]');
           next?.focus();
         });
       }
@@ -230,26 +229,20 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
         <div className="notification-list" ref={listRef}>
           {visibleNotifications.map((notification) => {
             return (
+              // The whole notification is shown in the list; it does not open a window. Only "Mark as read" acts on it.
               <article
                 key={notification.id}
                 className={`notification-item ${notification.isRead ? '' : 'unread'}`}
-                onClick={event => {
-                  if (event.target.closest('button')) return;
-                  setError('');
-                  setSuccess('');
-                  setSelectedId(notification.id);
-                }}
               >
-                <button type="button" className="notification-content notification-open" onClick={() => { setError(''); setSuccess(''); setSelectedId(notification.id); }}
-                  aria-label={`View notification: ${notification.title || 'Notification'}`} aria-haspopup="dialog">
+                <div className="notification-content notification-open">
                   <div className="notification-header">
                     <span className="notification-type">{(notification.type || 'general').replace(/[_-]+/g, ' ')}</span>
                     <time className="notification-time" dateTime={notification.createdAt}>{formatTime(notification.createdAt)}</time>
                   </div>
                   <h3>{notification.title}</h3>
                   <p>{notification.message}</p>
-                  <small>{notification.isRead ? 'Read' : 'Unread'} · View notification</small>
-                </button>
+                  <small>{notification.isRead ? 'Read' : 'Unread'}</small>
+                </div>
                 {!notification.isRead && (
                   <button type="button" className="mark-read-button notification-mark-read" disabled={!!busyId}
                     aria-label={`Mark as read: ${notification.title || 'Notification'}`} aria-busy={busyId === notification.id || busyId === 'all'}
@@ -269,13 +262,6 @@ export default function NotificationsPage({base, token, user, onUnreadCountChang
             <p>{filter === 'all' ? 'You do not have any notifications to review right now.' : filter === 'unread' ? 'You’re all caught up.' : 'Notifications you mark as read will appear here.'}</p>
           </div>
         </div>
-      )}
-      {selectedNotification && (
-        <NotificationDetailsDialog notification={selectedNotification} formattedTime={formatTime(selectedNotification.createdAt)}
-          returnFocusRef={filtersRef}
-          busy={!!busyId} error={error} onClose={() => { setSelectedId(null); setError(''); }}
-          onMarkRead={() => requestMarkNotificationRead(selectedNotification)}
-          toast={successToast} />
       )}
       {confirmation && (
         <AccountStatusConfirmation

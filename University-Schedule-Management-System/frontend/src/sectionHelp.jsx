@@ -25,10 +25,10 @@ export const SECTION_HELP = {
     98: 'Search, export, refund or cancel extra-hours financial records.',
     16: 'Manage academic terms, the course catalogue and course offerings.'
   },
+  // Every main section except Overview, My profile and Assigned advisor.
   'advising-student': {
     33: 'See your registered courses and total credit hours.',
     schedule: 'View your schedule, request slot changes and set your scheduling preferences.',
-    15: 'See your assigned advisor’s name and email.',
     academics: 'View your academic history, transcripts, graduation plan and requests.',
     finance: 'Check your wallet and your extra-hours payments.'
   },
