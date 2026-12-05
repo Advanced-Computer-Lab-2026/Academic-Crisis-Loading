@@ -9,6 +9,7 @@ import { buildClubEventsPdf } from '../services/clubEventsPdf.js';
 import {
   isPastTerm, PAST_CLUB_PUBLISH_MESSAGE, PAST_CLUBS_UNAVAILABLE_MESSAGE, PAST_CLUB_SCHEDULE_MESSAGE
 } from '../utils/clubTermStatus.js';
+import { tracksMissingSessions } from '../utils/clubScheduleValidation.js';
 import {
   isId, roleOf, userId, resolveTerm, presentTerm, termName, presentClub, presentSchedule,
   memberCounts, pendingCounts, safely, notifyAdministrators, loadClub
@@ -40,7 +41,8 @@ const eventsSchema = Joi.array().items(Joi.object({
 const scheduleBody = Joi.object({
   term: Joi.string().allow(''),
   trackSessions: Joi.array().items(trackSessionsSchema).max(40).default([]),
-  events: eventsSchema.default([])
+  events: eventsSchema.default([]),
+  applicationDeadline: Joi.date().iso().allow(null).default(null)
 });
 
 // ---------- who may change what ----------
@@ -132,6 +134,14 @@ export async function saveSchedule(req, res, next) {
     if (error) return res.status(400).json({ message: error.message });
     const problem = checkTrackSessions(ctx.club, value.trackSessions);
     if (problem) return res.status(400).json({ message: problem });
+    if (value.applicationDeadline) {
+      const deadline = value.applicationDeadline.toISOString().slice(0, 10);
+      const termStart = new Date(ctx.term.termStart).toISOString().slice(0, 10);
+      const termEnd = new Date(ctx.term.termEnd).toISOString().slice(0, 10);
+      if (deadline < termStart || deadline > termEnd) {
+        return res.status(400).json({ message: 'The application deadline must fall within this term' });
+      }
+    }
 
     let schedule = await ClubSchedule.findOne({ club: ctx.club._id, term: ctx.term._id });
     if (ctx.access === 'president' && schedule) {
@@ -158,6 +168,7 @@ export async function saveSchedule(req, res, next) {
       .filter((ts) => ts.sessions.length)
       .map((ts) => ({ track: ts.trackId || null, sessions: ts.sessions }));
     schedule.events = value.events;
+    schedule.applicationDeadline = value.applicationDeadline;
     if (ctx.access === 'administrator' && schedule.status === 'draft') {
       schedule.status = 'submitted';
       schedule.submittedAt = new Date();
@@ -191,8 +202,11 @@ export async function submitSchedule(req, res, next) {
     const ctx = await prelude(req, res);
     if (!ctx) return;
     const schedule = await ClubSchedule.findOne({ club: ctx.club._id, term: ctx.term._id });
-    if (!schedule || !schedule.trackSessions.some((ts) => ts.sessions.length)) {
-      return res.status(409).json({ message: 'Add the sessions of at least one track before submitting' });
+    const missingTracks = tracksMissingSessions(ctx.club, schedule);
+    if (missingTracks.length) {
+      return res.status(409).json({
+        message: `Add at least one session to every track before submitting. Missing: ${missingTracks.join(', ')}`
+      });
     }
     if (schedule.status !== 'draft') return res.status(409).json({ message: `This schedule is already ${schedule.status}` });
     schedule.status = 'submitted';
@@ -248,6 +262,9 @@ export async function publishClub(req, res, next) {
     const ctx = await adminContext(req, res);
     if (!ctx) return;
     if (isPastTerm(ctx.term)) return res.status(409).json({ message: PAST_CLUB_PUBLISH_MESSAGE });
+    if (!ctx.club.president) {
+      return res.status(409).json({ message: 'Assign a president before publishing this club' });
+    }
     if (!hasSessions(ctx.schedule)) {
       return res.status(409).json({ message: 'The president must add the sessions of at least one track before this club is published' });
     }
@@ -315,12 +332,15 @@ export async function publishTermClubs(req, res, next) {
     const resolved = await resolveTerm(req.params.termId);
     if (resolved.error) return res.status(resolved.status || 400).json({ message: resolved.error });
     if (isPastTerm(resolved.term)) return res.status(409).json({ message: PAST_CLUB_PUBLISH_MESSAGE });
-    const waiting = await ClubSchedule.find({ term: resolved.term._id, status: 'submitted', 'trackSessions.0': { $exists: true } });
+    const candidates = await ClubSchedule.find({ term: resolved.term._id, status: 'submitted', 'trackSessions.0': { $exists: true } });
+    const clubs = await Club.find({ _id: { $in: candidates.map((schedule) => schedule.club) }, president: { $ne: null } })
+      .select('president name').lean();
+    const eligibleClubIds = new Set(clubs.map((club) => String(club._id)));
+    const waiting = candidates.filter((schedule) => eligibleClubIds.has(String(schedule.club)));
     await ClubSchedule.updateMany(
       { _id: { $in: waiting.map((s) => s._id) } },
       { $set: { status: 'published', publishedAt: new Date(), reviewNote: '' } }
     );
-    const clubs = await Club.find({ _id: { $in: waiting.map((s) => s.club) }, president: { $ne: null } }).select('president name').lean();
     for (const club of clubs) {
       await tellPresident(club, {
         title: 'Your club schedule is published',

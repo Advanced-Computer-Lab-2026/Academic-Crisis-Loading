@@ -85,9 +85,10 @@ export const presentEvents = (events = []) => [...events]
 
 // status "none" = nobody has started a schedule for this club in this term.
 export function presentSchedule(schedule) {
-  if (!schedule) return { status: 'none', trackSessions: [], events: [], reviewNote: '' };
+  if (!schedule) return { status: 'none', applicationDeadline: '', trackSessions: [], events: [], reviewNote: '' };
   return {
     status: schedule.status,
+    applicationDeadline: schedule.applicationDeadline ? new Date(schedule.applicationDeadline).toISOString().slice(0, 10) : '',
     trackSessions: (schedule.trackSessions || []).map((ts) => ({
       trackId: ts.track ? String(ts.track) : null,
       sessions: presentSessions(ts.sessions)

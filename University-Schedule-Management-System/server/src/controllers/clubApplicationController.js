@@ -7,7 +7,10 @@ import { User } from '../models/User.js';
 import { notifyUser } from '../services/notificationService.js';
 import { removeCvFile, cvPath } from '../services/clubUploads.js';
 import { matchClub, previewWeek } from '../services/clubMatching.js';
-import { isPastTerm, PAST_CLUBS_UNAVAILABLE_MESSAGE } from '../utils/clubTermStatus.js';
+import {
+  isPastTerm, isClubApplicationDeadlinePassed, PAST_CLUBS_UNAVAILABLE_MESSAGE,
+  CLUB_APPLICATION_DEADLINE_PASSED_MESSAGE
+} from '../utils/clubTermStatus.js';
 import {
   isId, roleOf, userId, resolveTerm, presentTerm, termName, presentClub, presentSessions, presentEvents,
   offeredTracks, memberCounts, safely, loadClub, studentContext, presentPerson
@@ -70,6 +73,8 @@ export async function listAvailableClubs(req, res, next) {
         tracks: checked,
         match: overall,
         events: presentEvents(schedule.events),
+        applicationDeadline: schedule.applicationDeadline ? new Date(schedule.applicationDeadline).toISOString().slice(0, 10) : '',
+        isApplicationClosed: isClubApplicationDeadlinePassed(schedule.applicationDeadline),
         isPresident: String(club.president?._id || '') === me,
         myApplication: application
           ? { id: String(application._id), status: application.status, trackName: application.trackName, note: application.decisionNote || '' }
@@ -158,6 +163,9 @@ export async function applyToClub(req, res, next) {
     const club = await Club.findById(req.params.id);
     const schedule = club && await ClubSchedule.findOne({ club: club._id, term: term._id, status: 'published' });
     if (!club || !schedule) return res.status(404).json({ message: 'This club is not available in this term' });
+    if (isClubApplicationDeadlinePassed(schedule.applicationDeadline)) {
+      return res.status(409).json({ message: CLUB_APPLICATION_DEADLINE_PASSED_MESSAGE });
+    }
 
     const me = userId(req);
     if (String(club.president || '') === String(me)) {

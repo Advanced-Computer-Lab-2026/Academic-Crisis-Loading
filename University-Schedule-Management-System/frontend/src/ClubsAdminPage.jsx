@@ -1,7 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createClubsRequest, isPastTerm, termLabel, STATUS_TEXT } from './clubsApi.js';
+import { createClubsRequest, isPastTerm, termLabel, formatDate, STATUS_TEXT } from './clubsApi.js';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import EditorDialog, { FormSection } from './EditorDialog.jsx';
 import SearchBar from './SearchBar.jsx';
 import './clubs.css';
+
+function defaultClubTerm(terms, now = new Date()) {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const dateOf = (value) => String(value || '').slice(0, 10);
+  const active = terms.find((term) => dateOf(term.termStart) <= today && dateOf(term.termEnd) >= today);
+  if (active) return active;
+
+  const startYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  const academicYear = `${startYear}-${startYear + 1}`;
+  const currentYearTerms = terms.filter((term) => String(term.academicYear).replace('/', '-') === academicYear);
+  const upcoming = currentYearTerms
+    .filter((term) => dateOf(term.termStart) >= today)
+    .sort((a, b) => dateOf(a.termStart).localeCompare(dateOf(b.termStart)))[0];
+  if (upcoming) return upcoming;
+  if (currentYearTerms.length) return currentYearTerms[0];
+  return [...terms].sort((a, b) => dateOf(a.termStart).localeCompare(dateOf(b.termStart)))[0];
+}
 
 // Dialog: choose the student who will be the president of a club.
 function PresidentDialog({ club, request, saving, error, onChoose, onCancel }) {
@@ -111,6 +130,14 @@ export default function ClubsAdminPage({ base, token }) {
   const [picking, setPicking] = useState(null);
   const [saving, setSaving] = useState(false);
   const [dialogError, setDialogError] = useState('');
+  const [forceConfirmation, setForceConfirmation] = useState(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState(null);
+  const [creatingClub, setCreatingClub] = useState(false);
+  const [newClub, setNewClub] = useState({
+    name: '', category: 'General', establishedYear: '', about: '', vision: '', mission: '', contactEmail: '', maxMembers: ''
+  });
+  const [createError, setCreateError] = useState('');
+  const [createSaving, setCreateSaving] = useState(false);
   const [selectedClubId, setSelectedClubId] = useState(null);
   const [reload, setReload] = useState(0);
   const refresh = useCallback(() => setReload((n) => n + 1), []);
@@ -122,8 +149,9 @@ export default function ClubsAdminPage({ base, token }) {
   useEffect(() => {
     request('/api/terms').then((data) => {
       const list = (data.terms || []).filter((t) => !isPastTerm(t));
+      const defaultTerm = defaultClubTerm(list);
       setTerms(list);
-      setTermId((current) => list.some((t) => t.id === current) ? current : list[0]?.id || '');
+      setTermId((current) => list.some((t) => t.id === current) ? current : defaultTerm?.id || '');
     }).catch((e) => setError(e.message));
   }, [request]);
 
@@ -152,9 +180,51 @@ export default function ClubsAdminPage({ base, token }) {
     } catch (e) { setDialogError(e.message); } finally { setSaving(false); }
   }
 
+  async function createClub(event) {
+    event.preventDefault();
+    setCreateSaving(true);
+    setCreateError('');
+    const body = {
+      ...newClub,
+      establishedYear: newClub.establishedYear ? Number(newClub.establishedYear) : undefined,
+      maxMembers: newClub.maxMembers ? Number(newClub.maxMembers) : undefined
+    };
+    try {
+      const data = await request('/api/clubs', { method: 'POST', body: JSON.stringify(body) });
+      setCreatingClub(false);
+      setNewClub({ name: '', category: 'General', establishedYear: '', about: '', vision: '', mission: '', contactEmail: '', maxMembers: '' });
+      setQuery('');
+      setFilter('all');
+      setSelectedClubId(null);
+      report(data.message);
+      refresh();
+    } catch (e) {
+      setCreateError(e.message);
+    } finally {
+      setCreateSaving(false);
+    }
+  }
+
   async function removePresident(club) {
     if (!window.confirm(`Remove ${club.president.name} as president of ${club.name}?`)) return;
     try { await request(`/api/clubs/${club.id}/president`, { method: 'DELETE' }); report('President removed.'); refresh(); } catch (e) { fail(e); }
+  }
+
+  function deleteUnpublishedClub(club) {
+    if (!club.canDelete) return;
+    setDeleteConfirmation(club);
+  }
+
+  async function confirmDeleteUnpublishedClub() {
+    const club = deleteConfirmation;
+    setDeleteConfirmation(null);
+    if (!club) return;
+    try {
+      const data = await request(`/api/clubs/${club.id}`, { method: 'DELETE' });
+      setSelectedClubId(null);
+      report(data.message);
+      refresh();
+    } catch (e) { fail(e); }
   }
 
   async function schedulePatch(club, action, body = {}, force = false) {
@@ -166,7 +236,10 @@ export default function ClubsAdminPage({ base, token }) {
       refresh();
     } catch (e) {
       if (e.data?.needsForce) {
-        if (window.confirm(`${e.message}\n\nContinue?`)) return schedulePatch(club, action, body, true);
+        setForceConfirmation({
+          message: `${e.message} Continue?`,
+          onConfirm: () => schedulePatch(club, action, body, true)
+        });
       } else fail(e);
     }
   }
@@ -185,7 +258,10 @@ export default function ClubsAdminPage({ base, token }) {
       refresh();
     } catch (e) {
       if (e.data?.needsForce) {
-        if (window.confirm(`${e.message}\n\nContinue?`)) return publishAll(publish, true);
+        setForceConfirmation({
+          message: `${e.message} Continue?`,
+          onConfirm: () => publishAll(publish, true)
+        });
       } else fail(e);
     }
   }
@@ -203,8 +279,9 @@ export default function ClubsAdminPage({ base, token }) {
       <header className="feature-view-head clubs-heading">
         <div>
           <h1>Clubs &amp; activities</h1>
-          <p>The clubs come from the clubs database. Choose a student as the president of each club. The president enters the sessions of every track and the club events, and sends them to you. Review them, then publish the clubs students can apply to.</p>
+          <p>Manage clubs and activities. Add clubs, choose a student as president, review their sessions and events, then publish the clubs students can apply to.</p>
         </div>
+        <button type="button" className="clubs-btn" onClick={() => { setCreateError(''); setCreatingClub(true); }}>Add new club</button>
       </header>
 
       {notice && <p className="clubs-notice" role="status">{notice}</p>}
@@ -323,7 +400,7 @@ export default function ClubsAdminPage({ base, token }) {
                 <div className="is-amber"><dt>Established</dt><dd>{selectedClub.establishedYear || '—'}</dd></div>
               </dl>
 
-              {!selectedClub.president && selectedClub.schedule.status === 'none' && <p className="clubs-hint">Choose a president so this club can prepare its sessions.</p>}
+              {!selectedClub.president && selectedClub.schedule.status !== 'published' && <p className="clubs-hint">Choose a president before publishing this club. The president will prepare its sessions.</p>}
               {selectedClub.schedule.status === 'draft' && selectedClub.schedule.reviewNote && <p className="clubs-warning">Sent back: {selectedClub.schedule.reviewNote}</p>}
 
               <section className="clubs-admin-profile-section is-violet" aria-labelledby="clubs-admin-mission-title">
@@ -348,8 +425,13 @@ export default function ClubsAdminPage({ base, token }) {
                 </div>
               </section>
 
-              <section className="clubs-admin-profile-section is-amber" aria-label="Club tracks">
-                <h3>Tracks</h3>
+              <details className="clubs-admin-profile-section is-amber clubs-admin-disclosure">
+                <summary>
+                  <h3>Tracks</h3>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </summary>
                 {selectedClub.tracks.length
                   ? <ul className="clubs-admin-track-list">
                       {selectedClub.tracks.map((track) => (
@@ -360,18 +442,32 @@ export default function ClubsAdminPage({ base, token }) {
                       ))}
                     </ul>
                   : <p className="clubs-hint">No tracks are listed for this club.</p>}
-              </section>
+              </details>
 
               {selectedClub.achievements.length > 0 && (
-                <section className="clubs-admin-profile-section is-violet" aria-label="Achievements">
-                  <h3>Achievements</h3>
+                <details className="clubs-admin-profile-section is-violet clubs-admin-disclosure">
+                  <summary>
+                    <h3>Achievements</h3>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </summary>
                   <ul className="clubs-admin-achievements">
                     {selectedClub.achievements.map((achievement, index) => <li key={`${achievement}-${index}`}>{achievement}</li>)}
                   </ul>
-                </section>
+                </details>
               )}
 
-              <section className="clubs-admin-profile-section is-blue" aria-label="Sessions and events">
+              <details className="clubs-admin-profile-section is-blue clubs-admin-disclosure" aria-label="Sessions and events">
+                <summary>
+                  <h3>Sessions &amp; events</h3>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </summary>
+                <p className="clubs-admin-application-deadline">
+                  Application deadline: <strong>{selectedClub.schedule.applicationDeadline ? formatDate(selectedClub.schedule.applicationDeadline) : 'None set; applications remain open through the term.'}</strong>
+                </p>
                 <h3>Sessions</h3>
                 <TrackSessions club={selectedClub} />
                 <h3>Important events</h3>
@@ -380,17 +476,18 @@ export default function ClubsAdminPage({ base, token }) {
                       {selectedClub.schedule.events.map((event) => <li key={event.id}><span><strong>{event.name}</strong> · {event.date}</span></li>)}
                     </ul>
                   : <p className="clubs-hint">No important events for this term.</p>}
-              </section>
+              </details>
 
               <div className="clubs-admin-detail-actions">
                 <button type="button" className={`clubs-btn${selectedClub.president ? ' secondary' : ''}`} onClick={() => { setDialogError(''); setPicking(selectedClub); }}>
                   {selectedClub.president ? 'Change president' : 'Choose president'}
                 </button>
-                {selectedClub.schedule.status === 'published'
-                  ? <button type="button" className="clubs-btn" onClick={() => schedulePatch(selectedClub, 'unpublish')}>Unpublish</button>
-                  : <button type="button" className="clubs-btn" onClick={() => schedulePatch(selectedClub, 'publish')} disabled={selectedClub.schedule.status === 'none' || pastTerm}>Publish</button>}
                 {selectedClub.schedule.status === 'submitted' && <button type="button" className="clubs-btn secondary" onClick={() => sendBack(selectedClub)}>Send back</button>}
                 {selectedClub.president && <button type="button" className="clubs-btn secondary clubs-admin-remove-president" onClick={() => removePresident(selectedClub)}>Remove president</button>}
+                {selectedClub.schedule.status === 'published'
+                  ? <button type="button" className="clubs-btn clubs-admin-publish-action" onClick={() => schedulePatch(selectedClub, 'unpublish')}>Unpublish</button>
+                  : <button type="button" className="clubs-btn clubs-admin-publish-action" onClick={() => schedulePatch(selectedClub, 'publish')} disabled={!selectedClub.president || selectedClub.schedule.status === 'none' || pastTerm}>Publish</button>}
+                {selectedClub.canDelete && <button type="button" className="clubs-btn secondary clubs-admin-delete-club" onClick={() => deleteUnpublishedClub(selectedClub)}>Delete club</button>}
               </div>
             </>
           )}
@@ -400,6 +497,77 @@ export default function ClubsAdminPage({ base, token }) {
       {picking && (
         <PresidentDialog club={picking} request={request} saving={saving} error={dialogError}
           onChoose={choosePresident} onCancel={() => setPicking(null)} />
+      )}
+      {creatingClub && (
+        <EditorDialog kicker="Clubs & Activities" icon="plus" title="Add a new club" closeLabel="Close add club window" busy={createSaving} onClose={() => setCreatingClub(false)}>
+          <form className="clubs-create-form" onSubmit={createClub}>
+            <fieldset disabled={createSaving}>
+              <legend className="header-sr-only">New club details</legend>
+              <FormSection title="Club details" icon="book">
+                <div className="ed-grid">
+                  <label className="clubs-create-field is-wide"><span>Club name</span>
+                    <input value={newClub.name} onChange={(e) => setNewClub((current) => ({ ...current, name: e.target.value }))} required maxLength={100} />
+                  </label>
+                  <label className="clubs-create-field"><span>Category</span>
+                    <input value={newClub.category} onChange={(e) => setNewClub((current) => ({ ...current, category: e.target.value }))} maxLength={80} />
+                  </label>
+                </div>
+              </FormSection>
+              <FormSection title="Club information" icon="layers">
+                <div className="ed-grid">
+                  <label className="clubs-create-field"><span>Established year</span>
+                    <input type="number" min="1800" max={new Date().getFullYear()} value={newClub.establishedYear} onChange={(e) => setNewClub((current) => ({ ...current, establishedYear: e.target.value }))} />
+                  </label>
+                  <label className="clubs-create-field"><span>Maximum members <small>Optional</small></span>
+                    <input type="number" min="1" step="1" value={newClub.maxMembers} onChange={(e) => setNewClub((current) => ({ ...current, maxMembers: e.target.value }))} />
+                  </label>
+                  <label className="clubs-create-field is-wide"><span>Contact email</span>
+                    <input type="email" value={newClub.contactEmail} onChange={(e) => setNewClub((current) => ({ ...current, contactEmail: e.target.value }))} />
+                  </label>
+                </div>
+              </FormSection>
+              <FormSection title="Club profile" icon="book">
+                <div className="ed-grid">
+                  <label className="clubs-create-field is-wide"><span>About</span>
+                    <textarea rows="3" maxLength={2000} value={newClub.about} onChange={(e) => setNewClub((current) => ({ ...current, about: e.target.value }))} />
+                  </label>
+                  <label className="clubs-create-field is-wide"><span>Vision</span>
+                    <textarea rows="3" maxLength={2000} value={newClub.vision} onChange={(e) => setNewClub((current) => ({ ...current, vision: e.target.value }))} />
+                  </label>
+                  <label className="clubs-create-field is-wide"><span>Mission</span>
+                    <textarea rows="3" maxLength={2000} value={newClub.mission} onChange={(e) => setNewClub((current) => ({ ...current, mission: e.target.value }))} />
+                  </label>
+                </div>
+              </FormSection>
+            </fieldset>
+            {createError && <p className="clubs-error clubs-create-error" role="alert">{createError}</p>}
+            <div className="clubs-create-form-actions">
+              <button type="button" className="secondary-button" onClick={() => setCreatingClub(false)} disabled={createSaving}>Cancel</button>
+              <button type="submit" className="primary-button" disabled={createSaving}>{createSaving ? 'Adding…' : 'Add'}</button>
+            </div>
+          </form>
+        </EditorDialog>
+      )}
+      {forceConfirmation && (
+        <AccountStatusConfirmation
+          message={forceConfirmation.message}
+          dismissLabel="Close club confirmation"
+          onCancel={() => setForceConfirmation(null)}
+          onConfirm={() => {
+            const confirm = forceConfirmation.onConfirm;
+            setForceConfirmation(null);
+            confirm();
+          }}
+        />
+      )}
+      {deleteConfirmation && (
+        <AccountStatusConfirmation
+          message={`Delete "${deleteConfirmation.name}" permanently? This cannot be undone. Its unpublished schedules will also be deleted.`}
+          dismissLabel="Close delete club confirmation"
+          className="clubs-delete-confirmation"
+          onCancel={() => setDeleteConfirmation(null)}
+          onConfirm={confirmDeleteUnpublishedClub}
+        />
       )}
     </section>
   );

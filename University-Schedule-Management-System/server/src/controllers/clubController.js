@@ -27,17 +27,26 @@ export async function listClubs(req, res, next) {
     const clubs = await Club.find(filter).populate('president', 'fullName name email')
       .sort({ name: 1 }).collation({ locale: 'en', strength: 2 });
     const ids = clubs.map((c) => c._id);
-    const schedules = await ClubSchedule.find({ term: term._id, club: { $in: ids } });
+    const [schedules, members, pending, publishedClubIds, clubsWithApplications] = await Promise.all([
+      ClubSchedule.find({ term: term._id, club: { $in: ids } }),
+      memberCounts(term._id, ids),
+      pendingCounts(term._id, ids),
+      ClubSchedule.distinct('club', { club: { $in: ids }, status: 'published' }),
+      ClubApplication.distinct('club', { club: { $in: ids } })
+    ]);
     const byClub = new Map(schedules.map((s) => [String(s.club), s]));
-    const members = await memberCounts(term._id, ids);
-    const pending = await pendingCounts(term._id, ids);
+    const cannotDelete = new Set([
+      ...publishedClubIds.map(String),
+      ...clubsWithApplications.map(String)
+    ]);
 
     res.json({
       term: presentTerm(term),
       clubs: clubs.map((c) => presentClub(c, {
         schedule: presentSchedule(byClub.get(String(c._id))),
         memberCount: members.get(String(c._id)) || 0,
-        pendingApplications: pending.get(String(c._id)) || 0
+        pendingApplications: pending.get(String(c._id)) || 0,
+        canDelete: !cannotDelete.has(String(c._id))
       }))
     });
   } catch (err) { next(err); }
@@ -77,6 +86,27 @@ const updateSchema = Joi.object({
   maxMembers: Joi.number().integer().min(1).allow(null)
 }).min(1);
 
+const createSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(100).required(),
+  category: Joi.string().trim().max(80).allow('').default('General'),
+  establishedYear: Joi.number().integer().min(1800).max(new Date().getFullYear()),
+  about: Joi.string().trim().max(2000).allow('').default(''),
+  vision: Joi.string().trim().max(2000).allow('').default(''),
+  mission: Joi.string().trim().max(2000).allow('').default(''),
+  contactEmail: Joi.string().trim().email().allow('').default(''),
+  maxMembers: Joi.number().integer().min(1).allow(null)
+});
+
+// POST /api/clubs   body: club details   (administrator)
+export async function createClub(req, res, next) {
+  try {
+    const { error, value } = createSchema.validate(req.body || {});
+    if (error) return res.status(400).json({ message: error.details[0].message });
+    const club = await Club.create(value);
+    res.status(201).json({ message: `${club.name} was added`, club: presentClub(club) });
+  } catch (err) { next(err); }
+}
+
 // PATCH /api/clubs/:id   body: { contactEmail?, maxMembers? }   (administrator)
 // The club content (about, tracks...) comes from the clubs collection. Only these two settings are edited here.
 export async function updateClub(req, res, next) {
@@ -90,6 +120,27 @@ export async function updateClub(req, res, next) {
     if ('maxMembers' in value) club.maxMembers = value.maxMembers ?? undefined;
     await club.save();
     res.json({ message: 'Club updated', club: presentClub(club) });
+  } catch (err) { next(err); }
+}
+
+// DELETE /api/clubs/:id   (administrator; only un-published clubs without applications)
+export async function deleteClub(req, res, next) {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: 'Invalid club id' });
+    const club = await Club.findById(req.params.id);
+    if (!club) return res.status(404).json({ message: 'Club not found' });
+
+    if (await ClubSchedule.exists({ club: club._id, status: 'published' })) {
+      return res.status(409).json({ message: 'Unpublish this club from every term before deleting it.' });
+    }
+    if (await ClubApplication.exists({ club: club._id })) {
+      return res.status(409).json({ message: 'This club has applications or members and cannot be deleted.' });
+    }
+
+    await ClubSchedule.deleteMany({ club: club._id });
+    const deleted = await Club.deleteOne({ _id: club._id });
+    if (!deleted.deletedCount) return res.status(404).json({ message: 'Club not found' });
+    res.json({ message: `${club.name} was deleted` });
   } catch (err) { next(err); }
 }
 

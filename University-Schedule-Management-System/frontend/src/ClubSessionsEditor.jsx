@@ -4,7 +4,7 @@ import './clubs.css';
 const NEW_SESSION = { day: 'Sunday', startTime: '18:00', endTime: '19:30', location: '' };
 
 // Rows of (day, start, end, location) for one track.
-export default function ClubSessionsEditor({ sessions, onChange, disabled = false, label = 'Weekly sessions' }) {
+export default function ClubSessionsEditor({ sessions, onChange, disabled = false, readOnly = false, label = 'Weekly sessions' }) {
   const update = (index, key, value) =>
     onChange(sessions.map((s, i) => (i === index ? { ...s, [key]: value } : s)));
 
@@ -25,10 +25,10 @@ export default function ClubSessionsEditor({ sessions, onChange, disabled = fals
             <label className="clubs-session-time-field">End time
               <input className="clubs-session-end" type="time" aria-label={`Session ${i + 1} end`} value={s.endTime} onChange={(e) => update(i, 'endTime', e.target.value)} required />
             </label>
-            <button type="button" className="clubs-link danger clubs-session-remove" onClick={() => onChange(sessions.filter((_, x) => x !== i))}>Remove</button>
+            {!readOnly && <button type="button" className="clubs-link danger clubs-session-remove" onClick={() => onChange(sessions.filter((_, x) => x !== i))}>Remove</button>}
           </div>
         ))}
-        {sessions.length < 6 && (
+        {!readOnly && sessions.length < 6 && (
           <button type="button" className="clubs-link" onClick={() => onChange([...sessions, { ...NEW_SESSION }])}>+ Add a session</button>
         )}
       </fieldset>

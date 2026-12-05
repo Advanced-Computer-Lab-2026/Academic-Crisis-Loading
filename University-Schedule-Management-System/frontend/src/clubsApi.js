@@ -38,6 +38,31 @@ export function createClubsRequest(base, token) {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+
+  request.preview = async (path) => {
+    const previewWindow = window.open('about:blank', '_blank');
+    if (!previewWindow) throw new Error('Allow pop-ups to view the CV.');
+
+    try {
+      const response = await fetch(`${api}${path}`, { headers: auth });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || 'Could not open the CV');
+      }
+
+      const file = await response.blob();
+      if (!file.type.toLowerCase().startsWith('application/pdf')) {
+        throw new Error('This CV format cannot be previewed in the browser. Download it instead.');
+      }
+
+      const url = URL.createObjectURL(file);
+      previewWindow.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+    } catch (error) {
+      previewWindow.close();
+      throw error;
+    }
+  };
   return request;
 }
 

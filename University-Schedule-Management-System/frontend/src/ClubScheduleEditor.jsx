@@ -9,7 +9,11 @@ export function initialScheduleState(club) {
     const found = club.schedule.trackSessions.find((ts) => (ts.trackId || 'none') === key);
     sessionsByTrack[key] = cleanSessions(found?.sessions || []);
   }
-  return { sessionsByTrack, events: club.schedule.events.map(({ name, date }) => ({ name, date })) };
+  return {
+    sessionsByTrack,
+    events: club.schedule.events.map(({ name, date }) => ({ name, date })),
+    applicationDeadline: club.schedule.applicationDeadline || ''
+  };
 }
 
 export const cleanEvents = (events) => events.filter((e) => e.name.trim() && e.date).map((e) => ({ name: e.name.trim(), date: e.date }));
@@ -20,7 +24,8 @@ export function schedulePayload(state, termId) {
     trackSessions: Object.entries(state.sessionsByTrack)
       .filter(([, sessions]) => sessions.length)
       .map(([id, sessions]) => ({ trackId: id === 'none' ? null : id, sessions: cleanSessions(sessions) })),
-    events: cleanEvents(state.events)
+    events: cleanEvents(state.events),
+    applicationDeadline: state.applicationDeadline || null
   };
 }
 
@@ -45,7 +50,7 @@ function EventsEditor({ events, onChange, disabled }) {
 }
 
 // Sessions are entered for each track of the club. Events are shared by the whole club.
-export default function ClubScheduleEditor({ club, state, onChange, sessionsDisabled = false, eventsDisabled = false }) {
+export default function ClubScheduleEditor({ club, state, onChange, sessionsDisabled = false, sessionsReadOnly = false, eventsDisabled = false }) {
   const tracks = club.tracks.length ? club.tracks : [{ id: 'none', name: 'Club sessions', committee: '' }];
   return (
     <div className="clubs-schedule-editor">
@@ -56,10 +61,25 @@ export default function ClubScheduleEditor({ club, state, onChange, sessionsDisa
             label={`Sessions of ${t.name}`}
             sessions={state.sessionsByTrack[t.id] || []}
             disabled={sessionsDisabled}
+            readOnly={sessionsReadOnly}
             onChange={(sessions) => onChange({ ...state, sessionsByTrack: { ...state.sessionsByTrack, [t.id]: sessions } })}
           />
         </section>
       ))}
+      <fieldset className="clubs-sessions clubs-deadline-editor" disabled={sessionsDisabled}>
+        <legend>Application deadline</legend>
+        <label className="clubs-deadline-field">Last day to apply
+          <input
+            type="date"
+            value={state.applicationDeadline || ''}
+            onChange={(event) => onChange({ ...state, applicationDeadline: event.target.value })}
+          />
+        </label>
+        <p className="clubs-hint">Students can apply through the end of this date. Leave blank for no deadline this term.</p>
+        {state.applicationDeadline && (
+          <button type="button" className="clubs-link" onClick={() => onChange({ ...state, applicationDeadline: '' })}>Clear deadline</button>
+        )}
+      </fieldset>
       <EventsEditor events={state.events} disabled={eventsDisabled} onChange={(events) => onChange({ ...state, events })} />
     </div>
   );

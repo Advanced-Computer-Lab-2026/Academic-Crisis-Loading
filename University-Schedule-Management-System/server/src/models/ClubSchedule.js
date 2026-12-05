@@ -34,6 +34,7 @@ const clubScheduleSchema = new Schema(
     term: { type: Schema.Types.ObjectId, ref: "Term", required: true },
     trackSessions: [trackSessionsSchema],
     events: [eventSchema],
+    applicationDeadline: { type: Date, default: null },
     status: { type: String, enum: ["draft", "submitted", "published"], default: "draft" },
     reviewNote: { type: String, trim: true, default: "" },
     submittedAt: Date,

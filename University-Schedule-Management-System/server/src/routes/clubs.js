@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import {
-  listClubs, availableStudents, getClub, updateClub, setPresident, removePresident
+  listClubs, availableStudents, getClub, createClub, updateClub, deleteClub, setPresident, removePresident
 } from '../controllers/clubController.js';
 import {
   managedClubs, saveSchedule, saveEvents, submitSchedule, withdrawSchedule,
@@ -49,8 +49,10 @@ router.patch('/term/:termId/unpublish', administratorOnly, unpublishTermClubs);
 
 // Administrator: the club catalogue and its president
 router.get('/', administratorOnly, listClubs);
+router.post('/', administratorOnly, createClub);
 router.get('/:id', administratorOnly, getClub);
 router.patch('/:id', administratorOnly, updateClub);
+router.delete('/:id', administratorOnly, deleteClub);
 router.put('/:id/president', administratorOnly, setPresident);
 router.delete('/:id/president', administratorOnly, removePresident);
 
