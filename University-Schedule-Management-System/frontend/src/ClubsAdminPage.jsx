@@ -1,0 +1,406 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createClubsRequest, isPastTerm, termLabel, STATUS_TEXT } from './clubsApi.js';
+import SearchBar from './SearchBar.jsx';
+import './clubs.css';
+
+// Dialog: choose the student who will be the president of a club.
+function PresidentDialog({ club, request, saving, error, onChoose, onCancel }) {
+  const [query, setQuery] = useState('');
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [chosen, setChosen] = useState('');
+
+  useEffect(() => {
+    setLoading(true);
+    const timer = setTimeout(() => {
+      request(`/api/clubs/students?q=${encodeURIComponent(query.trim())}`)
+        .then((d) => setStudents(d.students || []))
+        .catch(() => setStudents([]))
+        .finally(() => setLoading(false));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [request, query]);
+
+  return (
+    <div className="clubs-overlay" role="presentation">
+      <div className="clubs-dialog" role="dialog" aria-modal="true" aria-labelledby="president-title">
+        <h2 id="president-title">President of {club.name}</h2>
+        <p className="clubs-hint">Choose one of the available students (students who do not run another club). He will be able to add the sessions of each track and the club events.</p>
+        <label htmlFor="president-student-search">Search by name, email or student ID
+          <input id="president-student-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+        </label>
+        <div className="clubs-student-picker">
+          <div className="clubs-student-list-heading">
+            <strong>Available students</strong>
+            <span>{loading ? 'Searching…' : `${students.length} available`}</span>
+          </div>
+          {loading
+            ? <p className="clubs-student-feedback" role="status">Searching available students…</p>
+            : !students.length
+              ? <p className="clubs-student-feedback">No available students found.</p>
+              : (
+                <ul className="clubs-student-list" role="radiogroup" aria-label="Available students">
+                  {students.map((s) => {
+                    const studentId = String(s.id);
+                    const name = s.name || 'Student';
+                    const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+                    const selected = chosen === studentId;
+                    return (
+                      <li key={studentId} className={`clubs-student-item${selected ? ' selected' : ''}`}>
+                        <label className="clubs-student-choice">
+                          <input type="radio" name="president" checked={selected} onChange={() => setChosen(studentId)} />
+                          <span className="clubs-student-avatar" aria-hidden="true">{initials}</span>
+                          <span className="clubs-student-details">
+                            <strong>{name}</strong>
+                            <span>{s.email || 'Email not provided'}</span>
+                            {s.studentId && <small>Student ID · {s.studentId}</small>}
+                          </span>
+                          {selected && <span className="clubs-student-selected">Selected</span>}
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+        </div>
+        {error && <p className="clubs-error" role="alert">{error}</p>}
+        <div className="clubs-actions">
+          <button type="button" className="clubs-btn secondary" onClick={onCancel}>Cancel</button>
+          <button type="button" className="clubs-btn" disabled={!chosen || saving} onClick={() => onChoose(chosen)}>
+            {saving ? 'Saving…' : 'Make president'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TrackSessions({ club }) {
+  const { trackSessions } = club.schedule;
+  if (!trackSessions.length) return <p className="clubs-hint">No sessions entered for this term yet.</p>;
+  return (
+    <div className="club-track-sessions">
+      {trackSessions.map((ts) => {
+        const track = club.tracks.find((t) => t.id === ts.trackId);
+        return (
+          <div key={ts.trackId || 'none'}>
+            <strong>{track ? track.name : 'Club sessions'}</strong>
+            <ul className="club-sessions">
+              {ts.sessions.map((s) => (
+                <li key={s.id}><span><strong>{s.day}</strong> {s.startTime}–{s.endTime}{s.location ? ` · ${s.location}` : ''}</span></li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function ClubsAdminPage({ base, token }) {
+  const request = useMemo(() => createClubsRequest(base, token), [base, token]);
+  const [terms, setTerms] = useState([]);
+  const [termId, setTermId] = useState('');
+  const [clubs, setClubs] = useState([]);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [showPublishOptions, setShowPublishOptions] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [picking, setPicking] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [dialogError, setDialogError] = useState('');
+  const [selectedClubId, setSelectedClubId] = useState(null);
+  const [reload, setReload] = useState(0);
+  const refresh = useCallback(() => setReload((n) => n + 1), []);
+  const term = terms.find((t) => t.id === termId);
+  const pastTerm = term ? isPastTerm(term) : false;
+  const defaultTermId = terms[0]?.id || '';
+  const activeFilters = Number(Boolean(termId && termId !== defaultTermId)) + Number(filter !== 'all');
+
+  useEffect(() => {
+    request('/api/terms').then((data) => {
+      const list = (data.terms || []).filter((t) => !isPastTerm(t));
+      setTerms(list);
+      setTermId((current) => list.some((t) => t.id === current) ? current : list[0]?.id || '');
+    }).catch((e) => setError(e.message));
+  }, [request]);
+
+  useEffect(() => {
+    if (!termId) { setLoading(false); return; }
+    setLoading(true);
+    const params = new URLSearchParams({ term: termId });
+    if (query.trim()) params.set('q', query.trim());
+    request(`/api/clubs?${params}`)
+      .then((data) => setClubs(data.clubs || []))
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [request, termId, query, reload]);
+
+  const report = (message) => { setError(''); setNotice(message); };
+  const fail = (e) => { setNotice(''); setError(e.message); };
+
+  async function choosePresident(studentId) {
+    setSaving(true);
+    setDialogError('');
+    try {
+      const data = await request(`/api/clubs/${picking.id}/president`, { method: 'PUT', body: JSON.stringify({ studentId }) });
+      setPicking(null);
+      report(data.message);
+      refresh();
+    } catch (e) { setDialogError(e.message); } finally { setSaving(false); }
+  }
+
+  async function removePresident(club) {
+    if (!window.confirm(`Remove ${club.president.name} as president of ${club.name}?`)) return;
+    try { await request(`/api/clubs/${club.id}/president`, { method: 'DELETE' }); report('President removed.'); refresh(); } catch (e) { fail(e); }
+  }
+
+  async function schedulePatch(club, action, body = {}, force = false) {
+    try {
+      const data = await request(`/api/clubs/${club.id}/${action}${force ? '?force=true' : ''}`, {
+        method: 'PATCH', body: JSON.stringify({ term: termId, ...body })
+      });
+      report(data.message);
+      refresh();
+    } catch (e) {
+      if (e.data?.needsForce) {
+        if (window.confirm(`${e.message}\n\nContinue?`)) return schedulePatch(club, action, body, true);
+      } else fail(e);
+    }
+  }
+
+  function sendBack(club) {
+    const note = window.prompt(`What should the president of ${club.name} change?`);
+    if (note === null) return;
+    if (!note.trim()) { setError('Write a note so the president knows what to change.'); return; }
+    schedulePatch(club, 'return', { note: note.trim() });
+  }
+
+  async function publishAll(publish, force = false) {
+    try {
+      const data = await request(`/api/clubs/term/${termId}/${publish ? 'publish' : 'unpublish'}${force ? '?force=true' : ''}`, { method: 'PATCH' });
+      report(data.message);
+      refresh();
+    } catch (e) {
+      if (e.data?.needsForce) {
+        if (window.confirm(`${e.message}\n\nContinue?`)) return publishAll(publish, true);
+      } else fail(e);
+    }
+  }
+
+  const counts = useMemo(() => clubs.reduce((acc, c) => ({ ...acc, [c.schedule.status]: (acc[c.schedule.status] || 0) + 1 }), {}), [clubs]);
+  const shown = useMemo(() => clubs.filter((c) => filter === 'all' || c.schedule.status === filter), [clubs, filter]);
+  const selectedClub = shown.find((club) => club.id === selectedClubId) || null;
+
+  useEffect(() => {
+    if (selectedClubId && !shown.some((club) => club.id === selectedClubId)) setSelectedClubId(null);
+  }, [selectedClubId, shown]);
+
+  return (
+    <section className="feature-view clubs-page clubs-admin-page">
+      <header className="feature-view-head clubs-heading">
+        <div>
+          <h1>Clubs &amp; activities</h1>
+          <p>The clubs come from the clubs database. Choose a student as the president of each club. The president enters the sessions of every track and the club events, and sends them to you. Review them, then publish the clubs students can apply to.</p>
+        </div>
+      </header>
+
+      {notice && <p className="clubs-notice" role="status">{notice}</p>}
+      {error && <p className="clubs-error" role="alert">{error}</p>}
+      {pastTerm && <p className="clubs-warning" role="status">This term has ended. You can unpublish existing clubs, but you cannot publish them.</p>}
+
+      <div className="clubs-toolbar">
+        <SearchBar
+          className="clubs-admin-search"
+          value={query}
+          onChange={setQuery}
+          onSubmit={refresh}
+          ariaLabel="Search clubs"
+          placeholder="Search clubs by name or category"
+          activeCount={activeFilters}
+          onClearFilters={() => { setTermId(defaultTermId); setFilter('all'); }}
+        >
+          <label className="form-field"><span>Term</span>
+            <select data-native-select value={termId} onChange={(e) => { setSelectedClubId(null); setTermId(e.target.value); }} disabled={!terms.length}>
+              {terms.map((t) => <option key={t.id} value={t.id}>{termLabel(t)}</option>)}
+              {!terms.length && <option value="">No current or upcoming terms</option>}
+            </select>
+          </label>
+          <label className="form-field"><span>Status</span>
+            <select data-native-select value={filter} onChange={(e) => setFilter(e.target.value)}>
+              <option value="all">All</option>
+              <option value="none">{STATUS_TEXT.none} ({counts.none || 0})</option>
+              <option value="draft">{STATUS_TEXT.draft} ({counts.draft || 0})</option>
+              <option value="submitted">{STATUS_TEXT.submitted} ({counts.submitted || 0})</option>
+              <option value="published">{STATUS_TEXT.published} ({counts.published || 0})</option>
+            </select>
+          </label>
+        </SearchBar>
+        <div className="clubs-bulk">
+          <div className={`clubs-publish-menu${showPublishOptions ? ' open' : ''}`}>
+            <button type="button" className="clubs-publish-trigger" aria-expanded={showPublishOptions}
+              aria-controls="clubs-publish-options" disabled={!termId} onClick={() => setShowPublishOptions((open) => !open)}>
+              <svg className="clubs-publish-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 12a15 15 0 0 1 16 0" /><path d="M12 21V11m-4 4 4-4 4 4" />
+              </svg>
+              <span>Publish or unpublish clubs</span>
+              <svg className="clubs-publish-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            {showPublishOptions && (
+              <div className="clubs-publish-options" id="clubs-publish-options" role="group" aria-label="Club publication options">
+                <button type="button" className="clubs-publish-option" disabled={pastTerm} onClick={() => { setShowPublishOptions(false); publishAll(true); }}>Publish all submitted</button>
+                <button type="button" className="clubs-publish-option" onClick={() => { setShowPublishOptions(false); publishAll(false); }}>Unpublish all</button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {!terms.length && !loading && <p className="clubs-empty">No current or upcoming academic terms are available for clubs.</p>}
+      <div className={`clubs-admin-layout${selectedClub ? ' has-detail' : ''}`}>
+        <section className="clubs-admin-list" aria-label="Clubs">
+          <div className="clubs-admin-list-head">
+            <h2>{loading ? 'Loading clubs…' : `${shown.length} ${shown.length === 1 ? 'club' : 'clubs'}`}</h2>
+          </div>
+          <div className="clubs-admin-rows">
+            {loading
+              ? <p className="clubs-empty">Loading clubs…</p>
+              : shown.length
+                ? shown.map((club) => (
+                    <button
+                      type="button"
+                      key={club.id}
+                      className={`clubs-admin-row${selectedClubId === club.id ? ' is-selected' : ''}`}
+                      aria-pressed={selectedClubId === club.id}
+                      onClick={() => setSelectedClubId((current) => current === club.id ? null : club.id)}
+                    >
+                      <span className="clubs-admin-row-main">
+                        <strong>{club.name}</strong>
+                        {club.category && <span className="club-tag" title={club.category}>{club.category}</span>}
+                      </span>
+                      <span className={`club-status ${club.schedule.status === 'published' ? 'on' : club.schedule.status === 'submitted' ? 'wait' : ''}`}>
+                        {STATUS_TEXT[club.schedule.status]}{term ? ` · ${termLabel(term)}` : ''}
+                      </span>
+                      <span className="clubs-admin-row-meta">
+                        President: {club.president?.name || 'not chosen'} · {club.tracks.length} tracks · {club.memberCount} members
+                      </span>
+                    </button>
+                  ))
+                : <p className="clubs-empty">No clubs found for this filter.</p>}
+          </div>
+        </section>
+
+        <aside className={`clubs-admin-detail${selectedClub ? ' is-open' : ''}`} aria-label="Club details" aria-hidden={!selectedClub}>
+          {selectedClub && (
+            <>
+              <header className="clubs-admin-profile-head">
+                <span className="clubs-admin-profile-avatar" aria-hidden="true">{selectedClub.name.trim().charAt(0).toUpperCase()}</span>
+                <div className="clubs-admin-profile-title">
+                  <span className="clubs-admin-kicker">CLUB DETAILS</span>
+                  <h2>{selectedClub.name}</h2>
+                  <p>{selectedClub.category || 'Club & activities'}</p>
+                </div>
+                <div className="clubs-admin-profile-actions">
+                  <span className={`club-status ${selectedClub.schedule.status === 'published' ? 'on' : selectedClub.schedule.status === 'submitted' ? 'wait' : ''}`}>
+                    {STATUS_TEXT[selectedClub.schedule.status]}{term ? ` · ${termLabel(term)}` : ''}
+                  </span>
+                  <button type="button" className="clubs-admin-detail-close" aria-label="Close club details" onClick={() => setSelectedClubId(null)}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m6 6 12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                </div>
+              </header>
+
+              <dl className="clubs-admin-profile-stats">
+                <div className="is-violet"><dt>Category</dt><dd>{selectedClub.category || 'General'}</dd></div>
+                <div className="is-blue"><dt>Tracks</dt><dd>{selectedClub.tracks.length}</dd></div>
+                <div className="is-teal"><dt>Members</dt><dd>{selectedClub.memberCount}{selectedClub.maxMembers ? ` / ${selectedClub.maxMembers}` : ''}</dd></div>
+                <div className="is-amber"><dt>Established</dt><dd>{selectedClub.establishedYear || '—'}</dd></div>
+              </dl>
+
+              {!selectedClub.president && selectedClub.schedule.status === 'none' && <p className="clubs-hint">Choose a president so this club can prepare its sessions.</p>}
+              {selectedClub.schedule.status === 'draft' && selectedClub.schedule.reviewNote && <p className="clubs-warning">Sent back: {selectedClub.schedule.reviewNote}</p>}
+
+              <section className="clubs-admin-profile-section is-violet" aria-labelledby="clubs-admin-mission-title">
+                <h3 id="clubs-admin-mission-title">Club mission</h3>
+                <p className="clubs-admin-profile-copy">{selectedClub.mission || 'No mission has been added for this club.'}</p>
+              </section>
+
+              <section className="clubs-admin-profile-section is-blue" aria-label="Club information">
+                <h3>Club information</h3>
+                <dl className="clubs-admin-profile-fields">
+                  <div><dt>President</dt><dd>{selectedClub.president?.name || 'Not chosen'}</dd></div>
+                  <div><dt>Contact email</dt><dd>{selectedClub.contactEmail ? <a href={`mailto:${selectedClub.contactEmail}`}>{selectedClub.contactEmail}</a> : 'Not provided'}</dd></div>
+                  {selectedClub.maxMembers && <div><dt>Member limit</dt><dd>{selectedClub.maxMembers}</dd></div>}
+                </dl>
+              </section>
+
+              <section className="clubs-admin-profile-section is-teal" aria-label="About and vision">
+                <h3>About &amp; vision</h3>
+                <div className="clubs-admin-profile-columns">
+                  <div><h4>About</h4><p>{selectedClub.about || 'No club overview has been added.'}</p></div>
+                  <div><h4>Vision</h4><p>{selectedClub.vision || 'No vision has been added.'}</p></div>
+                </div>
+              </section>
+
+              <section className="clubs-admin-profile-section is-amber" aria-label="Club tracks">
+                <h3>Tracks</h3>
+                {selectedClub.tracks.length
+                  ? <ul className="clubs-admin-track-list">
+                      {selectedClub.tracks.map((track) => (
+                        <li key={track.id}>
+                          <div><strong>{track.name}</strong>{track.committee && <span>{track.committee}</span>}</div>
+                          <p>{track.description || 'No additional track details provided.'}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  : <p className="clubs-hint">No tracks are listed for this club.</p>}
+              </section>
+
+              {selectedClub.achievements.length > 0 && (
+                <section className="clubs-admin-profile-section is-violet" aria-label="Achievements">
+                  <h3>Achievements</h3>
+                  <ul className="clubs-admin-achievements">
+                    {selectedClub.achievements.map((achievement, index) => <li key={`${achievement}-${index}`}>{achievement}</li>)}
+                  </ul>
+                </section>
+              )}
+
+              <section className="clubs-admin-profile-section is-blue" aria-label="Sessions and events">
+                <h3>Sessions</h3>
+                <TrackSessions club={selectedClub} />
+                <h3>Important events</h3>
+                {selectedClub.schedule.events.length
+                  ? <ul className="club-sessions" aria-label="Important events">
+                      {selectedClub.schedule.events.map((event) => <li key={event.id}><span><strong>{event.name}</strong> · {event.date}</span></li>)}
+                    </ul>
+                  : <p className="clubs-hint">No important events for this term.</p>}
+              </section>
+
+              <div className="clubs-admin-detail-actions">
+                <button type="button" className={`clubs-btn${selectedClub.president ? ' secondary' : ''}`} onClick={() => { setDialogError(''); setPicking(selectedClub); }}>
+                  {selectedClub.president ? 'Change president' : 'Choose president'}
+                </button>
+                {selectedClub.schedule.status === 'published'
+                  ? <button type="button" className="clubs-btn" onClick={() => schedulePatch(selectedClub, 'unpublish')}>Unpublish</button>
+                  : <button type="button" className="clubs-btn" onClick={() => schedulePatch(selectedClub, 'publish')} disabled={selectedClub.schedule.status === 'none' || pastTerm}>Publish</button>}
+                {selectedClub.schedule.status === 'submitted' && <button type="button" className="clubs-btn secondary" onClick={() => sendBack(selectedClub)}>Send back</button>}
+                {selectedClub.president && <button type="button" className="clubs-btn secondary clubs-admin-remove-president" onClick={() => removePresident(selectedClub)}>Remove president</button>}
+              </div>
+            </>
+          )}
+        </aside>
+      </div>
+
+      {picking && (
+        <PresidentDialog club={picking} request={request} saving={saving} error={dialogError}
+          onChoose={choosePresident} onCancel={() => setPicking(null)} />
+      )}
+    </section>
+  );
+}

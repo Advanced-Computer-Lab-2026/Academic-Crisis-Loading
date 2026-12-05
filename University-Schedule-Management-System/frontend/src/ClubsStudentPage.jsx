@@ -1,0 +1,571 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import ClubApplicationPage from './ClubApplicationPage.jsx';
+import ClubPresidentPanel from './ClubPresidentPanel.jsx';
+import SchedulePreview from './SchedulePreview.jsx';
+import { createClubsRequest, isPastTerm, termLabel, formatDate } from './clubsApi.js';
+import { HelpButton } from './sectionHelp.jsx';
+import SearchBar from './SearchBar.jsx';
+import ClearButton from './ClearButton.jsx';
+import './clubs.css';
+
+const CLUBS_HELP_TEXT = 'See the published clubs, check how each track fits your weekly schedule, then apply. A clash never stops you from applying, it only warns you.';
+const FIT_TEXT = {
+  'day-off': 'Your day off',
+  'free-slot': 'Free slot between classes',
+  'after-hours': 'After your classes',
+  'before-classes': 'Before your classes',
+  conflict: 'Clashes with your schedule',
+  unknown: 'Schedule not checked'
+};
+const APPLICATION_TEXT = { pending: 'Waiting for the president', approved: 'Approved', rejected: 'Rejected' };
+const statusClass = (s) => (s === 'approved' ? 'on' : s === 'rejected' ? 'off' : 'wait');
+
+function TrackRow({ club, track, onApply, onToggleSchedule, scheduleView }) {
+  const canApply = !club.isPresident && !club.myApplication && !club.isFull;
+  const selected = scheduleView?.key === `${club.id}:${track.id || ''}`;
+
+  return (
+    <div className={`club-track-row match-${track.match}`}>
+      <div className="club-track-head">
+        <div>
+          <strong>{track.name}</strong>
+          {track.committee && <span className="club-tag">{track.committee}</span>}
+        </div>
+        {track.match === 'conflict' && <span className="club-status off">Clash</span>}
+      </div>
+      {track.description && <p className="club-desc">{track.description}</p>}
+      <ul className="club-sessions">
+        {track.sessions.map((s) => (
+          <li key={s.id} className={`fit-${s.fit}`}>
+            <span><strong>{s.day}</strong> {s.startTime}–{s.endTime}{s.location ? ` · ${s.location}` : ''}</span>
+            <em>{FIT_TEXT[s.fit] || ''}{s.fit === 'conflict' && s.conflictWith?.length ? `: ${s.conflictWith.join(', ')}` : ''}</em>
+          </li>
+        ))}
+      </ul>
+      {track.match === 'conflict' && canApply && (
+        <p className="clubs-warning">This track clashes with your schedule. You can still apply, check your week first.</p>
+      )}
+      <div className="clubs-actions left wrap">
+        <button type="button" className="clubs-schedule-action" onClick={() => onToggleSchedule(club, track)} aria-expanded={selected}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/>
+          </svg>
+          <span>{selected ? 'Hide my schedule' : 'View my schedule'}</span>
+        </button>
+        {canApply && <button type="button" className="clubs-btn" onClick={() => onApply(club, track)}>Apply</button>}
+      </div>
+    </div>
+  );
+}
+
+function ClubCard({ club, onApply, onToggleSchedule, scheduleView, onWithdraw, onPdf }) {
+  const app = club.myApplication;
+  const applicationTrackId = app?.trackId || app?.track?.id || app?.track?._id;
+  const applicationTrackName = app?.trackName || app?.track?.name;
+  const acceptedTrack = app?.status === 'approved'
+    ? club.tracks.find((track) => applicationTrackId && String(track.id) === String(applicationTrackId)) ||
+      club.tracks.find((track) => applicationTrackName && track.name?.trim().toLowerCase() === applicationTrackName.trim().toLowerCase())
+    : null;
+  const visibleTracks = app?.status === 'approved'
+    ? acceptedTrack ? [acceptedTrack] : []
+    : club.tracks;
+  return (
+    <li className={`club-card match-${club.match}`}>
+      <div className="club-card-head">
+        <div>
+          <h2>{club.name}</h2>
+          <span className="club-tag">{club.category}</span>
+        </div>
+        {app
+          ? <span className={`club-status ${statusClass(app.status)}`}>{APPLICATION_TEXT[app.status]}</span>
+          : club.isPresident ? <span className="club-status on">You are the president</span>
+            : club.isFull ? <span className="club-status off">Full</span> : null}
+      </div>
+      {club.about && <p className="club-desc">{club.about}</p>}
+      <p className="club-meta">
+        {club.president ? `President: ${club.president.name} · ` : ''}
+        {club.memberCount} member{club.memberCount === 1 ? '' : 's'}{club.maxMembers ? ` of ${club.maxMembers}` : ''}
+      </p>
+      {club.isPresident && <p className="clubs-hint">You cannot apply to the club you are president of. You can apply to other clubs.</p>}
+      {app?.status === 'rejected' && app.note && <p className="clubs-warning">Note from the president: {app.note}</p>}
+
+      {club.events.length > 0 && (
+        <div className="club-events">
+          <strong>Important events</strong>
+          <ul className="club-sessions">
+            {club.events.map((e) => <li key={e.id}><span>{e.name}</span><em>{formatDate(e.date)}</em></li>)}
+          </ul>
+          <button type="button" className="clubs-link" onClick={() => onPdf(club)}>Download events as PDF</button>
+        </div>
+      )}
+
+      {app?.status === 'approved' && !acceptedTrack && (
+        <p className="clubs-hint">Accepted track: {applicationTrackName || 'Track details are unavailable'}.</p>
+      )}
+      {visibleTracks.map((t) => (
+        <TrackRow key={t.id || 'general'} club={club} track={t} onApply={onApply} onToggleSchedule={onToggleSchedule} scheduleView={scheduleView} />
+      ))}
+
+      {app && (
+        <div className="clubs-actions left">
+          <button type="button" className="secondary-button clubs-withdraw-action" onClick={() => onWithdraw(app, club)}>
+            {app.status === 'approved' ? 'Leave this club' : 'Withdraw application'}
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function ClubApplicationDetailsPage({ application, club, track, onBack, onWithdraw }) {
+  const personalDetails = [
+    ['Full name', application.fullName],
+    ['Major', application.major],
+    ['GPA', application.gpa],
+    ['Motivation', application.motivation],
+    ['Previous activities', application.previousActivities]
+  ].filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '');
+  const sessions = Array.isArray(track?.sessions)
+    ? track.sessions
+    : Array.isArray(application.sessions) ? application.sessions : [];
+  const trackName = track?.name || application.trackName || 'General';
+
+  return (
+    <section className="clubs-page clubs-student-page clubs-application-page clubs-application-details-page">
+      <button type="button" className="clubs-btn secondary clubs-application-back" onClick={onBack}>← Back to my applications</button>
+      <header className="clubs-heading">
+        <div>
+          <span className="clubs-application-kicker">MY APPLICATION</span>
+          <h1>{application.clubName || club?.name || 'Club application'}</h1>
+          <p>Track: <strong>{application.trackName || track?.name || 'General'}</strong></p>
+        </div>
+        <span className={`club-status ${statusClass(application.status)}`}>{APPLICATION_TEXT[application.status] || application.status}</span>
+      </header>
+
+      {application.clashesWithSchedule && <p className="clubs-warning">This track clashes with your schedule. You can still apply.</p>}
+      {application.decisionNote && <p className="clubs-notice">Note from the club president: {application.decisionNote}</p>}
+
+      <section className="clubs-application-detail-card" aria-labelledby="club-application-info">
+        <h2 id="club-application-info">Application details</h2>
+        {personalDetails.length
+          ? <dl className="clubs-application-detail-fields">
+              {personalDetails.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            </dl>
+          : <p className="clubs-hint">Submitted application details are not available here.</p>}
+      </section>
+
+      <section className="clubs-application-detail-card" aria-labelledby="club-application-sessions">
+        <h2 id="club-application-sessions">{trackName} sessions</h2>
+        {sessions.length
+          ? <ul className="club-sessions">
+              {sessions.map((session, index) => (
+                <li key={session.id || `${session.day || 'session'}-${index}`}>
+                  <span><strong>{session.day || 'Day not specified'}</strong>{session.startTime && session.endTime ? ` ${session.startTime}–${session.endTime}` : ''}{session.location ? ` · ${session.location}` : ''}</span>
+                </li>
+              ))}
+            </ul>
+          : <p className="clubs-hint">Session details are not available for this application.</p>}
+      </section>
+
+      <div className="clubs-actions left">
+        <button type="button" className="secondary-button clubs-withdraw-action" onClick={onWithdraw}>
+          {application.status === 'approved' ? 'Leave this club' : 'Withdraw application'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function ClubPresidentApplicationPage({ application, club, request, error, notice, onBack, onDecision, onError }) {
+  const trackId = application.trackId || application.track?.id || application.track?._id;
+  const track = club.tracks?.find((item) =>
+    (trackId && String(item.id) === String(trackId)) || item.name === application.trackName
+  );
+  const scheduleTrackId = track?.id || trackId || 'none';
+  const sessions = club.schedule?.trackSessions?.find((entry) =>
+    String(entry.trackId || 'none') === String(scheduleTrackId)
+  )?.sessions || track?.sessions || [];
+  const trackName = track?.name || application.trackName || 'General';
+  const initials = application.fullName?.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
+
+  return (
+    <section className="clubs-page clubs-student-page clubs-application-page clubs-admin-application-page clubs-application-review-page">
+      <button type="button" className="secondary-button clubs-application-back" onClick={onBack}>← Back to applications</button>
+      <header className="clubs-review-head">
+        <span className="clubs-review-avatar" aria-hidden="true">{initials}</span>
+        <div className="clubs-review-identity">
+          <span className="clubs-application-kicker">APPLICATION REVIEW</span>
+          <h1>{application.fullName}</h1>
+          <p>{application.student?.email || 'Email not provided'}</p>
+          <span className="clubs-review-context">{club.name} · {trackName}</span>
+        </div>
+        <span className={`club-status ${statusClass(application.status)}`}>{APPLICATION_TEXT[application.status] || application.status}</span>
+      </header>
+
+      {notice && <p className="clubs-notice" role="status">{notice}</p>}
+      {error && <p className="clubs-error" role="alert">{error}</p>}
+      {application.clashesWithSchedule && <p className="clubs-warning">This track clashes with the applicant’s class schedule.</p>}
+
+      <dl className="clubs-review-stats">
+        <div className="is-violet"><dt>GPA</dt><dd>{application.gpa ?? 'Not provided'}</dd></div>
+        <div className="is-blue"><dt>Track</dt><dd>{trackName}</dd></div>
+        <div className="is-teal"><dt>Weekly sessions</dt><dd>{sessions.length}</dd></div>
+        <div className="is-amber"><dt>Schedule fit</dt><dd>{application.clashesWithSchedule === true ? 'Conflict' : application.clashesWithSchedule === false ? 'No clash' : 'Not checked'}</dd></div>
+      </dl>
+
+      <section className="clubs-review-card is-blue" aria-labelledby="admin-application-details">
+        <h2 id="admin-application-details">
+          <span className="clubs-review-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" /></svg>
+          </span>
+          Applicant details
+        </h2>
+        <dl className="clubs-review-fields">
+          <div><dt>Email</dt><dd>{application.student?.email || 'Not provided'}</dd></div>
+          <div><dt>Student ID</dt><dd>{application.student?.studentId || 'Not provided'}</dd></div>
+          <div><dt>Major</dt><dd>{application.major || 'Not provided'}</dd></div>
+        </dl>
+        <div className="clubs-review-answer">
+          <h3>Why they want to join</h3>
+          <p>{application.motivation || 'No response provided.'}</p>
+        </div>
+        {application.previousActivities && (
+          <div className="clubs-review-answer">
+            <h3>Previous activities</h3>
+            <p>{application.previousActivities}</p>
+          </div>
+        )}
+        {application.status === 'rejected' && application.decisionNote && (
+          <div className="clubs-review-answer">
+            <h3>Decision note</h3>
+            <p>{application.decisionNote}</p>
+          </div>
+        )}
+        {application.cv && (
+          <button type="button" className="secondary-button clubs-application-action" onClick={() =>
+            request.download(`/api/clubs/applications/${application.id}/cv`, application.cv.name).catch((e) => onError(e.message))
+          }>
+            Download CV
+          </button>
+        )}
+      </section>
+
+      <section className="clubs-review-card is-teal" aria-labelledby="admin-application-sessions">
+        <h2 id="admin-application-sessions">
+          <span className="clubs-review-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" /></svg>
+          </span>
+          {trackName} sessions
+        </h2>
+        {sessions.length
+          ? <ul className="club-sessions">
+              {sessions.map((session, index) => (
+                <li key={session.id || `${session.day || 'session'}-${index}`}>
+                  <span><strong>{session.day || 'Day not specified'}</strong>{session.startTime && session.endTime ? ` ${session.startTime}–${session.endTime}` : ''}{session.location ? ` · ${session.location}` : ''}</span>
+                </li>
+              ))}
+            </ul>
+          : <p className="clubs-hint">Session details are not available for this track.</p>}
+      </section>
+
+      {application.status === 'pending' && (
+        <div className="clubs-actions left clubs-review-decisions">
+          <button type="button" className="primary-button" onClick={() => onDecision(application, 'approved')}>Approve</button>
+          <button type="button" className="secondary-button" onClick={() => onDecision(application, 'rejected')}>Reject</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function ClubsStudentPage({ base, token }) {
+  const request = useMemo(() => createClubsRequest(base, token), [base, token]);
+  const [terms, setTerms] = useState([]);
+  const [termId, setTermId] = useState('');
+  const [data, setData] = useState(null);
+  const [managed, setManaged] = useState([]);
+  const [mine, setMine] = useState([]);
+  const [tab, setTab] = useState('clubs');
+  const [filter, setFilter] = useState('fits');
+  const [query, setQuery] = useState('');
+  const [applying, setApplying] = useState(null);
+  const [viewingApplication, setViewingApplication] = useState(null);
+  const [reviewingApplication, setReviewingApplication] = useState(null);
+  const [scheduleView, setScheduleView] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [reload, setReload] = useState(0);
+  const refresh = useCallback(() => setReload((n) => n + 1), []);
+  const onMessage = useCallback((m) => { setError(''); setNotice(m); }, []);
+  const onError = useCallback((m) => { if (m) setNotice(''); setError(m); }, []);
+
+  useEffect(() => {
+    request('/api/terms').then((d) => setTerms(d.terms || [])).catch(() => {});
+  }, [request]);
+
+  useEffect(() => {
+    setLoading(true);
+    const q = termId ? `?term=${encodeURIComponent(termId)}` : '';
+    Promise.all([
+      request(`/api/clubs/available${q}`),
+      request(`/api/clubs/managed${q}`).catch(() => ({ clubs: [] })),
+      request(`/api/clubs/applications/mine${q}`).catch(() => ({ applications: [] }))
+    ]).then(([available, managedData, applications]) => {
+      setData(available);
+      setManaged(managedData.clubs || []);
+      setMine(applications.applications || []);
+      if (!termId && available.term) setTermId(available.term.id);
+      setError('');
+    }).catch((e) => setError(e.message)).finally(() => setLoading(false));
+  }, [request, termId, reload]);
+
+  const clubs = data?.clubs || [];
+  const normalizedQuery = query.trim().toLowerCase();
+  const fitsCount = clubs.filter((club) => club.match !== 'conflict').length;
+  const defaultTermId = terms.find((term) => !isPastTerm(term))?.id || data?.term?.id || '';
+  const selectedTerm = terms.find((term) => String(term.id) === String(termId));
+  const filteredByTerm = Boolean(termId && defaultTermId && String(termId) !== String(defaultTermId));
+  const filterChips = [
+    ...(filter === 'fits' ? [{ key: 'schedule', label: 'Fits my schedule', onRemove: () => setFilter('all') }] : []),
+    ...(filteredByTerm && selectedTerm ? [{ key: 'term', label: termLabel(selectedTerm), onRemove: () => setTermId(defaultTermId) }] : [])
+  ];
+  const activeFilterCount = (filter === 'fits' ? 1 : 0) + (filteredByTerm ? 1 : 0);
+  const shown = clubs.filter((club) =>
+    (filter === 'all' || club.match !== 'conflict') &&
+    (!normalizedQuery || String(club.name || '').toLowerCase().includes(normalizedQuery))
+  );
+
+  function clearFilters() {
+    setFilter('all');
+    setTermId(defaultTermId);
+  }
+
+  function toggleSchedule(club, track) {
+    const key = `${club.id}:${track.id || ''}`;
+    if (scheduleView?.key === key) {
+      setScheduleView(null);
+      return;
+    }
+    setScheduleView({ key, club, track, loading: true, data: null, error: '' });
+    request(`/api/clubs/${club.id}/preview?term=${encodeURIComponent(termId)}&track=${encodeURIComponent(track.id || '')}`)
+      .then((preview) => setScheduleView((current) => current?.key === key ? { ...current, loading: false, data: preview } : current))
+      .catch((e) => setScheduleView((current) => current?.key === key ? { ...current, loading: false, error: e.message } : current));
+  }
+
+  async function withdraw(app, club) {
+    const text = app.status === 'approved' ? `Leave ${club.name}?` : `Withdraw your application to ${club.name}?`;
+    if (!window.confirm(text)) return false;
+    try {
+      const d = await request(`/api/clubs/applications/${app.id}`, { method: 'DELETE' });
+      onMessage(d.message);
+      refresh();
+      return true;
+    } catch (e) {
+      onError(e.message);
+      return false;
+    }
+  }
+
+  async function decideApplication(app, decision) {
+    let note = '';
+    if (decision === 'rejected') {
+      note = window.prompt('Reason for rejecting (optional):');
+      if (note === null) return;
+    }
+    onError('');
+    try {
+      const result = await request(`/api/clubs/applications/${app.id}/decision`, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision, note })
+      });
+      onMessage(result.message);
+      refresh();
+      setReviewingApplication(null);
+    } catch (e) {
+      onError(e.message);
+    }
+  }
+
+  async function downloadPdf(club) {
+    try { await request.download(`/api/clubs/${club.id}/events/pdf?term=${encodeURIComponent(termId)}`, `${club.name}-events.pdf`); }
+    catch (e) { onError(e.message); }
+  }
+
+  if (applying) {
+    return (
+      <ClubApplicationPage
+        request={request} club={applying.club} track={applying.track} termId={termId}
+        onBack={() => setApplying(null)}
+        onDone={(message) => { setApplying(null); onMessage(message); setTab('applications'); refresh(); }}
+      />
+    );
+  }
+
+  if (reviewingApplication) {
+    return (
+      <ClubPresidentApplicationPage
+        application={reviewingApplication.application}
+        club={reviewingApplication.club}
+        request={request}
+        error={error}
+        notice={notice}
+        onError={onError}
+        onBack={() => setReviewingApplication(null)}
+        onDecision={decideApplication}
+      />
+    );
+  }
+
+  if (viewingApplication) {
+    const applicationClubId = viewingApplication.clubId || viewingApplication.club?.id || viewingApplication.club?._id;
+    const applicationClub = clubs.find((club) =>
+      (applicationClubId && String(club.id) === String(applicationClubId)) || club.name === viewingApplication.clubName
+    ) || viewingApplication.club;
+    const applicationTrackId = viewingApplication.trackId || viewingApplication.track?.id || viewingApplication.track?._id;
+    const applicationTrack = applicationClub?.tracks?.find((track) =>
+      (applicationTrackId && String(track.id) === String(applicationTrackId)) || track.name === viewingApplication.trackName
+    ) || viewingApplication.track;
+
+    return (
+      <ClubApplicationDetailsPage
+        application={viewingApplication}
+        club={applicationClub}
+        track={applicationTrack}
+        onBack={() => setViewingApplication(null)}
+        onWithdraw={async () => {
+          if (await withdraw(viewingApplication, { name: viewingApplication.clubName })) {
+            setViewingApplication(null);
+            setTab('applications');
+          }
+        }}
+      />
+    );
+  }
+
+  return (
+    <section className={`clubs-page clubs-student-page${scheduleView ? ' has-schedule' : ''}`}>
+      <header className="clubs-heading">
+        <div className="clubs-heading-title">
+          <h1>Clubs &amp; activities</h1>
+        </div>
+        <div className="clubs-heading-tools">
+          <HelpButton text={CLUBS_HELP_TEXT} />
+        </div>
+      </header>
+
+      <div className="clubs-tabs" role="tablist" aria-label="Clubs sections">
+        <button type="button" role="tab" aria-selected={tab === 'clubs'} className={`clubs-tab${tab === 'clubs' ? ' active' : ''}`} onClick={() => setTab('clubs')}>Clubs <span>{clubs.length}</span></button>
+        <button type="button" role="tab" aria-selected={tab === 'applications'} className={`clubs-tab${tab === 'applications' ? ' active' : ''}`} onClick={() => setTab('applications')}>My applications <span>{mine.length}</span></button>
+        {managed.length > 0 && (
+          <button type="button" role="tab" aria-selected={tab === 'president'} className={`clubs-tab${tab === 'president' ? ' active' : ''}`} onClick={() => setTab('president')}>
+            I am a club president <span>{managed.length}</span>
+          </button>
+        )}
+      </div>
+
+      {notice && <p className="clubs-notice" role="status">{notice}</p>}
+      {error && <p className="clubs-error" role="alert">{error}</p>}
+      {data && !data.scheduleAvailable && <p className="clubs-warning" role="status">{data.message}. Clashes can’t be checked until your schedule is ready, but you can still apply.</p>}
+
+      {tab === 'clubs' && (
+        <>
+          <SearchBar
+            value={query}
+            onChange={setQuery}
+            ariaLabel="Search clubs by name"
+            placeholder="Search by club name"
+            filterTitle="Filter clubs"
+            activeCount={activeFilterCount}
+            chips={filterChips}
+          >
+            <label className="form-field">
+              <span>Term</span>
+              <select data-native-select value={termId} onChange={(e) => { setTermId(e.target.value); setScheduleView(null); }}>
+                {terms.filter((term) => !isPastTerm(term)).map((term) => <option key={term.id} value={term.id}>{termLabel(term)}</option>)}
+              </select>
+            </label>
+            <label className="form-field">
+              <span>Schedule fit</span>
+              <select data-native-select value={filter} onChange={(e) => setFilter(e.target.value)}>
+                <option value="all">All clubs ({clubs.length})</option>
+                <option value="fits">Fits my schedule ({fitsCount})</option>
+              </select>
+            </label>
+            <ClearButton className="secondary-button" disabled={!activeFilterCount} onClear={clearFilters}>Clear</ClearButton>
+          </SearchBar>
+          <div className={`clubs-browse-layout${scheduleView ? ' has-schedule' : ''}`}>
+            <div className="clubs-browse-list">
+              {loading && <p className="clubs-empty">Loading clubs…</p>}
+              {!loading && !shown.length && !error && <p className="clubs-empty">
+                {!clubs.length
+                  ? 'No clubs are published for this term yet.'
+                  : normalizedQuery
+                    ? `No club names match “${query.trim()}”. Try another name or change the schedule filter.`
+                    : 'No published club fits your schedule. Choose “All clubs” in the filter to see the rest.'}
+              </p>}
+              <ul className="clubs-list">
+                {shown.map((club) => (
+                  <ClubCard key={club.id} club={club} scheduleView={scheduleView}
+                    onToggleSchedule={toggleSchedule}
+                    onApply={(c, t) => { setApplying({ club: c, track: t }); setScheduleView(null); }}
+                    onWithdraw={withdraw} onPdf={downloadPdf} />
+                ))}
+              </ul>
+            </div>
+            {scheduleView && (
+              <aside className="clubs-schedule-detail" aria-label="Weekly schedule preview">
+                <header className="clubs-schedule-detail-head">
+                  <div>
+                    <span className="clubs-schedule-eyebrow">YOUR WEEK</span>
+                    <h2>{scheduleView.club.name}</h2>
+                    <p>{scheduleView.track.name}{scheduleView.track.committee ? ` · ${scheduleView.track.committee}` : ''}</p>
+                  </div>
+                  <button type="button" className="clubs-detail-close" aria-label="Close schedule preview" onClick={() => setScheduleView(null)}>×</button>
+                </header>
+                {scheduleView.loading && <p className="clubs-empty">Loading your weekly schedule…</p>}
+                {scheduleView.error && <p className="clubs-error" role="alert">{scheduleView.error}</p>}
+                {scheduleView.data && <SchedulePreview data={scheduleView.data} />}
+              </aside>
+            )}
+          </div>
+        </>
+      )}
+
+      {tab === 'applications' && (
+        <>
+          {!mine.length && <p className="clubs-empty">You have not applied to any club in this term.</p>}
+          <ul className="clubs-requests">
+            {mine.map((a) => (
+              <li key={a.id}>
+                <strong>{a.clubName}</strong>
+                <span className="club-tag">{a.trackName || 'General'}</span>
+                <span className={`club-status ${statusClass(a.status)}`}>{APPLICATION_TEXT[a.status]}</span>
+                {a.clashesWithSchedule && <em>Clashes with your classes</em>}
+                {a.decisionNote && <em>Note: {a.decisionNote}</em>}
+                <div className="clubs-student-application-actions">
+                  <button type="button" className="secondary-button clubs-application-action" onClick={() => setViewingApplication(a)}>View application</button>
+                  <button type="button" className="secondary-button clubs-withdraw-action" onClick={() => withdraw(a, { name: a.clubName })}>
+                    {a.status === 'approved' ? 'Leave' : 'Withdraw'}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {tab === 'president' && (
+        <ClubPresidentPanel
+          request={request} termId={termId} clubs={managed} onReload={refresh} onMessage={onMessage} onError={onError}
+          onViewApplication={(application, club) => {
+            setError('');
+            setNotice('');
+            setReviewingApplication({ application, club });
+          }}
+        />
+      )}
+
+    </section>
+  );
+}

@@ -65,6 +65,8 @@ import { isDuplicateTab } from './tabSession.js';
 import EnhancedHub from './EnhancedHub.jsx';
 import { EnhancedContext, useEnhanced } from './Enhanced.jsx';
 import { STANDALONE, enhancedAddress, hubAddress, parseHub } from './hubs.js';
+import ClubsAdminPage from './ClubsAdminPage.jsx';
+import ClubsStudentPage from './ClubsStudentPage.jsx';
 import OtpInput, {OTP_LENGTH} from './OtpInput.jsx';
 
 // Clear credentials saved before sign-in became scoped to each browser tab.
@@ -1030,6 +1032,10 @@ return (
             base={base}
             onBackToDashboard={navigateBack}
           />
+        ) : selected && selected.id === 'clubs' && role === 'administrator' ? (
+          <ClubsAdminPage key={token} base={base} token={token} />
+        ) : selected && selected.id === 'clubs' && ['normal-student', 'advising-student'].includes(role) ? (
+          <ClubsStudentPage key={token} base={base} token={token} />
         ) : selected && selected.id === 5 ? (
           <NotificationsPage
             base={base}
