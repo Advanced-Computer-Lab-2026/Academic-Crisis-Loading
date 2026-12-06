@@ -68,6 +68,8 @@ import { STANDALONE, enhancedAddress, hubAddress, parseHub } from './hubs.js';
 import ClubsAdminPage from './ClubsAdminPage.jsx';
 import ClubsStudentPage from './ClubsStudentPage.jsx';
 import OtpInput, {OTP_LENGTH} from './OtpInput.jsx';
+import AdvisingMeetingsStudentPage from './AdvisingMeetingsStudentPage.jsx';
+import AdvisingMeetingsAdvisorPage from './AdvisingMeetingsAdvisorPage.jsx';
 
 // Clear credentials saved before sign-in became scoped to each browser tab.
 localStorage.removeItem('ussmToken');
@@ -789,6 +791,10 @@ if (!user) return (
           <CoursesTermsPage key={token} base={base} token={token} active={selected.id} onNavigate={navigateFeature} onBackToDashboard={navigateBack} />
         ) : selected && role === 'coordinator' && selected.id === 11 ? (
           <AdvisorManagementPage key={token} base={base} token={token} user={user} />
+                ) : selected && role === 'advising-student' && selected.id === 'advising-meetings' ? (
+          <AdvisingMeetingsStudentPage key={token} base={base} token={token} user={user} />
+        ) : selected && role === 'advisor' && selected.id === 'advising-meetings' ? (
+          <AdvisingMeetingsAdvisorPage key={token} base={base} token={token} user={user} />
         ) : selected &&
           role === 'advising-student' &&
           selected.id === 15 ? (
