@@ -102,6 +102,7 @@ export const dashboards={
   feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one of your registered courses.',[p('courseId','Course code (e.g. CSEN 102)')])]),
   feature(34,'Schedule swap',[action('GET','/api/schedule-swap/my-schedule','Request a whole-schedule swap, complete an open request, and follow your requests in one place.')]),
   feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),
+  feature('clubs','Clubs & activities',[],'See the clubs offered this term and which ones fit your schedule, then join.')
 ],
  'advising-student':[
   feature(119,'Slot-Change request',[],'Submit a request for an assigned slot and track its status and Advisor or Coordinator response.'),
@@ -118,7 +119,8 @@ export const dashboards={
   feature(57,'Scheduling preferences',[],'Submit or update your ranked scheduling preferences before the advising deadline.'),
  feature(89,'My wallet',[action('GET','/api/wallet','View your wallet balance and transaction history. This service is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true})])]),
    feature(90,'Extra hours',[action('GET','/api/extra-hours-requests/me','View Coordinator-approved extra-hours requests with course hours, hourly prices, subtotals and total cost.')]),
-   feature('extra-hours-payment-history','Extra-hours payment history',[],'View your extra-hours payments and deferred charges, including each record’s settlement option and status.')
+   feature('extra-hours-payment-history','Extra-hours payment history',[],'View your extra-hours payments and deferred charges, including each record’s settlement option and status.'),
+   feature('clubs','Clubs & activities',[],'See the clubs offered this term and which ones fit your schedule, then join.')
  ],
  advisor:[
   feature('extra-hours-request-history','Extra-hours request history',[],'View Coordinator decisions and payment status history for your requests.'),
@@ -160,6 +162,7 @@ export const dashboards={
   feature('advising-students','Advising students',[],'Pick an advising student, build their schedule and handle only their requests, bachelor project and activity history.')
  ],
  administrator:[
+  feature('clubs','Clubs & activities',[],'Manage clubs and activities.'),
   ...commonFeatures,students,advisingSummary,scheduleActivity,financialRecords,
 feature(10,"Accounts' Management",[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
   feature(16,'Create academic term',[action('POST','/api/terms','Create a term and its registration/advising dates.',[

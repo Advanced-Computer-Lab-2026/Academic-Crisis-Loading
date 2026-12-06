@@ -810,6 +810,32 @@ export async function changeGroup(draft, entry, type, newGroup) {
     if (!newSlots.length) {
       return { ok: false, status: 404, message: `${entry.courseCode} has no ${type} group ${newGroup} in this term` };
     }
+    if (offering.slots.some((slot) => slot.type === 'lecture')) {
+      if (type === 'lecture') {
+        for (const childType of ['tutorial', 'lab']) {
+          const childGroup = entry[GROUP_FIELD[childType]];
+          if (childGroup == null) continue;
+          const childSlots = slotsOfGroup(offering, childType, childGroup);
+          const parentGroup = childSlots[0]?.parentGroup ?? null;
+          if (childSlots.length && String(parentGroup) !== String(newGroup)) {
+            return {
+              ok: false,
+              status: 409,
+              message: `${entry.courseCode} ${childType} group ${childGroup} belongs to lecture group ${parentGroup ?? 'none'}. Remove it before selecting lecture group ${newGroup}.`
+            };
+          }
+        }
+      } else if (entry.lectureGroup != null) {
+        const parentGroup = newSlots[0].parentGroup ?? null;
+        if (String(parentGroup) !== String(entry.lectureGroup)) {
+          return {
+            ok: false,
+            status: 409,
+            message: `${entry.courseCode} ${type} group ${newGroup} belongs to lecture group ${parentGroup ?? 'none'}, not the selected lecture group ${entry.lectureGroup}.`
+          };
+        }
+      }
+    }
     const offerings = await loadOfferingsFor(draft);
     const occupied = assignedSlotsOf(draft, offerings, { excludeCourse: entry.course, excludeType: type });
     const clashes = findClashes(newSlots.map((s) => toPlacedSlot(entry, type, s)), occupied);
@@ -977,6 +1003,21 @@ export async function validateDraft({ student, draft, catalog }) {
         add('MISSING_SLOT', `${entry.courseCode} ${type} group ${group} has no scheduled slot`, entry.courseCode);
       } else if (slots.some((s) => (s.assignedCount ?? 0) > (s.maxCapacity ?? 0))) {
         add('CAPACITY_EXCEEDED', `${entry.courseCode} ${type} group ${group} is over capacity`, entry.courseCode);
+      }
+    }
+    if (entry.lectureGroup != null && offering.slots.some((slot) => slot.type === 'lecture')) {
+      for (const childType of ['tutorial', 'lab']) {
+        const childGroup = entry[GROUP_FIELD[childType]];
+        if (childGroup == null) continue;
+        const childSlots = slotsOfGroup(offering, childType, childGroup);
+        const parentGroup = childSlots[0]?.parentGroup ?? null;
+        if (childSlots.length && String(parentGroup) !== String(entry.lectureGroup)) {
+          add(
+            'GROUP_PARENT_MISMATCH',
+            `${entry.courseCode} ${childType} group ${childGroup} belongs to lecture group ${parentGroup ?? 'none'}, not the selected lecture group ${entry.lectureGroup}`,
+            entry.courseCode
+          );
+        }
       }
     }
   }

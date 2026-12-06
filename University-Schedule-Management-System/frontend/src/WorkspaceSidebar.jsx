@@ -25,7 +25,8 @@ const GROUPS = [
   { key: 'academics', label: 'Academics', icon: 'cap', ids: ['54', '55', '56', 'accepted-graduation-plan', 'my-exit-exam-requests', '110', '111', '109', '112'] },
   { key: 'finance', label: 'Finance', icon: 'wallet', excludeRoles: ['coordinator'], ids: ['89', '90', '84', 'extra-hours-request-history', '98'] },
   { key: 'courses-admin', label: 'Courses & terms', icon: 'book', roles: ['administrator'], anchor: ['16'], absorb: ['19', '23', '128'], ids: ['16'], titles: { 16: 'Courses & terms' } },
-  { key: 'courses', label: 'Courses & terms', icon: 'book', ids: ['16', '19', '23', '128'] }
+  { key: 'courses', label: 'Courses & terms', icon: 'book', roles: ['administrator'], ids: ['16', '19', '23', '128', 'clubs'], icons: { clubs: 'grid' } },
+  { key: 'clubs-student', label: 'Clubs & activities', icon: 'people', roles: ['normal-student', 'advising-student'], anchor: ['clubs'], ids: ['clubs'] }
 ];
 
 // Groups of the advising student that are one link: their pages are the tabs of the page it opens.
@@ -68,7 +69,11 @@ export function buildNav(features, role) {
       .filter(id => !(['normal-student', 'advising-student'].includes(role) && g.key === 'schedule' && id === '33'))
       .filter(id => share.includes(id) || !claimed.has(id))
       .map(find).filter(Boolean)
-      .map(f => (g.titles?.[f.id] ? { ...f, title: g.titles[f.id] } : f));
+      .map(f => ({
+        ...f,
+        ...(g.titles?.[f.id] ? { title: g.titles[f.id] } : {}),
+        ...(g.icons?.[f.id] ? { icon: g.icons[f.id] } : {})
+      }));
     items.forEach(f => claimed.add(String(f.id)));
     (g.absorb || []).forEach(id => claimed.add(id));
     if (items.length) groups.push({ ...g, ...(role === 'advising-student' ? FLAT_GROUPS[g.key] : null), items });
@@ -114,6 +119,7 @@ const PATHS = {
 
 // First matching rule wins, so the specific words come before the general ones.
 const ICON_RULES = [
+  [/club/, 'people'], [/swap/, 'swap'], [/notification/, 'bell'], [/profile/, 'user'],
   [/meeting/, 'video'],
   [/swap/, 'swap'], [/notification/, 'bell'], [/profile/, 'user'],
   [/slot/, 'slot'], [/mandatory/, 'flag'], [/bachelor|project/, 'plusdoc'], [/preference/, 'sliders'],
@@ -151,7 +157,7 @@ export function GroupTabs({ features, active, onNavigate, role }) {
 .group-tabs button[aria-current="page"]{background:var(--md-primary-c);color:var(--md-on-primary-c);font-weight:600}`}</style>
       {group.items.map(item => (
         <button type="button" key={String(item.id)} aria-current={sameId(active, item) ? 'page' : undefined} onClick={() => { lastGroupKey = group.key; onNavigate(String(item.id)); }}>
-          <NavIcon title={item.title} />{item.title}
+          <NavIcon name={item.icon} title={item.title} />{item.title}
         </button>
       ))}
     </nav>
@@ -191,7 +197,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, i
     if ('overview'.includes(q)) results.push({ item: { id: 'home', title: 'Overview' }, icon: 'home', groupKey: '', groupLabel: '' });
     nav.forEach(e => {
       if (e.type === 'item') add(e.item, e.icon, '', '');
-      else e.items.forEach(i => add(e.flat ? { ...i, id: pageAddress(role, e.key, i.id).split('@')[0] } : i, undefined, e.key, e.label));
+      else e.items.forEach(i => add(e.flat ? { ...i, id: pageAddress(role, e.key, i.id).split('@')[0] } : i, i.icon, e.key, e.label));
     });
   }
   const openResult = r => { lastGroupKey = r.groupKey; setQuery(''); onNavigate(String(r.item.id)); };
@@ -244,7 +250,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, i
                 </svg>
               </button>
               <div id={menuId} className="scheduling-submenu" hidden={!open}>
-                {entry.items.map(child => featureLink(child, undefined, 'scheduling-sub-link', entry.key))}
+                {entry.items.map(child => featureLink(child, child.icon, 'scheduling-sub-link', entry.key))}
               </div>
             </div>
           );
