@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './advising-meetings.css';
 
@@ -819,6 +819,674 @@ export function MeetingsCalendar({ meetings, timezone, nameOf, onOpen, onMove, a
             </button>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Desk: a desktop with a time-of-day wallpaper, folders, widgets, a dock and a bin ----------
+const DT_FILTERS = [['all', 'All'], ['upcoming', 'Upcoming'], ['requests', 'Requests']];
+const dtMatch = (m, f) => (f === 'all' ? (m.status === 'accepted' || m.status === 'pending') : calMatch(m, f));
+// The wallpaper follows the hour: dawn, morning, afternoon, evening, night.
+const SKY = [
+  { id: 'dawn', from: 5, to: 8, hi: 'Good morning', c: ['#4a3470', '#d9638a', '#f9b97a'], orb: '#ffd9a0', ox: '14%', oy: '70%', stars: 0 },
+  { id: 'morning', from: 8, to: 12, hi: 'Good morning', c: ['#5b9be0', '#9ccdf0', '#fff0d2'], orb: '#fff6c8', ox: '24%', oy: '26%', stars: 0 },
+  { id: 'day', from: 12, to: 17, hi: 'Good afternoon', c: ['#3f8ee0', '#82c4f2', '#e8f6ff'], orb: '#fffbe0', ox: '62%', oy: '14%', stars: 0 },
+  { id: 'evening', from: 17, to: 21, hi: 'Good evening', c: ['#3d2c6b', '#d0587f', '#f6a257'], orb: '#ffc38a', ox: '86%', oy: '68%', stars: 0 },
+  { id: 'night', from: 21, to: 29, hi: 'Good evening', c: ['#0c1430', '#1c2a58', '#3b3470'], orb: '#e8ecff', ox: '82%', oy: '20%', stars: 1 }
+];
+const skyAt = h => SKY.find(s => h >= s.from && h < s.to) || SKY.find(s => h + 24 >= s.from && h + 24 < s.to) || SKY[4];
+const ICON = {
+  today: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4M9 15.5l2 2 4-4" /></svg>,
+  month: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /><circle cx="8" cy="14.5" r=".9" fill="currentColor" /><circle cx="12" cy="14.5" r=".9" fill="currentColor" /><circle cx="16" cy="14.5" r=".9" fill="currentColor" /><circle cx="8" cy="18" r=".9" fill="currentColor" /><circle cx="12" cy="18" r=".9" fill="currentColor" /></svg>,
+  chat: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /><path d="M8 10h8M8 13h5" /></svg>,
+  archive: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4.5" rx="1.5" /><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12.5h4" /></svg>,
+  bin: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
+};
+
+function DeskClock({ timezone, sky }) {
+  const now = useNow(1000);
+  const d = new Date(now);
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  const date = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+  return (
+    <section className="am-wg am-wg-clock" aria-label="Clock">
+      <small>{sky.hi}</small>
+      <b>{time}</b>
+      <span>{date}</span>
+    </section>
+  );
+}
+
+function DeskNext({ meeting, name, timezone, onOpen }) {
+  const now = useNow();
+  if (!meeting) return <section className="am-wg"><small className="am-wg-kicker">Next meeting</small><p className="am-meta">No upcoming meetings.</p></section>;
+  const c = countdown(new Date(meeting.startsAt).getTime(), new Date(meeting.endsAt).getTime(), now);
+  const when = formatWhen(meeting.startsAt, meeting.endsAt, timezone);
+  return (
+    <section className={`am-wg am-wg-next${c.live ? ' is-live' : ''}`} aria-label="Next meeting">
+      <small className="am-wg-kicker">{c.live && <i />}Next meeting</small>
+      <h3>{c.big}</h3>
+      <p className="am-wg-who"><span className="am-chat-av">{initialsOf(name)}</span><span><b>{name}</b><span className="am-meta">{when.day.split(' ').slice(0, 2).join(' ')} · {when.time}</span></span></p>
+      {meeting.description && <p className="am-next-desc" title={meeting.description}>{meeting.description}</p>}
+      <div className="am-actions"><JoinButton meeting={meeting} /><button type="button" className="am-btn ghost" onClick={() => onOpen(meeting)}>Open</button></div>
+    </section>
+  );
+}
+
+function DeskCalendar({ marks, value, today, onPick, onClear }) {
+  const [view, setView] = useState(() => monthKey(value || today));
+  const [y, m] = view.split('-').map(Number);
+  const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const shiftM = step => { const d = new Date(Date.UTC(y, m - 1 + step, 1)); setView(`${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`); };
+  const cells = [...Array(lead).fill(null), ...Array.from({ length: count }, (_, i) => `${view}-${pad2(i + 1)}`)];
+  return (
+    <div className="am-dcal" role="dialog" aria-label="Month calendar" onClick={e => e.stopPropagation()}>
+      <div className="am-cal-head">
+        <button type="button" className="am-cal-nav" aria-label="Previous month" onClick={() => shiftM(-1)}>‹</button>
+        <b>{MONTH_NAME[m - 1]} {y}</b>
+        <button type="button" className="am-cal-nav" aria-label="Next month" onClick={() => shiftM(1)}>›</button>
+      </div>
+      <div className="am-cal-grid">
+        {DOW.map(d => <span key={d} className="am-cal-dow">{d.slice(0, 2)}</span>)}
+        {cells.map((ymd, i) => ymd === null ? <span key={`x${i}`} /> : (
+          <button key={ymd} type="button" aria-pressed={value === ymd} onClick={() => onPick(ymd)}
+            className={`am-dcal-day${ymd === today ? ' is-today' : ''}${value === ymd ? ' is-chosen' : ''}`}>
+            {Number(ymd.slice(8))}
+            {marks[ymd] && <span className="am-dcal-dots">{marks[ymd].req && <i className="d-req" />}{marks[ymd].up && <i className="d-up" />}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="am-dcal-foot"><span><i className="d-up" /> Meeting</span><span><i className="d-req" /> Request</span>{value && <button type="button" className="am-btn ghost" onClick={onClear}>All days</button>}</div>
+    </div>
+  );
+}
+
+const FW = 150, FH = 204; // a folder at 100% size
+const WG = { clock: { w: 290, h: 150, minW: 190, minH: 110 }, next: { w: 290, h: 250, minW: 230, minH: 200 }, quick: { w: 290, h: 120, minW: 160, minH: 90 } };
+const WG_ORDER = ['clock', 'next', 'quick'];
+const LKEY = 'am-desk-layout-v2';
+const BGKEY = 'am-desk-bg';
+const AKEY = 'am-desk-archive';
+const HKEY = 'am-desk-height';
+const SIZES = [['auto', 'Fit to the page', 0], ['s', 'Small', 520], ['m', 'Medium', 700], ['l', 'Large', 900], ['xl', 'Extra large', 1100]];
+const loadArchive = () => { try { return new Set(JSON.parse(localStorage.getItem(AKEY)) || []); } catch { return new Set(); } };
+const loadHeight = () => { try { const v = Number(localStorage.getItem(HKEY)); return v >= 360 ? v : 0; } catch { return 0; } };
+// Shrinks a photo from the device so it fits in browser storage.
+function shrinkImage(file, max, quality) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
+}
+const loadLayout = () => { try { return JSON.parse(localStorage.getItem(LKEY)) || {}; } catch { return {}; } };
+const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// Where things start before the advisor moves them: folders in a grid on the left, widgets in a column on the right.
+function deskDefaults(W, n) {
+  const wide = W >= 820;
+  const leftW = wide ? W - 330 : W - 24;
+  const cols = Math.max(1, Math.floor((leftW - 8) / (FW + 14)));
+  const rows = Math.max(1, Math.ceil(n / cols));
+  const folder = i => ({ x: 14 + (i % cols) * (FW + 14), y: 16 + Math.floor(i / cols) * (FH + 12), w: FW, h: FH });
+  const widgets = {};
+  const gap = wide ? 14 : 12;
+  const colX = wide ? W - 310 : 12;
+  const colW = wide ? 290 : W - 24;
+  let y = wide ? 16 : 16 + rows * (FH + 12) + 8;
+  for (const k of WG_ORDER) {
+    widgets[k] = { x: colX, y, w: colW, h: WG[k].h };
+    y += WG[k].h + gap;
+  }
+  return { folder, widgets, bottom: wide ? Math.max(y, 16 + rows * (FH + 12)) : y };
+}
+
+// Anything on the desk: drag it anywhere, pull the corner to resize. A press that barely moves stays a normal click.
+function Floating({ rect, canvas, min, maxW = 9999, keepRatio, z = 2, cls = '', style: extra, onRect, onTouch, onDragStart, onDragMove, onRelease, onDragEnd, children, ...rest }) {
+  const [live, setLive] = useState(null);
+  const suppress = useRef(false);
+  const latest = useRef({});
+  latest.current = { rect, canvas, min, maxW, keepRatio, onRect, onDragStart, onDragMove, onRelease, onDragEnd };
+  const r = live || rect;
+
+  const onDown = e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target.closest('textarea')) return;
+    const resizing = Boolean(e.target.closest('.am-resize'));
+    const s = { mode: resizing ? 'size' : 'move', sx: e.clientX, sy: e.clientY, r: { ...latest.current.rect }, moved: false, next: null };
+    if (onTouch) onTouch();
+    const move = ev => {
+      const P = latest.current;
+      const dx = ev.clientX - s.sx, dy = ev.clientY - s.sy;
+      if (!s.moved) {
+        if (Math.hypot(dx, dy) < 5) return;
+        s.moved = true;
+        document.body.classList.add('am-dragging');
+        if (s.mode === 'move' && P.onDragStart) P.onDragStart();
+      }
+      let n;
+      if (s.mode === 'move') {
+        n = { ...s.r, x: clampN(s.r.x + dx, 0, Math.max(0, P.canvas.w - s.r.w)), y: clampN(s.r.y + dy, 0, Math.max(0, P.canvas.h - s.r.h - 8)) };
+      } else {
+        const w = clampN(s.r.w + dx, P.min.w, Math.min(P.maxW, Math.max(P.min.w, P.canvas.w - s.r.x)));
+        const h = P.keepRatio ? (w * s.r.h) / s.r.w : clampN(s.r.h + dy, P.min.h, Math.max(P.min.h, P.canvas.h - s.r.y));
+        n = { ...s.r, w, h };
+      }
+      s.next = n;
+      setLive(n);
+      if (s.mode === 'move' && P.onDragMove) P.onDragMove(ev);
+    };
+    const up = ev => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointercancel', up);
+      document.body.classList.remove('am-dragging');
+      const P = latest.current;
+      if (s.moved) {
+        suppress.current = true;
+        setTimeout(() => { suppress.current = false; }, 60);
+        let cancel = false;
+        if (s.mode === 'move' && P.onRelease) cancel = P.onRelease(ev, s.next);
+        if (!cancel && s.next) P.onRect(s.next);
+        if (s.mode === 'move' && P.onDragEnd) P.onDragEnd();
+      }
+      setLive(null);
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+    if (resizing) e.preventDefault();
+  };
+
+  return (
+    <div {...rest} className={`am-fl${live ? ' is-live' : ''}${cls ? ` ${cls}` : ''}`} style={{ ...extra, left: r.x, top: r.y, width: r.w, height: r.h, zIndex: z }}
+      onPointerDown={onDown} onClickCapture={e => { if (suppress.current) { e.stopPropagation(); e.preventDefault(); } }}>
+      {typeof children === 'function' ? children(r) : children}
+      <span className="am-resize" aria-hidden="true" />
+    </div>
+  );
+}
+
+// Sticky notes: when the advisor is open, a quick summary, and a reminder pad that is saved in this browser.
+function QuickNote() {
+  const [v, setV] = useState(() => { try { return localStorage.getItem('am-desk-note') || ''; } catch { return ''; } });
+  const set = t => { setV(t); try { localStorage.setItem('am-desk-note', t); } catch { /* not saved */ } };
+  return (
+    <div className="am-note n-yellow">
+      <b>Quick note</b>
+      <textarea rows={3} maxLength={300} value={v} placeholder="Write a reminder…" aria-label="Quick note" onChange={e => set(e.target.value)} />
+    </div>
+  );
+}
+
+export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread = 0, onChats, onOpen, onAccept, onChange, onTrash, onCloseWindow, activeId, notify, children }) {
+  const now = useNow();
+  const today = ymdIn(now, timezone);
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
+  const sky = skyAt(hour);
+  const clock = d => new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(d));
+  const [filter, setFilter] = useState(() => (meetings.some(m => m.status === 'pending') ? 'requests' : 'upcoming'));
+  const [day, setDay] = useState('');
+  const [calOpen, setCalOpen] = useState(false);
+  const [win, setWin] = useState(null); // 'bin'
+  const [menu, setMenu] = useState(null); // { x, y, m }
+  const [confirm, setConfirm] = useState(null);
+  const [confirmNote, setConfirmNote] = useState('');
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [dragM, setDragM] = useState(null);
+  const [binOver, setBinOver] = useState(false);
+  const [layout, setLayout] = useState(loadLayout);
+  const [top, setTop] = useState('');
+  const [bg, setBg] = useState(() => { try { return localStorage.getItem(BGKEY) || ''; } catch { return ''; } });
+  const [bgOpen, setBgOpen] = useState(false);
+  const [bgMsg, setBgMsg] = useState('');
+  const fileRef = useRef(null);
+  const bgRef = useRef(null);
+  const [canvas, setCanvas] = useState({ w: 0, h: 0 });
+  const screenRef = useRef(null);
+  const calRef = useRef(null);
+  const binRef = useRef(null);
+  const archRef = useRef(null);
+  const sizeRef = useRef(null);
+  const [archived, setArchived] = useState(loadArchive);
+  const [archOver, setArchOver] = useState(false);
+  const [selMode, setSelMode] = useState(false);
+  const [sel, setSel] = useState(() => new Set());
+  const [winFull, setWinFull] = useState(true);
+  const [deskH, setDeskH] = useState(loadHeight);
+  const [sizeOpen, setSizeOpen] = useState(false);
+
+  const dayOf = m => ymdIn(m.startsAt, timezone);
+  const countOf = f => meetings.filter(m => dtMatch(m, f) && !archived.has(m._id)).length;
+  const items = meetings.filter(m => dtMatch(m, filter) && !archived.has(m._id) && (!day || dayOf(m) === day)).sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+  const archivedList = meetings.filter(m => archived.has(m._id) && m.status === 'accepted').sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+  const upcomingList = meetings.filter(m => m.status === 'accepted').sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+  const next = upcomingList[0] || null;
+  const marks = {};
+  for (const m of meetings) { if (archived.has(m._id)) continue; const k = dayOf(m); marks[k] = { ...(marks[k] || {}), [m.status === 'pending' ? 'req' : 'up']: true }; }
+  const relOf = ymd => (ymd === today ? 'Today' : ymd === shiftYmd(today, 1) ? 'Tomorrow' : '');
+
+  // The desk is a free canvas: where everything sits (and how big) is remembered in this browser.
+  useLayoutEffect(() => {
+    const el = screenRef.current;
+    if (!el) return undefined;
+    const read = () => setCanvas(c => (c.w === el.clientWidth && c.h === el.clientHeight ? c : { w: el.clientWidth, h: el.clientHeight }));
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    const keep = new Set([...meetings, ...trash].map(m => m._id));
+    const clean = Object.fromEntries(Object.entries(layout).filter(([k]) => k.startsWith('w:') || keep.has(k)));
+    try { localStorage.setItem(LKEY, JSON.stringify(clean)); } catch { /* not saved */ }
+  }, [layout, meetings, trash]);
+  const defs = deskDefaults(canvas.w, items.length);
+  const rectOf = (id, def) => { const r = layout[id] || def; return { ...r, x: clampN(r.x, 0, Math.max(0, canvas.w - r.w)), y: clampN(r.y, 0, Math.max(0, canvas.h - r.h - 8)) }; };
+  const putRect = (id, r) => setLayout(l => ({ ...l, [id]: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) } }));
+  const tidy = () => setLayout(l => Object.fromEntries(Object.entries(l).filter(([k]) => k.startsWith('w:'))));
+  const resetLayout = () => setLayout({});
+  const hitBin = e => {
+    const el = binRef.current;
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return e.clientX >= r.left - 12 && e.clientX <= r.right + 12 && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12;
+  };
+
+  const hitEl = (ref, e) => {
+    const el = ref.current;
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return e.clientX >= r.left - 12 && e.clientX <= r.right + 12 && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12;
+  };
+  // Archive is kept in this browser, like the layout. Only accepted meetings can go in.
+  useEffect(() => {
+    if (!meetings.length && !trash.length) return;
+    const keep = new Set([...meetings, ...trash].map(m => m._id));
+    try { localStorage.setItem(AKEY, JSON.stringify([...archived].filter(id => keep.has(id)))); } catch { /* not saved */ }
+  }, [archived, meetings, trash]);
+  const acceptedIn = ids => meetings.filter(m => ids.has(m._id) && m.status === 'accepted');
+  const archiveIds = ids => {
+    const list = acceptedIn(new Set(ids));
+    if (!list.length) return;
+    setArchived(a => { const n = new Set(a); list.forEach(m => n.add(m._id)); return n; });
+    setSel(new Set()); setSelMode(false); setMenu(null);
+    if (notify) notify(list.length === 1 ? 'Moved to the archive.' : `${list.length} meetings moved to the archive.`);
+  };
+  const restoreIds = ids => {
+    setArchived(a => { const n = new Set(a); ids.forEach(id => n.delete(id)); return n; });
+    if (notify) notify(ids.length === 1 ? 'Moved back to the desk.' : `${ids.length} meetings moved back to the desk.`);
+  };
+  const toggleSel = m => setSel(prev => { const n = new Set(prev); if (n.has(m._id)) n.delete(m._id); else n.add(m._id); return n; });
+  const clearSel = () => { setSel(new Set()); setSelMode(false); };
+  const selecting = selMode || sel.size > 0;
+  const selAccepted = acceptedIn(sel).length;
+  const selectAllVisible = () => setSel(new Set(items.filter(m => m.status === 'accepted').map(m => m._id)));
+  const pickSize = h => { setDeskH(h); setSizeOpen(false); try { if (h) localStorage.setItem(HKEY, String(h)); else localStorage.removeItem(HKEY); } catch { /* not saved */ } };
+  function startGrip(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = screenRef.current ? screenRef.current.clientHeight : 640;
+    let last = startH;
+    document.body.classList.add('am-dragging');
+    const move = ev => { last = clampN(Math.round(startH + ev.clientY - startY), 360, 1600); setDeskH(last); };
+    const up = () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointercancel', up);
+      document.body.classList.remove('am-dragging');
+      try { localStorage.setItem(HKEY, String(last)); } catch { /* not saved */ }
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+  }
+  const gripKey = e => {
+    const step = e.key === 'ArrowDown' ? 40 : e.key === 'ArrowUp' ? -40 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const h = clampN((deskH || (screenRef.current ? screenRef.current.clientHeight : 640)) + step, 360, 1600);
+    pickSize(h);
+  };
+
+  const closeAll = () => { setWin(null); setMenu(null); setCalOpen(false); onCloseWindow(); };
+  const openFolder = m => { setWin(null); setMenu(null); setCalOpen(false); onOpen(m); };
+  const pickFilter = k => { setFilter(k); setWin(null); setMenu(null); onCloseWindow(); };
+  const pickDay = ymd => { setDay(d => (d === ymd ? '' : ymd)); setFilter('all'); setCalOpen(false); closeAll(); };
+  const askTrash = m => { setMenu(null); setConfirmNote(''); setConfirm(m); };
+  const endConfirm = () => { if (!confirmBusy) setConfirm(null); };
+
+  useEffect(() => {
+    const onKey = e => {
+      if (e.key !== 'Escape') return;
+      if (confirm) { if (!confirmBusy) setConfirm(null); return; }
+      if (menu) { setMenu(null); return; }
+      if (calOpen) { setCalOpen(false); return; }
+      if (win || activeId) { setWin(null); onCloseWindow(); return; }
+      if (sel.size || selMode) { setSel(new Set()); setSelMode(false); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [confirm, confirmBusy, menu, calOpen, win, activeId, onCloseWindow, sel, selMode]);
+
+  useEffect(() => {
+    if (!menu) return undefined;
+    const off = () => setMenu(null);
+    document.addEventListener('click', off);
+    window.addEventListener('scroll', off, true);
+    return () => { document.removeEventListener('click', off); window.removeEventListener('scroll', off, true); };
+  }, [menu]);
+
+  useEffect(() => {
+    if (!calOpen) return undefined;
+    const onDown = e => { if (!calRef.current?.contains(e.target) && !e.target.closest?.('[data-cal-toggle]')) setCalOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [calOpen]);
+
+  function showMenu(e, m) {
+    e.preventDefault();
+    const r = screenRef.current.getBoundingClientRect();
+    setMenu({ m, x: Math.max(8, Math.min(e.clientX - r.left, r.width - 230)), y: Math.max(8, Math.min(e.clientY - r.top, r.height - 220)) });
+  }
+
+  useEffect(() => {
+    if (!sizeOpen) return undefined;
+    const onDown = e => { if (!sizeRef.current?.contains(e.target)) setSizeOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [sizeOpen]);
+
+  useEffect(() => {
+    if (!bgOpen) return undefined;
+    const onDown = e => { if (!bgRef.current?.contains(e.target)) setBgOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [bgOpen]);
+
+  async function onPickFile(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setBgMsg('Please choose an image file.'); return; }
+    try {
+      let url = await shrinkImage(file, 1920, 0.82);
+      let saved = false;
+      try { localStorage.setItem(BGKEY, url); saved = true; } catch {
+        url = await shrinkImage(file, 1280, 0.6);
+        try { localStorage.setItem(BGKEY, url); saved = true; } catch { /* only for this visit */ }
+      }
+      setBg(url);
+      setBgMsg(saved ? '' : 'Too big to remember, so it only lasts until you reload.');
+      setBgOpen(!saved);
+    } catch { setBgMsg('That image could not be opened.'); }
+  }
+  function clearBg() { setBg(''); setBgMsg(''); try { localStorage.removeItem(BGKEY); } catch { /* nothing to remove */ } setBgOpen(false); }
+
+  async function submitTrash() {
+    setConfirmBusy(true);
+    try { await onTrash(confirm, confirmNote.trim()); } finally { setConfirmBusy(false); setConfirm(null); }
+  }
+
+  const style = { ...(bg ? { '--wp-img': `url("${bg}")` } : {}), '--wp-a': sky.c[0], '--wp-b': sky.c[1], '--wp-c': sky.c[2], '--orb': sky.orb, '--ox': sky.ox, '--oy': sky.oy, '--stars': sky.stars };
+  const trashSorted = [...trash].sort((a, b) => new Date(b.startsAt) - new Date(a.startsAt));
+  const confirmReq = confirm?.status === 'pending';
+  const confirmWhen = confirm ? formatWhen(confirm.startsAt, confirm.endsAt, timezone) : null;
+
+  const widget = (id, node) => {
+    const key = `w:${id}`;
+    return (
+      <Floating key={key} cls="am-fl-widget" rect={rectOf(key, defs.widgets[id])} canvas={canvas} min={{ w: WG[id].minW, h: WG[id].minH }} z={top === key ? 7 : 4}
+        onTouch={() => setTop(key)} onRect={r => putRect(key, r)}>
+        {node}
+      </Floating>
+    );
+  };
+
+  return (
+    <div className={`am-dt${bg ? ' has-bg' : ''}`} style={style} data-sky={sky.id}>
+      <div className="am-dt-titlebar">
+        <span className="am-dt-dots" aria-hidden="true"><i /><i /><i /></span>
+        <b>Desk</b>
+        <span className="am-dt-path">{DT_FILTERS.find(([k]) => k === filter)[1]} · {items.length} {items.length === 1 ? 'folder' : 'folders'}<span className="am-dt-hint"> · drag to move · pull a corner to resize</span></span>
+      </div>
+      <div className="am-dt-toolbar" role="tablist" aria-label="Show">
+        {DT_FILTERS.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={filter === k} className={`am-dt-btn b-${k}${filter === k ? ' is-on' : ''}`} onClick={() => pickFilter(k)}>
+            {label}<span className="am-dt-n">{countOf(k)}</span>
+          </button>
+        ))}
+        <div className="am-dt-tools">
+          {day && <button type="button" className="am-dt-daychip" onClick={() => setDay('')} aria-label="Show all days">{longDay(day)} <span aria-hidden="true">✕</span></button>}
+          <div className="am-dt-bgwrap" ref={bgRef}>
+            <button type="button" className="am-dt-tool" aria-haspopup="menu" aria-expanded={bgOpen} onClick={() => setBgOpen(o => !o)}>Background</button>
+            {bgOpen && (
+              <div className="am-bgmenu" role="menu">
+                <button type="button" role="menuitem" onClick={() => fileRef.current && fileRef.current.click()}>Choose an image from this device…</button>
+                <button type="button" role="menuitem" disabled={!bg} onClick={clearBg}>Use the default wallpaper</button>
+                <p>{bgMsg || 'The photo is shrunk to fit and kept in this browser only.'}</p>
+              </div>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPickFile} />
+          </div>
+          <button type="button" className={`am-dt-tool${selecting ? ' is-on' : ''}`} aria-pressed={selecting} title="Pick several folders at once" onClick={() => { if (selecting) clearSel(); else setSelMode(true); }}>{selecting ? 'Done selecting' : 'Select'}</button>
+          <div className="am-dt-bgwrap" ref={sizeRef}>
+            <button type="button" className="am-dt-tool" aria-haspopup="menu" aria-expanded={sizeOpen} onClick={() => setSizeOpen(o => !o)}>Screen size</button>
+            {sizeOpen && (
+              <div className="am-bgmenu" role="menu">
+                {SIZES.map(([k, label, h]) => (
+                  <button key={k} type="button" role="menuitemradio" aria-checked={(deskH || 0) === h} className={(deskH || 0) === h ? 'is-chosen' : ''} onClick={() => pickSize(h)}>{label}{h ? ` · ${h}px` : ''}</button>
+                ))}
+                <p>You can also drag the bar at the bottom of the screen.</p>
+              </div>
+            )}
+          </div>
+          <button type="button" className="am-dt-tool" onClick={tidy} title="Put the folders back in a neat grid">Tidy folders</button>
+          <button type="button" className="am-dt-tool" onClick={resetLayout} title="Put everything back where it started">Reset layout</button>
+        </div>
+      </div>
+
+      <div className={`am-dt-screen${dragM ? ' is-dragging' : ''}`} ref={screenRef} style={deskH ? { height: deskH, minHeight: 360 } : { minHeight: `max(clamp(640px, 82vh, 900px), ${defs.bottom + 100}px)` }}
+        onClick={e => { if (e.target === e.currentTarget && (activeId || win)) closeAll(); }}>
+        {canvas.w > 0 && (
+          <>
+            {!items.length && <div className="am-dt-empty"><EmptyArt /><p>{day ? 'Nothing on this day' : filter === 'requests' ? 'No requests waiting' : filter === 'upcoming' ? 'No upcoming meetings' : 'Nothing here yet'}</p></div>}
+            {items.map((m, i) => {
+              const ymd = dayOf(m);
+              const p = dayParts(ymd);
+              const isReq = m.status === 'pending';
+              const rel = relOf(ymd);
+              return (
+                <Floating key={m._id} cls="am-fl-folder" style={{ '--i': Math.min(i, 12) }} rect={rectOf(m._id, defs.folder(i))} canvas={canvas}
+                  min={{ w: 90, h: (90 * FH) / FW }} maxW={300} keepRatio z={top === m._id ? 8 : 3}
+                  onTouch={() => setTop(m._id)} onRect={r => putRect(m._id, r)}
+                  onDragStart={() => setDragM(m)} onDragMove={e => { setBinOver(hitBin(e)); setArchOver(m.status === 'accepted' && hitEl(archRef, e)); }}
+                  onRelease={e => {
+                    if (hitBin(e)) { askTrash(m); return true; }
+                    if (hitEl(archRef, e)) { if (m.status === 'accepted') archiveIds(sel.has(m._id) ? [...sel] : [m._id]); return true; }
+                    return false;
+                  }}
+                  onDragEnd={() => { setDragM(null); setBinOver(false); setArchOver(false); }}
+                  onContextMenu={e => showMenu(e, m)}>
+                  {r => (
+                    <div className="am-fl-scale" style={{ width: FW, height: FH, transform: `scale(${r.w / FW})` }}>
+                      <button type="button" className={`am-fold ${isReq ? 'k-req' : 'k-up'}${activeId === m._id ? ' is-open' : ''}${sel.has(m._id) ? ' is-sel' : ''}`} aria-pressed={selecting ? sel.has(m._id) : activeId === m._id}
+                        aria-label={`${isReq ? 'Request' : 'Meeting'} with ${nameOf(m)}, ${p.dow} ${p.num} ${p.mon}, ${clock(m.startsAt)}`} onClick={e => { if (selecting || e.shiftKey || e.metaKey || e.ctrlKey) { e.preventDefault(); toggleSel(m); } else openFolder(m); }}>
+                        <span className="am-fold-art" aria-hidden="true">
+                          <span className="am-fold-back" />
+                          <span className="am-fold-paper"><small>{p.dow}</small><b>{p.num}</b></span>
+                          <span className="am-fold-front"><span>{p.mon}</span><span>{clock(m.startsAt)}</span></span>
+                          {isReq && <span className="am-fold-badge">New</span>}
+                          {(selecting || sel.has(m._id)) && <span className={`am-fold-check${sel.has(m._id) ? ' on' : ''}`}>{sel.has(m._id) ? '✓' : ''}</span>}
+                        </span>
+                        <span className="am-fold-label">
+                          <span className="am-fold-name">{nameOf(m)}</span>
+                          <span className="am-fold-meta">{rel ? `${rel} · ` : ''}{isReq ? 'Request' : 'Accepted'}</span>
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </Floating>
+              );
+            })}
+            {widget('clock', <DeskClock timezone={timezone} sky={sky} />)}
+            {widget('next', <DeskNext meeting={next} name={next ? nameOf(next) : ''} timezone={timezone} onOpen={openFolder} />)}
+            {widget('quick', <QuickNote />)}
+          </>
+        )}
+
+        {selecting && (
+          <div className="am-selbar" role="toolbar" aria-label="Selected folders">
+            <b>{sel.size} selected</b>
+            <button type="button" className="am-btn ghost" onClick={selectAllVisible}>Select all accepted</button>
+            <button type="button" className="am-btn primary" disabled={!selAccepted} onClick={() => archiveIds([...sel])}>Move to archive{selAccepted ? ` (${selAccepted})` : ''}</button>
+            <button type="button" className="am-btn ghost" onClick={clearSel}>Clear</button>
+            {sel.size > selAccepted && <span className="am-selbar-note">Requests stay on the desk until you answer them.</span>}
+          </div>
+        )}
+
+        <nav className="am-dock" aria-label="Dock">
+          <button type="button" className={`am-dock-btn${day === today && filter === 'all' ? ' is-on' : ''}`} onClick={() => { setFilter('all'); setDay(today); closeAll(); }}>
+            {ICON.today}<span>Today</span>
+          </button>
+          <button type="button" data-cal-toggle className={`am-dock-btn${calOpen ? ' is-on' : ''}`} aria-expanded={calOpen} onClick={() => setCalOpen(o => !o)}>
+            {ICON.month}<span>Calendar</span>
+          </button>
+          <button type="button" className="am-dock-btn" onClick={onChats}>
+            {ICON.chat}<span>Chats</span>{unread > 0 && <b className="am-dock-badge">{unread}</b>}
+          </button>
+          <button type="button" ref={archRef} className={`am-dock-btn am-dock-arch${win === 'archive' ? ' is-on' : ''}${archOver ? ' is-over' : ''}`}
+            aria-label={`Archive, ${archivedList.length} ${archivedList.length === 1 ? 'meeting' : 'meetings'}`}
+            onClick={() => { onCloseWindow(); setMenu(null); setCalOpen(false); setWin(w => (w === 'archive' ? null : 'archive')); }}>
+            {ICON.archive}<span>{dragM && dragM.status === 'accepted' ? 'Drop here' : 'Archive'}</span>{archivedList.length > 0 && <b className="am-dock-badge is-soft">{archivedList.length}</b>}
+          </button>
+          <i className="am-dock-sep" aria-hidden="true" />
+          <button type="button" ref={binRef} className={`am-dock-btn am-dock-bin${win === 'bin' ? ' is-on' : ''}${binOver ? ' is-over' : ''}${trash.length ? ' has-items' : ''}`}
+            aria-label={`Bin, ${trash.length} ${trash.length === 1 ? 'item' : 'items'}`}
+            onClick={() => { onCloseWindow(); setMenu(null); setCalOpen(false); setWin(w => (w === 'bin' ? null : 'bin')); }}>
+            {ICON.bin}<span>{dragM ? 'Drop here' : 'Bin'}</span>{trash.length > 0 && <b className="am-dock-badge">{trash.length}</b>}
+          </button>
+        </nav>
+
+        <div className="am-dt-grip" role="separator" aria-orientation="horizontal" aria-label="Screen height. Drag, or press the up and down arrow keys" tabIndex={0}
+          title="Drag to change the screen size. Double-click to fit the page." onPointerDown={startGrip} onKeyDown={gripKey} onDoubleClick={() => pickSize(0)}><i /></div>
+
+        {calOpen && <div ref={calRef}><DeskCalendar marks={marks} value={day} today={today} onPick={pickDay} onClear={() => { setDay(''); setCalOpen(false); }} /></div>}
+
+        {menu && (
+          <div className="am-ctx" role="menu" style={{ left: menu.x, top: menu.y }} onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}>
+            <p className="am-ctx-head">{nameOf(menu.m)}</p>
+            <button type="button" role="menuitem" onClick={() => openFolder(menu.m)}>Open</button>
+            <button type="button" role="menuitem" onClick={() => { toggleSel(menu.m); setMenu(null); }}>{sel.has(menu.m._id) ? 'Deselect' : 'Select'}</button>
+            {menu.m.status === 'accepted' && <button type="button" role="menuitem" onClick={() => archiveIds(sel.has(menu.m._id) ? [...sel] : [menu.m._id])}>{sel.has(menu.m._id) && sel.size > 1 ? `Move ${sel.size} to archive` : 'Move to archive'}</button>}
+            {menu.m.status === 'pending' && <button type="button" role="menuitem" onClick={() => { const m = menu.m; setMenu(null); onAccept(m); }}>Accept</button>}
+            {menu.m.status === 'accepted' && menu.m.meetLink && isUpcoming(menu.m) && <a role="menuitem" href={menu.m.meetLink} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(null)}>Join meeting</a>}
+            <button type="button" role="menuitem" onClick={() => { const m = menu.m; setWin(null); setMenu(null); setCalOpen(false); onChange(m); }}>Change day or time</button>
+            <button type="button" role="menuitem" className="is-danger" onClick={() => askTrash(menu.m)}>{menu.m.status === 'pending' ? 'Reject · move to bin' : 'Cancel · move to bin'}</button>
+          </div>
+        )}
+
+        {win === 'archive' ? (
+          <div className="am-dt-overlay" onClick={e => { if (e.target === e.currentTarget) setWin(null); }}>
+            <div className="am-dt-window" role="dialog" aria-label="Archive">
+              <div className="am-dt-wbar"><button type="button" className="am-dt-close" aria-label="Close archive" onClick={() => setWin(null)} /><b>Archive</b><span className="am-dt-path">Accepted meetings you tidied away</span></div>
+              <div className="am-dt-wbody">
+                {archivedList.length ? (
+                  <>
+                    <div className="am-arch-bar"><span className="am-meta">{archivedList.length} {archivedList.length === 1 ? 'meeting' : 'meetings'} · they still happen, they are just off the desk</span><button type="button" className="am-btn ghost" onClick={() => restoreIds(archivedList.map(m => m._id))}>Restore all</button></div>
+                    <ul className="am-bin-list">
+                      {archivedList.map(m => {
+                        const p = dayParts(dayOf(m));
+                        const when = formatWhen(m.startsAt, m.endsAt, timezone);
+                        return (
+                          <li key={m._id} className="am-bin-row">
+                            <span className="am-chat-av">{initialsOf(nameOf(m))}</span>
+                            <div className="am-tl2-main">
+                              <b>{nameOf(m)}</b>
+                              <span className="am-meta">{p.dow} {p.num} {p.mon} · {when.time}</span>
+                              {m.description && <p className="am-desc" title={m.description}>{m.description}</p>}
+                            </div>
+                            <JoinButton meeting={m} />
+                            <button type="button" className="am-btn ghost" onClick={() => restoreIds([m._id])}>Restore</button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                ) : <div className="am-up-empty"><EmptyArt /><p>The archive is empty</p><span className="am-meta">Select accepted folders and move them here to tidy your desk.</span></div>}
+              </div>
+            </div>
+          </div>
+        ) : win === 'bin' ? (
+          <div className="am-dt-overlay" onClick={e => { if (e.target === e.currentTarget) setWin(null); }}>
+            <div className="am-dt-window" role="dialog" aria-label="Bin">
+              <div className="am-dt-wbar"><button type="button" className="am-dt-close" aria-label="Close bin" onClick={() => setWin(null)} /><b>Bin</b><span className="am-dt-path">Cancelled and declined meetings</span></div>
+              <div className="am-dt-wbody">
+                {trashSorted.length ? (
+                  <ul className="am-bin-list">
+                    {trashSorted.map(m => {
+                      const p = dayParts(dayOf(m));
+                      const when = formatWhen(m.startsAt, m.endsAt, timezone);
+                      return (
+                        <li key={m._id} className="am-bin-row">
+                          <span className="am-chat-av">{initialsOf(nameOf(m))}</span>
+                          <div className="am-tl2-main">
+                            <b>{nameOf(m)}</b>
+                            <span className="am-meta">{p.dow} {p.num} {p.mon} · {when.time}</span>
+                            {m.description && <p className="am-desc" title={m.description}>{m.description}</p>}
+                            {m.advisorNote && <p className="am-meta">Note: {m.advisorNote}</p>}
+                          </div>
+                          <span className={`am-hout k-${m.status}`}>{m.status === 'rejected' ? 'Declined' : 'Cancelled'}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : <div className="am-up-empty"><EmptyArt /><p>The bin is empty</p><span className="am-meta">Cancelled and declined meetings land here.</span></div>}
+              </div>
+            </div>
+          </div>
+        ) : activeId && children && (
+          <div className={`am-dt-overlay${winFull ? ' is-full' : ''}`} onClick={e => { if (e.target === e.currentTarget) closeAll(); }}>
+            <div className={`am-dt-window${winFull ? ' is-full' : ''}`} role="dialog" aria-label="Open folder">
+              <div className="am-dt-wbar">
+                <span className="am-dt-lights"><button type="button" className="am-dt-close" aria-label="Close folder" onClick={closeAll} /><button type="button" className="am-dt-zoom" aria-pressed={winFull} aria-label={winFull ? 'Make the window smaller' : 'Make the window fill the screen'} title={winFull ? 'Smaller window' : 'Fill the screen'} onClick={() => setWinFull(v => !v)} /></span>
+                <b>Folder</b>
+              </div>
+              <div className="am-dt-wbody">{children}</div>
+            </div>
+          </div>
+        )}
+
+        {confirm && (
+          <div className="am-dt-overlay am-dt-overlay-top" onClick={e => { if (e.target === e.currentTarget) endConfirm(); }}>
+            <div className="am-confirm" role="alertdialog" aria-modal="true" aria-label="Move to bin">
+              <span className="am-confirm-ico">{ICON.bin}</span>
+              <h3>Move to bin?</h3>
+              <p><b>{nameOf(confirm)}</b>’s {confirmReq ? 'request' : 'meeting'} on {confirmWhen.day} at {confirmWhen.time} will be {confirmReq ? 'declined' : 'cancelled'} and the student will be notified.</p>
+              <div className="am-field">
+                <label htmlFor="am-confirm-note">Message to the student <em>(optional)</em></label>
+                <textarea id="am-confirm-note" rows={2} maxLength={500} value={confirmNote} placeholder="Say why, or suggest another time." onChange={e => setConfirmNote(e.target.value)} />
+              </div>
+              <div className="am-panel2-confirm">
+                <button type="button" className="am-btn ghost" disabled={confirmBusy} onClick={endConfirm}>Keep it</button>
+                <button type="button" className="am-btn danger" disabled={confirmBusy} onClick={submitTrash}>{confirmBusy ? 'Working…' : 'Move to bin'}</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
