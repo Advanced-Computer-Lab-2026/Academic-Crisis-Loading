@@ -6,6 +6,7 @@ import { createClubsRequest, isPastTerm, termLabel, formatDate } from './clubsAp
 import { HelpButton } from './sectionHelp.jsx';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import './clubs.css';
 
 const CLUBS_HELP_TEXT = 'See the published clubs, check how each track fits your weekly schedule, then apply. A clash never stops you from applying, it only warns you.';
@@ -372,6 +373,7 @@ export default function ClubsStudentPage({ base, token }) {
   const [applying, setApplying] = useState(null);
   const [viewingApplication, setViewingApplication] = useState(null);
   const [reviewingApplication, setReviewingApplication] = useState(null);
+  const [withdrawConfirmation, setWithdrawConfirmation] = useState(null);
   const [viewingTracks, setViewingTracks] = useState(null);
   const [scheduleView, setScheduleView] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -455,9 +457,11 @@ export default function ClubsStudentPage({ base, token }) {
       .catch((e) => setScheduleView((current) => current?.key === key ? { ...current, loading: false, error: e.message } : current));
   }
 
-  async function withdraw(app, club) {
-    const text = app.status === 'approved' ? `Leave ${club.name}?` : `Withdraw your application to ${club.name}?`;
-    if (!window.confirm(text)) return false;
+  function askToWithdraw(app, club, onSuccess) {
+    setWithdrawConfirmation({ app, club, onSuccess });
+  }
+
+  async function withdraw(app) {
     try {
       const d = await request(`/api/clubs/applications/${app.id}`, { method: 'DELETE' });
       onMessage(d.message);
@@ -467,6 +471,12 @@ export default function ClubsStudentPage({ base, token }) {
       onError(e.message);
       return false;
     }
+  }
+
+  async function confirmWithdraw() {
+    const target = withdrawConfirmation;
+    setWithdrawConfirmation(null);
+    if (await withdraw(target.app)) target.onSuccess?.();
   }
 
   async function decideApplication(app, decision) {
@@ -499,7 +509,7 @@ export default function ClubsStudentPage({ base, token }) {
       <ClubApplicationPage
         request={request} club={applying.club} track={applying.track} termId={termId}
         onBack={() => setApplying(null)}
-        onDone={(message) => { setApplying(null); onMessage(message); setTab('applications'); refresh(); }}
+        onDone={(message) => { setApplying(null); setViewingTracks(null); onMessage(message); setTab('applications'); refresh(); }}
       />
     );
   }
@@ -530,18 +540,26 @@ export default function ClubsStudentPage({ base, token }) {
     ) || viewingApplication.track;
 
     return (
+      <>
       <ClubApplicationDetailsPage
         application={viewingApplication}
         club={applicationClub}
         track={applicationTrack}
         onBack={() => setViewingApplication(null)}
-        onWithdraw={async () => {
-          if (await withdraw(viewingApplication, { name: viewingApplication.clubName })) {
-            setViewingApplication(null);
-            setTab('applications');
-          }
-        }}
+        onWithdraw={() => askToWithdraw(viewingApplication, { name: viewingApplication.clubName }, () => {
+          setViewingApplication(null);
+          setTab('applications');
+        })}
       />
+      {withdrawConfirmation && <AccountStatusConfirmation
+        message={withdrawConfirmation.app.status === 'approved'
+          ? `Leave ${withdrawConfirmation.club.name}?`
+          : `Withdraw your application to ${withdrawConfirmation.club.name}?`}
+        dismissLabel="Close withdrawal confirmation"
+        onCancel={() => setWithdrawConfirmation(null)}
+        onConfirm={confirmWithdraw}
+      />}
+      </>
     );
   }
 
@@ -599,6 +617,7 @@ export default function ClubsStudentPage({ base, token }) {
   }
 
   return (
+    <>
     <section className={`clubs-page clubs-student-page${scheduleView ? ' has-schedule' : ''}${tab === 'clubs' && selectedClub ? ' has-club-selection' : ''}`}>
       <header className="clubs-heading">
         <div className="clubs-heading-title">
@@ -663,7 +682,7 @@ export default function ClubsStudentPage({ base, token }) {
                 <ul className="clubs-list">
                   {clubsToShow.map((club) => (
                     <ClubCard key={club.id} club={club} scheduleView={scheduleView}
-                      onWithdraw={withdraw} onPdf={downloadPdf}
+                      onWithdraw={askToWithdraw} onPdf={downloadPdf}
                       onToggleSchedule={clubScope === 'mine' ? toggleSchedule : undefined}
                       onViewTracks={(selectedClub, tracks) => { setViewingTracks({ club: selectedClub, tracks }); setScheduleView(null); }} />
                   ))}
@@ -729,7 +748,7 @@ export default function ClubsStudentPage({ base, token }) {
                   <ClubCard
                     club={selectedClub}
                     scheduleView={null}
-                    onWithdraw={withdraw}
+                    onWithdraw={askToWithdraw}
                     onPdf={downloadPdf}
                     onToggleSchedule={clubScope === 'mine' ? toggleSchedule : undefined}
                     onClose={() => setSelectedClubId(null)}
@@ -755,7 +774,7 @@ export default function ClubsStudentPage({ base, token }) {
                 {a.decisionNote && <em>Note: {a.decisionNote}</em>}
                 <div className="clubs-student-application-actions">
                   <button type="button" className="secondary-button clubs-application-action" onClick={() => setViewingApplication(a)}>View application</button>
-                  <button type="button" className="secondary-button clubs-withdraw-action" onClick={() => withdraw(a, { name: a.clubName })}>
+                  <button type="button" className="secondary-button clubs-withdraw-action" onClick={() => askToWithdraw(a, { name: a.clubName })}>
                     {a.status === 'approved' ? 'Leave' : 'Withdraw'}
                   </button>
                 </div>
@@ -777,5 +796,14 @@ export default function ClubsStudentPage({ base, token }) {
       )}
 
     </section>
+    {withdrawConfirmation && <AccountStatusConfirmation
+      message={withdrawConfirmation.app.status === 'approved'
+        ? `Leave ${withdrawConfirmation.club.name}?`
+        : `Withdraw your application to ${withdrawConfirmation.club.name}?`}
+      dismissLabel="Close withdrawal confirmation"
+      onCancel={() => setWithdrawConfirmation(null)}
+      onConfirm={confirmWithdraw}
+    />}
+    </>
   );
 }
