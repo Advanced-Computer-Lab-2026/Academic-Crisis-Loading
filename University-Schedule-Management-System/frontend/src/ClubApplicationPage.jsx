@@ -64,6 +64,12 @@ export default function ClubApplicationPage({ request, club, track, termId, onBa
           <span className="clubs-application-kicker">CLUB APPLICATION</span>
           <h1 id="club-application-heading">Apply to {club.name}</h1>
           <p>Track: <strong>{track.name}</strong>{track.committee ? ` (${track.committee})` : ''}. Your application goes to the club president, who approves or rejects it.</p>
+          <p className="club-president-contact">
+            <span>President email</span>
+            {club.president?.email
+              ? <a href={`mailto:${club.president.email}`}>{club.president.email}</a>
+              : <span>Not provided</span>}
+          </p>
         </div>
       </header>
 

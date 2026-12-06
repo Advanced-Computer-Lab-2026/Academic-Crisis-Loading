@@ -77,7 +77,13 @@ export async function listAvailableClubs(req, res, next) {
         isApplicationClosed: isClubApplicationDeadlinePassed(schedule.applicationDeadline),
         isPresident: String(club.president?._id || '') === me,
         myApplication: application
-          ? { id: String(application._id), status: application.status, trackName: application.trackName, note: application.decisionNote || '' }
+          ? {
+              id: String(application._id),
+              status: application.status,
+              trackId: application.track ? String(application.track) : null,
+              trackName: application.trackName,
+              note: application.decisionNote || ''
+            }
           : null,
         memberCount,
         isFull: club.maxMembers ? memberCount >= club.maxMembers : false,
@@ -174,8 +180,12 @@ export async function applyToClub(req, res, next) {
     const track = offeredTracks(club, schedule).find((t) => (t.id || '') === String(value.track || ''));
     if (!track) return res.status(400).json({ message: 'Choose one of the club tracks' });
 
-    if (await ClubApplication.exists({ club: club._id, student: me, term: term._id })) {
+    const existingApplication = await ClubApplication.findOne({ club: club._id, student: me, term: term._id });
+    if (existingApplication && existingApplication.status !== 'rejected') {
       return res.status(409).json({ message: 'You already applied to this club in this term' });
+    }
+    if (existingApplication && String(existingApplication.track || '') === String(track.id || '')) {
+      return res.status(409).json({ message: 'Choose a different track from the one you were rejected from' });
     }
     const members = await memberCounts(term._id, [club._id]);
     if (club.maxMembers && (members.get(String(club._id)) || 0) >= club.maxMembers) {
@@ -186,7 +196,16 @@ export async function applyToClub(req, res, next) {
     const context = await studentContext(req, term._id);
     const { match } = matchClub(presentSessions(track.sessions), context.busyFor(club._id));
 
-    const application = await ClubApplication.create({
+    const previousCv = existingApplication?.cv?.storedName;
+    const application = existingApplication || new ClubApplication();
+    if (existingApplication) {
+      existingApplication.previousRejections.push({
+        trackName: existingApplication.trackName,
+        note: existingApplication.decisionNote,
+        decidedAt: existingApplication.decidedAt
+      });
+    }
+    application.set({
       club: club._id,
       term: term._id,
       student: me,
@@ -198,9 +217,15 @@ export async function applyToClub(req, res, next) {
       motivation: value.motivation,
       previousActivities: value.previousActivities,
       cv: { originalName: req.file.originalname, storedName: req.file.filename, mimeType: req.file.mimetype, size: req.file.size },
-      clashesWithSchedule: match === 'conflict'
+      clashesWithSchedule: match === 'conflict',
+      status: 'pending',
+      decisionNote: '',
+      decidedBy: null,
+      decidedAt: null
     });
+    await application.save();
     kept = true;
+    if (previousCv) removeCvFile(previousCv);
 
     if (club.president) {
       await safely(() => notifyUser(club.president, {
@@ -225,8 +250,23 @@ export async function myApplications(req, res, next) {
     const resolved = await resolveTerm(req.query.term);
     if (resolved.error) return res.status(resolved.status || 400).json({ message: resolved.error });
     const found = await ClubApplication.find({ student: userId(req), term: resolved.term._id })
-      .populate('club', 'name').sort({ createdAt: -1 }).lean();
-    res.json({ term: presentTerm(resolved.term), applications: found.map((a) => presentApplication(a)) });
+      .populate({
+        path: 'club',
+        select: 'name president',
+        populate: { path: 'president', select: 'fullName name email' }
+      }).sort({ createdAt: -1 }).lean();
+    res.json({
+      term: presentTerm(resolved.term),
+      applications: found.map((a) => presentApplication(a, {
+        president: presentPerson(a.club?.president),
+        fullName: a.fullName || '',
+        major: a.major || '',
+        gpa: a.gpa ?? null,
+        motivation: a.motivation || '',
+        previousActivities: a.previousActivities || '',
+        previousRejections: a.previousRejections || []
+      }))
+    });
   } catch (err) { next(err); }
 }
 
@@ -326,7 +366,7 @@ export async function decideApplication(req, res, next) {
       type: 'club-application',
       title: value.decision === 'approved' ? 'Club application approved' : 'Club application rejected',
       message: value.decision === 'approved'
-        ? `You were accepted in ${club.name} (${application.trackName || 'general'}).`
+        ? `You were accepted in ${club.name} (${application.trackName || 'general'}).${value.note ? ` Note: ${value.note}` : ''}`
         : `Your application to ${club.name} was rejected.${value.note ? ` Note: ${value.note}` : ''}`
     }));
     res.json({ message: `Application ${value.decision}` });

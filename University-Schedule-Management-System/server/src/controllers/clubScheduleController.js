@@ -377,6 +377,10 @@ export async function unpublishTermClubs(req, res, next) {
 export async function clubEventsPdf(req, res, next) {
   try {
     if (!isId(req.params.id)) return res.status(400).json({ message: 'Invalid club id' });
+    const primaryColor = req.query.primaryColor;
+    if (primaryColor !== undefined && (typeof primaryColor !== 'string' || !/^#[\da-f]{6}$/i.test(primaryColor))) {
+      return res.status(400).json({ message: 'Invalid PDF theme color' });
+    }
     const resolved = await resolveTerm(req.query.term);
     if (resolved.error) return res.status(resolved.status || 400).json({ message: resolved.error });
     const club = await Club.findById(req.params.id);
@@ -393,7 +397,8 @@ export async function clubEventsPdf(req, res, next) {
     const pdf = buildClubEventsPdf({
       clubName: club.name,
       termName: termName(resolved.term),
-      events: schedule?.events || []
+      events: schedule?.events || [],
+      primaryColor
     });
     const safe = club.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'club';
     res.set({

@@ -66,7 +66,49 @@ export function createClubsRequest(base, token) {
   return request;
 }
 
+export function eventsPdfPath(clubId, termId) {
+  const params = new URLSearchParams({ term: String(termId ?? '') });
+  const themeColor = getComputedStyle(document.documentElement).getPropertyValue('--md-primary').trim();
+  const hexColor = normalizeThemeColor(themeColor);
+  if (hexColor) params.set('primaryColor', hexColor);
+  return `/api/clubs/${encodeURIComponent(clubId)}/events/pdf?${params}`;
+}
+
+function normalizeThemeColor(value) {
+  const hexMatch = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(value);
+  if (hexMatch) {
+    const hex = hexMatch[1].length === 3
+      ? hexMatch[1].split('').map((character) => character + character).join('')
+      : hexMatch[1];
+    return `#${hex.toLowerCase()}`;
+  }
+  const rgbMatch = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+)?\s*\)$/i.exec(value);
+  if (!rgbMatch || rgbMatch.slice(1, 4).some((channel) => Number(channel) > 255)) return null;
+  return `#${rgbMatch.slice(1, 4).map((channel) => Number(channel).toString(16).padStart(2, '0')).join('')}`;
+}
+
 export const termLabel = (t) => `${t.season} ${t.academicYear}`;
+
+export function availableClubTerms(terms) {
+  return terms.filter((term) => String(term?.season || '').toLowerCase() !== 'summer');
+}
+
+export function defaultClubTerm(terms, now = new Date()) {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const dateOf = (value) => String(value || '').slice(0, 10);
+  const active = terms.find((term) => dateOf(term.termStart) <= today && dateOf(term.termEnd) >= today);
+  if (active) return active;
+
+  const startYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  const academicYear = `${startYear}-${startYear + 1}`;
+  const currentYearTerms = terms.filter((term) => String(term.academicYear).replace('/', '-') === academicYear);
+  const upcoming = currentYearTerms
+    .filter((term) => dateOf(term.termStart) >= today)
+    .sort((a, b) => dateOf(a.termStart).localeCompare(dateOf(b.termStart)))[0];
+  if (upcoming) return upcoming;
+  if (currentYearTerms.length) return currentYearTerms[0];
+  return [...terms].sort((a, b) => dateOf(a.termStart).localeCompare(dateOf(b.termStart)))[0];
+}
 
 export function isPastTerm(term, now = new Date()) {
   if (!term?.termEnd) return false;

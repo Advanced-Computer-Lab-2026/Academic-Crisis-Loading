@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import ClubScheduleEditor, { initialScheduleState, schedulePayload, cleanEvents } from './ClubScheduleEditor.jsx';
-import { STATUS_TEXT } from './clubsApi.js';
+import { eventsPdfPath, STATUS_TEXT } from './clubsApi.js';
 import SearchBar from './SearchBar.jsx';
 import './clubs.css';
 
@@ -155,7 +155,7 @@ function ManagedClub({ club, termId, request, onChanged, onMessage, onError, onO
           </button>
         )}
         <button type="button" className="clubs-btn secondary"
-          onClick={() => request.download(`/api/clubs/${club.id}/events/pdf?term=${encodeURIComponent(termId)}`, 'events.pdf').catch((e) => onError(e.message))}>
+          onClick={() => request.download(eventsPdfPath(club.id, termId), 'events.pdf').catch((e) => onError(e.message))}>
           Download events PDF
         </button>
       </div>
@@ -165,15 +165,14 @@ function ManagedClub({ club, termId, request, onChanged, onMessage, onError, onO
 }
 
 // The "I am a club president" tab: the clubs the student runs.
-export default function ClubPresidentPanel({ request, termId, clubs, onReload, onMessage, onError, onViewApplication }) {
-  const [applicationsClubId, setApplicationsClubId] = useState(null);
+export default function ClubPresidentPanel({ request, termId, clubs, applicationsClubId, onOpenApplications, onReload, onMessage, onError, onViewApplication }) {
   const applicationsClub = clubs.find((club) => String(club.id) === String(applicationsClubId));
 
   if (applicationsClub) {
     return (
       <div className="clubs-president">
         <section className="clubs-page clubs-president-applications-page">
-          <button type="button" className="clubs-btn secondary clubs-application-back" onClick={() => setApplicationsClubId(null)}>
+          <button type="button" className="clubs-btn secondary clubs-application-back" onClick={() => onOpenApplications(null)}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M19 12H5m7 7-7-7 7-7" />
             </svg>
@@ -200,7 +199,7 @@ export default function ClubPresidentPanel({ request, termId, clubs, onReload, o
       <ul className="clubs-list single">
         {clubs.map((club) => (
           <ManagedClub key={club.id} club={club} termId={termId} request={request}
-            onChanged={onReload} onMessage={onMessage} onError={onError} onOpenApplications={setApplicationsClubId} />
+            onChanged={onReload} onMessage={onMessage} onError={onError} onOpenApplications={onOpenApplications} />
         ))}
       </ul>
     </div>

@@ -1,26 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createClubsRequest, isPastTerm, termLabel, formatDate, STATUS_TEXT } from './clubsApi.js';
+import { availableClubTerms, createClubsRequest, defaultClubTerm, isPastTerm, termLabel, formatDate, STATUS_TEXT } from './clubsApi.js';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import EditorDialog, { FormSection } from './EditorDialog.jsx';
 import SearchBar from './SearchBar.jsx';
 import './clubs.css';
-
-function defaultClubTerm(terms, now = new Date()) {
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const dateOf = (value) => String(value || '').slice(0, 10);
-  const active = terms.find((term) => dateOf(term.termStart) <= today && dateOf(term.termEnd) >= today);
-  if (active) return active;
-
-  const startYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
-  const academicYear = `${startYear}-${startYear + 1}`;
-  const currentYearTerms = terms.filter((term) => String(term.academicYear).replace('/', '-') === academicYear);
-  const upcoming = currentYearTerms
-    .filter((term) => dateOf(term.termStart) >= today)
-    .sort((a, b) => dateOf(a.termStart).localeCompare(dateOf(b.termStart)))[0];
-  if (upcoming) return upcoming;
-  if (currentYearTerms.length) return currentYearTerms[0];
-  return [...terms].sort((a, b) => dateOf(a.termStart).localeCompare(dateOf(b.termStart)))[0];
-}
 
 // Dialog: choose the student who will be the president of a club.
 function PresidentDialog({ club, request, saving, error, onChoose, onCancel }) {
@@ -132,6 +115,7 @@ export default function ClubsAdminPage({ base, token }) {
   const [dialogError, setDialogError] = useState('');
   const [forceConfirmation, setForceConfirmation] = useState(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
+  const [presidentRemovalConfirmation, setPresidentRemovalConfirmation] = useState(null);
   const [creatingClub, setCreatingClub] = useState(false);
   const [newClub, setNewClub] = useState({
     name: '', category: 'General', establishedYear: '', about: '', vision: '', mission: '', contactEmail: '', maxMembers: ''
@@ -148,7 +132,7 @@ export default function ClubsAdminPage({ base, token }) {
 
   useEffect(() => {
     request('/api/terms').then((data) => {
-      const list = (data.terms || []).filter((t) => !isPastTerm(t));
+      const list = availableClubTerms(data.terms || []).filter((t) => !isPastTerm(t));
       const defaultTerm = defaultClubTerm(list);
       setTerms(list);
       setTermId((current) => list.some((t) => t.id === current) ? current : defaultTerm?.id || '');
@@ -205,8 +189,14 @@ export default function ClubsAdminPage({ base, token }) {
     }
   }
 
-  async function removePresident(club) {
-    if (!window.confirm(`Remove ${club.president.name} as president of ${club.name}?`)) return;
+  function removePresident(club) {
+    setPresidentRemovalConfirmation(club);
+  }
+
+  async function confirmRemovePresident() {
+    const club = presidentRemovalConfirmation;
+    setPresidentRemovalConfirmation(null);
+    if (!club) return;
     try { await request(`/api/clubs/${club.id}/president`, { method: 'DELETE' }); report('President removed.'); refresh(); } catch (e) { fail(e); }
   }
 
@@ -412,6 +402,9 @@ export default function ClubsAdminPage({ base, token }) {
                 <h3>Club information</h3>
                 <dl className="clubs-admin-profile-fields">
                   <div><dt>President</dt><dd>{selectedClub.president?.name || 'Not chosen'}</dd></div>
+                  {selectedClub.president && <div><dt>President email</dt><dd>{selectedClub.president.email
+                    ? <a href={`mailto:${selectedClub.president.email}`}>{selectedClub.president.email}</a>
+                    : 'Not provided'}</dd></div>}
                   <div><dt>Contact email</dt><dd>{selectedClub.contactEmail ? <a href={`mailto:${selectedClub.contactEmail}`}>{selectedClub.contactEmail}</a> : 'Not provided'}</dd></div>
                   {selectedClub.maxMembers && <div><dt>Member limit</dt><dd>{selectedClub.maxMembers}</dd></div>}
                 </dl>
@@ -567,6 +560,14 @@ export default function ClubsAdminPage({ base, token }) {
           className="clubs-delete-confirmation"
           onCancel={() => setDeleteConfirmation(null)}
           onConfirm={confirmDeleteUnpublishedClub}
+        />
+      )}
+      {presidentRemovalConfirmation && (
+        <AccountStatusConfirmation
+          message={`Remove ${presidentRemovalConfirmation.president.name} as president of ${presidentRemovalConfirmation.name}?`}
+          dismissLabel="Close president removal confirmation"
+          onCancel={() => setPresidentRemovalConfirmation(null)}
+          onConfirm={confirmRemovePresident}
         />
       )}
     </section>

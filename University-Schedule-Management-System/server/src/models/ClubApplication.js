@@ -31,7 +31,15 @@ const clubApplicationSchema = new Schema(
     status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
     decisionNote: { type: String, trim: true, default: "" },
     decidedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
-    decidedAt: Date
+    decidedAt: Date,
+    previousRejections: {
+      type: [{
+        trackName: { type: String, trim: true, default: "" },
+        note: { type: String, trim: true, default: "" },
+        decidedAt: Date
+      }],
+      default: []
+    }
   },
   { timestamps: true, collection: "clubapplications" }
 );
