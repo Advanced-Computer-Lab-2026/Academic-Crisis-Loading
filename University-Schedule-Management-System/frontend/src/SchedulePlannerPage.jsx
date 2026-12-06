@@ -3,7 +3,6 @@ import { requestLeave, setLeaveGuard } from './leaveGuard.js';
 import { createPortal } from 'react-dom';
 import { Directory, PageHead } from './Enhanced.jsx';
 import SearchBar from './SearchBar.jsx';
-import ScheduleAssistant from './ScheduleAssistant.jsx';
 import BulkScheduleAssistant from './BulkScheduleAssistant.jsx';
 import ErrorDialog from './ErrorDialog.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
@@ -559,8 +558,6 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
     </header>
 
     <Preferences prefs={prefs} />
-
-    {editable && <ScheduleAssistant base={base} token={token} student={student} draft={draft} onDone={() => openDraft(draft.id)} />}
 
     {!editable && <div className={`sp-lock is-${draft.phase}`} role="status"><Icon name="lock" />
       <div><b>{draft.phase === 'processed' ? 'This schedule is processed and final.' : 'This schedule is with the student for review.'}</b>
