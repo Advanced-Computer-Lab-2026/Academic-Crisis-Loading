@@ -89,7 +89,11 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
   const [processConfirmation, setProcessConfirmation] = useState(null);
   const [selectedMetric, setSelectedMetric] = useState('');
   const [selectedId, setSelectedId] = useState(null);
+  const [studentChoice, setStudentChoice] = useState('all');
   useEffect(() => { if (selectedId != null) document.getElementById(`bsa-card-${selectedId}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [selectedId]);
+  const selectedStudentId = studentChoice.startsWith('student:') ? studentChoice.slice('student:'.length) : '';
+  const selectedStudent = students.find(student => String(student.id) === selectedStudentId);
+  const buildStudents = studentChoice === 'all' ? students : selectedStudent ? [selectedStudent] : [];
   const results = job?.results || [];
   const finished = results.filter(r => !['waiting', 'working'].includes(r.state)).length;
   const retry = results.filter(r => ['blocked', 'error', 'cancelled'].includes(r.state)).map(r => ({ id: r.studentId, name: r.name }));
@@ -106,10 +110,13 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
     : targetStatus === 'processed'
       ? 'Valid schedules will be finalized after confirmation. The server will block schedules with unresolved checks or approvals.'
       : 'Schedules end as drafts. Existing Ready or Processed schedules are returned to Draft and hidden from students.';
+  const studentScopeNote = studentChoice === 'all'
+    ? `All ${students.length} students are selected`
+    : `${selectedStudent?.name || 'The selected student'} is selected`;
   const sourceNote = sourceStatus === 'any'
-    ? 'All students are considered; existing schedules are moved toward the target status.'
-    : `Only schedules currently in ${STATUS_LABEL[sourceStatus]} for this term are changed; other students are skipped.`;
-  const startBuild = (list = students, term = undefined, status = targetStatus, source = sourceStatus) => {
+    ? `${studentScopeNote}; existing schedules are moved toward the target status.`
+    : `${studentScopeNote}. Only schedules currently in ${STATUS_LABEL[sourceStatus]} for this term are changed.`;
+  const startBuild = (list = buildStudents, term = undefined, status = targetStatus, source = sourceStatus) => {
     if (status === 'processed' || (status === 'draft' && source !== 'draft')) {
       setProcessConfirmation({ students: list, term, status, sourceStatus: source });
     } else onStart?.(list, term, status, source);
@@ -149,8 +156,8 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
     job?.targetStatus ? `Target: ${STATUS_LABEL[job.targetStatus] || job.targetStatus}` : ''
   ].filter(Boolean).join(' · ');
   const buttonLabel = running ? 'Updating schedules…' : sourceStatus !== 'any'
-    ? `${STATUS_LABEL[sourceStatus]} → ${STATUS_LABEL[targetStatus]} · ${students.length}`
-    : targetStatus === 'ready' ? `Build & send for review · ${students.length}` : targetStatus === 'processed' ? `Build & process · ${students.length}` : job?.done ? 'Build again' : `Build drafts · ${students.length}`;
+    ? `${STATUS_LABEL[sourceStatus]} → ${STATUS_LABEL[targetStatus]} · ${buildStudents.length}`
+    : targetStatus === 'ready' ? `Build & send for review · ${buildStudents.length}` : targetStatus === 'processed' ? `Build & process · ${buildStudents.length}` : job?.done ? 'Build again' : `Build drafts · ${buildStudents.length}`;
 
   return (
     <section className="bsa-box" aria-label="Schedule assistant" aria-busy={running}>
@@ -166,7 +173,7 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
 .bsa-title p{margin:0;color:var(--md-on-surface-v);font-size:.8rem;line-height:1.45}
 .bsa-pill{display:inline-flex;align-items:center;gap:7px;flex:none;padding:8px 13px;border:1px solid var(--md-outline-v);border-radius:999px;background:var(--md-surface);color:var(--md-on-surface);font:700 .74rem Manrope,sans-serif;backdrop-filter:blur(6px)}
 .bsa-pill svg{color:var(--md-primary)}
-.bsa-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr) auto;gap:14px;align-items:end;padding:14px;border:1px solid var(--md-outline-v);border-radius:18px;background:var(--md-surface)}
+.bsa-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2.1fr) auto;gap:14px;align-items:end;padding:14px;border:1px solid var(--md-outline-v);border-radius:18px;background:var(--md-surface)}
 .bsa-flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:end}
 .bsa-flow-arrow{display:grid;place-items:center;width:30px;height:30px;margin-bottom:5px;border-radius:50%;background:var(--md-primary-c);color:var(--md-primary)}
 .bsa-term{display:grid;gap:6px;min-width:0;color:var(--md-on-surface-v);font:800 .62rem Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase}
@@ -313,9 +320,9 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
         <div className="bsa-title">
           <span className="bsa-kicker">Schedule assistant</span>
           <h2>Build schedules</h2>
-          <p>Choose an academic term for the students below.</p>
+          <p>Choose an academic term and students for the schedule build.</p>
         </div>
-        <span className="bsa-pill"><Ic n="users" s={15} />{students.length} student{students.length === 1 ? '' : 's'}</span>
+        <span className="bsa-pill"><Ic n="users" s={15} />{studentChoice === 'all' ? `All ${students.length} students` : `${selectedStudent?.name || '1 student'} selected`}</span>
       </header>
       <div className="bsa-controls">
         <label className="bsa-term">
@@ -326,6 +333,13 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
               const id = String(term.id || term._id);
               return <option key={id} value={id}>{term.season} {term.academicYear}</option>;
             })}
+          </select>
+        </label>
+        <label className="bsa-term">
+          <span>Build for</span>
+          <select aria-label="Students to build schedules for" value={studentChoice} disabled={running || job?.awaitingAcceptance || !students.length} onChange={event => setStudentChoice(event.target.value)}>
+            <option value="all">All students ({students.length})</option>
+            {students.map(student => <option key={String(student.id)} value={`student:${String(student.id)}`}>{student.name || student.id}</option>)}
           </select>
         </label>
         <div className="bsa-flow">
@@ -348,7 +362,7 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
             </select>
           </label>
         </div>
-        <button type="button" className="bsa-go" disabled={running || controlBusy || job?.awaitingAcceptance || !students.length || !canStart} onClick={() => startBuild()}>
+        <button type="button" className="bsa-go" disabled={running || controlBusy || job?.awaitingAcceptance || !buildStudents.length || !canStart} onClick={() => startBuild()}>
           {running ? <span className="bsa-spin" aria-hidden="true" /> : <Ic n="play" s={15} />}{buttonLabel}
         </button>
       </div>
