@@ -1,0 +1,278 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PageHead, Loading, useEnhanced } from './Enhanced.jsx';
+import { ChatThread, MeetingsBoundary, Notice, SlotPicker, StatusBadge, Tabs, NextUpCard, HistoryView, EmptyArt, JoinButton, MeetingsCalendar, formatWhen, initialsOf, isUpcoming, personName, shortWhen, useMeetingsApi } from './advisingMeetingsShared.jsx';
+
+const byStart = (a, b) => new Date(a.startsAt) - new Date(b.startsAt);
+const split = list => ({
+  pending: list.filter(m => m.status === 'pending').sort(byStart),
+  upcoming: list.filter(m => m.status === 'accepted' && isUpcoming(m)).sort(byStart),
+  history: list.filter(m => m.status !== 'pending' && !(m.status === 'accepted' && isUpcoming(m)))
+});
+const FILTERS = [['all', 'All students'], ['unread', 'Unread messages'], ['pending', 'Pending requests']];
+// Accept happens straight away; these three open a small form under the buttons.
+const MODES = {
+  change: { label: 'Change day or time', field: 'Note to the student', hint: 'Optional.' },
+  reject: { label: 'Reject', field: 'Message to the student', hint: 'Optional. Say why, or suggest another time.', confirm: 'Reject request', danger: true },
+  cancel: { label: 'Cancel meeting', field: 'Message to the student', hint: 'Optional. Say why, then message them to agree on a new time.', confirm: 'Cancel meeting', danger: true }
+};
+
+function AdvisorPageInner({ base, token, user }) {
+  const enhanced = useEnhanced();
+  const api = useMeetingsApi(base, token);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState(null);
+  const [tab, setTab] = useState('chats');
+  const [sheet, setSheet] = useState(null); // { id, mode: null | 'change' | 'reject' | 'cancel' } - the panel under the calendar
+  const [note, setNote] = useState('');
+  const [slot, setSlot] = useState({ date: '', time: '' });
+  const [busyId, setBusyId] = useState('');
+  const [threads, setThreads] = useState([]);
+  const [peerId, setPeerId] = useState(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterRef = useRef(null);
+  const searchRef = useRef(null);
+  const [bump, setBump] = useState(0);
+  const [toast, setToast] = useState(null);
+  const panelRef = useRef(null);
+
+  const load = useCallback(async () => {
+    try { setData(await api()); }
+    catch (e) { setNotice({ type: 'error', text: e.message }); }
+    finally { setLoading(false); }
+  }, [api]);
+  useEffect(() => { load(); }, [load]);
+
+  const loadThreads = useCallback(async () => {
+    try { setThreads((await api('/chat/threads')).threads || []); } catch { /* the list just stays as it was */ }
+  }, [api]);
+  useEffect(() => {
+    loadThreads();
+    const timer = setInterval(() => { if (!document.hidden) loadThreads(); }, 6000);
+    return () => clearInterval(timer);
+  }, [loadThreads]);
+  // Opening a chat marks it as read, so refresh the unread counts a moment later.
+  useEffect(() => { if (!peerId) return undefined; const t = setTimeout(loadThreads, 1200); return () => clearTimeout(t); }, [peerId, loadThreads]);
+
+  // The Google window tells this page when the advisor finished connecting.
+  useEffect(() => {
+    const onMessage = e => { if (e.data?.type === 'advising-meet-google') { load(); if (e.data.ok) setNotice({ type: 'success', text: 'Google Calendar connected. You can now accept meetings.' }); } };
+    window.addEventListener('message', onMessage);
+    window.addEventListener('focus', load);
+    return () => { window.removeEventListener('message', onMessage); window.removeEventListener('focus', load); };
+  }, [load]);
+
+  async function connectGoogle() {
+    try { window.open((await api('/google/connect')).url, 'advising-google', 'width=520,height=680'); }
+    catch (e) { setNotice({ type: 'error', text: e.message }); }
+  }
+
+  // Close the filter menu on an outside click or Escape.
+  useEffect(() => {
+    if (!filterOpen) return undefined;
+    const onDown = e => { if (!filterRef.current?.contains(e.target)) setFilterOpen(false); };
+    const onKey = e => { if (e.key === 'Escape') setFilterOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [filterOpen]);
+
+  function openSheet(id, mode = null) { setSheet({ id, mode }); setNote(''); setSlot({ date: '', time: '' }); }
+
+  // Bring the panel into view when a request or meeting is opened.
+  useEffect(() => { if (sheet?.id && panelRef.current) panelRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [sheet?.id]);
+
+  function pickStudent(id) { setPeerId(id); setShowHistory(false); setSheet(null); }
+
+  async function act(meeting, action, body = {}) {
+    setBusyId(meeting._id); setNotice(null);
+    try {
+      await api(`/${meeting._id}/${action}`, { method: 'PATCH', body: JSON.stringify(body) });
+      const done = { accept: 'Meeting accepted. The student received the Google Meet invitation.', reject: 'Request declined.', reschedule: 'Time changed and the meeting is accepted. The student was notified.', cancel: 'Meeting cancelled.' }[action];
+      setNotice({ type: 'success', text: done });
+      setSheet(null);
+      setBump(b => b + 1);
+      await load();
+      return true;
+    } catch (e) {
+      setNotice({ type: 'error', text: e.code === 'GOOGLE_NOT_CONNECTED' ? `${e.message} Use “Connect Google” above.` : e.message });
+      if (e.code === 'GOOGLE_NOT_CONNECTED') load();
+      return false;
+    } finally { setBusyId(''); }
+  }
+
+  // Dragging a meeting onto another day keeps its time and only changes the day (a request is accepted at the new day).
+  async function moveMeeting(meeting, date, time) {
+    setToast(null);
+    try {
+      await api(`/${meeting._id}/reschedule`, { method: 'PATCH', body: JSON.stringify({ date, time }) });
+      setToast({ type: 'success', text: meeting.status === 'pending' ? 'Request moved and accepted. The student was notified.' : 'Meeting moved. The student was notified.' });
+      if (sheet?.id === meeting._id) setSheet(null);
+      setBump(b => b + 1);
+      await load();
+    } catch (e) {
+      setToast({ type: 'error', text: e.code === 'GOOGLE_NOT_CONNECTED' ? `${e.message} Use “Connect Google” above.` : e.message });
+    }
+  }
+
+  const meetings = data?.meetings || [];
+  const google = data?.google;
+  const all = split(meetings);
+  const unreadTotal = threads.reduce((n, t) => n + (t.unread || 0), 0);
+  const peer = threads.find(t => t.student._id === peerId)?.student || null;
+  const peerHistory = split(meetings.filter(m => String(m.student?._id) === String(peerId))).history;
+  const q = query.trim().toLowerCase();
+  const pendingIds = new Set(all.pending.map(m => String(m.student?._id)));
+  const visible = threads.filter(t => (!q || [personName(t.student), t.student.studentId, t.student.email].some(v => String(v || '').toLowerCase().includes(q)))
+    && (filter !== 'unread' || t.unread > 0)
+    && (filter !== 'pending' || pendingIds.has(String(t.student._id))));
+  const sheetMeeting = sheet ? meetings.find(m => m._id === sheet.id) : null;
+
+  const cfg = sheet && sheet.mode ? MODES[sheet.mode] : null;
+  const sheetBusy = sheetMeeting ? busyId === sheetMeeting._id : false;
+  const sheetWhen = sheetMeeting ? formatWhen(sheetMeeting.startsAt, sheetMeeting.endsAt, data?.timezone) : null;
+  const isRequest = sheetMeeting?.status === 'pending';
+  const endMode = isRequest ? 'reject' : 'cancel';
+  const pickMode = k => openSheet(sheet.id, sheet.mode === k ? null : k);
+
+  // The request / meeting you pressed, open right under the calendar.
+  const panelView = sheetMeeting && (
+    <section key={sheet.id} ref={panelRef} className="am-panel2" aria-label="Meeting details">
+      <header className="am-panel2-head">
+        <span className="am-chat-av">{initialsOf(personName(sheetMeeting.student))}</span>
+        <div className="am-panel2-who"><b>{personName(sheetMeeting.student)}</b><span>{sheetWhen.day} · {sheetWhen.time}</span></div>
+        {isRequest ? <span className="am-status am-status-pending">Request</span> : <StatusBadge meeting={sheetMeeting} />}
+        <button type="button" className="am-btn ghost" onClick={() => setSheet(null)}>Close</button>
+      </header>
+      {sheetMeeting.description && <p className="am-sheet-quote">{sheetMeeting.description}</p>}
+      <div className="am-panel2-actions">
+        <JoinButton meeting={sheetMeeting} />
+        {isRequest && <button type="button" className="am-btn primary" disabled={sheetBusy} onClick={() => act(sheetMeeting, 'accept')}>Accept</button>}
+        <button type="button" className={`am-btn ghost${sheet.mode === 'change' ? ' is-on' : ''}`} aria-pressed={sheet.mode === 'change'} disabled={sheetBusy} onClick={() => pickMode('change')}>{MODES.change.label}</button>
+        <button type="button" className={`am-btn ghost${sheet.mode === endMode ? ' is-on' : ''}`} aria-pressed={sheet.mode === endMode} disabled={sheetBusy} onClick={() => pickMode(endMode)}>{MODES[endMode].label}</button>
+      </div>
+      {notice?.type === 'error' && <p className="am-hint am-error" role="alert">{notice.text}</p>}
+      {cfg && (
+        <div key={sheet.mode} className="am-panel2-form">
+          {sheet.mode === 'change' && <SlotPicker api={api} timezone={data?.timezone} date={slot.date} time={slot.time} onChange={setSlot} excludeId={sheetMeeting._id} />}
+          <div className="am-field">
+            <label htmlFor="am-panel-note">{cfg.field} <em>(optional)</em></label>
+            <textarea id="am-panel-note" rows={3} maxLength={500} value={note} placeholder={cfg.hint} onChange={e => setNote(e.target.value)} />
+          </div>
+          <div className="am-panel2-confirm">
+            <button type="button" className="am-btn ghost" onClick={() => openSheet(sheet.id)}>Back</button>
+            {sheet.mode === 'change'
+              ? <button type="button" className="am-btn primary" disabled={sheetBusy || !slot.time} onClick={() => act(sheetMeeting, 'reschedule', { ...slot, note })}>{sheetBusy ? 'Working…' : isRequest ? 'Accept at this time' : 'Move meeting'}</button>
+              : <button type="button" className="am-btn danger" disabled={sheetBusy} onClick={() => act(sheetMeeting, sheet.mode, { note })}>{sheetBusy ? 'Working…' : cfg.confirm}</button>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+
+  const next = all.upcoming[0] || null;
+  const meetingsView = (all.pending.length || all.upcoming.length) ? (
+    <div className="am-up">
+      {next && (
+        <NextUpCard meeting={next} name={personName(next.student)} timezone={data?.timezone}
+          actions={<button type="button" className="am-btn ghost" disabled={busyId === next._id} onClick={() => openSheet(next._id, 'cancel')}>Cancel</button>} />
+      )}
+      <MeetingsCalendar meetings={[...all.pending, ...all.upcoming]} timezone={data?.timezone} nameOf={m => personName(m.student)} activeId={sheet?.id} onMove={moveMeeting}
+        onOpen={m => (sheet?.id === m._id ? setSheet(null) : openSheet(m._id))} />
+      {panelView}
+    </div>
+  ) : <div className="am-up-empty"><EmptyArt /><p>No upcoming meetings or requests</p></div>;
+
+  const chatsView = (
+    <div className="am-chats">
+    <form className="am-searchbar" role="search" onSubmit={e => { e.preventDefault(); searchRef.current?.blur(); }}>
+      <div className="am-searchbox">
+        <input ref={searchRef} type="search" placeholder="Search by student ID, full name or GUC email" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search students" />
+        <button type="submit" className="am-searchgo" aria-label="Search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        </button>
+      </div>
+      <div className="am-filterwrap" ref={filterRef}>
+        <button type="button" className={`am-filterbtn${filter !== 'all' ? ' is-on' : ''}`} aria-label="Filter students" aria-haspopup="menu" aria-expanded={filterOpen} onClick={() => setFilterOpen(o => !o)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.5 4h19l-7.5 9v6.5l-4 2V13z" /></svg>
+        </button>
+        {filterOpen && (
+          <div className="am-filtermenu" role="menu">
+            {FILTERS.map(([key, label]) => (
+              <button key={key} type="button" role="menuitemradio" aria-checked={filter === key} className={filter === key ? 'is-chosen' : ''} onClick={() => { setFilter(key); setFilterOpen(false); }}>{label}</button>
+            ))}
+          </div>
+        )}
+      </div>
+    </form>
+    <div className={`am-split${peer ? ' has-peer' : ''}`}>
+      <aside className="am-roster">
+        <div className="am-roster-head"><h2>{visible.length} {visible.length === 1 ? 'student' : 'students'}</h2></div>
+        <ul className="am-people">
+          {visible.map(t => (
+            <li key={t.student._id}>
+              <button type="button" className={`am-person${peerId === t.student._id ? ' is-active' : ''}`} aria-current={peerId === t.student._id ? 'true' : undefined} onClick={() => pickStudent(t.student._id)}>
+                <span className="am-chat-av">{initialsOf(personName(t.student))}</span>
+                <span className="am-person-text"><b>{personName(t.student)}</b><small>{t.student.studentId || t.student.email}</small></span>
+                {t.unread > 0
+                  ? <span className="am-newmsg">New message<b>{t.unread}</b></span>
+                  : <span className="am-quiet">{t.last ? shortWhen(t.last.createdAt, data?.timezone) : 'No messages'}</span>}
+              </button>
+            </li>
+          ))}
+          {!visible.length && <li className="am-hint am-pad">{threads.length ? 'No students match your search or filter.' : 'No assigned students yet.'}</li>}
+        </ul>
+      </aside>
+      {peer && (
+        <section key={peerId} className="am-detail">
+          <header className="am-detail-head">
+            <span className="am-detail-av">{initialsOf(personName(peer))}</span>
+            <div className="am-detail-name"><h2>{personName(peer)}</h2><span>{[peer.studentId, peer.email].filter(Boolean).join(' · ')}</span></div>
+            <button type="button" className={`am-x${showHistory ? ' is-on' : ''}`} aria-label={showHistory ? 'Back to chat' : 'Show meeting history'} title={showHistory ? 'Back to chat' : 'Meeting history'} aria-pressed={showHistory} onClick={() => { setShowHistory(h => !h); setSheet(null); }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 7.5V12l3 2" /></svg>
+            </button>
+            <button type="button" className="am-x" aria-label="Close chat" onClick={() => { setPeerId(null); setShowHistory(false); setSheet(null); }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </header>
+          {showHistory
+            ? <div key="history" className="am-pane"><HistoryView meetings={peerHistory} timezone={data?.timezone} nameOf={m => personName(m.student)} /></div>
+            : <ChatThread key={peerId} api={api} role="advisor" showHeader={false} peerName={personName(peer)} studentId={peerId} timezone={data?.timezone}
+                refresh={bump} onChanged={loadThreads} emptyText="No messages yet. Say hello." />}
+        </section>
+      )}
+    </div>
+    </div>
+  );
+
+  return (
+    <section className={`am-page${enhanced ? ' eh eh-page' : ''}`}>
+      <div className="am-headrow">
+        {enhanced ? <PageHead title="Advising meetings" /> : <div className="feature-view-head"><div><h1>Advising meetings</h1></div></div>}
+      </div>
+      <Notice notice={notice} onClose={() => setNotice(null)} />
+      {loading ? <Loading rows={3} label="Loading meetings…"><p className="workflow-state">Loading meetings…</p></Loading> : <>
+        {google && !google.connected && (
+          <article className="am-google">
+            <span>{google.configured === false ? 'Google Calendar is not set up on the server yet.' : 'Connect your Google account once so accepted meetings get a Google Meet link.'}</span>
+            {google.configured !== false && <button type="button" className="am-btn primary" onClick={connectGoogle}>Connect Google</button>}
+          </article>
+        )}
+        <Tabs tabs={[['chats', 'Chats', unreadTotal], ['meetings', 'Meetings', all.pending.length]]} value={tab} onChange={t => { setTab(t); setSheet(null); }} />
+        <div key={tab} className="am-pane">
+          {tab === 'chats' ? chatsView
+            : meetingsView}
+        </div>
+      </>}
+
+      {toast && <div className="am-toast"><Notice notice={toast} onClose={() => setToast(null)} /></div>}
+    </section>
+  );
+}
+
+export default function AdvisingMeetingsAdvisorPage(props) {
+  return <MeetingsBoundary><AdvisorPageInner {...props} /></MeetingsBoundary>;
+}

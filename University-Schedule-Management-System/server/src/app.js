@@ -46,6 +46,7 @@ import studentExtraHoursRoutes from './routes/studentExtraHours.js';
 import coordinatorExitExamRequestRoutes from './routes/coordinatorExitExamRequests.js';
 import pendingWorkRoutes from './routes/coordinatorPendingWorkRoutes.js';
 import graduationPlansRoutes from './routes/graduationPlans.js';
+import advisingMeetingsRoutes from './routes/advisingMeetings.js';
 const app = express();
  
 app.use(morgan('dev'));
@@ -78,6 +79,7 @@ app.use('/api/extra-hours-finance', ExtrahourfFinanceroutes);
 
 app.use('/api/advising-slot-changes', advisingSlotChangesRoutes);
 app.use('/api/advising-summary', advisingSummaryRoutes);
+app.use('/api/advising-meetings', advisingMeetingsRoutes);
 app.use('/api/academic', academicRoutes);
 
 app.use('/api/offerings', offeringRoutes);  //admin

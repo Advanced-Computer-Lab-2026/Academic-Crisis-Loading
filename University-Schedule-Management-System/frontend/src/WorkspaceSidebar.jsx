@@ -108,11 +108,13 @@ const PATHS = {
   coins: <><circle cx="9" cy="9" r="6" /><path d="M15.5 9.8A6 6 0 1 1 9.8 15.5M9 6.5v5M7.2 8.2h3.6" /></>,
   grid: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M3 9h18M9 9v12" /></>,
   folder: <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />,
+  video: <><rect x="3" y="6" width="13" height="12" rx="3" /><path d="m16 10 5-3v10l-5-3" /></>,
   print: <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7Z" />
 };
 
 // First matching rule wins, so the specific words come before the general ones.
 const ICON_RULES = [
+  [/meeting/, 'video'],
   [/swap/, 'swap'], [/notification/, 'bell'], [/profile/, 'user'],
   [/slot/, 'slot'], [/mandatory/, 'flag'], [/bachelor|project/, 'plusdoc'], [/preference/, 'sliders'],
   [/build/, 'calplus'], [/pending/, 'clock'], [/summary/, 'chart'], [/activity|history/, 'history'],
