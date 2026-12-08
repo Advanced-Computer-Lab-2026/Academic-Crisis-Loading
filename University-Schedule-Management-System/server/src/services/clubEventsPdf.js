@@ -83,6 +83,13 @@ export function formatEventDate(date) {
   });
 }
 
+function formatEventTime(time) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time || "");
+  if (!match) return "";
+  const hour = Number(match[1]);
+  return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? "PM" : "AM"}`;
+}
+
 function startPage(clubName, termName, eventCount, colors) {
   const commands = [
     rectangle(0, 682, PAGE_W, 160, colors.navy),
@@ -156,7 +163,10 @@ export function buildClubEventsPdf({ clubName, termName, events = [], primaryCol
         pages.push(startPage(clubName, termName, sorted.length, colors));
         y = CONTENT_TOP;
       }
-      y = addCard(pages[pages.length - 1], y, formatEventDate(event.date), chunk, offset > 0, colors);
+      const timeRange = event.startTime && event.endTime
+        ? ` | ${formatEventTime(event.startTime)} to ${formatEventTime(event.endTime)}`
+        : "";
+      y = addCard(pages[pages.length - 1], y, `${formatEventDate(event.date)}${timeRange}`, chunk, offset > 0, colors);
     }
   }
 

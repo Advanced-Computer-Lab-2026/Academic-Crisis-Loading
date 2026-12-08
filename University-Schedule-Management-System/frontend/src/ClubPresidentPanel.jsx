@@ -86,7 +86,7 @@ function Applications({ club, termId, request, onError, onViewApplication }) {
   );
 }
 
-function ManagedClub({ club, termId, request, onChanged, onMessage, onError, onOpenApplications }) {
+function ManagedClub({ club, termId, request, scheduleBlocks, onChanged, onMessage, onError, onOpenApplications }) {
   const { status, reviewNote } = club.schedule;
   const editable = status === 'none' || status === 'draft';
   const [state, setState] = useState(() => initialScheduleState(club));
@@ -138,7 +138,8 @@ function ManagedClub({ club, termId, request, onChanged, onMessage, onError, onO
       {status === 'submitted' && <p className="clubs-hint">Submitted. The administrator will review and publish it. You can still add events.</p>}
       {status === 'published' && <p className="clubs-hint">Published. Students can apply now. Ask the administrator if the sessions must change. You can still add events.</p>}
 
-      <ClubScheduleEditor club={club} state={state} onChange={setState} sessionsDisabled={!editable || busy} sessionsReadOnly={!editable} eventsDisabled={busy} />
+      <ClubScheduleEditor club={club} state={state} onChange={setState} scheduleBlocks={scheduleBlocks}
+        sessionsDisabled={!editable || busy} sessionsReadOnly={!editable} eventsDisabled={busy} />
 
       {editable && incompleteTracks.length > 0 && (
         <p className="clubs-schedule-validation" role="status">
@@ -189,7 +190,7 @@ function ManagedClub({ club, termId, request, onChanged, onMessage, onError, onO
 }
 
 // The "I am a club president" tab: the clubs the student runs.
-export default function ClubPresidentPanel({ request, termId, clubs, applicationsClubId, onOpenApplications, onReload, onMessage, onError, onViewApplication }) {
+export default function ClubPresidentPanel({ request, termId, clubs, scheduleBlocks = [], applicationsClubId, onOpenApplications, onReload, onMessage, onError, onViewApplication }) {
   const applicationsClub = clubs.find((club) => String(club.id) === String(applicationsClubId));
 
   if (applicationsClub) {
@@ -223,6 +224,7 @@ export default function ClubPresidentPanel({ request, termId, clubs, application
       <ul className="clubs-list single">
         {clubs.map((club) => (
           <ManagedClub key={club.id} club={club} termId={termId} request={request}
+            scheduleBlocks={scheduleBlocks}
             onChanged={onReload} onMessage={onMessage} onError={onError} onOpenApplications={onOpenApplications} />
         ))}
       </ul>

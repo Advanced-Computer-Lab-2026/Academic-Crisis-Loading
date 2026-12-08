@@ -81,7 +81,13 @@ export const presentSessions = (sessions = []) => sessions.map((s) => ({
 
 export const presentEvents = (events = []) => [...events]
   .sort((a, b) => new Date(a.date) - new Date(b.date))
-  .map((e) => ({ id: String(e._id), name: e.name, date: new Date(e.date).toISOString().slice(0, 10) }));
+  .map((e) => ({
+    id: String(e._id),
+    name: e.name,
+    date: new Date(e.date).toISOString().slice(0, 10),
+    startTime: e.startTime || '',
+    endTime: e.endTime || ''
+  }));
 
 // status "none" = nobody has started a schedule for this club in this term.
 export function presentSchedule(schedule) {

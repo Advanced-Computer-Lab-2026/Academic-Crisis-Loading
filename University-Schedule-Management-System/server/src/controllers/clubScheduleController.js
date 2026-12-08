@@ -33,10 +33,23 @@ const trackSessionsSchema = Joi.object({
   sessions: Joi.array().items(sessionSchema).max(6).default([])
 });
 
-const eventsSchema = Joi.array().items(Joi.object({
+const eventSchema = Joi.object({
   name: Joi.string().trim().min(2).max(120).required(),
-  date: Joi.date().iso().required()
-})).max(30);
+  date: Joi.date().iso().required(),
+  startTime: TIME.allow('').default(''),
+  endTime: TIME.allow('').default('')
+}).custom((event, helpers) => {
+  const hasStart = Boolean(event.startTime);
+  const hasEnd = Boolean(event.endTime);
+  if (hasStart !== hasEnd || (hasStart && event.startTime >= event.endTime)) {
+    return helpers.error('any.invalid');
+  }
+  return event;
+}).messages({
+  'any.invalid': 'Provide both event times and make sure the end time is later than the start time.'
+});
+
+const eventsSchema = Joi.array().items(eventSchema).max(30);
 
 const scheduleBody = Joi.object({
   term: Joi.string().allow(''),
@@ -123,7 +136,7 @@ export async function managedClubs(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// PUT /api/clubs/:id/schedule   body: { term, trackSessions: [{ trackId, sessions }], events: [{ name, date }] }
+// PUT /api/clubs/:id/schedule   body: { term, trackSessions: [{ trackId, sessions }], events: [{ name, date, startTime?, endTime? }] }
 // The president saves a draft (only while it is a draft or was sent back). The administrator can
 // save at any time: a draft the administrator saves becomes "submitted" (ready to publish).
 export async function saveSchedule(req, res, next) {
@@ -178,7 +191,7 @@ export async function saveSchedule(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// PUT /api/clubs/:id/events   body: { term, events: [{ name, date }] }   (president or administrator)
+// PUT /api/clubs/:id/events   body: { term, events: [{ name, date, startTime?, endTime? }] }   (president or administrator)
 // Events can be changed at any time, even after the sessions are published.
 export async function saveEvents(req, res, next) {
   try {

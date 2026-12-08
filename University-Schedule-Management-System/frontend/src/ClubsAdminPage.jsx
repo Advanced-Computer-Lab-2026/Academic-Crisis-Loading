@@ -114,6 +114,7 @@ export default function ClubsAdminPage({ base, token }) {
   const [saving, setSaving] = useState(false);
   const [dialogError, setDialogError] = useState('');
   const [forceConfirmation, setForceConfirmation] = useState(null);
+  const [unpublishConfirmation, setUnpublishConfirmation] = useState(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
   const [presidentRemovalConfirmation, setPresidentRemovalConfirmation] = useState(null);
   const [creatingClub, setCreatingClub] = useState(false);
@@ -256,6 +257,14 @@ export default function ClubsAdminPage({ base, token }) {
     }
   }
 
+  async function confirmUnpublish() {
+    const confirmation = unpublishConfirmation;
+    setUnpublishConfirmation(null);
+    if (!confirmation) return;
+    if (confirmation.club) await schedulePatch(confirmation.club, 'unpublish');
+    else await publishAll(false);
+  }
+
   const counts = useMemo(() => clubs.reduce((acc, c) => ({ ...acc, [c.schedule.status]: (acc[c.schedule.status] || 0) + 1 }), {}), [clubs]);
   const shown = useMemo(() => clubs.filter((c) => filter === 'all' || c.schedule.status === filter), [clubs, filter]);
   const selectedClub = shown.find((club) => club.id === selectedClubId) || null;
@@ -320,7 +329,7 @@ export default function ClubsAdminPage({ base, token }) {
             {showPublishOptions && (
               <div className="clubs-publish-options" id="clubs-publish-options" role="group" aria-label="Club publication options">
                 <button type="button" className="clubs-publish-option" disabled={pastTerm} onClick={() => { setShowPublishOptions(false); publishAll(true); }}>Publish all submitted</button>
-                <button type="button" className="clubs-publish-option" onClick={() => { setShowPublishOptions(false); publishAll(false); }}>Unpublish all</button>
+                <button type="button" className="clubs-publish-option" onClick={() => { setShowPublishOptions(false); setUnpublishConfirmation({ all: true }); }}>Unpublish all</button>
               </div>
             )}
           </div>
@@ -466,7 +475,11 @@ export default function ClubsAdminPage({ base, token }) {
                 <h3>Important events</h3>
                 {selectedClub.schedule.events.length
                   ? <ul className="club-sessions" aria-label="Important events">
-                      {selectedClub.schedule.events.map((event) => <li key={event.id}><span><strong>{event.name}</strong> · {event.date}</span></li>)}
+                      {selectedClub.schedule.events.map((event) => (
+                        <li key={event.id}>
+                          <span><strong>{event.name}</strong> · {formatDate(event.date)}{event.startTime && event.endTime ? ` · ${event.startTime}–${event.endTime}` : ''}</span>
+                        </li>
+                      ))}
                     </ul>
                   : <p className="clubs-hint">No important events for this term.</p>}
               </details>
@@ -478,7 +491,7 @@ export default function ClubsAdminPage({ base, token }) {
                 {selectedClub.schedule.status === 'submitted' && <button type="button" className="clubs-btn secondary" onClick={() => sendBack(selectedClub)}>Send back</button>}
                 {selectedClub.president && <button type="button" className="clubs-btn secondary clubs-admin-remove-president" onClick={() => removePresident(selectedClub)}>Remove president</button>}
                 {selectedClub.schedule.status === 'published'
-                  ? <button type="button" className="clubs-btn clubs-admin-publish-action" onClick={() => schedulePatch(selectedClub, 'unpublish')}>Unpublish</button>
+                  ? <button type="button" className="clubs-btn clubs-admin-publish-action" onClick={() => setUnpublishConfirmation({ club: selectedClub })}>Unpublish</button>
                   : <button type="button" className="clubs-btn clubs-admin-publish-action" onClick={() => schedulePatch(selectedClub, 'publish')} disabled={!selectedClub.president || selectedClub.schedule.status === 'none' || pastTerm}>Publish</button>}
                 {selectedClub.canDelete && <button type="button" className="clubs-btn secondary clubs-admin-delete-club" onClick={() => deleteUnpublishedClub(selectedClub)}>Delete club</button>}
               </div>
@@ -587,6 +600,16 @@ export default function ClubsAdminPage({ base, token }) {
             setForceConfirmation(null);
             confirm();
           }}
+        />
+      )}
+      {unpublishConfirmation && (
+        <AccountStatusConfirmation
+          message={unpublishConfirmation.club
+            ? `Unpublish ${unpublishConfirmation.club.name}? Students will no longer be able to apply to it.`
+            : 'Unpublish all published clubs for this term? Students will no longer be able to apply to them.'}
+          dismissLabel="Close unpublish confirmation"
+          onCancel={() => setUnpublishConfirmation(null)}
+          onConfirm={confirmUnpublish}
         />
       )}
       {deleteConfirmation && (

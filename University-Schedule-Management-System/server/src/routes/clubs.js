@@ -8,7 +8,7 @@ import {
 } from '../controllers/clubScheduleController.js';
 import {
   listAvailableClubs, previewClub, applicationDefaults, applyToClub, myApplications,
-  myClubSessions, withdrawApplication, listApplications, downloadCv, decideApplication
+  myClubSessions, withdrawApplication, removeMember, listApplications, downloadCv, decideApplication
 } from '../controllers/clubApplicationController.js';
 import { uploadCv } from '../services/clubUploads.js';
 import { protect } from '../middleware/authMiddleware.js';
@@ -42,6 +42,7 @@ router.get('/applications/mine', studentOnly, myApplications);
 router.get('/my-sessions', studentOnly, myClubSessions);
 router.get('/applications/:applicationId/cv', studentOrAdministrator, downloadCv);
 router.patch('/applications/:applicationId/decision', studentOrAdministrator, decideApplication);
+router.delete('/applications/:applicationId/member', studentOrAdministrator, removeMember);
 router.delete('/applications/:applicationId', studentOnly, withdrawApplication);
 router.get('/students', administratorOnly, availableStudents);
 

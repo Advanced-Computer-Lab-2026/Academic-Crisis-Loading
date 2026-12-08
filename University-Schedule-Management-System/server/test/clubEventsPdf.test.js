@@ -12,7 +12,7 @@ test('builds a styled PDF with events sorted by date', () => {
     termName: 'Fall 2026',
     events: [
       { name: 'Closing celebration', date: '2026-11-20' },
-      { name: 'Welcome meeting', date: '2026-09-10' }
+      { name: 'Welcome meeting', date: '2026-09-10', startTime: '08:30', endTime: '10:00' }
     ]
   }));
 
@@ -20,6 +20,7 @@ test('builds a styled PDF with events sorted by date', () => {
   assert.match(pdf, /IMPORTANT EVENTS/);
   assert.match(pdf, /Arts & Culture/);
   assert.ok(pdf.indexOf('Welcome meeting') < pdf.indexOf('Closing celebration'));
+  assert.match(pdf, /8:30 AM to 10:00 AM/);
   assert.match(pdf, / re f/);
   assert.match(pdf, /PAGE 1 OF 1/);
 });

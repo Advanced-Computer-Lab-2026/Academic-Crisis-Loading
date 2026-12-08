@@ -170,7 +170,12 @@ function ClubCard({ club, scheduleView, onWithdraw, onPdf, onViewTracks, onToggl
             </button>
           </div>
           <ul className="club-sessions">
-            {club.events.map((e) => <li key={e.id}><span>{e.name}</span><em>{formatDate(e.date)}</em></li>)}
+            {club.events.map((e) => (
+              <li key={e.id}>
+                <span>{e.name}</span>
+                <em>{formatDate(e.date)}{e.startTime && e.endTime ? ` · ${e.startTime}–${e.endTime}` : ''}</em>
+              </li>
+            ))}
           </ul>
         </div>
       )}
@@ -300,9 +305,10 @@ function ClubApplicationDetailsPage({ application, club, track, onBack, onWithdr
   );
 }
 
-function ClubPresidentApplicationPage({ application, club, request, error, notice, onBack, onDecision, onError }) {
+function ClubPresidentApplicationPage({ application, club, request, error, notice, onBack, onDecision, onRemoveMember, onError }) {
   const [decisionNote, setDecisionNote] = useState('');
   const [confirmingRejection, setConfirmingRejection] = useState(false);
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const trackId = application.trackId || application.track?.id || application.track?._id;
   const track = club.tracks?.find((item) =>
     (trackId && String(item.id) === String(trackId)) || item.name === application.trackName
@@ -318,6 +324,7 @@ function ClubPresidentApplicationPage({ application, club, request, error, notic
   useEffect(() => {
     setDecisionNote('');
     setConfirmingRejection(false);
+    setConfirmingRemoval(false);
   }, [application.id]);
 
   return (
@@ -445,6 +452,24 @@ function ClubPresidentApplicationPage({ application, club, request, error, notic
           onConfirm={() => {
             setConfirmingRejection(false);
             onDecision(application, 'rejected', decisionNote);
+          }}
+        />
+      )}
+      {application.status === 'approved' && (
+        <div className="clubs-actions left clubs-review-decisions">
+          <button type="button" className="secondary-button clubs-remove-member" onClick={() => setConfirmingRemoval(true)}>
+            Remove student from club
+          </button>
+        </div>
+      )}
+      {confirmingRemoval && (
+        <AccountStatusConfirmation
+          message={`Remove ${application.fullName} from ${club.name}? Their membership will end.`}
+          dismissLabel="Close member removal confirmation"
+          onCancel={() => setConfirmingRemoval(false)}
+          onConfirm={() => {
+            setConfirmingRemoval(false);
+            onRemoveMember(application);
           }}
         />
       )}
@@ -666,6 +691,17 @@ export default function ClubsStudentPage({ base, token }) {
         onError={onError}
         onBack={() => setReviewingApplication(null)}
         onDecision={decideApplication}
+        onRemoveMember={async (app) => {
+          onError('');
+          try {
+            const result = await request(`/api/clubs/applications/${app.id}/member`, { method: 'DELETE' });
+            onMessage(result.message);
+            refresh();
+            setReviewingApplication(null);
+          } catch (e) {
+            onError(e.message);
+          }
+        }}
       />
     );
   }
@@ -937,6 +973,7 @@ export default function ClubsStudentPage({ base, token }) {
       {tab === 'president' && (
         <ClubPresidentPanel
           request={request} termId={termId} clubs={managed}
+          scheduleBlocks={data?.scheduleAvailable ? data.scheduleBlocks : []}
           applicationsClubId={presidentApplicationsClubId} onOpenApplications={setPresidentApplicationsClubId}
           onReload={refresh} onMessage={onMessage} onError={onError}
           onViewApplication={(application, club) => {

@@ -105,7 +105,23 @@ export async function listAvailableClubs(req, res, next) {
     }
     list.sort((a, b) => (order[a.match] - order[b.match]) || a.name.localeCompare(b.name));
 
-    res.json({ term: presentTerm(term), scheduleAvailable: context.scheduleAvailable, message: context.message, clubs: list });
+    const scheduleBlocks = context.scheduleAvailable
+      ? [
+          ...context.week.flatMap((day) => day.sessions.map((session) => ({
+            day: day.day,
+            startTime: session.startTime,
+            endTime: session.endTime
+          }))),
+          ...context.clubBlocks.map(({ day, startTime, endTime }) => ({ day, startTime, endTime }))
+        ]
+      : [];
+    res.json({
+      term: presentTerm(term),
+      scheduleAvailable: context.scheduleAvailable,
+      scheduleBlocks,
+      message: context.message,
+      clubs: list
+    });
   } catch (err) { next(err); }
 }
 
@@ -349,6 +365,29 @@ export async function withdrawApplication(req, res, next) {
     removeCvFile(application.cv?.storedName);
     await application.deleteOne();
     res.json({ message: application.status === 'approved' ? 'You left the club' : 'Application withdrawn' });
+  } catch (err) { next(err); }
+}
+
+// DELETE /api/clubs/applications/:applicationId/member (president or administrator)
+export async function removeMember(req, res, next) {
+  try {
+    if (!isId(req.params.applicationId)) return res.status(400).json({ message: 'Invalid application id' });
+    const application = await ClubApplication.findById(req.params.applicationId);
+    if (!application) return res.status(404).json({ message: 'Application not found' });
+    const club = await Club.findById(application.club);
+    if (!club) return res.status(404).json({ message: 'Club not found' });
+    if (!mayReview(req, club)) return res.status(403).json({ message: 'Only the club president can remove members' });
+    if (application.status !== 'approved') return res.status(409).json({ message: 'Only an approved member can be removed' });
+
+    removeCvFile(application.cv?.storedName);
+    await application.deleteOne();
+    const removedBy = roleOf(req) === 'administrator' ? 'an administrator' : 'the club president';
+    await safely(() => notifyUser(application.student, {
+      type: 'club-application',
+      title: 'Club membership ended',
+      message: `Your membership in ${club.name} was ended by ${removedBy}.`
+    }));
+    res.json({ message: `${application.fullName} was removed from ${club.name}` });
   } catch (err) { next(err); }
 }
 

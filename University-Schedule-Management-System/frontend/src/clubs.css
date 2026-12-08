@@ -488,6 +488,19 @@
 .clubs-student-page .clubs-review-decisions > :is(.primary-button, .secondary-button) { display: inline-flex; box-sizing: border-box; align-items: center; justify-content: center; width: 112px; min-height: 40px; margin: 0; padding: 8px 14px; border: 1px solid var(--md-primary); border-radius: 10px; font: 700 .78rem Manrope, sans-serif; line-height: 1.2; }
 .clubs-student-page .clubs-review-decisions > .primary-button { background: var(--md-primary); color: var(--md-on-primary); }
 .clubs-student-page .clubs-review-decisions > .secondary-button { border-color: color-mix(in srgb, var(--status-red-bar) 45%, var(--md-outline-v)); background: var(--t-card); color: var(--status-red-text); }
+.clubs-student-page .clubs-review-decisions > .clubs-remove-member {
+  width: auto;
+  min-width: 210px;
+  border-color: var(--md-primary);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  white-space: nowrap;
+  transition: filter .16s ease, box-shadow .16s ease;
+}
+.clubs-student-page .clubs-review-decisions > .clubs-remove-member:hover:not(:disabled) {
+  filter: brightness(.92);
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--md-primary) 24%, transparent);
+}
 .clubs-student-page .clubs-review-decisions > :is(.primary-button, .secondary-button):focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
 
 @media (max-width: 760px) {
@@ -2039,7 +2052,7 @@
 
 .clubs-president .clubs-events-editor .clubs-event-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(160px, .7fr) auto;
+  grid-template-columns: minmax(160px, 1.3fr) minmax(145px, .9fr) minmax(132px, .8fr) minmax(132px, .8fr) auto;
   align-items: end;
   gap: 10px;
   width: 100%;
@@ -2047,6 +2060,18 @@
   border: 1px solid var(--cp-line);
   border-radius: 11px;
   background: var(--cp-inset);
+}
+
+.clubs-president .clubs-event-conflict {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--md-tertiary);
+  border-radius: 8px;
+  background: var(--md-tertiary-c);
+  color: var(--md-on-tertiary-c);
+  font-size: .72rem;
+  line-height: 1.45;
 }
 
 .clubs-president .clubs-event-row input {
@@ -2059,6 +2084,57 @@
   border-radius: 9px;
   background: var(--cp-card);
   color: var(--cp-ink);
+}
+
+.clubs-president .clubs-event-time-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--cp-muted);
+  font-size: .68rem;
+  font-weight: 700;
+}
+
+.clubs-president .clubs-event-time-field > span:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.clubs-president .clubs-event-time-field small {
+  color: var(--cp-muted);
+  font-size: .62rem;
+  font-weight: 500;
+}
+
+.clubs-president .clubs-event-time-input {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.clubs-president .clubs-event-time-input > input {
+  display: block;
+}
+
+.clubs-president .clubs-event-time-input > span {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  padding: 0 2px;
+  transform: translateY(-50%);
+  background: var(--cp-card);
+  color: var(--cp-muted);
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.clubs-president .clubs-event-time-field input[type="time"] {
+  min-height: 42px;
+  padding: 8px;
+  font-variant-numeric: tabular-nums;
 }
 
 .clubs-president .clubs-events-editor .clubs-link.danger {

@@ -21,7 +21,9 @@ const trackSessionsSchema = new Schema({
 // An important event of the club (opening event, workshop...).
 const eventSchema = new Schema({
   name: { type: String, required: true, trim: true },
-  date: { type: Date, required: true }
+  date: { type: Date, required: true },
+  startTime: { type: String, default: "", validate: (value) => !value || TIME_RE.test(value) },
+  endTime: { type: String, default: "", validate: (value) => !value || TIME_RE.test(value) }
 });
 
 // Everything the president prepares for one club in one term, and where it is in the approval process:
