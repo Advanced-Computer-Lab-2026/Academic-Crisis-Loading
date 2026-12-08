@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { previewWeek } from '../src/services/clubMatching.js';
+import { canRequestTrackHead, previewWeek } from '../src/services/clubMatching.js';
+
+test('track-head requests require a conflict-free schedule and no active request', () => {
+  assert.equal(canRequestTrackHead('fits', false), true);
+  assert.equal(canRequestTrackHead('conflict', false), false);
+  assert.equal(canRequestTrackHead('unknown', false), false);
+  assert.equal(canRequestTrackHead('fits', true), false);
+});
 
 test('club week preview keeps timetable details and includes Friday', () => {
   const preview = previewWeek(

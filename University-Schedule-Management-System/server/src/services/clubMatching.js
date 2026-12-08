@@ -49,6 +49,10 @@ export function matchClub(sessions = [], busyByDay) {
   return { match, sessions: result };
 }
 
+export function canRequestTrackHead(match, hasActiveRequest) {
+  return match === "fits" && !hasActiveRequest;
+}
+
 // Checks one club own sessions: start before end, and no two sessions overlap on the same day.
 export function validateSessions(sessions = []) {
   for (const s of sessions) {

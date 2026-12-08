@@ -6,7 +6,8 @@ const QUARTER_HOUR = 15;
 const TYPES = ['lecture', 'tutorial', 'lab'];
 // Study sessions booked in the Study Planner have their own type, colour and label.
 const STUDY_TYPE = 'study-session';
-const TYPE_LABELS = { lecture: 'Lecture', tutorial: 'Tutorial', lab: 'Lab', [STUDY_TYPE]: 'Study session' };
+const CLUB_TYPE = 'club';
+const TYPE_LABELS = { lecture: 'Lecture', tutorial: 'Tutorial', lab: 'Lab', [STUDY_TYPE]: 'Study session', [CLUB_TYPE]: 'Club session' };
 
 const PinIcon = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>;
 const RestIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v3M12 3.5v3"/></svg>;
@@ -79,7 +80,7 @@ export default function WeeklyTimetable({ week, showChangeRequests, onRequestCha
     {showHeading && <div className="weekly-timetable-heading">
       <div><h3>Weekly timetable</h3>{showTimeHint && <span>Times are shown in 24-hour format.</span>}</div>
       <div className="weekly-timetable-legend" aria-label="Session types">
-        {[...TYPES, ...(sessions.some(item => String(item.session.type).toLowerCase() === STUDY_TYPE) ? [STUDY_TYPE] : [])].map(type => <span key={type} data-type={type} onPointerEnter={() => setFocus({type})} onPointerLeave={() => setFocus(null)}><i aria-hidden="true"/>{typeLabel(type)}</span>)}
+        {[...TYPES, ...(sessions.some(item => String(item.session.type).toLowerCase() === STUDY_TYPE) ? [STUDY_TYPE] : []), ...(sessions.some(item => String(item.session.type).toLowerCase() === CLUB_TYPE) ? [CLUB_TYPE] : [])].map(type => <span key={type} data-type={type} onPointerEnter={() => setFocus({type})} onPointerLeave={() => setFocus(null)}><i aria-hidden="true"/>{typeLabel(type)}</span>)}
       </div>
     </div>}
     <div ref={timetableRef} className="weekly-timetable-scroll" role="region" tabIndex={0} aria-label={`${label}; scroll horizontally to view all days`}>
@@ -123,7 +124,7 @@ export default function WeeklyTimetable({ week, showChangeRequests, onRequestCha
           const endSlot = Math.min(slotCount, Math.ceil((end - timelineStart) / QUARTER_HOUR));
           const duration = Math.max(1, endSlot - startSlot);
           const type = String(session.type || '').toLowerCase();
-          const interactive = typeof onSessionClick === 'function' && type !== STUDY_TYPE;
+          const interactive = typeof onSessionClick === 'function' && type !== STUDY_TYPE && type !== CLUB_TYPE;
           const selectSession = () => onSessionClick({...session, day});
           const dimmed = focus && !(focus.type ? focus.type === type : focus.course === session.courseCode);
           return <article

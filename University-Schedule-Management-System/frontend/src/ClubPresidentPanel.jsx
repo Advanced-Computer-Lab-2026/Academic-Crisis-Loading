@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import ClubScheduleEditor, { initialScheduleState, schedulePayload, cleanEvents } from './ClubScheduleEditor.jsx';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import { eventsPdfPath, STATUS_TEXT } from './clubsApi.js';
 import SearchBar from './SearchBar.jsx';
 import './clubs.css';
@@ -65,6 +66,11 @@ function Applications({ club, termId, request, onError, onViewApplication }) {
               <div>
                 <strong>{a.fullName}</strong>
                 <span className="club-tag">{a.trackName || 'General'}</span>
+                {a.isTrackHead && (
+                  <span className="clubs-track-head-badge">
+                    {a.status === 'approved' ? 'Track head' : a.status === 'rejected' ? 'Head request rejected' : 'Head requested'}
+                  </span>
+                )}
               </div>
               <div className="clubs-admin-application-actions">
                 <span className={`club-status ${a.status === 'approved' ? 'on' : a.status === 'rejected' ? 'off' : 'wait'}`}>{APPLICATION_TEXT[a.status]}</span>
@@ -85,6 +91,7 @@ function ManagedClub({ club, termId, request, onChanged, onMessage, onError, onO
   const editable = status === 'none' || status === 'draft';
   const [state, setState] = useState(() => initialScheduleState(club));
   const [busy, setBusy] = useState(false);
+  const [withdrawConfirmation, setWithdrawConfirmation] = useState(false);
   const scheduleTracks = club.tracks.length ? club.tracks : [{ id: 'none', name: 'Club sessions' }];
   const incompleteTracks = scheduleTracks.filter((track) => {
     const sessions = state.sessionsByTrack[track.id] || [];
@@ -134,11 +141,18 @@ function ManagedClub({ club, termId, request, onChanged, onMessage, onError, onO
       <ClubScheduleEditor club={club} state={state} onChange={setState} sessionsDisabled={!editable || busy} sessionsReadOnly={!editable} eventsDisabled={busy} />
 
       {editable && incompleteTracks.length > 0 && (
-        <p className="clubs-hint" role="status">
-          Add at least one valid session to every track before submitting. Missing: {incompleteTracks.map((track) => track.name).join(', ')}.
+        <p className="clubs-schedule-validation" role="status">
+          <span className="clubs-schedule-validation-icon" aria-hidden="true">!</span>
+          <span>
+            <strong>Complete the sessions before submitting</strong>
+            <small>Add at least one valid session to each track. Missing: {incompleteTracks.map((track) => track.name).join(', ')}.</small>
+          </span>
         </p>
       )}
-      <p className="club-meta">{club.memberCount} member{club.memberCount === 1 ? '' : 's'} this term</p>
+      <p className="club-meta clubs-member-count">
+        <strong>{club.memberCount}</strong>
+        <span>member{club.memberCount === 1 ? '' : 's'} this term</span>
+      </p>
       <div className="clubs-actions left wrap">
         {editable ? (
           <>
@@ -150,7 +164,7 @@ function ManagedClub({ club, termId, request, onChanged, onMessage, onError, onO
         )}
         {status === 'submitted' && (
           <button type="button" className="clubs-btn secondary" disabled={busy}
-            onClick={() => run(`/api/clubs/${club.id}/schedule/withdraw`, { method: 'POST', body: JSON.stringify({ term: termId }) })}>
+            onClick={() => setWithdrawConfirmation(true)}>
             Withdraw to edit sessions
           </button>
         )}
@@ -159,7 +173,17 @@ function ManagedClub({ club, termId, request, onChanged, onMessage, onError, onO
           Download events PDF
         </button>
       </div>
-
+      {withdrawConfirmation && (
+        <AccountStatusConfirmation
+          message="Withdraw this schedule from administrator review? It will return to draft so you can edit it, and you’ll need to submit it again."
+          dismissLabel="Close schedule withdrawal confirmation"
+          onCancel={() => setWithdrawConfirmation(false)}
+          onConfirm={() => {
+            setWithdrawConfirmation(false);
+            run(`/api/clubs/${club.id}/schedule/withdraw`, { method: 'POST', body: JSON.stringify({ term: termId }) });
+          }}
+        />
+      )}
     </li>
   );
 }

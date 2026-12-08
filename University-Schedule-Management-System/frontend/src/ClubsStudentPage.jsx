@@ -94,6 +94,9 @@ function ClubCard({ club, scheduleView, onWithdraw, onPdf, onViewTracks, onToggl
               ? <span className={`club-status ${statusClass(app.status)}`}>{APPLICATION_TEXT[app.status]}</span>
               : club.isPresident ? <span className="club-status on">You are the president</span>
                 : club.isFull ? <span className="club-status off">Full</span> : null}
+            {app?.isTrackHead && ['pending', 'approved'].includes(app.status) && (
+              <span className="clubs-track-head-badge">{app.status === 'approved' ? 'Track head' : 'Head requested'}</span>
+            )}
             {onClose && app?.status === 'approved' && acceptedTrack && onToggleSchedule && (
               <button
                 type="button"
@@ -229,6 +232,15 @@ function ClubApplicationDetailsPage({ application, club, track, onBack, onWithdr
         <span className={`club-status ${statusClass(application.status)}`}>{APPLICATION_TEXT[application.status] || application.status}</span>
       </header>
 
+      {application.isTrackHead && (
+        <p className="clubs-track-head-notice">
+          {application.status === 'approved'
+            ? 'You are the head of this track.'
+            : application.status === 'rejected'
+              ? 'Your request to be the head of this track was rejected.'
+              : 'You requested to be the head of this track.'}
+        </p>
+      )}
       {application.clashesWithSchedule && <p className="clubs-warning">This track clashes with your schedule. You can still apply.</p>}
       {application.status !== 'pending' && (
         <p className="clubs-application-decision-note">
@@ -324,6 +336,11 @@ function ClubPresidentApplicationPage({ application, club, request, error, notic
 
       {notice && <p className="clubs-notice" role="status">{notice}</p>}
       {error && <p className="clubs-error" role="alert">{error}</p>}
+      {application.isTrackHead && (
+        <p className="clubs-track-head-notice" role="status">
+          The applicant requested to be the head of this track. Approval rechecks their schedule and head-role eligibility.
+        </p>
+      )}
       {application.clashesWithSchedule && <p className="clubs-warning">This track clashes with the applicant’s class schedule.</p>}
 
       <dl className="clubs-review-stats">
@@ -444,7 +461,7 @@ export default function ClubsStudentPage({ base, token }) {
   const [mine, setMine] = useState([]);
   const [tab, setTab] = useState('clubs');
   const [clubScope, setClubScope] = useState('all');
-  const [filter, setFilter] = useState('fits');
+  const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [selectedClubId, setSelectedClubId] = useState(null);
   const [applying, setApplying] = useState(null);
@@ -837,6 +854,12 @@ export default function ClubsStudentPage({ base, token }) {
                           <span className="clubs-student-club-row-head">
                             <strong>{club.name}</strong>
                             <span className="club-tag">{club.category}</span>
+                            {(club.myApplication?.status === 'approved' || club.isPresident) && (
+                              <span className="clubs-student-club-badges">
+                                {club.myApplication?.status === 'approved' && <span className="clubs-joined-badge">Joined</span>}
+                                {club.isPresident && <span className="clubs-president-badge">President</span>}
+                              </span>
+                            )}
                           </span>
                           <small>
                             {club.president?.name || 'President not chosen'} · {club.tracks.length} {club.tracks.length === 1 ? 'track' : 'tracks'} · {club.memberCount} members
@@ -893,6 +916,7 @@ export default function ClubsStudentPage({ base, token }) {
               <li key={a.id}>
                 <strong>{a.clubName}</strong>
                 <span className="club-tag">{a.trackName || 'General'}</span>
+                {a.isTrackHead && <span className="clubs-track-head-badge">{a.status === 'approved' ? 'Track head' : a.status === 'rejected' ? 'Head request rejected' : 'Head requested'}</span>}
                 <span className={`club-status ${statusClass(a.status)}`}>{APPLICATION_TEXT[a.status]}</span>
                 {a.clashesWithSchedule && <em>Clashes with your classes</em>}
                 {a.decisionNote && <em>Note: {a.decisionNote}</em>}

@@ -6,14 +6,14 @@ import { ClubApplication } from '../models/ClubApplication.js';
 import { User } from '../models/User.js';
 import { notifyUser } from '../services/notificationService.js';
 import { removeCvFile, cvPath } from '../services/clubUploads.js';
-import { matchClub, previewWeek } from '../services/clubMatching.js';
+import { canRequestTrackHead, matchClub, previewWeek } from '../services/clubMatching.js';
 import {
   isPastTerm, isClubApplicationDeadlinePassed, PAST_CLUBS_UNAVAILABLE_MESSAGE,
   CLUB_APPLICATION_DEADLINE_PASSED_MESSAGE
 } from '../utils/clubTermStatus.js';
 import {
   isId, roleOf, userId, resolveTerm, presentTerm, termName, presentClub, presentSessions, presentEvents,
-  offeredTracks, memberCounts, safely, loadClub, studentContext, presentPerson
+  offeredTracks, sessionsOfTrack, memberCounts, safely, loadClub, studentContext, presentPerson
 } from '../services/clubHelpers.js';
 
 const presentApplication = (a, extra = {}) => ({
@@ -25,6 +25,7 @@ const presentApplication = (a, extra = {}) => ({
   status: a.status,
   decisionNote: a.decisionNote || '',
   clashesWithSchedule: Boolean(a.clashesWithSchedule),
+  isTrackHead: Boolean(a.isTrackHead),
   createdAt: a.createdAt,
   decidedAt: a.decidedAt || null,
   ...extra
@@ -50,6 +51,9 @@ export async function listAvailableClubs(req, res, next) {
     const members = await memberCounts(term._id, clubs.map((c) => c._id));
     const mine = await ClubApplication.find({ student: me, term: term._id }).lean();
     const myByClub = new Map(mine.map((a) => [String(a.club), a]));
+    const hasTrackHeadRole = mine.some((application) =>
+      application.isTrackHead && ['pending', 'approved'].includes(application.status)
+    );
     const context = await studentContext(req, term._id);
 
     const order = { fits: 0, unknown: 1, conflict: 2 };
@@ -62,7 +66,15 @@ export async function listAvailableClubs(req, res, next) {
 
       const checked = tracks.map((t) => {
         const { match, sessions } = matchClub(presentSessions(t.sessions), busy);
-        return { id: t.id, name: t.name, committee: t.committee, description: t.description, match, sessions };
+        return {
+          id: t.id,
+          name: t.name,
+          committee: t.committee,
+          description: t.description,
+          match,
+          canRequestHead: canRequestTrackHead(match, hasTrackHeadRole),
+          sessions
+        };
       });
       const overall = checked.some((t) => t.match === 'fits') ? 'fits'
         : checked.every((t) => t.match === 'unknown') ? 'unknown' : 'conflict';
@@ -82,6 +94,7 @@ export async function listAvailableClubs(req, res, next) {
               status: application.status,
               trackId: application.track ? String(application.track) : null,
               trackName: application.trackName,
+              isTrackHead: Boolean(application.isTrackHead),
               note: application.decisionNote || ''
             }
           : null,
@@ -147,11 +160,12 @@ const applicationSchema = Joi.object({
   motivation: Joi.string().trim().min(20).max(2000).required().messages({
     'string.min': 'Tell the club in a few sentences why you want to join (at least 20 characters)'
   }),
-  previousActivities: Joi.string().trim().allow('').max(2000).default('')
+  previousActivities: Joi.string().trim().allow('').max(2000).default(''),
+  requestTrackHead: Joi.boolean().default(false)
 });
 
 // POST /api/clubs/:id/applications   (student). multipart/form-data with a "cv" file.
-// A clash with the student schedule does not block the application: it is only recorded.
+// Schedule clashes do not block regular applications, but a track-head request must be conflict-free.
 // The president of the club cannot apply to it.
 export async function applyToClub(req, res, next) {
   let kept = false;
@@ -187,6 +201,17 @@ export async function applyToClub(req, res, next) {
     if (existingApplication && String(existingApplication.track || '') === String(track.id || '')) {
       return res.status(409).json({ message: 'Choose a different track from the one you were rejected from' });
     }
+    if (value.requestTrackHead) {
+      const activeTrackHead = await ClubApplication.findOne({
+        student: me,
+        term: term._id,
+        isTrackHead: true,
+        status: { $in: ['pending', 'approved'] }
+      }).select('_id').lean();
+      if (activeTrackHead) {
+        return res.status(409).json({ message: 'You already have a pending or approved track-head request for this term.' });
+      }
+    }
     const members = await memberCounts(term._id, [club._id]);
     if (club.maxMembers && (members.get(String(club._id)) || 0) >= club.maxMembers) {
       return res.status(409).json({ message: 'This club is full' });
@@ -195,6 +220,13 @@ export async function applyToClub(req, res, next) {
     // Does the track clash with the weekly classes? (only recorded for the president, never blocks)
     const context = await studentContext(req, term._id);
     const { match } = matchClub(presentSessions(track.sessions), context.busyFor(club._id));
+    if (value.requestTrackHead && !canRequestTrackHead(match, false)) {
+      return res.status(409).json({
+        message: match === 'unknown'
+          ? 'Your schedule is unavailable, so we cannot verify your eligibility to be a track head.'
+          : 'You can only request to be a track head if every club session fits your schedule.'
+      });
+    }
 
     const previousCv = existingApplication?.cv?.storedName;
     const application = existingApplication || new ClubApplication();
@@ -218,6 +250,7 @@ export async function applyToClub(req, res, next) {
       previousActivities: value.previousActivities,
       cv: { originalName: req.file.originalname, storedName: req.file.filename, mimeType: req.file.mimetype, size: req.file.size },
       clashesWithSchedule: match === 'conflict',
+      isTrackHead: value.requestTrackHead,
       status: 'pending',
       decisionNote: '',
       decidedBy: null,
@@ -231,7 +264,7 @@ export async function applyToClub(req, res, next) {
       await safely(() => notifyUser(club.president, {
         type: 'club-application',
         title: 'New club application',
-        message: `${value.fullName} applied to ${club.name} (${track.name}) for ${termName(term)}.`
+        message: `${value.fullName} applied to ${club.name} (${track.name}) for ${termName(term)}.${value.requestTrackHead ? ' They requested to be the track head.' : ''}`
       }));
     }
     res.status(201).json({ message: `Your application to ${club.name} was sent to the club president`, applicationId: String(application._id) });
@@ -267,6 +300,43 @@ export async function myApplications(req, res, next) {
         previousRejections: a.previousRejections || []
       }))
     });
+  } catch (err) { next(err); }
+}
+
+// GET /api/clubs/my-sessions?term=   (student)
+export async function myClubSessions(req, res, next) {
+  try {
+    const resolved = await resolveTerm(req.query.term);
+    if (resolved.error) return res.status(resolved.status || 400).json({ message: resolved.error });
+
+    const approved = await ClubApplication.find({
+      student: userId(req),
+      term: resolved.term._id,
+      status: 'approved'
+    }).populate('club', 'name').lean();
+    const schedules = approved.length
+      ? await ClubSchedule.find({
+        club: { $in: approved.map((application) => application.club?._id).filter(Boolean) },
+        term: resolved.term._id,
+        status: 'published'
+      }).lean()
+      : [];
+    const scheduleByClub = new Map(schedules.map((schedule) => [String(schedule.club), schedule]));
+    const sessions = approved.flatMap((application) => sessionsOfTrack(
+      scheduleByClub.get(String(application.club?._id)),
+      application.track
+    ).map((session) => ({
+      id: String(session._id),
+      clubId: String(application.club._id),
+      clubName: application.club.name,
+      trackName: application.trackName || '',
+      day: session.day,
+      startTime: session.startTime,
+      endTime: session.endTime,
+      location: session.location || ''
+    })));
+
+    res.json({ term: presentTerm(resolved.term), sessions });
   } catch (err) { next(err); }
 }
 
@@ -350,6 +420,37 @@ export async function decideApplication(req, res, next) {
     if (!mayReview(req, club)) return res.status(403).json({ message: 'Only the club president can decide on applications' });
     if (application.status !== 'pending') return res.status(409).json({ message: `This application was already ${application.status}` });
 
+    if (value.decision === 'approved' && application.isTrackHead) {
+      const activeTrackHead = await ClubApplication.findOne({
+        _id: { $ne: application._id },
+        student: application.student,
+        term: application.term,
+        isTrackHead: true,
+        status: { $in: ['pending', 'approved'] }
+      }).select('_id').lean();
+      if (activeTrackHead) {
+        return res.status(409).json({ message: 'This student already has another pending or approved track-head request for this term.' });
+      }
+
+      const context = await studentContext({ user: { id: String(application.student) } }, application.term);
+      if (!context.scheduleAvailable) {
+        return res.status(409).json({ message: 'The student schedule is unavailable, so track-head eligibility cannot be verified.' });
+      }
+      const schedule = await ClubSchedule.findOne({
+        club: club._id,
+        term: application.term,
+        status: 'published'
+      });
+      const trackSessions = sessionsOfTrack(schedule, application.track);
+      if (!trackSessions.length) {
+        return res.status(409).json({ message: 'The published sessions for this track are no longer available.' });
+      }
+      const { match } = matchClub(presentSessions(trackSessions), context.busyFor(club._id));
+      if (!canRequestTrackHead(match, false)) {
+        return res.status(409).json({ message: 'The track now clashes with the student schedule, so this application cannot be approved as a track head.' });
+      }
+    }
+
     if (value.decision === 'approved' && club.maxMembers) {
       const members = await memberCounts(application.term, [club._id]);
       if ((members.get(String(club._id)) || 0) >= club.maxMembers) {
@@ -366,7 +467,9 @@ export async function decideApplication(req, res, next) {
       type: 'club-application',
       title: value.decision === 'approved' ? 'Club application approved' : 'Club application rejected',
       message: value.decision === 'approved'
-        ? `You were accepted in ${club.name} (${application.trackName || 'general'}).${value.note ? ` Note: ${value.note}` : ''}`
+        ? `${application.isTrackHead
+          ? `You were accepted as the head of ${application.trackName || 'this track'} in ${club.name}`
+          : `You were accepted in ${club.name} (${application.trackName || 'general'})`}.${value.note ? ` Note: ${value.note}` : ''}`
         : `Your application to ${club.name} was rejected.${value.note ? ` Note: ${value.note}` : ''}`
     }));
     res.json({ message: `Application ${value.decision}` });

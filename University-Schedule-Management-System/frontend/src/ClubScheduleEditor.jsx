@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import ClubSessionsEditor, { cleanSessions } from './ClubSessionsEditor.jsx';
 import './clubs.css';
 
@@ -30,22 +32,39 @@ export function schedulePayload(state, termId) {
 }
 
 function EventsEditor({ events, onChange, disabled }) {
+  const [removalIndex, setRemovalIndex] = useState(null);
   const update = (i, key, value) => onChange(events.map((e, x) => (x === i ? { ...e, [key]: value } : e)));
   return (
-    <fieldset className="clubs-sessions" disabled={disabled}>
-      <legend>Important events (students can download them as a PDF)</legend>
-      {events.length === 0 && <p className="clubs-hint">No events yet, for example the opening event.</p>}
-      {events.map((e, i) => (
-        <div className="clubs-event-row" key={i}>
-          <input aria-label={`Event ${i + 1} name`} placeholder="Event name" value={e.name} maxLength={120} onChange={(ev) => update(i, 'name', ev.target.value)} />
-          <input type="date" aria-label={`Event ${i + 1} date`} value={e.date} onChange={(ev) => update(i, 'date', ev.target.value)} />
-          <button type="button" className="clubs-link danger" onClick={() => onChange(events.filter((_, x) => x !== i))}>Remove</button>
-        </div>
-      ))}
-      {events.length < 30 && (
-        <button type="button" className="clubs-link" onClick={() => onChange([...events, { name: '', date: '' }])}>+ Add an event</button>
+    <>
+      <fieldset className="clubs-sessions clubs-events-editor" disabled={disabled}>
+        <legend>Important events</legend>
+        <p className="clubs-events-note">Add key dates for your club. Students can download the event list as a PDF.</p>
+        {events.map((e, i) => (
+          <div className="clubs-event-row" key={i}>
+            <input aria-label={`Event ${i + 1} name`} placeholder="Event name" value={e.name} maxLength={120} onChange={(ev) => update(i, 'name', ev.target.value)} />
+            <input type="date" aria-label={`Event ${i + 1} date`} value={e.date} onChange={(ev) => update(i, 'date', ev.target.value)} />
+            <button type="button" className="clubs-link danger" onClick={() => setRemovalIndex(i)}>Remove</button>
+          </div>
+        ))}
+        {events.length < 30 && (
+          <button type="button" className="clubs-add-event" onClick={() => onChange([...events, { name: '', date: '' }])}>
+            <span aria-hidden="true">+</span> Add an event
+          </button>
+        )}
+      </fieldset>
+      {removalIndex !== null && (
+        <AccountStatusConfirmation
+          message={`Remove "${events[removalIndex]?.name || 'this event'}"?`}
+          dismissLabel="Close event removal confirmation"
+          onCancel={() => setRemovalIndex(null)}
+          onConfirm={() => {
+            const index = removalIndex;
+            setRemovalIndex(null);
+            onChange(events.filter((_, eventIndex) => eventIndex !== index));
+          }}
+        />
       )}
-    </fieldset>
+    </>
   );
 }
 

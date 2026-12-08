@@ -27,6 +27,7 @@ const clubApplicationSchema = new Schema(
 
     // True when the chosen track clashed with the student weekly classes at the time of applying.
     clashesWithSchedule: { type: Boolean, default: false },
+    isTrackHead: { type: Boolean, default: false },
 
     status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
     decisionNote: { type: String, trim: true, default: "" },

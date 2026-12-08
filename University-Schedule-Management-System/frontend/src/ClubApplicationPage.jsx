@@ -8,6 +8,7 @@ const MAX_CV = 5 * 1024 * 1024;
 export default function ClubApplicationPage({ request, club, track, termId, onBack, onDone }) {
   const [form, setForm] = useState({ fullName: '', major: '', gpa: '', motivation: '', previousActivities: '' });
   const [cv, setCv] = useState(null);
+  const [requestTrackHead, setRequestTrackHead] = useState(false);
   const [preview, setPreview] = useState(null);
   const [showSchedule, setShowSchedule] = useState(true);
   const [error, setError] = useState('');
@@ -43,6 +44,7 @@ export default function ClubApplicationPage({ request, club, track, termId, onBa
     const body = new FormData();
     body.append('term', termId);
     body.append('track', track.id || '');
+    body.append('requestTrackHead', String(requestTrackHead));
     Object.entries(form).forEach(([key, value]) => body.append(key, value));
     body.append('cv', cv);
     setSending(true);
@@ -56,6 +58,15 @@ export default function ClubApplicationPage({ request, club, track, termId, onBa
     }
   }
 
+  const canRequestTrackHead = track.canRequestHead === true;
+  const trackHeadReason = track.match === 'conflict'
+    ? 'This track clashes with your schedule. You can still apply as a member, but cannot request the head role.'
+    : track.match === 'unknown'
+      ? 'Your schedule is unavailable. A schedule check is required to request the head role.'
+      : canRequestTrackHead
+        ? 'Track-head requests require no schedule clashes. Only one head request is allowed per term.'
+        : 'You already have a pending or approved head request for this term.';
+
   return (
     <section className="clubs-page clubs-application-page">
       <button type="button" className="clubs-btn secondary clubs-application-back" onClick={onBack}>← Back to clubs</button>
@@ -63,7 +74,14 @@ export default function ClubApplicationPage({ request, club, track, termId, onBa
         <div>
           <span className="clubs-application-kicker">CLUB APPLICATION</span>
           <h1 id="club-application-heading">Apply to {club.name}</h1>
-          <p>Track: <strong>{track.name}</strong>{track.committee ? ` (${track.committee})` : ''}. Your application goes to the club president, who approves or rejects it.</p>
+          <div className="clubs-application-header-details">
+            <span className="clubs-application-track-chip">
+              <small>TRACK</small>
+              <strong>{track.name}</strong>
+              {track.committee && <span>{track.committee}</span>}
+            </span>
+            <p>Submit your application for review by the club president.</p>
+          </div>
           <p className="club-president-contact">
             <span>President email</span>
             {club.president?.email
@@ -113,6 +131,18 @@ export default function ClubApplicationPage({ request, club, track, termId, onBa
         <label>Previous extracurricular activities (optional)
           <textarea rows="4" value={form.previousActivities} onChange={(e) => set('previousActivities', e.target.value)} maxLength={2000} placeholder="Clubs, volunteering, competitions, roles…" />
         </label>
+        <div className={`clubs-track-head-option${canRequestTrackHead ? '' : ' is-disabled'}`}>
+          <label className="clubs-track-head-choice">
+            <input
+              type="checkbox"
+              checked={requestTrackHead}
+              onChange={(event) => setRequestTrackHead(event.target.checked)}
+              disabled={!canRequestTrackHead || sending}
+            />
+            <span>Request to be the head of this track</span>
+          </label>
+          <p>{trackHeadReason}</p>
+        </div>
         <label>CV (PDF, DOC or DOCX, up to 5 MB)
           <input type="file" accept=".pdf,.doc,.docx" onChange={pickFile} required />
         </label>

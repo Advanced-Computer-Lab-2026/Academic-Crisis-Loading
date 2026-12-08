@@ -118,7 +118,7 @@ export default function ClubsAdminPage({ base, token }) {
   const [presidentRemovalConfirmation, setPresidentRemovalConfirmation] = useState(null);
   const [creatingClub, setCreatingClub] = useState(false);
   const [newClub, setNewClub] = useState({
-    name: '', category: 'General', establishedYear: '', about: '', vision: '', mission: '', contactEmail: '', maxMembers: ''
+    name: '', category: 'General', establishedYear: '', about: '', vision: '', mission: '', contactEmail: '', maxMembers: '', tracks: []
   });
   const [createError, setCreateError] = useState('');
   const [createSaving, setCreateSaving] = useState(false);
@@ -176,7 +176,7 @@ export default function ClubsAdminPage({ base, token }) {
     try {
       const data = await request('/api/clubs', { method: 'POST', body: JSON.stringify(body) });
       setCreatingClub(false);
-      setNewClub({ name: '', category: 'General', establishedYear: '', about: '', vision: '', mission: '', contactEmail: '', maxMembers: '' });
+      setNewClub({ name: '', category: 'General', establishedYear: '', about: '', vision: '', mission: '', contactEmail: '', maxMembers: '', tracks: [] });
       setQuery('');
       setFilter('all');
       setSelectedClubId(null);
@@ -530,6 +530,42 @@ export default function ClubsAdminPage({ base, token }) {
                   <label className="clubs-create-field is-wide"><span>Mission</span>
                     <textarea rows="3" maxLength={2000} value={newClub.mission} onChange={(e) => setNewClub((current) => ({ ...current, mission: e.target.value }))} />
                   </label>
+                </div>
+              </FormSection>
+              <FormSection title="Tracks" icon="layers" note="Optional · add up to 50 tracks students can apply to">
+                <div className="clubs-create-tracks">
+                  {newClub.tracks.map((track, index) => (
+                    <div className="clubs-create-track" key={index}>
+                      <div className="ed-grid">
+                        <label className="clubs-create-field"><span>Track name</span>
+                          <input value={track.name} onChange={(e) => setNewClub((current) => ({
+                            ...current,
+                            tracks: current.tracks.map((item, trackIndex) => trackIndex === index ? { ...item, name: e.target.value } : item)
+                          }))} required maxLength={100} />
+                        </label>
+                        <label className="clubs-create-field"><span>Committee <small>Optional</small></span>
+                          <input value={track.committee} onChange={(e) => setNewClub((current) => ({
+                            ...current,
+                            tracks: current.tracks.map((item, trackIndex) => trackIndex === index ? { ...item, committee: e.target.value } : item)
+                          }))} maxLength={100} />
+                        </label>
+                        <label className="clubs-create-field is-wide"><span>Description <small>Optional</small></span>
+                          <textarea rows="2" value={track.description} onChange={(e) => setNewClub((current) => ({
+                            ...current,
+                            tracks: current.tracks.map((item, trackIndex) => trackIndex === index ? { ...item, description: e.target.value } : item)
+                          }))} maxLength={2000} />
+                        </label>
+                      </div>
+                      <button type="button" className="clubs-create-remove-track" aria-label={`Remove track ${index + 1}`}
+                        onClick={() => setNewClub((current) => ({ ...current, tracks: current.tracks.filter((_, trackIndex) => trackIndex !== index) }))}>
+                        Remove track
+                      </button>
+                    </div>
+                  ))}
+                  <button type="button" className="clubs-create-add-track" disabled={newClub.tracks.length >= 50}
+                    onClick={() => setNewClub((current) => ({ ...current, tracks: [...current.tracks, { name: '', committee: '', description: '' }] }))}>
+                    Add track
+                  </button>
                 </div>
               </FormSection>
             </fieldset>

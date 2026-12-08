@@ -20,10 +20,10 @@ export default function ClubSessionsEditor({ sessions, onChange, disabled = fals
             </select>
             <input className="clubs-session-location" aria-label={`Session ${i + 1} location`} placeholder="Location" value={s.location} onChange={(e) => update(i, 'location', e.target.value)} />
             <label className="clubs-session-time-field">Start time
-              <input className="clubs-session-start" type="time" aria-label={`Session ${i + 1} start`} value={s.startTime} onChange={(e) => update(i, 'startTime', e.target.value)} required />
+              <input className="clubs-session-start" type="time" step="300" aria-label={`Session ${i + 1} start time`} value={s.startTime} onChange={(e) => update(i, 'startTime', e.target.value)} required />
             </label>
             <label className="clubs-session-time-field">End time
-              <input className="clubs-session-end" type="time" aria-label={`Session ${i + 1} end`} value={s.endTime} onChange={(e) => update(i, 'endTime', e.target.value)} required />
+              <input className="clubs-session-end" type="time" step="300" aria-label={`Session ${i + 1} end time`} value={s.endTime} onChange={(e) => update(i, 'endTime', e.target.value)} required />
             </label>
             {!readOnly && <button type="button" className="clubs-link danger clubs-session-remove" onClick={() => onChange(sessions.filter((_, x) => x !== i))}>Remove</button>}
           </div>

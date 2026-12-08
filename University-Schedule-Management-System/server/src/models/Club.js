@@ -13,9 +13,7 @@ const trackSchema = new Schema({
   descriptionSource: { type: String, trim: true, default: "" }
 });
 
-// Reads the clubs that already exist in your database collection "clubs". Nothing is imported and
-// the administrator does not create clubs: he assigns a president and publishes the ones he wants.
-// Only the "president" field is written to a club document.
+// Club and track definitions are created by administrators; presidents manage session schedules.
 const clubSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },

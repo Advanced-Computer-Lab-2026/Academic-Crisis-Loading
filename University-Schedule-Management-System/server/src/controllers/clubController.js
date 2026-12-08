@@ -94,7 +94,12 @@ const createSchema = Joi.object({
   vision: Joi.string().trim().max(2000).allow('').default(''),
   mission: Joi.string().trim().max(2000).allow('').default(''),
   contactEmail: Joi.string().trim().email().allow('').default(''),
-  maxMembers: Joi.number().integer().min(1).allow(null)
+  maxMembers: Joi.number().integer().min(1).allow(null),
+  tracks: Joi.array().items(Joi.object({
+    name: Joi.string().trim().min(1).max(100).required(),
+    committee: Joi.string().trim().max(100).allow('').default(''),
+    description: Joi.string().trim().max(2000).allow('').default('')
+  })).max(50).default([])
 });
 
 // POST /api/clubs   body: club details   (administrator)

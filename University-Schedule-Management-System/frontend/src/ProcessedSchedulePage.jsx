@@ -64,6 +64,8 @@ export default function ProcessedSchedulePage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
+  const [clubSchedule, setClubSchedule] = useState({sessions: [], loading: false, error: ''});
+  const [showClubSessions, setShowClubSessions] = useState(true);
   const timetableRef = useRef(null);
   const scheduleDocumentRef = useRef(null);
   const bannerRef = useRef(null);
@@ -78,6 +80,33 @@ export default function ProcessedSchedulePage({
   const [students, setStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState('');
+  const role = String(user?.role || '').toLowerCase().replace(/_/g, '-');
+  const isStudentSelfSchedule = mode === 'weekly' && !allowStudentSelection
+    && ['normal-student', 'advising-student'].includes(role);
+
+  useEffect(() => {
+    if (!isStudentSelfSchedule) {
+      setClubSchedule({sessions: [], loading: false, error: ''});
+      return undefined;
+    }
+
+    let cancelled = false;
+    async function loadClubSessions() {
+      setClubSchedule({sessions: [], loading: true, error: ''});
+      try {
+        const response = await fetch(`${base.replace(/\/$/, '')}/api/clubs/my-sessions`, {
+          headers: token ? {Authorization: `Bearer ${token}`} : {}
+        });
+        const body = await response.json();
+        if (!response.ok) throw Error(body.message || 'Could not load your club sessions.');
+        if (!cancelled) setClubSchedule({sessions: body.sessions || [], loading: false, error: ''});
+      } catch (err) {
+        if (!cancelled) setClubSchedule({sessions: [], loading: false, error: err.message});
+      }
+    }
+    loadClubSessions();
+    return () => { cancelled = true; };
+  }, [isStudentSelfSchedule, base, token]);
 
   // Staff pick the student from a list read from the database.
   useEffect(() => {
@@ -222,10 +251,34 @@ export default function ProcessedSchedulePage({
     };
   }, [ref, base, token, user?.id, user?._id, reload]);
 
+  const scheduleWeek = useMemo(() => {
+    const week = data?.week || [];
+    if (!isStudentSelfSchedule || !showClubSessions || !clubSchedule.sessions.length) return week;
+    return week.map((day) => {
+      const clubsForDay = clubSchedule.sessions
+        .filter((session) => session.day === day.day)
+        .map((session) => ({
+          courseCode: session.clubName,
+          courseName: session.trackName ? `${session.trackName} · Club session` : 'Club session',
+          type: 'club',
+          groupNumber: '',
+          day: session.day,
+          startTime: session.startTime,
+          endTime: session.endTime,
+          room: session.location,
+          clubId: session.clubId
+        }));
+      return {
+        ...day,
+        sessions: [...day.sessions, ...clubsForDay]
+          .sort((a, b) => String(a.startTime).localeCompare(String(b.startTime)))
+      };
+    });
+  }, [data, isStudentSelfSchedule, showClubSessions, clubSchedule.sessions]);
   // Flat list of sessions in week order, used for the summary and empty check.
   const rows = useMemo(
-    () => (data?.week || []).flatMap((d) => d.sessions.map((s) => ({ ...s, day: d.day }))),
-    [data]
+    () => scheduleWeek.flatMap((d) => d.sessions.map((s) => ({ ...s, day: d.day }))),
+    [scheduleWeek]
   );
   const hasSessions = rows.length > 0;
   const available = data && data.available !== false;
@@ -463,6 +516,12 @@ export default function ProcessedSchedulePage({
         </div>
       )}
 
+      {isStudentSelfSchedule && clubSchedule.loading && (
+        <p className="schedule-club-status" role="status">Loading your approved club sessions…</p>
+      )}
+      {isStudentSelfSchedule && clubSchedule.error && (
+        <p className="schedule-club-status" role="alert">{clubSchedule.error}</p>
+      )}
       {!loading && available && (
         <article ref={scheduleDocumentRef} className="schedule-document">
           {!hideReadySummary && <div className="schedule-toolbar">
@@ -491,6 +550,18 @@ export default function ProcessedSchedulePage({
             </div>
           </header>
 
+          {isStudentSelfSchedule && clubSchedule.sessions.length > 0 && (
+            <label className="schedule-club-toggle" data-export-ignore>
+              <input
+                type="checkbox"
+                checked={showClubSessions}
+                onChange={(event) => setShowClubSessions(event.target.checked)}
+              />
+              <span>Show club sessions</span>
+              <small>{clubSchedule.sessions.length}</small>
+            </label>
+          )}
+
           {!hideReadySummary && <section className="schedule-student">
             <div>
               <span>STUDENT</span>
@@ -506,7 +577,7 @@ export default function ProcessedSchedulePage({
             </div>
             <div>
               <span>DAYS OFF</span>
-              <b>{data.daysOff?.length ? data.daysOff.join(', ') : 'None'}</b>
+              <b>{scheduleWeek.filter((day) => !day.sessions.length).map((day) => day.day).join(', ') || 'None'}</b>
             </div>
           </section>}
 
@@ -514,13 +585,13 @@ export default function ProcessedSchedulePage({
             <div><span>STUDENT</span><b>{studentName}</b></div>
             <div><span>STUDENT ID</span><b>{studentCode}</b></div>
             <div><span>EMAIL</span><b>{studentEmail || '—'}</b></div>
-            <div><span>DAYS OFF</span><b>{data.daysOff?.length ? data.daysOff.join(', ') : 'None'}</b></div>
+            <div><span>DAYS OFF</span><b>{scheduleWeek.filter((day) => !day.sessions.length).map((day) => day.day).join(', ') || 'None'}</b></div>
           </section>}
 
           {hasSessions ? (
             <div ref={timetableRef} className={`schedule-timetable${compactStudentView ? ' schedule-timetable--fit' : ''}`}>
               <WeeklyTimetable
-                week={data.week}
+                week={scheduleWeek}
                 showHeading={!hideScheduleSummary}
                 onSessionClick={onSessionClick}
               />

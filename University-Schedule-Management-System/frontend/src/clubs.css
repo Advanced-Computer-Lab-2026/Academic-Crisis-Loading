@@ -54,6 +54,9 @@
 .clubs-student-club-row:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
 .clubs-student-club-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .clubs-student-club-row-head > strong { overflow-wrap: anywhere; font-size: .82rem; }
+.clubs-joined-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: var(--md-success-c); color: var(--md-on-success-c); font-size: .65rem; font-weight: 700; }
+.clubs-student-club-badges { display: inline-flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.clubs-president-badge { display: inline-flex; align-items: center; padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--md-primary) 24%, var(--md-outline-v)); border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .65rem; font-weight: 700; }
 .clubs-student-club-row > small { min-width: 0; color: var(--md-on-surface-v); font-size: .7rem; overflow-wrap: anywhere; }
 .clubs-browse-detail { min-width: 0; height: min(70vh, 720px); overflow-y: auto; overscroll-behavior: contain; padding: 12px; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); }
 .clubs-browse-detail .clubs-list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -100,6 +103,14 @@
 .clubs-create-form .clubs-create-field :is(input, textarea) { box-sizing: border-box; width: 100%; min-height: 46px; border-radius: 12px; background: var(--t-inset); color: var(--md-on-surface); }
 .clubs-create-form .clubs-create-field textarea { min-height: 88px; resize: vertical; }
 .clubs-create-form .clubs-create-field :is(input, textarea):focus { border-color: var(--md-primary); outline: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-primary) 16%, transparent); }
+.clubs-create-tracks { display: grid; gap: 12px; }
+.clubs-create-track { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: color-mix(in srgb, var(--md-primary) 3%, var(--t-card)); }
+.clubs-create-track .ed-grid { padding: 0; }
+.clubs-create-remove-track, .clubs-create-add-track { justify-self: start; min-height: 38px; padding: 8px 12px; border: 1px solid var(--md-outline-v); border-radius: 10px; background: var(--t-card); color: var(--md-on-surface); font: 600 .72rem Manrope, sans-serif; cursor: pointer; }
+.clubs-create-remove-track { color: var(--md-error, #b3261e); }
+.clubs-create-add-track { border-color: color-mix(in srgb, var(--md-primary) 45%, var(--md-outline-v)); color: var(--md-primary); }
+.clubs-create-add-track:disabled { opacity: .5; cursor: not-allowed; }
+.clubs-create-remove-track:focus-visible, .clubs-create-add-track:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
 .clubs-create-error { margin: 0 22px 14px; }
 .ed-body .clubs-create-form-actions { position: sticky; z-index: 3; bottom: -2px; display: flex; flex: none; justify-content: flex-end; gap: 10px; margin: 0; padding: 14px 22px 16px; border-top: 1px solid var(--md-outline-v); background: var(--t-card); }
 .ed-body .clubs-create-form-actions > button { flex: none; min-width: 120px; min-height: 44px; padding: 9px 20px; border-radius: 12px; font: 700 .76rem/1.3 Manrope, sans-serif; }
@@ -211,8 +222,8 @@
 .clubs-student-page .clubs-application-detail-fields dd a,
 .clubs-application-page .club-president-contact a { color: var(--md-primary); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .clubs-student-page .club-card-meta > .club-president-email dd { font-size: .74rem; font-weight: 600; }
-.clubs-application-page .club-president-contact { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 8px 0 0; color: var(--md-on-surface-v); font-size: .82rem; }
-.clubs-application-page .club-president-contact > span:first-child { font-weight: 700; }
+.clubs-application-page .club-president-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 9px; margin: 2px 0 0; color: var(--md-on-surface-v); font-size: .75rem; }
+.clubs-application-page .club-president-contact > span:first-child { padding: 4px 8px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-primary); font-size: .65rem; font-weight: 800; }
 .clubs-student-page .club-card.is-selected-detail { gap: 14px; padding: 0; border: 0; background: transparent; }
 .clubs-student-page .club-card.is-selected-detail .club-card-head { align-items: center; padding: 15px 16px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: linear-gradient(110deg, color-mix(in srgb, var(--md-primary-c) 60%, var(--t-card)), color-mix(in srgb, #4e6fce 12%, var(--t-card))); }
 .clubs-student-page .club-card.is-selected-detail .club-card-detail-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -274,6 +285,16 @@
 .clubs-student-page .preview-summary .note, .clubs-application-page .preview-summary .note { background: var(--status-amber-bg); color: var(--status-amber-text); }
 .clubs-schedule-detail .weekly-timetable-scroll { width: 100%; max-width: 100%; min-width: 0; }
 .clubs-application-page { width: 100%; max-width: 1280px; margin-inline: auto; }
+.clubs-application-page > .clubs-heading { position: relative; isolation: isolate; overflow: hidden; padding: 23px 27px; border: 1px solid color-mix(in srgb, var(--md-primary) 22%, var(--md-outline-v)); border-left: 4px solid var(--md-primary); border-radius: 18px; background: linear-gradient(115deg, color-mix(in srgb, var(--md-primary-c) 72%, var(--t-card)), var(--t-card) 78%); box-shadow: 0 10px 28px rgb(var(--t-shadow) / .06); }
+.clubs-application-page > .clubs-heading::after { position: absolute; z-index: -1; top: -118px; right: 7%; width: 220px; height: 220px; border: 32px solid color-mix(in srgb, var(--md-primary) 6%, transparent); border-radius: 50%; content: ''; pointer-events: none; }
+.clubs-application-page > .clubs-heading > div { position: relative; z-index: 1; display: grid; gap: 8px; max-width: 760px; }
+.clubs-application-page > .clubs-heading .clubs-application-kicker { margin: 0; color: var(--md-primary); }
+.clubs-application-page > .clubs-heading h1 { margin: 0; color: var(--md-primary); font-size: clamp(1.7rem, 3vw, 2.35rem); font-weight: 800; letter-spacing: -.035em; line-height: 1.15; overflow-wrap: anywhere; }
+.clubs-application-header-details { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 14px; }
+.clubs-application-header-details > p { margin: 0; color: var(--md-on-surface-v); font-size: .79rem; }
+.clubs-application-track-chip { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; padding: 6px 11px; border: 1px solid color-mix(in srgb, var(--md-primary) 20%, var(--md-outline-v)); border-radius: 999px; background: color-mix(in srgb, var(--t-card) 78%, transparent); color: var(--md-on-surface); font-size: .74rem; }
+.clubs-application-track-chip small { color: var(--md-primary); font-size: .57rem; font-weight: 800; letter-spacing: .08em; }
+.clubs-application-track-chip > span { color: var(--md-on-surface-v); }
 .clubs-application-back { align-self: flex-start; }
 .clubs-student-page.clubs-application-details-page .clubs-application-back { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-bottom: 2px; padding: 8px 14px; border-radius: 999px; border-color: color-mix(in srgb, var(--md-primary) 38%, var(--md-outline-v)); background: var(--t-card); color: var(--md-primary); font-size: .75rem; }
 .clubs-student-page.clubs-application-details-page .clubs-application-back:hover { border-color: var(--md-primary); background: var(--md-primary-c); }
@@ -289,6 +310,14 @@
 .clubs-application-schedule-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .clubs-application-schedule-heading .clubs-subtitle { margin: 0; }
 .clubs-application-page .clubs-form { max-width: none; padding: 22px; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); }
+.clubs-track-head-option { display: grid; gap: 7px; padding: 14px 16px; border: 1px solid var(--md-outline-v); border-left: 4px solid var(--md-primary); border-radius: 12px; background: var(--t-inset); }
+.clubs-track-head-option.is-disabled { border-left-color: var(--md-outline-v); }
+.clubs-application-page .clubs-track-head-choice { display: flex; flex-direction: row; align-items: center; gap: 10px; width: fit-content; color: var(--md-on-surface); font-size: .82rem; font-weight: 700; cursor: pointer; }
+.clubs-track-head-choice input { width: 17px; height: 17px; margin: 0; accent-color: var(--md-primary); }
+.clubs-track-head-choice input:disabled { cursor: not-allowed; }
+.clubs-track-head-option p { margin: 0; padding-left: 27px; color: var(--md-on-surface-v); font-size: .72rem; line-height: 1.5; }
+.clubs-track-head-notice { margin: 0; padding: 11px 14px; border-left: 3px solid var(--md-primary); border-radius: 10px; background: color-mix(in srgb, var(--md-primary) 8%, var(--t-card)); color: var(--md-primary); font-size: .78rem; font-weight: 600; line-height: 1.5; }
+.clubs-track-head-badge { display: inline-flex; align-items: center; width: fit-content; padding: 4px 9px; border: 1px solid color-mix(in srgb, var(--md-primary) 25%, var(--md-outline-v)); border-radius: 999px; background: color-mix(in srgb, var(--md-primary) 8%, var(--t-card)); color: var(--md-primary); font-size: .66rem; font-weight: 700; }
 .clubs-application-detail-card { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card); }
 .clubs-application-decision-note { margin: 0; padding: 12px 16px; border-left: 3px solid var(--md-primary); border-radius: 10px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .82rem; line-height: 1.55; }
 .clubs-application-detail-card > .clubs-application-action { justify-self: start; width: auto; }
@@ -466,6 +495,7 @@
   .clubs-review-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 520px) {
+  .clubs-application-page > .clubs-heading { padding: 18px; }
   .clubs-review-head { align-items: flex-start; flex-wrap: wrap; }
   .clubs-review-head > .club-status { margin-left: 0; }
   .clubs-review-stats, .clubs-review-fields { grid-template-columns: minmax(0, 1fr); }
@@ -1882,8 +1912,16 @@
 }
 
 .clubs-president .clubs-session-time-field input[type="time"] {
+  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
-  padding: 9px 8px;
+  min-height: 42px;
+  padding: 9px 10px;
+  border-color: var(--cp-line);
+  border-radius: 9px;
+  background: var(--cp-card);
+  color: var(--cp-ink);
+  font-size: .82rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1899,15 +1937,166 @@
   line-height: 1.55;
 }
 
+.clubs-president .clubs-schedule-validation {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--md-tertiary) 28%, var(--cp-line));
+  border-left: 4px solid var(--md-tertiary);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--md-tertiary-c) 54%, var(--cp-card));
+  color: var(--md-on-surface);
+}
+
+.clubs-president .clubs-schedule-validation-icon {
+  display: inline-flex;
+  flex: 0 0 22px;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--md-tertiary);
+  color: var(--md-on-tertiary);
+  font-size: .78rem;
+  font-weight: 800;
+}
+
+.clubs-president .clubs-schedule-validation > span:last-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.clubs-president .clubs-schedule-validation strong {
+  font-size: .8rem;
+}
+
+.clubs-president .clubs-schedule-validation small {
+  color: var(--cp-muted);
+  font-size: .75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.clubs-president .clubs-member-count {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  margin: -4px 0 0;
+  padding: 7px 12px;
+  border: 1px solid var(--cp-line);
+  border-radius: 999px;
+  background: var(--cp-inset);
+}
+
+.clubs-president .clubs-member-count strong {
+  color: var(--cp-accent);
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.clubs-president .clubs-member-count span {
+  color: var(--cp-muted);
+  font-size: .73rem;
+}
+
 .clubs-president .clubs-event-row {
   grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr) auto;
   min-width: 0;
 }
 
-.clubs-president .clubs-event-row input {
+.clubs-president .clubs-events-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 18px;
   border-color: var(--cp-line);
+  border-radius: 14px;
+  background: var(--cp-card);
+}
+
+.clubs-president .clubs-events-editor legend {
+  margin-bottom: 0;
+  color: var(--cp-ink);
+  font-size: .88rem;
+  font-weight: 800;
+}
+
+.clubs-president .clubs-events-note {
+  margin: 0;
+  color: var(--cp-muted);
+  font-size: .75rem;
+  line-height: 1.5;
+}
+
+.clubs-president .clubs-events-editor .clubs-event-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, .7fr) auto;
+  align-items: end;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--cp-line);
+  border-radius: 11px;
+  background: var(--cp-inset);
+}
+
+.clubs-president .clubs-event-row input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 11px;
+  border-color: var(--cp-line);
+  border-radius: 9px;
   background: var(--cp-card);
   color: var(--cp-ink);
+}
+
+.clubs-president .clubs-events-editor .clubs-link.danger {
+  align-self: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--md-error) 8%, transparent);
+  font-size: .73rem;
+}
+
+.clubs-president .clubs-add-event {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 1px solid color-mix(in srgb, var(--cp-accent) 32%, var(--cp-line));
+  border-radius: 10px;
+  background: var(--cp-accent-soft);
+  color: var(--cp-accent-soft-text);
+  font: 700 .76rem Manrope, sans-serif;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
+}
+
+.clubs-president .clubs-add-event > span {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.clubs-president .clubs-add-event:hover {
+  border-color: var(--cp-accent);
+  transform: translateY(-1px);
+}
+
+.clubs-president .clubs-add-event:focus-visible {
+  outline: 2px solid var(--cp-accent);
+  outline-offset: 2px;
 }
 
 .clubs-president .clubs-link {
@@ -1996,15 +2185,19 @@
   }
 
   .clubs-president .clubs-session-location { grid-column: 2; grid-row: 1; }
-  .clubs-president .clubs-session-time-field:first-of-type { grid-column: 1; grid-row: 2; }
-  .clubs-president .clubs-session-time-field:nth-of-type(2) { grid-column: 2; grid-row: 2; }
-  .clubs-president .clubs-session-remove { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
+  .clubs-president .clubs-session-time-field:first-of-type { grid-column: 1 / -1; grid-row: 2; }
+  .clubs-president .clubs-session-time-field:nth-of-type(2) { grid-column: 1 / -1; grid-row: 3; }
+  .clubs-president .clubs-session-remove { grid-column: 1 / -1; grid-row: 4; justify-self: start; }
 
   .clubs-president .clubs-event-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  .clubs-president .clubs-event-row .clubs-link {
+  .clubs-president .clubs-events-editor .clubs-event-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .clubs-president .clubs-events-editor .clubs-event-row .clubs-link {
     grid-column: 1 / -1;
     justify-self: start;
   }
