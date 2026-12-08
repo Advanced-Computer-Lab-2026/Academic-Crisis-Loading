@@ -6,6 +6,8 @@ import { latestWorkflowByStudent, calculateWorkflow } from './workflowController
 import { Instructor } from '../models/Instructor.js';
 import { latestTermOfCourses } from '../services/swapService.js';
 import { currentTermDraftStatus, applyDraftStatus } from '../services/currentDraftStatus.js';
+import { StudySession } from '../models/StudySession.js';
+import { cairoNow, addDays, dateLabel } from '../services/studyPlannerCore.js';
 
 const ObjectId = mongoose.Types.ObjectId;
 
@@ -66,8 +68,46 @@ function workflowScheduleStatus(student, latestWorkflow, workflow) {
 export async function getWeeklySchedule(req, res, next) {
   try {
     const { status, body } = await buildWeeklySchedule(req);
+    // The student's own study sessions (Study Planner) for the coming 7 days are shown on their timetable.
+    // Only on this endpoint and only for the student themself, so calendar sync and other features are unchanged.
+    const viewer = String(req.user?.id || req.user?._id || req.query.viewerId || '');
+    if (status === 200 && body.available && body.studentId && viewer === String(body.studentId)) {
+      await addStudySessions(body).catch((err) => console.error('Study sessions not added to schedule:', err.message));
+    }
     res.status(status).json(body);
   } catch (err) { next(err); }
+}
+
+async function addStudySessions(body) {
+  const { date: today } = cairoNow();
+  const lastDay = addDays(today, 6);
+  const sessions = await StudySession.find({
+    active: true,
+    date: { $gte: today, $lte: lastDay },
+    participants: { $elemMatch: { user: new ObjectId(body.studentId), status: { $in: ['organizer', 'accepted'] } } }
+  }).sort({ date: 1, startTime: 1 }).lean();
+  for (const s of sessions) {
+    const day = body.week.find((d) => d.day === s.day);
+    if (!day) continue;
+    const others = s.participants
+      .filter((p) => String(p.user) !== String(body.studentId) && ['organizer', 'accepted', 'invited'].includes(p.status))
+      .map((p) => String(p.name || '').split(' ')[0]);
+    day.sessions.push({
+      courseCode: 'Study Session',
+      courseName: [s.courseCode, s.status === 'pending' ? 'waiting for a classmate' : '', dateLabel(s.date)].filter(Boolean).join(' · '),
+      type: 'study-session',
+      groupNumber: '',
+      day: s.day,
+      date: s.date,
+      startTime: s.startTime,
+      endTime: s.endTime,
+      room: s.room,
+      instructor: others.length ? `With ${others.join(', ')}` : '',
+      studySessionId: String(s._id)
+    });
+    day.sessions.sort((a, b) => String(a.startTime).localeCompare(String(b.startTime)));
+  }
+  body.daysOff = body.week.filter((d) => d.sessions.length === 0).map((d) => d.day);
 }
 
 // Builds the weekly schedule and returns { status, body } instead of writing the response,

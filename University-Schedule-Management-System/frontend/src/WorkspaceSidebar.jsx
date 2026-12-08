@@ -25,8 +25,9 @@ const GROUPS = [
   { key: 'academics', label: 'Academics', icon: 'cap', ids: ['54', '55', '56', 'accepted-graduation-plan', 'my-exit-exam-requests', '110', '111', '109', '112'] },
   { key: 'finance', label: 'Finance', icon: 'wallet', excludeRoles: ['coordinator'], ids: ['89', '90', '84', 'extra-hours-request-history', '98'] },
   { key: 'courses-admin', label: 'Courses & terms', icon: 'book', roles: ['administrator'], anchor: ['16'], absorb: ['19', '23', '128'], ids: ['16'], titles: { 16: 'Courses & terms' } },
-  { key: 'courses', label: 'Courses & terms', icon: 'book', roles: ['administrator'], ids: ['16', '19', '23', '128', 'clubs'], icons: { clubs: 'grid' } },
-  { key: 'clubs-student', label: 'Clubs & activities', icon: 'people', roles: ['normal-student', 'advising-student'], anchor: ['clubs'], ids: ['clubs'] }
+  { key: 'courses', label: 'Courses & terms', icon: 'book', roles: ['administrator'], ids: ['16', '19', '23', '128', 'clubs'], icons: { clubs: 'clubbadge' } },
+  { key: 'clubs-student', label: 'Clubs & activities', icon: 'clubbadge', roles: ['normal-student', 'advising-student'], anchor: ['clubs'], ids: ['clubs'] },
+  { key: 'study-planner-student', label: 'Study Planner', icon: 'studyroom', roles: ['normal-student', 'advising-student'], anchor: ['study-planner'], ids: ['study-planner'] }
 ];
 
 // Groups of the advising student that are one link: their pages are the tabs of the page it opens.
@@ -81,7 +82,7 @@ export function buildNav(features, role) {
   const plain = visible.filter(f => !claimed.has(String(f.id)));
   return [
     ...plain.map(item => ({ type: 'item', item })),
-    ...groups.map(g => (g.items.length === 1 && !g.flat ? { type: 'item', item: g.items[0], icon: g.icon } : { type: 'group', ...g }))
+    ...groups.map(g => (g.items.length === 1 && !g.flat ? { type: 'item', item: g.items[0], icon: g.icons?.[String(g.items[0].id)] || g.icon } : { type: 'group', ...g }))
   ];
 }
 
@@ -114,12 +115,14 @@ const PATHS = {
   grid: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M3 9h18M9 9v12" /></>,
   folder: <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />,
   video: <><rect x="3" y="6" width="13" height="12" rx="3" /><path d="m16 10 5-3v10l-5-3" /></>,
-  print: <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7Z" />
+  print: <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7Z" />,
+  clubbadge: <><circle cx="12" cy="9" r="6" /><path d="m8.5 14-1.5 7 5-2.5 5 2.5-1.5-7" /><path d="m12 6.2.8 1.7 1.8.3-1.3 1.3.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.3 1.8-.3Z" /></>,
+  studyroom: <><path d="M2.5 8.5c2.6-.9 5.1-.6 7.5 1v10.5c-2.4-1.6-4.9-1.9-7.5-1Z" /><path d="M10 9.5c1.3-.9 2.6-1.3 4-1.4M10 20c2.4-1.6 4.9-1.9 7.5-1v-3" /><circle cx="17.5" cy="7.5" r="4.5" /><path d="M17.5 5.6v1.9l1.3.9" /></>
 };
 
 // First matching rule wins, so the specific words come before the general ones.
 const ICON_RULES = [
-  [/club/, 'people'], [/swap/, 'swap'], [/notification/, 'bell'], [/profile/, 'user'],
+  [/club/, 'clubbadge'], [/swap/, 'swap'], [/notification/, 'bell'], [/profile/, 'user'],
   [/meeting/, 'video'],
   [/swap/, 'swap'], [/notification/, 'bell'], [/profile/, 'user'],
   [/slot/, 'slot'], [/mandatory/, 'flag'], [/bachelor|project/, 'plusdoc'], [/preference/, 'sliders'],

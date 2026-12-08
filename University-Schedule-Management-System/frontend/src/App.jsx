@@ -67,6 +67,7 @@ import { EnhancedContext, useEnhanced } from './Enhanced.jsx';
 import { STANDALONE, enhancedAddress, hubAddress, parseHub } from './hubs.js';
 import ClubsAdminPage from './ClubsAdminPage.jsx';
 import ClubsStudentPage from './ClubsStudentPage.jsx';
+import StudyPlannerPage from './StudyPlannerPage.jsx';
 import OtpInput, {OTP_LENGTH} from './OtpInput.jsx';
 import AdvisingMeetingsStudentPage from './AdvisingMeetingsStudentPage.jsx';
 import AdvisingMeetingsAdvisorPage from './AdvisingMeetingsAdvisorPage.jsx';
@@ -1042,6 +1043,8 @@ return (
           <ClubsAdminPage key={token} base={base} token={token} />
         ) : selected && selected.id === 'clubs' && ['normal-student', 'advising-student'].includes(role) ? (
           <ClubsStudentPage key={token} base={base} token={token} />
+        ) : selected && selected.id === 'study-planner' && ['normal-student', 'advising-student'].includes(role) ? (
+          <StudyPlannerPage key={token} base={base} token={token} onOpenSchedule={() => navigateFeature(enhancedAddress(role, '31'))} />
         ) : selected && selected.id === 5 ? (
           <NotificationsPage
             base={base}

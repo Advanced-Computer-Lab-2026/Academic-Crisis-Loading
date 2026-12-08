@@ -48,6 +48,7 @@ import pendingWorkRoutes from './routes/coordinatorPendingWorkRoutes.js';
 import graduationPlansRoutes from './routes/graduationPlans.js';
 import clubRoutes from './routes/clubs.js';
 import advisingMeetingsRoutes from './routes/advisingMeetings.js';
+import studyPlannerRoutes from './routes/studyPlanner.js';
 const app = express();
  
 app.use(morgan('dev'));
@@ -101,6 +102,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/advising-schedules', advisingScheduleRoutes);
  app.use('/api/graduation-plans', graduationPlansRoutes);
 app.use('/api/clubs', clubRoutes);
+app.use('/api/study-planner', studyPlannerRoutes);
 
 // Not found
 app.use((req, res) => {

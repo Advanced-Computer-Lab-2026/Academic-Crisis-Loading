@@ -111,6 +111,11 @@
 .weekly-timetable-legend span, .weekly-timetable-session { --type-bg: var(--status-blue-bg); --type: var(--status-blue-bar); --type-text: var(--status-blue-text); }
 :is(.weekly-timetable-legend span, .weekly-timetable-session)[data-type="tutorial"] { --type-bg: var(--status-green-bg); --type: var(--status-green-bar); --type-text: var(--status-green-text); }
 :is(.weekly-timetable-legend span, .weekly-timetable-session)[data-type="lab"] { --type-bg: var(--status-amber-bg); --type: var(--status-amber-bar); --type-text: var(--status-amber-text); }
+/* Study sessions booked in the Study Planner: their own pink colour, used nowhere else in the timetable. */
+:root { --study-session-bg: #FCE7F3; --study-session-bar: #DB2777; --study-session-text: #9D174D; }
+:root[data-theme="dark"] { --study-session-bg: #4A1838; --study-session-bar: #F472B6; --study-session-text: #FBCFE8; }
+:is(.weekly-timetable-legend span, .weekly-timetable-session)[data-type="study-session"] { --type-bg: var(--study-session-bg); --type: var(--study-session-bar); --type-text: var(--study-session-text); }
+.weekly-timetable-session[data-type="study-session"] { background-image: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--study-session-bar) 7%, transparent) 10px 20px); }
 .weekly-timetable-legend span { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px; background: var(--type-bg); color: var(--type-text); font-size: .68rem; font-weight: 700; cursor: default; transition: transform .18s ease; }
 .weekly-timetable-legend i { width: 9px; height: 9px; border-radius: 4px; background: var(--type); }
 .schedule-timetable > .weekly-timetable-scroll:first-child { margin-top: 20px; }
