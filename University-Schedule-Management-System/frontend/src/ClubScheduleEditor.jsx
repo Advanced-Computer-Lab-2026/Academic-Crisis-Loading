@@ -23,9 +23,12 @@ export function initialScheduleState(club) {
 export const cleanEvents = (events) => events
   .filter((e) => e.name.trim() && e.date)
   .map((e) => ({ name: e.name.trim(), date: e.date, startTime: e.startTime || '', endTime: e.endTime || '' }));
+export const localDateInputValue = (date = new Date()) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function eventConflictMessage(event, scheduleBlocks) {
+  if (event.date && event.date < localDateInputValue()) return 'Event date cannot be in the past.';
   const hasStart = Boolean(event.startTime);
   const hasEnd = Boolean(event.endTime);
   if (hasStart !== hasEnd) return 'Enter both the start and end times, or leave both blank.';
@@ -57,6 +60,7 @@ export function schedulePayload(state, termId) {
 
 function EventsEditor({ events, onChange, disabled, scheduleBlocks }) {
   const [removalIndex, setRemovalIndex] = useState(null);
+  const minDate = localDateInputValue();
   const update = (i, key, value) => onChange(events.map((e, x) => (x === i ? { ...e, [key]: value } : e)));
   return (
     <>
@@ -68,7 +72,7 @@ function EventsEditor({ events, onChange, disabled, scheduleBlocks }) {
           return (
             <div className="clubs-event-row" key={i}>
               <input aria-label={`Event ${i + 1} name`} placeholder="Event name" value={e.name} maxLength={120} onChange={(ev) => update(i, 'name', ev.target.value)} />
-              <input type="date" aria-label={`Event ${i + 1} date`} value={e.date} onChange={(ev) => update(i, 'date', ev.target.value)} />
+              <input type="date" aria-label={`Event ${i + 1} date`} min={minDate} value={e.date} onChange={(ev) => update(i, 'date', ev.target.value)} />
               <label className="clubs-event-time-field">
                 <span>Start time <small>Optional</small></span>
                 <span className="clubs-event-time-input">

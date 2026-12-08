@@ -19,6 +19,15 @@ export function isClubApplicationDeadlinePassed(deadline, now = new Date()) {
   return deadlineDay < calendarDay(now);
 }
 
+export function isCalendarDateInPast(date, now = new Date()) {
+  if (!date || Number.isNaN(now.getTime())) return false;
+  const value = date instanceof Date ? date.toISOString() : String(date);
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return false;
+  const dateDay = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return dateDay < calendarDay(now);
+}
+
 export const PAST_CLUB_PUBLISH_MESSAGE = 'This term has ended. Clubs cannot be published for past terms.';
 export const PAST_CLUBS_UNAVAILABLE_MESSAGE = 'This term has ended. Clubs are no longer available.';
 export const PAST_CLUB_SCHEDULE_MESSAGE = 'This term has ended. Club schedules can no longer be changed.';

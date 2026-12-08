@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import ClubScheduleEditor, { initialScheduleState, schedulePayload, cleanEvents } from './ClubScheduleEditor.jsx';
+import ClubScheduleEditor, { initialScheduleState, schedulePayload, cleanEvents, localDateInputValue } from './ClubScheduleEditor.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import { eventsPdfPath, STATUS_TEXT } from './clubsApi.js';
 import SearchBar from './SearchBar.jsx';
@@ -92,6 +92,15 @@ function ManagedClub({ club, termId, request, scheduleBlocks, onChanged, onMessa
   const [state, setState] = useState(() => initialScheduleState(club));
   const [busy, setBusy] = useState(false);
   const [withdrawConfirmation, setWithdrawConfirmation] = useState(false);
+  const savedEvents = club.schedule.events.map(({ name, date, startTime, endTime }) => ({
+    name, date, startTime: startTime || '', endTime: endTime || ''
+  }));
+  const eventsNeedSaving = JSON.stringify(state.events) !== JSON.stringify(savedEvents);
+  const hasIncompleteEvent = state.events.some((event) =>
+    !event.name.trim() || !event.date || event.date < localDateInputValue() ||
+    Boolean(event.startTime) !== Boolean(event.endTime) ||
+    (event.startTime && event.startTime >= event.endTime)
+  );
   const scheduleTracks = club.tracks.length ? club.tracks : [{ id: 'none', name: 'Club sessions' }];
   const incompleteTracks = scheduleTracks.filter((track) => {
     const sessions = state.sessionsByTrack[track.id] || [];
@@ -113,8 +122,14 @@ function ManagedClub({ club, termId, request, scheduleBlocks, onChanged, onMessa
     } catch (e) { onError(e.message); return false; } finally { setBusy(false); }
   }
 
-  const save = () => run(`/api/clubs/${club.id}/schedule`, { method: 'PUT', body: JSON.stringify(schedulePayload(state, termId)) }, 'Draft saved.');
-  const saveEvents = () => run(`/api/clubs/${club.id}/events`, { method: 'PUT', body: JSON.stringify({ term: termId, events: cleanEvents(state.events) }) }, 'Events saved.');
+  const save = () => {
+    if (hasIncompleteEvent) return;
+    return run(`/api/clubs/${club.id}/schedule`, { method: 'PUT', body: JSON.stringify(schedulePayload(state, termId)) }, 'Draft saved.');
+  };
+  const saveEvents = () => {
+    if (!eventsNeedSaving || hasIncompleteEvent) return;
+    return run(`/api/clubs/${club.id}/events`, { method: 'PUT', body: JSON.stringify({ term: termId, events: cleanEvents(state.events) }) }, 'Events saved.');
+  };
   async function submit() {
     // Saves what is on screen first, so the administrator sees exactly that.
     if (await save()) await run(`/api/clubs/${club.id}/schedule/submit`, { method: 'POST', body: JSON.stringify({ term: termId }) });
@@ -155,14 +170,23 @@ function ManagedClub({ club, termId, request, scheduleBlocks, onChanged, onMessa
         <span>member{club.memberCount === 1 ? '' : 's'} this term</span>
       </p>
       <div className="clubs-actions left wrap">
+        {eventsNeedSaving && (
+          <p className={`clubs-event-save-status${hasIncompleteEvent ? ' is-invalid' : ''}`} role="status">
+            {hasIncompleteEvent
+              ? 'Add an event name and a date today or later. Times are optional, but enter both if you use them.'
+              : 'Unsaved event changes. Save to update the club calendar.'}
+          </p>
+        )}
+        <button type="button" className={`clubs-btn${eventsNeedSaving && !hasIncompleteEvent ? '' : ' secondary'}`}
+          onClick={saveEvents} disabled={busy || !eventsNeedSaving || hasIncompleteEvent}>
+          {hasIncompleteEvent ? 'Complete event details' : eventsNeedSaving ? 'Save events' : 'Events saved'}
+        </button>
         {editable ? (
           <>
-            <button type="button" className="clubs-btn secondary" onClick={save} disabled={busy}>Save draft</button>
-            <button type="button" className="clubs-btn" onClick={submit} disabled={busy || incompleteTracks.length > 0}>Submit to administrator</button>
+            <button type="button" className="clubs-btn secondary" onClick={save} disabled={busy || hasIncompleteEvent}>Save draft</button>
+            <button type="button" className="clubs-btn" onClick={submit} disabled={busy || incompleteTracks.length > 0 || hasIncompleteEvent}>Submit to administrator</button>
           </>
-        ) : (
-          <button type="button" className="clubs-btn secondary" onClick={saveEvents} disabled={busy}>Save events</button>
-        )}
+        ) : null}
         {status === 'submitted' && (
           <button type="button" className="clubs-btn secondary" disabled={busy}
             onClick={() => setWithdrawConfirmation(true)}>

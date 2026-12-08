@@ -7,7 +7,7 @@ import { removeCvFile } from '../services/clubUploads.js';
 import { validateSessions } from '../services/clubMatching.js';
 import { buildClubEventsPdf } from '../services/clubEventsPdf.js';
 import {
-  isPastTerm, PAST_CLUB_PUBLISH_MESSAGE, PAST_CLUBS_UNAVAILABLE_MESSAGE, PAST_CLUB_SCHEDULE_MESSAGE
+  isPastTerm, isCalendarDateInPast, PAST_CLUB_PUBLISH_MESSAGE, PAST_CLUBS_UNAVAILABLE_MESSAGE, PAST_CLUB_SCHEDULE_MESSAGE
 } from '../utils/clubTermStatus.js';
 import { tracksMissingSessions } from '../utils/clubScheduleValidation.js';
 import {
@@ -39,6 +39,7 @@ const eventSchema = Joi.object({
   startTime: TIME.allow('').default(''),
   endTime: TIME.allow('').default('')
 }).custom((event, helpers) => {
+  if (isCalendarDateInPast(event.date)) return helpers.error('date.min');
   const hasStart = Boolean(event.startTime);
   const hasEnd = Boolean(event.endTime);
   if (hasStart !== hasEnd || (hasStart && event.startTime >= event.endTime)) {
@@ -46,6 +47,7 @@ const eventSchema = Joi.object({
   }
   return event;
 }).messages({
+  'date.min': 'Event date cannot be in the past.',
   'any.invalid': 'Provide both event times and make sure the end time is later than the start time.'
 });
 

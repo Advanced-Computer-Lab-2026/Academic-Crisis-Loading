@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isClubApplicationDeadlinePassed, isPastTerm } from '../src/utils/clubTermStatus.js';
+import { isCalendarDateInPast, isClubApplicationDeadlinePassed, isPastTerm } from '../src/utils/clubTermStatus.js';
 
 test('a term is past after its final calendar day', () => {
   assert.equal(isPastTerm(
@@ -33,4 +33,14 @@ test('applications close after the deadline date', () => {
 
 test('no application deadline leaves applications open', () => {
   assert.equal(isClubApplicationDeadlinePassed('', new Date(2026, 11, 6)), false);
+});
+
+test('event dates before today are in the past', () => {
+  assert.equal(isCalendarDateInPast('2026-12-04', new Date(2026, 11, 5)), true);
+});
+
+test('event dates today or later are allowed', () => {
+  const now = new Date(2026, 11, 5, 23, 59);
+  assert.equal(isCalendarDateInPast('2026-12-05', now), false);
+  assert.equal(isCalendarDateInPast('2026-12-06', now), false);
 });

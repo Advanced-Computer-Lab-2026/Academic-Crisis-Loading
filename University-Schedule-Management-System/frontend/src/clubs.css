@@ -2197,6 +2197,24 @@
   border-top: 1px solid var(--cp-line);
 }
 
+.clubs-president .clubs-event-save-status {
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 9px 12px;
+  border-left: 3px solid var(--cp-accent);
+  border-radius: 8px;
+  background: var(--cp-accent-soft);
+  color: var(--cp-accent-soft-text);
+  font-size: .73rem;
+  line-height: 1.45;
+}
+
+.clubs-president .clubs-event-save-status.is-invalid {
+  border-left-color: var(--status-red-bar);
+  background: var(--status-red-bg);
+  color: var(--status-red-text);
+}
+
 .clubs-president .clubs-btn {
   min-height: 42px;
   border-color: var(--cp-accent);
