@@ -165,6 +165,7 @@ export const dashboards={
  ],
  administrator:[
   feature('clubs','Clubs & activities',[],'Manage clubs and activities.'),
+  feature('study-planner-insights','Study Planner insights',[],'See how much empty classroom time students turn into study space, and when and where demand peaks.'),
   ...commonFeatures,students,advisingSummary,scheduleActivity,financialRecords,
 feature(10,"Accounts' Management",[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
   feature(16,'Create academic term',[action('POST','/api/terms','Create a term and its registration/advising dates.',[
