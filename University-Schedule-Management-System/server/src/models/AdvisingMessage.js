@@ -6,9 +6,17 @@ const advisingMessageSchema = new mongoose.Schema(
     student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     sender: { type: String, enum: ['student', 'advisor'], required: true },
-    kind: { type: String, enum: ['text', 'meeting'], default: 'text' },
+    kind: { type: String, enum: ['text', 'meeting', 'reschedule'], default: 'text' },
     text: { type: String, trim: true, maxlength: 1000, default: '' },
     meeting: { type: mongoose.Schema.Types.ObjectId, ref: 'AdvisingMeeting', default: null },
+    reschedule: {
+      meetingId: { type: mongoose.Schema.Types.ObjectId, ref: 'AdvisingMeeting' },
+      oldStartsAt: Date,
+      oldEndsAt: Date,
+      startsAt: Date,
+      endsAt: Date,
+      status: { type: String, enum: ['proposed', 'accepted', 'declined'] }
+    },
     readAt: { type: Date, default: null }
   },
   { timestamps: true }

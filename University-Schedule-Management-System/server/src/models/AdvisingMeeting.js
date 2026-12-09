@@ -23,6 +23,17 @@ const advisingMeetingSchema = new mongoose.Schema(
     decidedAt: { type: Date, default: null },
     cancelledBy: { type: String, enum: ['student', 'advisor', null], default: null },
 
+    // Set when the advisor cancels and offers a new time. The student accepts or declines it in the chat.
+    reschedule: {
+      status: { type: String, enum: ['proposed', 'accepted', 'declined'] },
+      startsAt: { type: Date },
+      endsAt: { type: Date },
+      note: { type: String, trim: true, maxlength: 500 },
+      proposedAt: { type: Date },
+      respondedAt: { type: Date },
+      newMeeting: { type: mongoose.Schema.Types.ObjectId, ref: 'AdvisingMeeting' }
+    },
+
     // Filled when the advisor accepts: the Google Calendar event and its Meet link.
     meetLink: { type: String, default: null },
     googleEventId: { type: String, default: null }

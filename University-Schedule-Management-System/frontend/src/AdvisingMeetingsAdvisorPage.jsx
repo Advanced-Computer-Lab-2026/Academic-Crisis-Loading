@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHead, Loading, useEnhanced } from './Enhanced.jsx';
-import { ChatThread, MeetingsBoundary, Notice, SlotPicker, StatusBadge, Tabs, HistoryView, EmptyArt, JoinButton, MeetingsDesktop, formatWhen, initialsOf, isUpcoming, personName, shortWhen, useMeetingsApi } from './advisingMeetingsShared.jsx';
+import { ChatThread, MeetingsBoundary, Notice, SlotPicker, StatusBadge, Tabs, HistoryView, EmptyArt, JoinButton, MeetingsDesktop, EdgePanel, formatWhen, initialsOf, isUpcoming, needsReschedule, personName, shortWhen, useMeetingsApi } from './advisingMeetingsShared.jsx';
 
 const byStart = (a, b) => new Date(a.startsAt) - new Date(b.startsAt);
 const split = list => ({
+  // Cancelled by the advisor and still waiting for a new time: always on top of the desk.
+  priority: list.filter(needsReschedule).sort(byStart),
   pending: list.filter(m => m.status === 'pending').sort(byStart),
   upcoming: list.filter(m => m.status === 'accepted' && isUpcoming(m)).sort(byStart),
-  history: list.filter(m => m.status !== 'pending' && !(m.status === 'accepted' && isUpcoming(m)))
+  history: list.filter(m => m.status !== 'pending' && !needsReschedule(m) && !(m.status === 'accepted' && isUpcoming(m)))
 });
 const FILTERS = [['all', 'All students'], ['unread', 'Unread messages'], ['pending', 'Pending requests']];
 // Accept happens straight away; these three open a small form under the buttons.
 const MODES = {
-  change: { label: 'Change day or time', field: 'Note to the student', hint: 'Optional.' },
+  change: { label: 'Change day/time', field: 'Note to the student', hint: 'Optional.' },
   reject: { label: 'Reject', field: 'Message to the student', hint: 'Optional. Say why, or suggest another time.', confirm: 'Reject request', danger: true },
   cancel: { label: 'Cancel meeting', field: 'Message to the student', hint: 'Optional. Say why, then message them to agree on a new time.', confirm: 'Cancel meeting', danger: true }
 };
@@ -91,7 +93,7 @@ function AdvisorPageInner({ base, token, user }) {
     setBusyId(meeting._id); setNotice(null);
     try {
       await api(`/${meeting._id}/${action}`, { method: 'PATCH', body: JSON.stringify(body) });
-      const done = { accept: 'Meeting accepted. The student received the Google Meet invitation.', reject: 'Request declined.', reschedule: 'Time changed and the meeting is accepted. The student was notified.', cancel: 'Meeting cancelled.' }[action];
+      const done = { accept: 'Meeting accepted. The student received the Google Meet invitation.', reject: 'Request declined.', reschedule: 'Time changed and the meeting is accepted. The student was notified.', cancel: 'Meeting cancelled. It stays on your desk as a priority until you offer a new time.', propose: 'New time sent to the student in their chat.' }[action];
       setToast({ type: 'success', text: done });
       setSheet(null);
       setBump(b => b + 1);
@@ -108,7 +110,7 @@ function AdvisorPageInner({ base, token, user }) {
   const meetings = data?.meetings || [];
   const google = data?.google;
   const all = split(meetings);
-  const trash = meetings.filter(m => m.status === 'rejected' || m.status === 'cancelled');
+  const trash = meetings.filter(m => (m.status === 'rejected' || m.status === 'cancelled') && !needsReschedule(m));
   const unreadTotal = threads.reduce((n, t) => n + (t.unread || 0), 0);
   const peer = threads.find(t => t.student._id === peerId)?.student || null;
   const peerHistory = split(meetings.filter(m => String(m.student?._id) === String(peerId))).history;
@@ -123,6 +125,8 @@ function AdvisorPageInner({ base, token, user }) {
   const sheetBusy = sheetMeeting ? busyId === sheetMeeting._id : false;
   const sheetWhen = sheetMeeting ? formatWhen(sheetMeeting.startsAt, sheetMeeting.endsAt, data?.timezone) : null;
   const isRequest = sheetMeeting?.status === 'pending';
+  const isPrio = sheetMeeting ? needsReschedule(sheetMeeting) : false;
+  const offered = isPrio && sheetMeeting.reschedule?.startsAt ? formatWhen(sheetMeeting.reschedule.startsAt, sheetMeeting.reschedule.endsAt, data?.timezone) : null;
   const endMode = isRequest ? 'reject' : 'cancel';
   const pickMode = k => openSheet(sheet.id, sheet.mode === k ? null : k);
 
@@ -139,9 +143,9 @@ function AdvisorPageInner({ base, token, user }) {
         <header className="am-fit-who">
           <span className="am-detail-av">{initialsOf(personName(sheetMeeting.student))}</span>
           <div><b>{personName(sheetMeeting.student)}</b><span>{[sheetMeeting.student?.studentId, sheetMeeting.student?.email].filter(Boolean).join(' · ')}</span></div>
-          {isRequest ? <span className="am-status am-status-pending">Request</span> : <StatusBadge meeting={sheetMeeting} />}
+          {isRequest ? <span className="am-status am-status-pending">Request</span> : isPrio ? <span className="am-status am-status-cancelled">Cancelled · needs a new time</span> : <StatusBadge meeting={sheetMeeting} />}
         </header>
-        <div className="am-fit-when"><small>{isRequest ? 'Asking for' : 'Meeting'}</small><b>{sheetWhen.day}</b><span>{sheetWhen.time}</span></div>
+        <div className="am-fit-when"><small>{isRequest ? 'Asking for' : isPrio ? 'Was scheduled for' : 'Meeting'}</small><b>{sheetWhen.day}</b><span>{sheetWhen.time}</span></div>
         {sheetMeeting.description && <blockquote className="am-fit-topic">“{sheetMeeting.description}”</blockquote>}
         {(sheetStats.held > 0 || sheetStats.rejected > 0 || sheetStats.cancelled > 0) && (
           <div className="am-fit-hist">
@@ -153,6 +157,24 @@ function AdvisorPageInner({ base, token, user }) {
         )}
         <div className="am-fit-join"><JoinButton meeting={sheetMeeting} /></div>
       </div>
+      {isPrio ? (
+        <div className="am-fit-side">
+          <h3>Offer a new time</h3>
+          {offered && <p className="am-fit-hint">Sent to the student: <b>{offered.day}, {offered.time}</b>. Waiting for their answer. You can send a different time below.</p>}
+          {notice?.type === 'error' && <p className="am-hint am-error" role="alert">{notice.text}</p>}
+          <div className="am-panel2-form">
+            <SlotPicker anyTime api={api} timezone={data?.timezone} date={slot.date} time={slot.time} onChange={setSlot} excludeId={sheetMeeting._id} />
+            <div className="am-field">
+              <label htmlFor="am-panel-note">Note to the student <em>(optional)</em></label>
+              <textarea id="am-panel-note" rows={3} maxLength={500} value={note} placeholder="Say sorry for the change, or why it was needed." onChange={e => setNote(e.target.value)} />
+            </div>
+            <div className="am-panel2-confirm">
+              <button type="button" className="am-btn primary" disabled={sheetBusy || !slot.time} onClick={() => act(sheetMeeting, 'propose', { ...slot, note })}>{sheetBusy ? 'Working…' : 'Send new time to student'}</button>
+            </div>
+            <p className="am-fit-hint">The student gets it in their chat and can accept or reject it.</p>
+          </div>
+        </div>
+      ) : (
       <div className="am-fit-side">
         <h3>{isRequest ? 'Answer this request' : 'Manage this meeting'}</h3>
         <div className="am-panel2-actions">
@@ -163,7 +185,7 @@ function AdvisorPageInner({ base, token, user }) {
         {notice?.type === 'error' && <p className="am-hint am-error" role="alert">{notice.text}</p>}
         {cfg ? (
           <div key={sheet.mode} className="am-panel2-form">
-            {sheet.mode === 'change' && <SlotPicker api={api} timezone={data?.timezone} date={slot.date} time={slot.time} onChange={setSlot} excludeId={sheetMeeting._id} />}
+            {sheet.mode === 'change' && <SlotPicker anyTime api={api} timezone={data?.timezone} date={slot.date} time={slot.time} onChange={setSlot} excludeId={sheetMeeting._id} />}
             <div className="am-field">
               <label htmlFor="am-panel-note">{cfg.field} <em>(optional)</em></label>
               <textarea id="am-panel-note" rows={3} maxLength={500} value={note} placeholder={cfg.hint} onChange={e => setNote(e.target.value)} />
@@ -175,13 +197,14 @@ function AdvisorPageInner({ base, token, user }) {
                 : <button type="button" className="am-btn danger" disabled={sheetBusy} onClick={() => act(sheetMeeting, sheet.mode, { note })}>{sheetBusy ? 'Working…' : cfg.confirm}</button>}
             </div>
           </div>
-        ) : <p className="am-fit-hint">{isRequest ? 'Accept it as asked, suggest another day or time, or reject it. The student is told straight away.' : 'Move it to another day or time, or cancel it. The student is told straight away.'}</p>}
+        ) : <p className="am-fit-hint">{isRequest ? 'Accept it as asked, suggest another day/time, or reject it. The student is told straight away.' : 'Move it to another day/time, or cancel it. The student is told straight away.'}</p>}
       </div>
+      )}
     </section>
   );
 
   const deskView = (
-    <MeetingsDesktop meetings={[...all.pending, ...all.upcoming]} trash={trash} timezone={data?.timezone} nameOf={m => personName(m.student)} unread={unreadTotal}
+    <MeetingsDesktop meetings={[...all.priority, ...all.pending, ...all.upcoming]} trash={trash} timezone={data?.timezone} nameOf={m => personName(m.student)} unread={unreadTotal}
       onChats={() => { setSheet(null); setTab('chats'); }} activeId={sheet?.id} onCloseWindow={() => setSheet(null)}
       onOpen={m => openSheet(m._id)} onAccept={m => act(m, 'accept')} onChange={m => openSheet(m._id, 'change')}
       notify={text => setToast({ type: 'success', text })}
@@ -265,12 +288,13 @@ function AdvisorPageInner({ base, token, user }) {
             {google.configured !== false && <button type="button" className="am-btn primary" onClick={connectGoogle}>Connect Google</button>}
           </article>
         )}
-        <Tabs tabs={[['desk', 'Desk', all.pending.length], ['chats', 'Chats', unreadTotal]]} value={tab} onChange={t => { setTab(t); setSheet(null); }} />
+        <Tabs tabs={[['desk', 'Desk', all.pending.length + all.priority.length], ['chats', 'Chats', unreadTotal]]} value={tab} onChange={t => { setTab(t); setSheet(null); }} />
         <div key={tab} className="am-pane">
           {tab === 'desk' ? deskView : chatsView}
         </div>
       </>}
 
+      <EdgePanel meetings={meetings} timezone={data?.timezone} nameOf={m => personName(m.student)} />
       {toast && <div className="am-toast"><Notice notice={toast} onClose={() => setToast(null)} /></div>}
     </section>
   );

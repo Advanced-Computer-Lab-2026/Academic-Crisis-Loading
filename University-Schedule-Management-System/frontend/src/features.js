@@ -140,6 +140,7 @@ export const dashboards={
 
  ],
  coordinator:[
+  feature('coordinator-advising-meetings','Advising meeting',[],'Review each advising student’s meeting requests, decisions and details.'),
   feature('extra-hours-request-history','Extra-hours request history',[],'View Coordinator decisions and payment status history for all extra-hours requests.'),
   ...commonFeatures,financialRecords,students,scheduleActivity,advisorManagement,assignment,
   feature(103,'Submitted graduation plans',[action('GET','/api/advisors/graduation-plans','View submitted plans. Private drafts are excluded.')]),

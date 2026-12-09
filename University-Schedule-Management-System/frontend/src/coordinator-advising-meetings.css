@@ -1,0 +1,24 @@
+.cam-page { min-width: 0; }
+.cam-page .eh-intro { margin: 0; }
+.cam-directory .admin-directory-detail { min-width: 0; }
+.cam-detail { display: grid; gap: 16px; }
+.cam-detail > .admin-directory-detail-head { margin-bottom: 0; }
+.cam-meetings { display: grid; gap: 12px; }
+.cam-meeting { min-width: 0; padding: 16px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card); }
+.cam-meeting-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cam-meeting-head h3 { margin: 0; color: var(--md-on-surface); font: 700 .88rem/1.45 Manrope, sans-serif; overflow-wrap: anywhere; }
+.cam-status { flex: none; padding: 5px 10px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .65rem; font-weight: 700; }
+.cam-status-pending { background: #fff2d6; color: #805500; }
+.cam-status-held, .cam-status-accepted, .cam-status-rescheduled { background: #e2f4e8; color: #216239; }
+.cam-status-rejected, .cam-status-cancelled { background: #fbe8e8; color: #922f2f; }
+.cam-meeting-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 18px; margin: 16px 0 0; }
+.cam-meeting-facts div { min-width: 0; }
+.cam-meeting-facts dt { margin-bottom: 4px; color: var(--md-on-surface-v); font-size: .68rem; }
+.cam-meeting-facts dd { margin: 0; color: var(--md-on-surface); font-size: .74rem; font-weight: 600; overflow-wrap: anywhere; }
+.cam-meeting-note { margin: 12px 0 0; color: var(--md-on-surface-v); font-size: .73rem; line-height: 1.55; overflow-wrap: anywhere; }
+.cam-state { margin: 0; padding: 20px; color: var(--md-on-surface-v); font-size: .78rem; text-align: center; }
+.cam-detail .eh-segments { width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+.cam-detail .eh-segments button { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 720px) {
+  .cam-meeting-head { flex-wrap: wrap; }
+}
