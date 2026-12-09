@@ -24,6 +24,12 @@ const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'
 const TYPES = ['lecture', 'tutorial', 'lab'];
 const cap = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const nameOf = s => s?.fullName || s?.name || 'Student';
+const scheduleStatusLabel = (status, message = '') => {
+  const value = String(status || '');
+  if (/ready/i.test(value) || /\bready for (?:student )?review\b/i.test(message)) return 'Ready for review';
+  if (/process/i.test(value) || /\bprocessed\b/i.test(message)) return 'Processed';
+  return 'Draft';
+};
 const when = v => (v ? new Date(v).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const day = v => (v ? new Date(v).toLocaleDateString([], { dateStyle: 'medium' }) : '—');
 const STEPS = [['courses', 'Courses', 'Choose what the student takes'], ['slots', 'Slots', 'Pick a group for every class'], ['review', 'Review & publish', 'Check, then share with the student']];
@@ -283,6 +289,9 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
   }, [bulkTerms, bulkTermId]);
   const selectedBulkTerm = bulkTerms.find(term => String(term.id || term._id) === bulkTermId);
 
+  const scheduleMessage = (message, schedule = draft) =>
+    `${nameOf(student)} · ${scheduleStatusLabel(schedule?.status || schedule?.phase, message)}: ${message}`;
+
   const pollBulkJob = useCallback(async jobId => {
     try {
       const response = await fetch(`${AGENT_URL}/agent/jobs/${jobId}`, { headers: { Authorization: `Bearer ${token}` } });
@@ -365,6 +374,34 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw Error(data.message || 'Could not confirm the build changes.');
       if (data.results) setBulkJob(current => ({ ...current, results: data.results }));
+      const results = data.results || bulkJob.results || [];
+      const scheduleScope = results.length === 1
+        ? `${nameOf(results[0])}'s schedule`
+        : `All ${results.length} students' schedules`;
+      if (action === 'keep-drafts') {
+        notify(results.length === 1
+          ? `${scheduleScope} was kept as a Draft.`
+          : `${scheduleScope} were kept as Drafts.`);
+      } else if (action === 'accept') {
+        const statusCounts = [
+          [results.filter(result => result.state === 'ready').length, 'Ready for review'],
+          [results.filter(result => result.state === 'processed').length, 'Processed'],
+          [results.filter(result => result.state === 'built').length, 'Draft']
+        ].filter(([count]) => count > 0);
+        const attentionCount = results.filter(result => !['ready', 'processed', 'built'].includes(result.state)).length;
+        if (attentionCount) statusCounts.push([attentionCount, 'need attention']);
+        if (results.length === 1) {
+          const label = statusCounts[0]?.[1];
+          notify(label === 'need attention'
+            ? `${scheduleScope} needs attention.`
+            : `${scheduleScope} is ${label || 'unchanged'}.`);
+        } else if (statusCounts.length === 1 && statusCounts[0][1] !== 'need attention') {
+          notify(`${scheduleScope} are ${statusCounts[0][1] === 'Draft' ? 'in Draft' : statusCounts[0][1]}.`);
+        } else {
+          const summary = statusCounts.map(([count, label]) => `${count} ${label === 'Draft' ? 'in Draft' : label}`).join(', ');
+          notify(`${scheduleScope}: ${summary || 'no schedules were updated'}.`);
+        }
+      }
       pollBulkJob(bulkJob.id);
       loadStudents();
     } catch (error) {
@@ -435,7 +472,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
       setDraft(data.draft); setPrefs({ preferences: data.preferences, hasSubmitted: data.hasSubmitted }); setStep('courses');
       // A new schedule counts as an unsaved change; there is no way to delete it, so Discard keeps it.
       setChanges([{ label: `Started the ${data.draft.term} ${data.draft.academicYear} schedule`, irreversible: true }]);
-      notify(`Schedule started for ${data.draft.term} ${data.draft.academicYear}.`);
+      notify(scheduleMessage(`Schedule started for ${data.draft.term} ${data.draft.academicYear}.`, data.draft));
       loadStudents();
     } catch (e) {
       if (e.status === 409 && e.data?.draftId) { notify('A schedule already exists for that term. It is open now.'); await openDraft(e.data.draftId); }
@@ -461,7 +498,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
       if (data?.draft) setDraft(data.draft);
       if (after === 'settle') settle();
       else if (after) record(typeof after === 'function' ? after(data) : after);
-      if (message) notify(typeof message === 'function' ? message(data) : message);
+      if (message) notify(scheduleMessage(typeof message === 'function' ? message(data) : message, data?.draft || draft));
       return data;
     } catch (e) {
       // The message is a short headline; the reasons come once, as a list under it.

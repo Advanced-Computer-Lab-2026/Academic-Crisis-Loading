@@ -207,7 +207,7 @@ export function chooseEligibleCourseCodes(pool, selectedHours, maxHours) {
   return chosen;
 }
 
-export function findGroupPlan(classes, fixedBusy, preferred = [], onSearch = () => {}) {
+export function findGroupPlan(classes, fixedBusy, preferred = [], onSearch = () => {}, { allowAlternativeGroupOverlap = false } = {}) {
   const preference = new Map(preferred.map(choice => [key(choice.course, choice.type), choice.group]));
   const selected = [];
   let best = [];
@@ -266,7 +266,11 @@ export function findGroupPlan(classes, fixedBusy, preferred = [], onSearch = () 
     for (const candidate of remaining) {
       const available = candidate.options.filter(option =>
         parentCompatible(candidate, option) &&
-        !meetingsOf(option).some(meeting => occupied.some(other => overlaps(meeting, other)))
+        !meetingsOf(option).some(meeting => occupied.some(other =>
+          overlaps(meeting, other) && !(allowAlternativeGroupOverlap &&
+            candidate.type !== 'lecture' && other.type !== 'lecture' &&
+            String(option.groupNumber) !== String(other.groupNumber))
+        ))
       );
       if (!options || available.length < options.length) {
         cls = candidate;
@@ -280,7 +284,12 @@ export function findGroupPlan(classes, fixedBusy, preferred = [], onSearch = () 
       Number(String(a.groupNumber)) - Number(String(b.groupNumber))
     );
     for (const option of options) {
-      const meetings = meetingsOf(option, `${cls.course} ${cls.type}`);
+      const meetings = meetingsOf(option, `${cls.course} ${cls.type}`).map(meeting => ({
+        ...meeting,
+        course: cls.course,
+        type: cls.type,
+        groupNumber: String(option.groupNumber)
+      }));
       selected.push({ cls, option });
       selectedScore += scoreChoice(cls, option);
       if (search(rest, [...occupied, ...meetings])) return true;
@@ -295,6 +304,189 @@ export function findGroupPlan(classes, fixedBusy, preferred = [], onSearch = () 
   search(classes, fixedBusy);
   onSearch({ visited, exhausted: visited >= maxVisited, complete: best.length === classes.length });
   return best;
+}
+
+export function makeTemplateClasses(offerings, studyGroup) {
+  const group = String(studyGroup || '').trim();
+  if (!/^[1-9]\d*$/.test(group)) throw Error('A valid study group is required.');
+
+  return offerings.flatMap(offering => {
+    const course = String(offering.courseCode || '').trim();
+    if (!course || !Array.isArray(offering.slots)) return [];
+    const hasLecture = offering.slots.some(slot => slot.type === 'lecture');
+    const hasLectureForGroup = offering.slots.some(slot =>
+      slot.type === 'lecture' && String(slot.groupNumber) === group
+    );
+    if (hasLecture && !hasLectureForGroup) return [];
+    const types = [...new Set(offering.slots.map(slot => String(slot.type || '')))]
+      .filter(type => ORDER.includes(type))
+      .sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+
+    return types.map(type => {
+      const groups = new Map();
+      for (const slot of offering.slots) {
+        if (slot.type !== type) continue;
+        if (type === 'lecture' ? String(slot.groupNumber) !== group
+          : slot.parentGroup != null && String(slot.parentGroup) !== group) continue;
+        const groupNumber = String(slot.groupNumber || '');
+        if (!groupNumber) continue;
+        if (!groups.has(groupNumber)) groups.set(groupNumber, {
+          groupNumber,
+          parentGroup: slot.parentGroup == null ? null : String(slot.parentGroup),
+          meetings: []
+        });
+        groups.get(groupNumber).meetings.push({
+          day: String(slot.day || ''),
+          startTime: String(slot.startTime || ''),
+          endTime: String(slot.endTime || '')
+        });
+      }
+
+      return { course, type, options: [...groups.values()] };
+    });
+  });
+}
+
+function findMissingTemplateSessions(offerings, studyGroup, classes) {
+  const missing = [];
+  const group = String(studyGroup);
+  for (const offering of offerings) {
+    const course = String(offering.courseCode || '').trim();
+    const slots = Array.isArray(offering.slots) ? offering.slots : [];
+    if (!course || !slots.length) {
+      if (course) missing.push(`${course}: no published sessions are available.`);
+      continue;
+    }
+    const lectures = slots.filter(slot => slot.type === 'lecture');
+    if (lectures.length && !lectures.some(slot => String(slot.groupNumber) === group)) {
+      const available = [...new Set(lectures.map(slot => String(slot.groupNumber)).filter(Boolean))].join(', ');
+      missing.push(`${course}: no lecture session is published for study group ${group}${available ? ` (available lecture groups: ${available})` : ''}.`);
+    }
+  }
+  for (const cls of classes) {
+    if (!cls.options.length) {
+      missing.push(`${cls.course}: no eligible ${cls.type} group is linked to study group ${group}.`);
+    }
+  }
+  return missing;
+}
+
+function findTemplateScheduleProblems(sessions) {
+  const problems = new Set();
+  for (let i = 0; i < sessions.length; i += 1) {
+    const a = sessions[i];
+    for (let j = i + 1; j < sessions.length; j += 1) {
+      const b = sessions[j];
+      if (a.activityType !== 'lecture' && b.activityType !== 'lecture' &&
+        String(a.groupNumber) !== String(b.groupNumber)) continue;
+      for (const first of a.meetings) {
+        for (const second of b.meetings) {
+          if (!overlaps(
+            { day: String(first.day).toLowerCase(), start: toMin(first.startTime), end: toMin(first.endTime) },
+            { day: String(second.day).toLowerCase(), start: toMin(second.startTime), end: toMin(second.endTime) }
+          )) continue;
+          const label = (session, meeting) =>
+            `${session.courseCode} ${session.activityType} group ${session.groupNumber} (${meeting.day} ${meeting.startTime}-${meeting.endTime})`;
+          problems.add(`${label(a, first)} clashes with ${label(b, second)}.`);
+        }
+      }
+    }
+  }
+  return [...problems];
+}
+
+export async function generateTemplateSchedule({ offerings, studyGroup, instructions = '', chat, onLog = () => {} }) {
+  if (!Array.isArray(offerings) || !offerings.length) throw Error('No published course offerings are available for this cohort.');
+  const classes = makeTemplateClasses(offerings, studyGroup);
+  const missing = findMissingTemplateSessions(offerings, studyGroup, classes);
+  const availableClasses = classes.filter(cls => cls.options.length);
+  const candidateSessions = availableClasses.flatMap(cls => cls.options.map(option => ({
+    courseCode: cls.course,
+    activityType: cls.type,
+    groupNumber: option.groupNumber,
+    parentGroup: option.parentGroup,
+    meetings: option.meetings
+  })));
+  const sessions = candidateSessions.map(({ courseCode, activityType, groupNumber }) => ({
+    courseCode,
+    activityType,
+    groupNumber
+  }));
+  const blockers = findTemplateScheduleProblems(candidateSessions);
+  let recommendations = [];
+  let reason = '';
+  let aiWarning = '';
+
+  if (availableClasses.length && chat) {
+    try {
+      onLog(`Asking the AI to recommend among ${candidateSessions.length} available session options...`);
+      const message = await chat([
+        { role: 'system', content: GROUPS_SYSTEM },
+        { role: 'user', content: JSON.stringify({
+          classes: availableClasses.map(cls => ({
+            course: cls.course,
+            type: cls.type,
+            options: cls.options.map(option => ({
+              group: option.groupNumber,
+              parent: option.parentGroup,
+              meetings: option.meetings
+            }))
+          })),
+          busy: [],
+          instructions: String(instructions || '').trim().slice(0, 1000)
+            || `Recommend one group per activity for study group ${studyGroup}. All listed session options will be included in the template.`
+        }) }
+      ], { json: true });
+
+      const response = parseJson(message.content);
+      if (!Array.isArray(response.choices)) throw Error('The AI did not return group recommendations.');
+      const preferredByClass = new Map();
+      for (const choice of response.choices) {
+        const preferred = {
+          course: String(choice.course || ''),
+          type: String(choice.type || ''),
+          group: String(choice.group || '')
+        };
+        const cls = availableClasses.find(item => item.course === preferred.course && item.type === preferred.type);
+        if (!cls || !cls.options.some(option => option.groupNumber === preferred.group) ||
+          preferredByClass.has(key(preferred.course, preferred.type))) {
+          throw Error('The AI returned an invalid group recommendation.');
+        }
+        preferredByClass.set(key(preferred.course, preferred.type), preferred);
+      }
+      if (preferredByClass.size !== availableClasses.length) throw Error('The AI did not recommend a group for every available activity.');
+      const plan = findGroupPlan(availableClasses, [], [...preferredByClass.values()], undefined, {
+        allowAlternativeGroupOverlap: true
+      });
+      recommendations = plan.map(item => ({
+        courseCode: item.courseCode,
+        activityType: item.type,
+        groupNumber: item.group
+      }));
+      if (plan.length !== availableClasses.length) {
+        aiWarning = 'The AI could not find a conflict-free single-group recommendation for every activity. All available session options are still included.';
+      } else {
+        reason = String(response.reason || '');
+      }
+    } catch (error) {
+      aiWarning = `AI recommendations were unavailable: ${error.message || 'unknown error'}. All available session options are still included.`;
+      onLog(aiWarning);
+    }
+  } else if (availableClasses.length) {
+    aiWarning = 'AI recommendations are unavailable because no model key is configured. All available session options are still included.';
+  }
+  if (missing.length) onLog(`${missing.length} published session option(s) are missing for study group ${studyGroup}.`);
+  if (blockers.length) onLog(`${blockers.length} schedule conflict(s) need review before deciding whether to save this template.`);
+  if (!missing.length && !blockers.length) onLog('All available published session options are included.');
+
+  return {
+    sessions,
+    missing,
+    blockers,
+    recommendations,
+    reason,
+    aiWarning
+  };
 }
 
 export async function autoBuild({ api, instructions, chat, model = '', markReady = false, targetStatus = markReady ? 'ready' : 'draft', saveDraft = false, useAI = true, useAIForCourses = useAI, onLog = () => {} }) {

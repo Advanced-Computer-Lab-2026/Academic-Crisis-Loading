@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { autoBuild, autoBuildWithCapacityRetry, chooseEligibleCourseCodes, findGroupPlan, makeApi, makeChat, prepareDraft } from './agent.mjs';
+import { autoBuild, autoBuildWithCapacityRetry, chooseEligibleCourseCodes, findGroupPlan, generateTemplateSchedule, makeApi, makeChat, makeTemplateClasses, prepareDraft } from './agent.mjs';
 import { DEFAULT_MODEL, normalizeModel } from './modelConfig.mjs';
 
 test('normalizes the retired Gemini Flash model to the current default', () => {
@@ -16,6 +16,121 @@ const group = (groupNumber, startTime, endTime, assigned = false) => ({
   assigned,
   remainingCapacity: 5,
   meetings: [{ day: 'Monday', startTime, endTime }]
+});
+
+test('limits template activities to the selected study group', () => {
+  const classes = makeTemplateClasses([{
+    courseCode: 'COURSE-A',
+    slots: [
+      { type: 'lecture', groupNumber: 1, day: 'Monday', startTime: '09:00', endTime: '10:00' },
+      { type: 'tutorial', groupNumber: 4, parentGroup: 1, day: 'Monday', startTime: '10:00', endTime: '11:00' },
+      { type: 'tutorial', groupNumber: 5, parentGroup: 2, day: 'Monday', startTime: '11:00', endTime: '12:00' }
+    ]
+  }], '1');
+
+  assert.deepEqual(classes.map(item => [item.course, item.type, item.options.map(option => option.groupNumber)]), [
+    ['COURSE-A', 'lecture', ['1']],
+    ['COURSE-A', 'tutorial', ['4']]
+  ]);
+});
+
+test('includes every available template session option and recommends groups without removing alternatives', async () => {
+  const offerings = [
+    { courseCode: 'COURSE-A', slots: [
+      { type: 'lecture', groupNumber: 1, day: 'Monday', startTime: '09:00', endTime: '10:00' },
+      { type: 'tutorial', groupNumber: 4, parentGroup: 1, day: 'Monday', startTime: '10:00', endTime: '11:00' },
+      { type: 'tutorial', groupNumber: 5, parentGroup: 1, day: 'Monday', startTime: '10:00', endTime: '11:00' }
+    ] },
+    { courseCode: 'COURSE-B', slots: [
+      { type: 'lecture', groupNumber: 1, day: 'Tuesday', startTime: '09:00', endTime: '10:00' },
+      { type: 'tutorial', groupNumber: 8, parentGroup: 1, day: 'Monday', startTime: '10:00', endTime: '11:00' }
+    ] }
+  ];
+  let prompt = '';
+  const result = await generateTemplateSchedule({
+    offerings,
+    studyGroup: '1',
+    instructions: 'Prefer morning classes.',
+    chat: async messages => {
+      const request = JSON.parse(messages[1].content);
+      prompt = request.instructions;
+      return { content: JSON.stringify({
+        choices: request.classes.map(item => ({
+          course: item.course,
+          type: item.type,
+          group: item.options[0].group
+        })),
+        reason: 'Groups fit the preferences.'
+      }) };
+    }
+  });
+
+  assert.equal(prompt, 'Prefer morning classes.');
+  assert.equal(result.sessions.length, 5);
+  assert.deepEqual(result.sessions.filter(item => item.activityType === 'tutorial').map(item => item.groupNumber).sort(), ['4', '5', '8']);
+  assert.equal(result.recommendations.length, 4);
+  assert.deepEqual(result.blockers, []);
+  assert.equal(result.reason, 'Groups fit the preferences.');
+});
+
+test('reports missing course groups while including all sessions available to the study group', async () => {
+  const result = await generateTemplateSchedule({
+    offerings: [
+      { courseCode: 'COURSE-A', slots: [
+        { type: 'lecture', groupNumber: 2, day: 'Monday', startTime: '09:00', endTime: '10:00' }
+      ] },
+      { courseCode: 'COURSE-B', slots: [
+        { type: 'lecture', groupNumber: 1, day: 'Tuesday', startTime: '09:00', endTime: '10:00' },
+        { type: 'tutorial', groupNumber: 4, parentGroup: 1, day: 'Wednesday', startTime: '09:00', endTime: '10:00' }
+      ] }
+    ],
+    studyGroup: '1',
+    chat: async messages => {
+      const { classes } = JSON.parse(messages[1].content);
+      return { content: JSON.stringify({
+        choices: classes.map(item => ({ course: item.course, type: item.type, group: item.options[0].group }))
+      }) };
+    }
+  });
+
+  assert.deepEqual(result.sessions.map(item => [item.courseCode, item.activityType, item.groupNumber]), [
+    ['COURSE-B', 'lecture', '1'],
+    ['COURSE-B', 'tutorial', '4']
+  ]);
+  assert.match(result.missing[0], /COURSE-A: no lecture session is published for study group 1 \(available lecture groups: 2\)/);
+});
+
+test('includes available session options and reports when AI recommendations are unavailable', async () => {
+  const result = await generateTemplateSchedule({
+    offerings: [{ courseCode: 'COURSE-A', slots: [
+      { type: 'lecture', groupNumber: 1, day: 'Monday', startTime: '09:00', endTime: '10:00' }
+    ] }],
+    studyGroup: '1'
+  });
+
+  assert.deepEqual(result.sessions, [{ courseCode: 'COURSE-A', activityType: 'lecture', groupNumber: '1' }]);
+  assert.match(result.aiWarning, /no model key is configured/);
+});
+
+test('reports conflicts without dropping otherwise available template sessions', async () => {
+  const offerings = ['COURSE-A', 'COURSE-B'].map(courseCode => ({
+    courseCode,
+    slots: [{ type: 'lecture', groupNumber: 1, day: 'Monday', startTime: '09:00', endTime: '10:00' }]
+  }));
+  const result = await generateTemplateSchedule({
+    offerings,
+    studyGroup: '1',
+    chat: async messages => {
+      const { classes } = JSON.parse(messages[1].content);
+      return { content: JSON.stringify({
+        choices: classes.map(item => ({ course: item.course, type: item.type, group: item.options[0].group }))
+      }) };
+    }
+  });
+
+  assert.equal(result.sessions.length, 2);
+  assert.equal(result.blockers.length, 1);
+  assert.match(result.blockers[0], /COURSE-A lecture group 1.*clashes with COURSE-B lecture group 1/);
 });
 
 test('moves an earlier course to another group to fit a later course', () => {

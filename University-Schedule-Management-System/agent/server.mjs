@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { makeApi, makeChat, makeRequest, prepareDraft, autoBuildWithCapacityRetry } from './agent.mjs';
+import { makeApi, makeChat, makeRequest, prepareDraft, autoBuildWithCapacityRetry, generateTemplateSchedule } from './agent.mjs';
 import { DEFAULT_MODEL, normalizeModel } from './modelConfig.mjs';
 
 // Reads server/.env: GEMINI_API_KEY (free key from Google AI Studio) and PORT (where your API runs). The agent listens on AGENT_PORT.
@@ -199,6 +199,136 @@ async function runSingleJob(job, input) {
   }
 }
 
+const normalizeTemplateYear = value => String(value || '').trim().replace(/\s*\/\s*/, '-');
+const sameTemplateIdentity = (template, cohort) =>
+  normalizeTemplateYear(template.academicYear) === cohort.academicYear &&
+  String(template.term) === cohort.term &&
+  String(template.major || '').trim().toUpperCase() === cohort.major &&
+  Number(template.semester) === cohort.semester &&
+  String(template.studyGroup) === cohort.studyGroup;
+const templatePath = cohort => `/api/schedule-templates/${[
+  cohort.academicYear, cohort.term, cohort.major, cohort.semester, cohort.studyGroup
+].map(encodeURIComponent).join('/')}`;
+
+async function runTemplateJob(job, offerings) {
+  const queue = [...job.results];
+  const worker = async () => {
+    while (!job.cancelRequested) {
+      await waitForJob(job);
+      if (job.cancelRequested) break;
+      const item = queue.shift();
+      if (!item) break;
+      item.state = 'working';
+      addJobLog(job, { studentId: item.id, name: item.name }, `Building all published course sessions for ${item.name}...`);
+      try {
+        const result = await generateTemplateSchedule({
+          offerings,
+          studyGroup: item.studyGroup,
+          instructions: job.instructions,
+          chat: noKey() ? null : makeModel(message => addJobLog(job, { studentId: item.id, name: item.name }, message)),
+          onLog: message => addJobLog(job, { studentId: item.id, name: item.name }, message)
+        });
+        const state = result.sessions.length ? 'built' : 'error';
+        Object.assign(item, {
+          state,
+          sessions: result.sessions,
+          reason: result.reason,
+          missing: result.missing,
+          blockers: result.blockers,
+          recommendations: result.recommendations,
+          aiWarning: result.aiWarning,
+          summary: state === 'error'
+            ? 'No available published sessions could be added for this study group.'
+            : [
+              `Included ${result.sessions.length} available session options`,
+              result.missing.length ? `${result.missing.length} missing` : '',
+              result.blockers.length ? `${result.blockers.length} schedule conflict${result.blockers.length === 1 ? '' : 's'}` : ''
+            ].filter(Boolean).join('; ') + '.'
+        });
+        addJobLog(job, { studentId: item.id, name: item.name }, item.summary);
+      } catch (error) {
+        Object.assign(item, { state: 'error', summary: error.message || 'The assistant could not build this template.' });
+        addJobLog(job, { studentId: item.id, name: item.name }, `Failed: ${item.summary}`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, CONCURRENCY) }, worker));
+  job.cancelled = job.cancelRequested;
+  if (job.cancelled) {
+    for (const item of job.results) {
+      if (item.state === 'waiting') {
+        item.state = 'cancelled';
+        item.summary = 'Not started because the batch was canceled.';
+      }
+    }
+  }
+  job.done = true;
+  job.awaitingAcceptance = job.results.some(item => item.state === 'built');
+  if (job.cancelled) addJobLog(job, null, 'Canceled: no more study groups will be started.');
+}
+
+async function applyTemplateJob(job, saveConflictedIds = []) {
+  const request = makeRequest({ apiBase: API_BASE, token: job.token });
+  let templates = (await request('GET', '/api/schedule-templates')).templates || [];
+  const failures = [];
+  const saveConflicted = new Set(saveConflictedIds);
+
+  for (const item of job.results) {
+    if (item.state !== 'built') continue;
+    if (item.blockers?.length && !saveConflicted.has(item.id)) {
+      item.state = 'discarded';
+      item.summary = 'Not saved because this template has schedule conflicts.';
+      addJobLog(job, { studentId: item.id, name: item.name }, item.summary);
+      continue;
+    }
+    const cohort = {
+      academicYear: item.academicYear,
+      term: item.term,
+      major: item.major,
+      semester: item.semester,
+      studyGroup: item.studyGroup
+    };
+    const path = templatePath(cohort);
+    let existing = templates.find(template => sameTemplateIdentity(template, cohort));
+    item.operation = existing ? 'update' : 'create';
+    const templateChanges = {
+      sessions: item.sessions,
+      ...(item.blockers?.length ? { allowConflicts: true } : {})
+    };
+    try {
+      if (existing) {
+        addJobLog(job, { studentId: item.id, name: item.name }, 'Updating the existing schedule template...');
+        await request('PATCH', path, templateChanges);
+      } else {
+        addJobLog(job, { studentId: item.id, name: item.name }, 'Creating a new schedule template...');
+        try {
+          await request('POST', '/api/schedule-templates', { ...cohort, ...templateChanges });
+        } catch (error) {
+          if (error.status !== 409) throw error;
+          templates = (await request('GET', '/api/schedule-templates')).templates || [];
+          existing = templates.find(template => sameTemplateIdentity(template, cohort));
+          if (!existing) throw error;
+          item.operation = 'update';
+          await request('PATCH', path, templateChanges);
+        }
+      }
+      item.state = existing ? 'updated' : 'created';
+      item.summary = `Schedule template ${item.state} successfully.`;
+      addJobLog(job, { studentId: item.id, name: item.name }, item.summary);
+      if (!existing) templates.push(cohort);
+    } catch (error) {
+      item.state = 'error';
+      item.summary = error.message || 'Could not save this schedule template.';
+      failures.push({ studyGroup: item.studyGroup, message: item.summary });
+      addJobLog(job, { studentId: item.id, name: item.name }, `Failed to apply template: ${item.summary}`);
+    }
+  }
+
+  job.awaitingAcceptance = false;
+  job.accepted = true;
+  return failures.length ? { failures, results: job.results } : { message: 'Template changes were applied.', results: job.results };
+}
+
 http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   const token = (req.headers.authorization || '').replace(/^Bearer /, '');
@@ -209,13 +339,16 @@ http.createServer(async (req, res) => {
     if (!job || job.token !== token) return send(res, 404, { message: 'Unknown job.' });
     return send(res, 200, {
       id: job.id,
+      kind: job.kind,
       done: job.done,
       paused: Boolean(job.paused),
       cancelRequested: Boolean(job.cancelRequested),
       cancelled: Boolean(job.cancelled),
       awaitingAcceptance: Boolean(job.awaitingAcceptance),
+      applying: Boolean(job.applying),
       accepted: Boolean(job.accepted),
       keptAsDrafts: Boolean(job.keptAsDrafts),
+      filters: job.filters,
       term: job.term,
       sourceStatus: job.sourceStatus,
       targetStatus: job.targetStatus,
@@ -225,7 +358,7 @@ http.createServer(async (req, res) => {
       error: job.error
     });
   }
-  const controlMatch = /^\/agent\/jobs\/([^/]+)\/(pause|resume|cancel|accept|keep-drafts)$/.exec(url.pathname);
+  const controlMatch = /^\/agent\/jobs\/([^/]+)\/(pause|resume|cancel|accept|keep-drafts|discard)$/.exec(url.pathname);
   if (req.method === 'POST' && controlMatch) {
     const [, jobId, action] = controlMatch;
     const job = jobs.get(jobId);
@@ -248,20 +381,160 @@ http.createServer(async (req, res) => {
     if (!job.done || !job.awaitingAcceptance) {
       return send(res, 409, { message: 'This job has no pending changes to confirm.' });
     }
+    let saveConflictedIds = [];
+    if (action === 'accept' && job.kind === 'template-batch') {
+      let raw = '';
+      for await (const chunk of req) {
+        raw += chunk;
+        if (raw.length > 200000) return send(res, 413, { message: 'Request too large.' });
+      }
+      let input = {};
+      try { input = raw ? JSON.parse(raw) : {}; } catch { return send(res, 400, { message: 'Invalid template confirmation request.' }); }
+      if (!input || typeof input !== 'object' || Array.isArray(input) ||
+        (input.saveConflictedIds !== undefined &&
+        (!Array.isArray(input.saveConflictedIds) || input.saveConflictedIds.some(id => typeof id !== 'string')))) {
+        return send(res, 400, { message: 'Choose which conflicted templates to save.' });
+      }
+      saveConflictedIds = input.saveConflictedIds || [];
+      const conflictedIds = new Set(job.results
+        .filter(item => item.state === 'built' && item.blockers?.length)
+        .map(item => item.id));
+      if (new Set(saveConflictedIds).size !== saveConflictedIds.length ||
+        saveConflictedIds.some(id => !conflictedIds.has(id))) {
+        return send(res, 400, { message: 'The conflict-saving selection is invalid. Review the generated templates and try again.' });
+      }
+    }
+    if (action === 'discard') {
+      if (job.kind !== 'template-batch') return send(res, 409, { message: 'Discard is available for template batches only.' });
+      for (const item of job.results) {
+        if (item.state === 'built') {
+          item.state = 'discarded';
+          item.summary = 'Generated template was discarded without saving.';
+        }
+      }
+      job.awaitingAcceptance = false;
+      job.discarded = true;
+      return send(res, 200, { message: 'Generated templates were discarded.', results: job.results });
+    }
     if (action === 'keep-drafts') {
+      if (job.kind === 'template-batch') return send(res, 409, { message: 'Template batches must be applied or discarded.' });
       job.awaitingAcceptance = false;
       job.keptAsDrafts = true;
       return send(res, 200, { message: 'Generated schedules were kept as drafts.' });
     }
-    const result = await acceptJob(job);
+    let result;
+    job.applying = job.kind === 'template-batch';
+    try {
+      result = job.kind === 'template-batch' ? await applyTemplateJob(job, saveConflictedIds) : await acceptJob(job);
+    } catch (error) {
+      job.applying = false;
+      return send(res, error.status || 502, { message: error.message || 'Could not apply the confirmed schedule changes.' });
+    }
+    job.applying = false;
     return send(res, result.failures?.length ? 207 : 200, { ...result, results: job.results });
   }
-  if (req.method !== 'POST' || !['/agent/build-schedule', '/agent/build-schedule-job', '/agent/build-students'].includes(url.pathname)) return send(res, 404, { message: 'Not found' });
+  if (req.method !== 'POST' || !['/agent/build-schedule', '/agent/build-schedule-job', '/agent/build-students', '/agent/build-template-batch'].includes(url.pathname)) return send(res, 404, { message: 'Not found' });
   if (!token) return send(res, 401, { message: 'Sign in first.' });
   let raw = '';
   for await (const chunk of req) { raw += chunk; if (raw.length > 200000) return send(res, 413, { message: 'Request too large.' }); }
   let input;
   try { input = JSON.parse(raw); } catch { return send(res, 400, { message: 'Invalid request.' }); }
+
+  if (url.pathname === '/agent/build-template-batch') {
+    const rawFilters = input?.filters || {};
+    const filters = {
+      academicYear: normalizeTemplateYear(rawFilters.academicYear),
+      term: String(rawFilters.term || ''),
+      major: String(rawFilters.major || '').trim().toUpperCase(),
+      semester: Number(rawFilters.semester),
+      studyGroup: String(rawFilters.studyGroup || '').trim()
+    };
+    if (!/^\d{4}-\d{4}$/.test(filters.academicYear) ||
+      !['Winter', 'Spring', 'Summer'].includes(filters.term) ||
+      !filters.major || !Number.isInteger(filters.semester) || filters.semester < 1 || filters.semester > 20 ||
+      (filters.studyGroup && !/^[1-9]\d*$/.test(filters.studyGroup))) {
+      return send(res, 400, { message: 'Choose a valid academic year, term, major, semester, and study group.' });
+    }
+
+    try {
+      const request = makeRequest({ apiBase: API_BASE, token });
+      const [offeringData, templateData] = await Promise.all([
+        request('GET', '/api/offerings?status=published'),
+        request('GET', '/api/schedule-templates')
+      ]);
+
+      const offerings = (offeringData.offerings || []).filter(offering =>
+        normalizeTemplateYear(offering.academicYear) === filters.academicYear &&
+        offering.term === filters.term &&
+        (offering.eligibleGroups || []).some(group =>
+          String(group.major || '').trim().toUpperCase() === filters.major &&
+          Number(group.semester) === filters.semester
+        )
+      );
+      if (!offerings.length) return send(res, 400, { message: 'No published course offerings match these filters.' });
+
+      const templates = templateData.templates || [];
+      const groups = new Set();
+      for (const offering of offerings) {
+        for (const slot of offering.slots || []) {
+          if (slot.type === 'lecture' && /^[1-9]\d*$/.test(String(slot.groupNumber))) {
+            groups.add(String(slot.groupNumber));
+          }
+        }
+      }
+      for (const template of templates) {
+        if (sameTemplateIdentity(template, { ...filters, studyGroup: String(template.studyGroup) })) {
+          groups.add(String(template.studyGroup));
+        }
+      }
+      if (!groups.size) return send(res, 400, { message: 'No study groups were found for these published offerings.' });
+      if (filters.studyGroup && !groups.has(filters.studyGroup)) {
+        return send(res, 400, { message: `Study group ${filters.studyGroup} was not found for these published offerings.` });
+      }
+      if (!filters.studyGroup && groups.size > 200) {
+        return send(res, 400, { message: 'More than 200 study groups match these filters. Choose a specific study group and try again.' });
+      }
+
+      const selectedGroups = filters.studyGroup ? [filters.studyGroup] : [...groups].sort((a, b) => Number(a) - Number(b));
+      const results = selectedGroups.map(studyGroup => {
+        const cohort = { ...filters, studyGroup };
+        const existing = templates.some(template => sameTemplateIdentity(template, cohort));
+        const name = `${filters.major} · Semester ${filters.semester} · Study group ${studyGroup}`;
+        return {
+          id: [filters.academicYear, filters.term, filters.major, filters.semester, studyGroup].join('|'),
+          name,
+          ...cohort,
+          state: 'waiting',
+          operation: existing ? 'update' : 'create',
+          summary: '',
+          sessions: []
+        };
+      });
+
+      for (const [id, old] of jobs) if (Date.now() - old.createdAt > 3600000) jobs.delete(id);
+      const job = {
+        id: randomUUID(),
+        kind: 'template-batch',
+        token,
+        filters,
+        instructions: String(input.instructions || '').trim().slice(0, 1000),
+        createdAt: Date.now(),
+        done: false,
+        paused: false,
+        cancelRequested: false,
+        resumeWaiters: [],
+        awaitingAcceptance: false,
+        results,
+        logs: []
+      };
+      jobs.set(job.id, job);
+      console.log(`Building ${results.length} schedule template(s)...`);
+      runTemplateJob(job, offerings);
+      return send(res, 200, { jobId: job.id });
+    } catch (error) {
+      return send(res, error.status || 502, { message: error.message || 'The assistant could not start the template batch.' });
+    }
+  }
 
   if (url.pathname === '/agent/build-students') {
     const students = (Array.isArray(input.students) ? input.students : []).filter(s => s?.id).slice(0, 200);

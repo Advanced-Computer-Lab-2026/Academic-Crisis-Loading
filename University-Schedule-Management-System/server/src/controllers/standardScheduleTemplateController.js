@@ -5,15 +5,7 @@ import { latestTermOfCourses } from '../services/swapService.js';
 import { StandardScheduleTemplate } from '../models/StandardScheduleTemplate.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { overlaps } from '../services/offeringService.js';
-import { currentAcademicYear, isCurrentOrFutureYear } from '../services/academicYear.js';
-
-// Templates can only be created or edited for the current academic year or a later one.
-async function pastYearError(academicYear) {
-  const current = await currentAcademicYear();
-  return isCurrentOrFutureYear(academicYear, current)
-    ? null
-    : `Schedule templates can only be created or edited for the current or a future academic year (${current} onward). ${academicYear} has already passed.`;
-}
+import { currentAcademicYear } from '../services/academicYear.js';
 
 // A session is a REFERENCE to a slot of a published course offering. Only
 // courseCode, activityType and groupNumber are required; day, times, room and the
@@ -45,11 +37,13 @@ const identitySchema = Joi.object(identityFields).unknown(false);
 // update) but at least one is required when a template is updated.
 const createSchema = Joi.object({
   ...identityFields,
-  sessions: Joi.array().items(sessionSchema).default([])
+  sessions: Joi.array().items(sessionSchema).default([]),
+  allowConflicts: Joi.boolean().default(false)
 }).unknown(false);
 
 const updateSchema = Joi.object({
   sessions: Joi.array().items(sessionSchema).min(1),
+  allowConflicts: Joi.boolean().default(false),
   major: identityFields.major.optional(),
   semester: identityFields.semester.optional(),
   studyGroup: identityFields.studyGroup.optional()
@@ -96,7 +90,7 @@ export function findScheduleProblems(sessions) {
 
 // Turns the requested sessions into full sessions copied from published offerings.
 // Returns { sessions } or { error }.
-async function resolveSessionsFromOfferings(requested, { academicYear, term, major, semester, studyGroup }) {
+async function resolveSessionsFromOfferings(requested, { academicYear, term, major, semester, studyGroup }, { allowConflicts = false } = {}) {
   const offerings = await CourseOffering.find({
     academicYear: toOfferingYear(academicYear),
     term,
@@ -166,7 +160,7 @@ async function resolveSessionsFromOfferings(requested, { academicYear, term, maj
       });
     }
   }
-  if (!errors.length) errors.push(...findScheduleProblems(sessions));
+  if (!errors.length && !allowConflicts) errors.push(...findScheduleProblems(sessions));
   return errors.length ? { error: errors.join('; ') } : { sessions };
 }
 
@@ -174,14 +168,13 @@ export async function createStandardScheduleTemplate(req, res, next) {
   try {
     const { value, error } = createSchema.validate(req.body, { abortEarly: false, convert: true });
     if (error) return res.status(400).json({ message: error.message });
-    const pastYear = await pastYearError(value.academicYear);
-    if (pastYear) return res.status(400).json({ message: pastYear });
+    const { allowConflicts, ...templateData } = value;
     const resolved = value.sessions.length
-      ? await resolveSessionsFromOfferings(value.sessions, value)
+      ? await resolveSessionsFromOfferings(value.sessions, value, { allowConflicts })
       : { sessions: [] };
     if (resolved.error) return res.status(400).json({ message: resolved.error });
     const template = await StandardScheduleTemplate.create({
-      ...value,
+      ...templateData,
       sessions: resolved.sessions,
       createdBy: req.user?.id ?? req.user?._id ?? null
     });
@@ -257,8 +250,6 @@ export async function updateStandardScheduleTemplate(req, res, next) {
       convert: true
     });
     if (idError) return res.status(400).json({ message: idError.message });
-    const pastYear = await pastYearError(identity.academicYear);
-    if (pastYear) return res.status(400).json({ message: pastYear });
 
     const { value: body, error: bodyError } = updateSchema.validate(req.body, {
       abortEarly: false,
@@ -291,7 +282,7 @@ export async function updateStandardScheduleTemplate(req, res, next) {
     }
 
     const requestedSessions = body.sessions ?? existing.sessions ?? [];
-    const resolved = await resolveSessionsFromOfferings(requestedSessions, targetIdentity);
+    const resolved = await resolveSessionsFromOfferings(requestedSessions, targetIdentity, { allowConflicts: body.allowConflicts });
     if (resolved.error) return res.status(400).json({ message: resolved.error });
     
     const assigned = await assignedSessionsBeingRemoved(existing.sessions, resolved.sessions, identity);

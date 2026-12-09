@@ -8,7 +8,7 @@ const DURATION = 5000;
 // Enhanced pages show the message as a window in the middle of the page, without a timer.
 export default function ErrorToast(props) {
   const enhanced = useEnhanced();
-  return enhanced ? <ErrorDialog message={props.message} onClose={props.onDismiss}>{props.children}</ErrorDialog> : <TimedErrorToast {...props}/>;
+  return enhanced && !props.topLayer ? <ErrorDialog message={props.message} onClose={props.onDismiss}>{props.children}</ErrorDialog> : <TimedErrorToast {...props}/>;
 }
 
 function TimedErrorToast({ message, children, onDismiss, dismissLabel = 'Dismiss error', className = '' }) {

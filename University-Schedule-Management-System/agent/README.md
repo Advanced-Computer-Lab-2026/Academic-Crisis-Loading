@@ -60,6 +60,10 @@ After finding a complete valid plan, it uses a bounded search to improve soft gr
 
 Open a student's draft and use the Schedule Assistant shown on the draft page. It uses the configured LLM to suggest courses and groups based on the student's schedule and the instructions entered. The local solver checks the proposed groups before applying them.
 
+### Build schedule templates in batches
+
+On the Schedule Templates page, use **Build schedule templates** outside the create and update forms. Choose an academic year from 2025–2026 through 2029–2030 and Winter, Spring, or Summer, then choose a major, semester, and **All study groups** or one specific group. The assistant includes every published session option linked to each selected group, including alternate tutorial and lab groups. It reports published courses or activities that have no matching group and identifies schedule conflicts before confirmation. Conflict-free templates are saved when confirmed; each conflicted template can be opted into or skipped individually. You can pause, resume, or cancel generation before applying results.
+
 ## Configuration
 
 The agent command above loads environment variables from `server/.env`. Do not put keys in this README or commit them to source control.
@@ -70,18 +74,19 @@ The agent command above loads environment variables from `server/.env`. Do not p
 | `API_BASE` | `http://localhost:3000` (or `PORT` if set) | Base URL of the backend API; set this explicitly if the API runs on another port |
 | `ALLOWED_ORIGIN` | `http://localhost:5173` | Frontend origin allowed to call the agent |
 | `VITE_AGENT_URL` | `http://localhost:5174` | Frontend URL for the agent; set in the frontend environment if `AGENT_PORT` changes |
-| `AGENT_MODEL` | `gemini-3.5-flash-lite` | Model used for single-student and bulk schedule generation |
+| `AGENT_MODEL` | `gemini-3.5-flash-lite` | Model used for single-student, bulk, and template schedule generation |
 | `AGENT_BASE_URL` | Gemini OpenAI-compatible endpoint | Model API base URL |
 | `AGENT_API_KEY` | `GEMINI_API_KEY` | Model API key; `AGENT_API_KEY` takes precedence |
 | `AGENT_FALLBACK_MODEL` | none | Optional model to try after a temporary primary-model failure; retired `gemini-2.5-flash` values are redirected to `gemini-3.5-flash-lite` |
-| `AGENT_CONCURRENCY` | `2` | Number of student schedules processed concurrently |
+| `AGENT_CONCURRENCY` | `2` | Number of student schedules or schedule templates processed concurrently |
 
 If the backend does not use the port in `API_BASE`, set `API_BASE` in `server/.env` to the backend URL, for example `http://localhost:4000`. The backend must also be running and reachable from the agent.
 
 ## Troubleshooting
 
 - **“The assistant is not running”**: start or restart the agent using the command above.
-- **Schedule generation asks for a model key**: set `GEMINI_API_KEY` or `AGENT_API_KEY` in `server/.env`, then restart the agent.
+- **Student schedule generation asks for a model key**: set `GEMINI_API_KEY` or `AGENT_API_KEY` in `server/.env`, then restart the agent.
+- **Template groups have no AI recommendation**: all available published session options are still included; set a model key and restart the agent to add AI recommendations.
 - **Connection or authorization errors**: make sure the backend is running, the signed-in user has advisor/coordinator access, and `API_BASE` points to the backend.
 - **A group has seats but is blocked**: check its lecture-group pairing and the timetable clash shown in the blocker. Seats alone do not make a group compatible.
 - **A job stops updating**: keep the agent running until the job finishes. Job progress is held in agent memory and is lost if the agent restarts.

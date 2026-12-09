@@ -1,6 +1,5 @@
 import { Directory, FieldError, Loading, useEnhanced } from './Enhanced.jsx';
 import { scheduleStatusTone } from './scheduleStatus.js';
-import ErrorDialog from './ErrorDialog.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import SearchBar from './SearchBar.jsx';
@@ -200,32 +199,14 @@ async function call(base, token, viewerId, method, path, body) {
 }
 
 function Notice({ notice, onDismiss }) {
-  const enhanced = useEnhanced();
   if (!notice) return null;
   const isError = notice.type === 'error';
   const list = (notice.list || []).filter((x) => x && x !== notice.text);
-  if (enhanced) return isError
-    ? <ErrorDialog message={notice.text} onClose={onDismiss}>{list.length > 0 && <ul>{list.slice(0, 20).map((item, i) => <li key={i}>{item}</li>)}</ul>}</ErrorDialog>
-    : <LoginSuccessToast key={notice.text} topLayer message={[notice.text, ...list.slice(0, 20)].join(' ')} dismissLabel="Dismiss message" onDismiss={onDismiss} />;
-  return (
-    <div className={`notice asb-toast ${isError ? 'error-notice' : 'success-notice'}`} role={isError ? 'alert' : 'status'}>
-      <span className="notice-icon">{isError ? '!' : '✓'}</span>
-      <div>
-        <b>{notice.text}</b>
-        {list.length > 0 && (
-          <ul className="result-list">
-            {list.slice(0, 20).map((item, i) => <li key={i}>{item}</li>)}
-          </ul>
-        )}
-      </div>
-      {onDismiss && (
-        <button type="button" className="asb-notice-close" aria-label="Dismiss message" title="Dismiss" onClick={onDismiss}>
-          &times;
-        </button>
-      )}
-      <span className="asb-toast-timer" aria-hidden="true" />
-    </div>
-  );
+  const message = notice.context ? `${notice.context}: ${notice.text}` : notice.text;
+  if (isError) return <ErrorToast key={message} topLayer message={message} dismissLabel="Dismiss message" onDismiss={onDismiss}>
+    {list.length > 0 && <ul>{list.slice(0, 20).map((item, i) => <li key={i}>{item}</li>)}</ul>}
+  </ErrorToast>;
+  return <LoginSuccessToast key={message} topLayer message={[message, ...list.slice(0, 20)].join(' ')} dismissLabel="Dismiss message" onDismiss={onDismiss} />;
 }
 
 function ConfirmationDialog({ confirmation, onClose, onConfirm }) {
@@ -1111,6 +1092,14 @@ export default function AdvisingScheduleBuilderPage({
   const [newYear, setNewYear] = useState('');
   const [newTerm, setNewTerm] = useState('');
 
+  const noticeContext = (status = draft?.status, message = '', studentName = student?.fullName) => {
+    const indicatedStatus = /\bready for (?:student )?review\b/i.test(message) ? 'Ready for review'
+      : /\bprocessed\b/i.test(message) ? 'Processed'
+        : /\bdraft\b/i.test(message) ? 'Draft' : '';
+    const currentStatus = status ? (phaseOf(status) === 'ready' ? 'Ready for review' : cap(phaseOf(status))) : '';
+    return [studentName, indicatedStatus || currentStatus || (creating || noDraft ? 'Draft' : '')].filter(Boolean).join(' · ');
+  };
+
   useEffect(() => {
     if (!notice) return undefined;
     const timer = window.setTimeout(() => setNotice(null), 5000);
@@ -1182,13 +1171,15 @@ export default function AdvisingScheduleBuilderPage({
       if (res?.skipped?.length) {
         // Part of the request went through; say what was left out and why.
         const added = res.added?.length ?? 0;
+        const text = `${added} course(s) added, ${res.skipped.length} skipped (no published offering).`;
         setNotice({
           type: 'success',
-          text: `${added} course(s) added, ${res.skipped.length} skipped (no published offering).`,
+          text,
+          context: noticeContext(res?.draft?.status, text),
           list: res.skipped.map((s) => s.message)
         });
       } else if (success) {
-        setNotice({ type: 'success', text: success });
+        setNotice({ type: 'success', text: success, context: noticeContext(res?.draft?.status, success) });
       }
       return res ?? true;
     } catch (e) {
@@ -1196,12 +1187,12 @@ export default function AdvisingScheduleBuilderPage({
         ...(e.data?.issues || []).map((i) => i.message || String(i)),
         ...(e.data?.errors || []).map((x) => x.message || String(x))
       ];
-      setNotice({ type: 'error', text: e.message, list });
+      setNotice({ type: 'error', text: e.message, context: noticeContext(draft?.status, e.message), list });
       return null;
     } finally {
       setBusy(false);
     }
-  }, [loadStudents]);
+  }, [draft?.status, loadStudents, noDraft, student?.fullName, creating]);
 
   async function openStudent(s, termDraft, startNew = false) {
     setStudent(s);
@@ -1230,7 +1221,7 @@ export default function AdvisingScheduleBuilderPage({
         setNoDraft(true);
       }
     } catch (e) {
-      setNotice({ type: 'error', text: e.message });
+      setNotice({ type: 'error', text: e.message, context: noticeContext(undefined, e.message, s.fullName) });
     } finally {
       setLoading(false);
       if (startNew) setCreating(true);
@@ -1250,12 +1241,12 @@ export default function AdvisingScheduleBuilderPage({
       setNewYear('');
       setNewTerm('');
       setTick((t) => t + 1);
-      setNotice({ type: 'success', text: 'Draft schedule created.' });
+      setNotice({ type: 'success', text: 'Draft schedule created.', context: noticeContext(res.draft?.status, 'Draft schedule created.') });
       loadStudents(true);
       const list = await api('GET', `${API}/students/${enc(student.id)}/drafts`);
       setDrafts(list.drafts || []);
     } catch (e) {
-      setNotice({ type: 'error', text: e.message });
+      setNotice({ type: 'error', text: e.message, context: noticeContext(draft?.status, e.message) });
     } finally {
       setBusy(false);
     }
