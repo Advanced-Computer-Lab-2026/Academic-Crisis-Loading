@@ -73,6 +73,16 @@
 .schedule-view-button svg { transition: transform .16s ease; }
 .schedule-view-button:hover:not(:disabled) svg { transform: translateX(2px); }
 .schedule-page .schedule-student-picker .schedule-view-button:disabled { cursor: not-allowed; opacity: .52; }
+.schedule-club-toggle { display: flex; align-items: center; gap: 10px; width: fit-content; margin: 14px 0 0 auto; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--md-primary) 24%, var(--md-outline-v)); border-radius: 14px; background: color-mix(in srgb, var(--md-primary) 6%, var(--t-card)); color: var(--md-primary); font-size: .73rem; font-weight: 700; cursor: pointer; transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease; }
+.schedule-club-toggle:hover { border-color: color-mix(in srgb, var(--md-primary) 48%, var(--md-outline-v)); background: color-mix(in srgb, var(--md-primary) 10%, var(--t-card)); box-shadow: 0 4px 14px rgb(var(--t-shadow) / .08); }
+.schedule-club-toggle input { appearance: none; position: relative; flex: none; width: 36px; height: 20px; margin: 0; border: 0; border-radius: 999px; background: var(--md-outline-v); cursor: pointer; transition: background-color .18s ease; }
+.schedule-club-toggle input::before { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--t-card); box-shadow: 0 1px 3px rgb(var(--t-shadow) / .24); content: ''; transition: transform .18s ease; }
+.schedule-club-toggle input:checked { background: var(--md-primary); }
+.schedule-club-toggle input:checked::before { transform: translateX(16px); }
+.schedule-club-toggle input:focus-visible { outline: 3px solid color-mix(in srgb, var(--md-primary) 35%, transparent); outline-offset: 3px; }
+.schedule-club-toggle small { display: grid; min-width: 22px; height: 22px; padding: 0 5px; place-items: center; border-radius: 999px; background: color-mix(in srgb, var(--md-primary) 13%, var(--t-card)); color: var(--md-primary); font-size: .65rem; }
+.schedule-club-status { margin: 14px 0 0; color: var(--md-on-surface-v); font-size: .75rem; }
+.schedule-club-status[role="alert"] { color: var(--status-red-text); }
 
 /* ---------- Schedule document ---------- */
 .schedule-page .schedule-document { margin-top: 18px; padding: 0 24px 18px; overflow: hidden; border: 1px solid var(--md-outline-v); border-radius: 22px; background: var(--t-card); box-shadow: 0 14px 40px rgb(var(--t-shadow) / .07); }
@@ -111,6 +121,12 @@
 .weekly-timetable-legend span, .weekly-timetable-session { --type-bg: var(--status-blue-bg); --type: var(--status-blue-bar); --type-text: var(--status-blue-text); }
 :is(.weekly-timetable-legend span, .weekly-timetable-session)[data-type="tutorial"] { --type-bg: var(--status-green-bg); --type: var(--status-green-bar); --type-text: var(--status-green-text); }
 :is(.weekly-timetable-legend span, .weekly-timetable-session)[data-type="lab"] { --type-bg: var(--status-amber-bg); --type: var(--status-amber-bar); --type-text: var(--status-amber-text); }
+:is(.weekly-timetable-legend span, .weekly-timetable-session)[data-type="club"] { --type-bg: var(--status-green-bg); --type: var(--status-green-bar); --type-text: var(--status-green-text); }
+/* Study sessions booked in the Study Planner: their own pink colour, used nowhere else in the timetable. */
+:root { --study-session-bg: #FCE7F3; --study-session-bar: #DB2777; --study-session-text: #9D174D; }
+:root[data-theme="dark"] { --study-session-bg: #4A1838; --study-session-bar: #F472B6; --study-session-text: #FBCFE8; }
+:is(.weekly-timetable-legend span, .weekly-timetable-session)[data-type="study-session"] { --type-bg: var(--study-session-bg); --type: var(--study-session-bar); --type-text: var(--study-session-text); }
+.weekly-timetable-session[data-type="study-session"] { background-image: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--study-session-bar) 7%, transparent) 10px 20px); }
 .weekly-timetable-legend span { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px; background: var(--type-bg); color: var(--type-text); font-size: .68rem; font-weight: 700; cursor: default; transition: transform .18s ease; }
 .weekly-timetable-legend i { width: 9px; height: 9px; border-radius: 4px; background: var(--type); }
 .schedule-timetable > .weekly-timetable-scroll:first-child { margin-top: 20px; }

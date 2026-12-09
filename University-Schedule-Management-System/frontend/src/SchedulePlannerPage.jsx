@@ -3,6 +3,7 @@ import { requestLeave, setLeaveGuard } from './leaveGuard.js';
 import { createPortal } from 'react-dom';
 import { Directory, PageHead } from './Enhanced.jsx';
 import SearchBar from './SearchBar.jsx';
+import BulkScheduleAssistant from './BulkScheduleAssistant.jsx';
 import ErrorDialog from './ErrorDialog.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import { scheduleStatusTone } from './scheduleStatus.js';
@@ -17,6 +18,7 @@ import './schedule-planner.css';
  *   Save     -> Req 74 save an incomplete draft and continue later
  */
 const API = '/api/advising-schedules';
+const AGENT_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AGENT_URL) || 'http://localhost:5174';
 const enc = encodeURIComponent;
 const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 const TYPES = ['lecture', 'tutorial', 'lab'];
@@ -52,6 +54,7 @@ async function request(base, token, method, path, body) {
     error.data = data;
     throw error;
   }
+
   return data;
 }
 
@@ -192,7 +195,17 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
   const [student, setStudent] = useState(null);
   const [drafts, setDrafts] = useState(null);
   const [terms, setTerms] = useState(null);
+  const [termsError, setTermsError] = useState('');
+  const [bulkTermId, setBulkTermId] = useState('');
+  const [bulkSourceStatus, setBulkSourceStatus] = useState('any');
+  const [bulkTargetStatus, setBulkTargetStatus] = useState('draft');
   const [newTerm, setNewTerm] = useState('');
+  const [bulkJob, setBulkJob] = useState(null);
+  const [bulkError, setBulkError] = useState('');
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [bulkControlBusy, setBulkControlBusy] = useState(false);
+  const bulkTimer = useRef(null);
+  useEffect(() => () => clearTimeout(bulkTimer.current), []);
 
   // ---- the schedule being planned ----
   const [draft, setDraft] = useState(null);
@@ -253,7 +266,113 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
     finally { setStudentsLoading(false); }
   }, [api, coordinator]);
   useEffect(() => { loadStudents(); }, [loadStudents]);
-  useEffect(() => { api('GET', '/api/terms').then(d => setTerms(d.terms || [])).catch(() => setTerms([])); }, [api]);
+  const loadTerms = useCallback(async () => {
+    setTermsError('');
+    try { const data = await api('GET', '/api/terms'); setTerms(data.terms || []); }
+    catch (error) { setTerms([]); setTermsError(error.message); }
+  }, [api]);
+  useEffect(() => { loadTerms(); }, [loadTerms]);
+  const bulkTerms = useMemo(() => (terms || [])
+    .filter(term => !term.termEnd || new Date(term.termEnd) >= new Date())
+    .sort((a, b) => new Date(a.termStart || 0) - new Date(b.termStart || 0)), [terms]);
+  useEffect(() => {
+    if (!bulkTerms.length) return;
+    if (!bulkTerms.some(term => String(term.id || term._id) === bulkTermId)) {
+      setBulkTermId(String(bulkTerms[0].id || bulkTerms[0]._id));
+    }
+  }, [bulkTerms, bulkTermId]);
+  const selectedBulkTerm = bulkTerms.find(term => String(term.id || term._id) === bulkTermId);
+
+  const pollBulkJob = useCallback(async jobId => {
+    try {
+      const response = await fetch(`${AGENT_URL}/agent/jobs/${jobId}`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.message || 'Lost the connection to the schedule assistant.');
+      setBulkJob(data);
+      if (data.done) {
+        setBulkRunning(false);
+        return;
+      }
+      bulkTimer.current = setTimeout(() => pollBulkJob(jobId), 1500);
+    } catch (error) {
+      setBulkRunning(false);
+      setBulkError(error.message);
+    }
+  }, [token]);
+
+  const startBulkJob = useCallback(async (list, targetTerm = selectedBulkTerm, targetStatus = bulkTargetStatus, sourceStatus = bulkSourceStatus) => {
+    if (!targetTerm) {
+      setBulkError('Choose an available academic term before building schedules.');
+      return;
+    }
+    setBulkError('');
+    setBulkRunning(true);
+    setBulkJob(null);
+    try {
+      const response = await fetch(`${AGENT_URL}/agent/build-students`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          students: list,
+          term: { season: targetTerm.season, academicYear: targetTerm.academicYear },
+          sourceStatus,
+          targetStatus
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || 'The assistant could not start.');
+      pollBulkJob(data.jobId);
+    } catch (error) {
+      setBulkRunning(false);
+      setBulkError(error.message === 'Failed to fetch'
+        ? 'The assistant is not running. Start it with: cd agent && node --env-file=../server/.env server.mjs'
+        : error.message);
+    }
+  }, [bulkSourceStatus, bulkTargetStatus, pollBulkJob, selectedBulkTerm, token]);
+
+  const controlBulkJob = useCallback(async action => {
+    if (!bulkJob?.id) return;
+    setBulkControlBusy(true);
+    setBulkError('');
+    clearTimeout(bulkTimer.current);
+    try {
+      const response = await fetch(`${AGENT_URL}/agent/jobs/${bulkJob.id}/${action}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || `Could not ${action} the build.`);
+      if (action === 'pause') setBulkJob(current => ({ ...current, paused: true }));
+      if (action === 'resume') setBulkJob(current => ({ ...current, paused: false }));
+      if (action === 'cancel') setBulkJob(current => ({ ...current, cancelRequested: true, paused: false }));
+      pollBulkJob(bulkJob.id);
+    } catch (error) {
+      setBulkError(error.message);
+    } finally {
+      setBulkControlBusy(false);
+    }
+  }, [bulkJob, pollBulkJob, token]);
+
+  const confirmBulkJob = useCallback(async action => {
+    if (!bulkJob?.id) return;
+    setBulkControlBusy(true);
+    setBulkError('');
+    try {
+      const response = await fetch(`${AGENT_URL}/agent/jobs/${bulkJob.id}/${action}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || 'Could not confirm the build changes.');
+      if (data.results) setBulkJob(current => ({ ...current, results: data.results }));
+      pollBulkJob(bulkJob.id);
+      loadStudents();
+    } catch (error) {
+      setBulkError(error.message);
+    } finally {
+      setBulkControlBusy(false);
+    }
+  }, [bulkJob, loadStudents, pollBulkJob, token]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -362,9 +481,31 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
     .filter(t => !takenTerms.has(`${t.season}|${String(t.academicYear).replace('/', '-')}`) && (!t.termEnd || new Date(t.termEnd) >= today))
     .sort((a, b) => new Date(a.termStart || 0) - new Date(b.termStart || 0));
 
+  const bulkAssistant = <BulkScheduleAssistant
+    students={students.map(s => ({ id: s.id, name: nameOf(s) }))}
+    terms={bulkTerms}
+    selectedTermId={bulkTermId}
+    onTermChange={setBulkTermId}
+    sourceStatus={bulkSourceStatus}
+    onSourceStatusChange={setBulkSourceStatus}
+    targetStatus={bulkTargetStatus}
+    onTargetStatusChange={setBulkTargetStatus}
+    termsError={termsError}
+    onRetryTerms={loadTerms}
+    job={bulkJob}
+    error={bulkError}
+    running={bulkRunning}
+    controlBusy={bulkControlBusy}
+    canStart={Boolean(selectedBulkTerm)}
+    onStart={startBulkJob}
+    onControl={controlBulkJob}
+    onConfirm={confirmBulkJob}
+  />;
+
   // ---------------- picking a student and a term ----------------
   if (!draft) return <section className="eh-page sp-page">
     <PageHead title="Schedule builder" />
+    {bulkAssistant}
     <SearchBar value={query} onChange={setQuery} ariaLabel={`Search ${coordinator ? 'advising students' : 'your advisees'}`} placeholder="Search by student name, ID, email or major" />
     <Directory className="sp-directory" label={people.list} head={`${shown.length} ${shown.length === 1 ? people.one : people.many}`} note="Choose a student to plan their schedule" loading={studentsLoading} loadingLabel={`Loading ${coordinator ? people.many : 'your advisees'}…`} error={studentsError} onRetry={loadStudents}
       empty={query ? `No ${people.many} match “${query}”.` : people.none}
@@ -404,6 +545,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
   // ---------------- planning one schedule ----------------
   const missingSlots = draft.courses.filter(c => c.missingTypes.length).length;
   return <section className="eh-page sp-page sp-workspace">
+    {(bulkRunning || bulkJob?.awaitingAcceptance) && bulkAssistant}
     <div className="sp-top-row"><button type="button" className="sp-back" onClick={closeDraft} disabled={busy}><Icon name="back" size={16} />All schedules of {nameOf(student)}</button></div>
     <header className="sp-bar">
       <div className="sp-bar-who">
@@ -653,7 +795,18 @@ function SlotsStep({ api, on, draft, editable, busy, run, setDialog, onNext, goC
             const left = g.remainingCapacity;
             const pct = max ? Math.max(0, Math.min(100, (left / max) * 100)) : 0;
             const clash = g.clashes?.length > 0;
-            const blockedWhy = g.full ? 'No seats left' : clash ? 'Clashes with another class' : '';
+            const parentBlock = !g.assigned && type === 'lecture'
+              ? ['tutorial', 'lab'].flatMap(childType => {
+                const child = slots.groups?.[childType]?.find(group => group.assigned);
+                return child && String(child.parentGroup ?? '') !== String(g.groupNumber)
+                  ? [`Remove ${childType} group ${child.groupNumber} first; it belongs to lecture group ${child.parentGroup ?? 'none'}`]
+                  : [];
+              }).join('; ')
+              : !g.assigned && type !== 'lecture' && slots.groups?.lecture?.length && slots.assigned?.lecture != null &&
+                String(g.parentGroup ?? '') !== String(slots.assigned.lecture)
+                ? `Requires lecture group ${g.parentGroup ?? 'none'}; currently lecture group ${slots.assigned.lecture}`
+                : '';
+            const blockedWhy = g.full ? 'No seats left' : clash ? g.clashes.join('; ') : parentBlock;
             const marks = preferenceMarks(prefs, code, g);
             return <article key={g.groupNumber} className={`sp-group${g.assigned ? ' is-assigned' : ''}${blockedWhy && !g.assigned ? ' is-blocked' : ''}${marks.bad.length ? ' is-pref-bad' : marks.good.length ? ' is-pref-good' : ''}`}>
               <header className="sp-group-head">
@@ -672,6 +825,7 @@ function SlotsStep({ api, on, draft, editable, busy, run, setDialog, onNext, goC
                 <i aria-hidden="true"><i style={{ width: `${pct}%` }} /></i>
               </div>
               {clash && !g.assigned && <p className="sp-clash" title={g.clashes.join('; ')}><Icon name="alert" size={14} />{clashSummary(g.clashes)}</p>}
+              {parentBlock && !clash && !g.full && <p className="sp-clash"><Icon name="alert" size={14} />{parentBlock}</p>}
               {editable && <div className="sp-group-action">{g.assigned
                 ? <button type="button" className="sp-btn is-ghost is-small is-danger-text" disabled={busy} onClick={() => remove(type, current)}>Remove</button>
                 : <button type="button" className="sp-btn is-secondary is-small" disabled={busy || Boolean(blockedWhy)} title={blockedWhy || undefined} onClick={() => apply(type, g.groupNumber, current)}>{current == null ? 'Assign' : `Switch to group ${g.groupNumber}`}</button>}</div>}

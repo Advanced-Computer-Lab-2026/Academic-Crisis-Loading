@@ -65,6 +65,10 @@ import { isDuplicateTab } from './tabSession.js';
 import EnhancedHub from './EnhancedHub.jsx';
 import { EnhancedContext, useEnhanced } from './Enhanced.jsx';
 import { STANDALONE, enhancedAddress, hubAddress, parseHub } from './hubs.js';
+import ClubsAdminPage from './ClubsAdminPage.jsx';
+import ClubsStudentPage from './ClubsStudentPage.jsx';
+import StudyPlannerPage from './StudyPlannerPage.jsx';
+import StudyPlannerInsightsPage from './StudyPlannerInsightsPage.jsx';
 import OtpInput, {OTP_LENGTH} from './OtpInput.jsx';
 import AdvisingMeetingsStudentPage from './AdvisingMeetingsStudentPage.jsx';
 import AdvisingMeetingsAdvisorPage from './AdvisingMeetingsAdvisorPage.jsx';
@@ -1044,6 +1048,14 @@ return (
             base={base}
             onBackToDashboard={navigateBack}
           />
+        ) : selected && selected.id === 'clubs' && role === 'administrator' ? (
+          <ClubsAdminPage key={token} base={base} token={token} />
+        ) : selected && selected.id === 'clubs' && ['normal-student', 'advising-student'].includes(role) ? (
+          <ClubsStudentPage key={token} base={base} token={token} />
+        ) : selected && selected.id === 'study-planner-insights' && role === 'administrator' ? (
+          <StudyPlannerInsightsPage key={token} base={base} token={token} />
+        ) : selected && selected.id === 'study-planner' && ['normal-student', 'advising-student'].includes(role) ? (
+          <StudyPlannerPage key={token} base={base} token={token} onOpenSchedule={() => navigateFeature(enhancedAddress(role, '31'))} />
         ) : selected && selected.id === 5 ? (
           <NotificationsPage
             base={base}
