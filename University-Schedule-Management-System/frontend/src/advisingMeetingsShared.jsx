@@ -3,7 +3,11 @@ import { createPortal } from 'react-dom';
 import './advising-meetings.css';
 
 // Small fetch helper bound to the signed-in user's token.
+const AUTH = { base: '', token: '' };
 export function useMeetingsApi(base, token) {
+  AUTH.base = base;
+  AUTH.token = token;
+  useEffect(() => { loadAdvisingHours(); }, [base, token]);
   const root = `${String(base || '').replace(/\/$/, '')}/api/advising-meetings`;
   return useCallback(async (path = '', options = {}) => {
     const response = await fetch(`${root}${path}`, {
@@ -34,13 +38,21 @@ export const StatusBadge = ({ meeting }) => (
 );
 
 export const isUpcoming = m => new Date(m.endsAt).getTime() >= Date.now();
+// A meeting the advisor cancelled is a priority until the student has accepted or rejected a new time.
+export const needsReschedule = m => m.status === 'cancelled' && m.cancelledBy === 'advisor' && (!m.reschedule?.status || m.reschedule.status === 'proposed');
 
 export const VideoIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3" /><path d="m15.5 10 6-3.5v11l-6-3.5" /></svg>
 );
 
+// The Join button appears 5 minutes before the start and stays until 30 minutes after the planned end.
+export const JOIN_EARLY_MS = 5 * 60 * 1000;
+export const JOIN_LATE_MS = 30 * 60 * 1000;
+export const canJoinNow = (m, now = Date.now()) => m.status === 'accepted'
+  && now >= new Date(m.startsAt).getTime() - JOIN_EARLY_MS && now <= new Date(m.endsAt).getTime() + JOIN_LATE_MS;
 export function JoinButton({ meeting }) {
-  if (meeting.status !== 'accepted' || !meeting.meetLink || !isUpcoming(meeting)) return null;
+  const now = useNow(15000);
+  if (!canJoinNow(meeting, now) || !meeting.meetLink) return null;
   return <a className="am-join" href={meeting.meetLink} target="_blank" rel="noopener noreferrer"><VideoIcon /> Join</a>;
 }
 
@@ -99,15 +111,38 @@ function dayParts(ymd) {
 const weekdayOf = ymd => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
 
 // When students can book: the advisor's open weekdays (0 = Sunday) and hours. Meetings are 30 minutes,
-// so the last start time is 14:30. Change it here and the picker, calendar and chat announcement follow.
+// so a meeting must start before the closing time. Change it here and the picker, calendar and chat announcement follow.
 export const ADVISING_HOURS = { openDays: [0, 2, 3], from: '12:00', to: '15:00' };
+const hoursListeners = new Set();
+export function setAdvisingHours(h) {
+  if (!h || !Array.isArray(h.openDays) || !h.from || !h.to) return;
+  ADVISING_HOURS.openDays = h.openDays.map(Number);
+  ADVISING_HOURS.from = h.from;
+  ADVISING_HOURS.to = h.to;
+  hoursListeners.forEach(fn => fn());
+}
+// Re-renders a component whenever the office hours change.
+function useHoursTick() {
+  const [n, setN] = useState(0);
+  useEffect(() => { const fn = () => setN(v => v + 1); hoursListeners.add(fn); return () => { hoursListeners.delete(fn); }; }, []);
+  return n;
+}
+// Students get their advisor's hours, advisors get their own. If the server has no hours yet, the defaults stay.
+export async function loadAdvisingHours() {
+  if (!AUTH.token) return;
+  try {
+    const res = await fetch(`${String(AUTH.base || '').replace(/\/$/, '')}/api/advisor-hours/mine`, { headers: { Authorization: `Bearer ${AUTH.token}` } });
+    if (res.ok) setAdvisingHours(await res.json());
+  } catch { /* keep the default hours */ }
+}
+const LATEST_START = '17:00'; // meetings can never start at or after 5 PM
 const FULL_DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const listOf = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 const isOpenDay = ymd => ADVISING_HOURS.openDays.includes(weekdayOf(ymd));
-const inHours = t => t >= ADVISING_HOURS.from && t < ADVISING_HOURS.to;
 
 // Pinned at the top of the student's chat: when the advisor takes meetings and which days are off.
 export function HoursNotice({ timezone }) {
+  useHoursTick();
   const open = ADVISING_HOURS.openDays.map(d => FULL_DAY[d]);
   const off = FULL_DAY.filter((_, i) => !ADVISING_HOURS.openDays.includes(i));
   return (
@@ -122,12 +157,80 @@ export function HoursNotice({ timezone }) {
   );
 }
 
+const toMinutes = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const CAL_ICON = <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>;
 const MONTH_NAME = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const pad2 = n => String(n).padStart(2, '0');
 const monthKey = ymd => ymd.slice(0, 7);
 
-// Month calendar where only days with free times can be clicked; off days and full days are greyed out.
+// Clock face: pick the hour, then any minute (click or drag around the dial, or use the arrow keys).
+const CLOCK_HOURS = [12, 13, 14, 15, 16, 17, 18, 19, 8, 9, 10, 11];
+const toTime = n => `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}`;
+const minutesIn = h => Array.from({ length: 60 }, (_, m) => toTime(h * 60 + m));
+// A 30-minute meeting at any minute needs every half-hour slot it touches to be free.
+const fitsFree = (free, t) => {
+  const n = toMinutes(t);
+  const base = n - (n % 30);
+  return free.includes(toTime(base)) && (n === base || base + 30 >= toMinutes(LATEST_START) || free.includes(toTime(base + 30)));
+};
+const withinHours = t => t >= ADVISING_HOURS.from && toMinutes(t) + 30 <= toMinutes(ADVISING_HOURS.to);
+function ClockPicker({ value, onPick, isOk, isUsual }) {
+  const [mode, setMode] = useState('hour');
+  const hour = value ? Number(value.slice(0, 2)) : null;
+  const minute = value ? Number(value.slice(3)) : null;
+  const spot = deg => ({ left: `${110 + 84 * Math.sin(deg * Math.PI / 180)}px`, top: `${110 - 84 * Math.cos(deg * Math.PI / 180)}px` });
+  const pickHour = h => {
+    const open = minutesIn(h).filter(isOk);
+    const same = toTime(h * 60 + (minute || 0));
+    onPick(open.includes(same) ? same : open[0]);
+    setMode('minute');
+  };
+  const pickMinute = m => { const t = toTime(hour * 60 + m); if (isOk(t)) onPick(t); };
+  const fromPointer = e => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const angle = Math.atan2(e.clientX - box.left - box.width / 2, box.top + box.height / 2 - e.clientY);
+    pickMinute((Math.round(angle / (Math.PI / 30)) + 60) % 60);
+  };
+  const onKey = e => {
+    const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    for (let i = 1; i < 60; i++) {
+      const m = (minute + step * i + 60) % 60;
+      if (isOk(toTime(hour * 60 + m))) { pickMinute(m); return; }
+    }
+  };
+  const minuteMode = mode === 'minute' && Boolean(value);
+  const handDeg = minuteMode ? minute * 6 : hour === null ? null : (hour % 12) * 30;
+  return (
+    <div className="am-clock">
+      <div className="am-clock-read">
+        <button type="button" className={minuteMode ? '' : 'is-on'} aria-label="Choose the hour" onClick={() => setMode('hour')}>{value ? value.slice(0, 2) : '--'}</button>
+        <span>:</span>
+        <button type="button" className={minuteMode ? 'is-on' : ''} aria-label="Choose the minutes" disabled={!value} onClick={() => setMode('minute')}>{value ? value.slice(3) : '--'}</button>
+      </div>
+      <div className={`am-clock-face${minuteMode ? ' is-minutes' : ''}`}
+        {...(minuteMode ? {
+          role: 'slider', tabIndex: 0, 'aria-label': 'Minutes', 'aria-valuemin': 0, 'aria-valuemax': 59, 'aria-valuenow': minute, onKeyDown: onKey,
+          onPointerDown: e => { e.currentTarget.setPointerCapture(e.pointerId); fromPointer(e); },
+          onPointerMove: e => { if (e.buttons) fromPointer(e); }
+        } : { role: 'group', 'aria-label': 'Hours' })}>
+        {handDeg !== null && <i className="am-clock-hand" style={{ transform: `rotate(${handDeg}deg)` }} />}
+        {minuteMode ? <>
+          {Array.from({ length: 12 }, (_, i) => i * 5).map(m => <span key={m} style={spot(m * 6)} className={`am-clock-num${isOk(toTime(hour * 60 + m)) ? '' : ' is-off'}`}>{pad2(m)}</span>)}
+          <span style={spot(minute * 6)} className="am-clock-num is-chosen">{pad2(minute)}</span>
+        </> : CLOCK_HOURS.map((h, i) => {
+          const open = minutesIn(h).filter(isOk);
+          const outside = isUsual && open.length > 0 && !open.some(isUsual);
+          return <button key={h} type="button" style={spot(i * 30)} disabled={!open.length} aria-pressed={hour === h} aria-label={`${h}:00`}
+            className={`am-clock-num${hour === h ? ' is-chosen' : ''}${outside ? ' is-outside' : ''}`} onClick={() => pickHour(h)}>{h % 12 || 12}</button>;
+        })}
+      </div>
+      <p className="am-clock-note">{minuteMode ? 'Click or drag around the clock for any minute.' : isUsual ? 'Pick the hour. Grey hours are outside your office hours.' : 'Pick the hour.'}</p>
+    </div>
+  );
+}
+
 function MiniCalendar({ available, value, onPick, minDay, maxDay }) {
   const first = value || [...available][0] || minDay;
   const [view, setView] = useState(() => monthKey(first));
@@ -156,20 +259,31 @@ function MiniCalendar({ available, value, onPick, minDay, maxDay }) {
   );
 }
 
-export function SlotPicker({ api, timezone, date, time, onChange, excludeId, today, maxDate }) {
+// Students can only pick times where the whole 30 minutes is inside office hours.
+// anyTime is for the advisor, who may suggest any free time.
+export function SlotPicker({ api, timezone, date, time, onChange, excludeId, today, maxDate, anyTime = false }) {
   const [days, setDays] = useState(null);
   const [error, setError] = useState('');
   const [calOpen, setCalOpen] = useState(false);
+  const [raw, setRaw] = useState({});
+  const hoursV = useHoursTick();
 
   useEffect(() => {
     let live = true;
     setDays(null); setError('');
     api(`/availability${excludeId ? `?exclude=${excludeId}` : ''}`)
-      // Only the advisor's open days, and only times inside meeting hours.
-      .then(d => { if (live) setDays((d.days || []).filter(x => isOpenDay(x.date)).map(x => ({ ...x, times: (x.times || []).filter(inHours) })).filter(x => x.times.length)); })
+      // Only the advisor's open days that still have a time this person may pick.
+      .then(d => {
+        if (!live) return;
+        const open = (d.days || []).filter(x => isOpenDay(x.date))
+          .map(x => ({ ...x, times: (x.times || []).filter(t => t < LATEST_START) }));
+        const pickable = x => x.times.some(t => minutesIn(Number(t.slice(0, 2))).some(m => fitsFree(x.times, m) && (anyTime || withinHours(m))));
+        setDays(open.filter(pickable));
+        setRaw(Object.fromEntries(open.map(x => [x.date, x.times])));
+      })
       .catch(e => { if (live) setError(e.message); });
     return () => { live = false; };
-  }, [api, excludeId]);
+  }, [api, excludeId, hoursV, anyTime]);
 
   const shown = days ? days.slice(0, 7) : [];
   const chosen = days?.find(d => d.date === date);
@@ -210,11 +324,7 @@ export function SlotPicker({ api, timezone, date, time, onChange, excludeId, tod
         <div className="form-field">
           <span>Time{timezone ? ` (${timezone.replace('_', ' ')})` : ''}</span>
           {chosen
-            ? <div className="am-slots" role="radiogroup" aria-label="Available times">
-                {chosen.times.map(t => (
-                  <button key={t} type="button" role="radio" aria-checked={time === t} className={`am-slot${time === t ? ' is-chosen' : ''}`} onClick={() => onChange({ date, time: t })}>{t}</button>
-                ))}
-              </div>
+            ? <ClockPicker key={date} value={time} isOk={t => fitsFree(raw[date] || [], t) && (anyTime || withinHours(t))} isUsual={anyTime ? withinHours : undefined} onPick={t => onChange({ date, time: t })} />
             : <p className="am-hint">{date ? 'No free times on that day. Pick another day.' : 'Pick a day to see the free times.'}</p>}
         </div>
       )}
@@ -310,6 +420,49 @@ const Ticks = ({ read }) => (
   </svg>
 );
 
+
+// The advisor cancelled a meeting and offered a new time. The student answers inside the chat.
+function RescheduleCard({ message, role, api, timezone, onDone, onRequestLater }) {
+  const r = message.reschedule || {};
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const isStudent = role === 'student';
+  const was = r.oldStartsAt ? formatWhen(r.oldStartsAt, r.oldEndsAt, timezone) : null;
+  const next = r.startsAt ? formatWhen(r.startsAt, r.endsAt, timezone) : null;
+  async function answer(action) {
+    setBusy(action); setError('');
+    try { await api(`/${r.meetingId}/proposal/${action}`, { method: 'PATCH', body: JSON.stringify({}) }); await onDone(); }
+    catch (e) { setError(e.message); }
+    finally { setBusy(''); }
+  }
+  return (
+    <div className="am-resched">
+      <span className="am-resched-tag">{isStudent ? 'Your advisor cancelled this meeting' : 'You cancelled this meeting'}</span>
+      {was && <p className="am-resched-was">It was on {was.day}, {was.time}</p>}
+      {message.text && <p className="am-resched-note">{message.text}</p>}
+      {next && <div className="am-resched-new"><small>New time offered</small><b>{next.day}</b><span>{next.time}</span></div>}
+      {error && <p className="am-hint am-error" role="alert">{error}</p>}
+      {r.status === 'proposed' && (isStudent
+        ? (
+          <div className="am-resched-actions">
+            <button type="button" className="am-btn primary" disabled={Boolean(busy)} onClick={() => answer('accept')}>{busy === 'accept' ? 'Working…' : 'Accept new time'}</button>
+            <button type="button" className="am-btn danger" disabled={Boolean(busy)} onClick={() => answer('decline')}>{busy === 'decline' ? 'Working…' : 'Reject'}</button>
+          </div>
+        )
+        : <p className="am-resched-state">Waiting for the student to accept or reject.</p>)}
+      {r.status === 'accepted' && <p className="am-resched-state is-ok">{isStudent ? 'You accepted. The meeting is back on your calendar.' : 'The student accepted. The meeting is booked again.'}</p>}
+      {r.status === 'declined' && (isStudent
+        ? (
+          <div className="am-resched-state is-no">
+            <p>You rejected this time. You can send a meeting request later, or talk to your advisor to agree on a new meeting time.</p>
+            {onRequestLater && <button type="button" className="am-btn ghost" onClick={onRequestLater}>Request a meeting</button>}
+          </div>
+        )
+        : <p className="am-resched-state is-no">The student rejected this time. They may send a request later or message you to agree on another time.</p>)}
+    </div>
+  );
+}
+
 // The conversation. A student can switch on "Request a meeting" above the message box to pick a day and time.
 export function ChatThread({ api, role, peerName, studentId, timezone, today, maxDate, refresh = 0, onChanged, emptyText, showHeader = true }) {
   const [messages, setMessages] = useState(null);
@@ -322,6 +475,27 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
   const listRef = useRef(null);
   const qs = studentId ? `?student=${studentId}` : '';
   const mineSender = role === 'student' ? 'student' : 'advisor';
+  // The chat can be made taller or shorter by dragging the bar under the messages; the size is remembered.
+  const [chatH, setChatH] = useState(() => { try { const v = Number(localStorage.getItem('am-chat-h')); return v >= 160 ? v : 0; } catch { return 0; } });
+  const keepH = v => { try { if (v) localStorage.setItem('am-chat-h', String(v)); else localStorage.removeItem('am-chat-h'); } catch { /* not saved */ } };
+  const limitH = v => Math.round(Math.max(160, Math.min(v, Math.max(320, window.innerHeight - 220))));
+  function gripDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    const el = e.currentTarget, y0 = e.clientY, h0 = listRef.current ? listRef.current.offsetHeight : 320;
+    let last = h0;
+    el.setPointerCapture(e.pointerId);
+    const move = ev => { last = limitH(h0 + ev.clientY - y0); setChatH(last); };
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); keepH(last); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  }
+  function gripKey(e) {
+    const step = e.key === 'ArrowDown' ? 30 : e.key === 'ArrowUp' ? -30 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = limitH((listRef.current ? listRef.current.offsetHeight : 320) + step);
+    setChatH(next); keepH(next);
+  }
 
   useEffect(() => { setMessages(null); setText(''); setAsking(false); setSlot({ date: '', time: '' }); setError(''); }, [studentId]);
 
@@ -377,7 +551,7 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
           <div><b>{peerName}</b>{role !== 'student' && <small>Advising student</small>}</div>
         </header>
       )}
-      <div className="am-thread" ref={listRef} aria-live="polite">
+      <div className="am-thread" ref={listRef} aria-live="polite" style={role === 'student' && chatH ? { height: chatH } : undefined}>
         {role === 'student' && <HoursNotice timezone={timezone} />}
         {messages === null ? <div className="am-skel" role="status" aria-label="Loading messages"><i /><i /><i /></div>
           : !shownMessages.length ? <p className="am-hint am-center">{emptyText}</p>
@@ -386,6 +560,7 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
               <span className="am-daychip">{g.label}</span>
               {g.items.map(m => {
                 const mine = m.sender === mineSender;
+                if (m.kind === 'reschedule') return <RescheduleCard key={m._id} message={m} role={role} api={api} timezone={timezone} onDone={async () => { await load(); if (onChanged) onChanged(); }} onRequestLater={role === 'student' ? () => setAsking(true) : null} />;
                 return (
                   <div key={m._id} className={`am-msg ${mine ? 'is-mine' : 'is-theirs'}`}>
                     <div className="am-bubble">
@@ -400,6 +575,8 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
       </div>
       {loadError && <p className="am-hint am-error am-pad">{loadError}</p>}
       <div className="am-composer">
+        {role === 'student' && <div className="am-grip" role="separator" aria-orientation="horizontal" aria-label="Drag to make the chat taller or shorter. Double-click to reset." title="Drag to resize the chat · double-click to reset" tabIndex={0}
+          onPointerDown={gripDown} onKeyDown={gripKey} onDoubleClick={() => { setChatH(0); keepH(0); }} />}
         {role === 'student' && (
           <button type="button" className={`am-tool${asking ? ' is-on' : ''}`} aria-pressed={asking} onClick={() => setAsking(v => !v)}>
             <VideoIcon /> Request a meeting
@@ -826,7 +1003,8 @@ export function MeetingsCalendar({ meetings, timezone, nameOf, onOpen, onMove, a
 
 // ---------- Desk: a desktop with a time-of-day wallpaper, folders, widgets, a dock and a bin ----------
 const DT_FILTERS = [['all', 'All'], ['upcoming', 'Upcoming'], ['requests', 'Requests']];
-const dtMatch = (m, f) => (f === 'all' ? (m.status === 'accepted' || m.status === 'pending') : calMatch(m, f));
+// Priority folders (cancelled by the advisor, waiting for a new time) show up under every tab.
+const dtMatch = (m, f) => needsReschedule(m) || (f === 'all' ? (m.status === 'accepted' || m.status === 'pending') : calMatch(m, f));
 // The wallpaper follows the hour: dawn, morning, afternoon, evening, night.
 const SKY = [
   { id: 'dawn', from: 5, to: 8, hi: 'Good morning', c: ['#4a3470', '#d9638a', '#f9b97a'], orb: '#ffd9a0', ox: '14%', oy: '70%', stars: 0 },
@@ -838,8 +1016,8 @@ const SKY = [
 const skyAt = h => SKY.find(s => h >= s.from && h < s.to) || SKY.find(s => h + 24 >= s.from && h + 24 < s.to) || SKY[4];
 const ICON = {
   today: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4M9 15.5l2 2 4-4" /></svg>,
-  month: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /><circle cx="8" cy="14.5" r=".9" fill="currentColor" /><circle cx="12" cy="14.5" r=".9" fill="currentColor" /><circle cx="16" cy="14.5" r=".9" fill="currentColor" /><circle cx="8" cy="18" r=".9" fill="currentColor" /><circle cx="12" cy="18" r=".9" fill="currentColor" /></svg>,
   chat: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /><path d="M8 10h8M8 13h5" /></svg>,
+  hours: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>,
   archive: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4.5" rx="1.5" /><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12.5h4" /></svg>,
   bin: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
 };
@@ -874,35 +1052,6 @@ function DeskNext({ meeting, name, timezone, onOpen }) {
   );
 }
 
-function DeskCalendar({ marks, value, today, onPick, onClear }) {
-  const [view, setView] = useState(() => monthKey(value || today));
-  const [y, m] = view.split('-').map(Number);
-  const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
-  const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const shiftM = step => { const d = new Date(Date.UTC(y, m - 1 + step, 1)); setView(`${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`); };
-  const cells = [...Array(lead).fill(null), ...Array.from({ length: count }, (_, i) => `${view}-${pad2(i + 1)}`)];
-  return (
-    <div className="am-dcal" role="dialog" aria-label="Month calendar" onClick={e => e.stopPropagation()}>
-      <div className="am-cal-head">
-        <button type="button" className="am-cal-nav" aria-label="Previous month" onClick={() => shiftM(-1)}>‹</button>
-        <b>{MONTH_NAME[m - 1]} {y}</b>
-        <button type="button" className="am-cal-nav" aria-label="Next month" onClick={() => shiftM(1)}>›</button>
-      </div>
-      <div className="am-cal-grid">
-        {DOW.map(d => <span key={d} className="am-cal-dow">{d.slice(0, 2)}</span>)}
-        {cells.map((ymd, i) => ymd === null ? <span key={`x${i}`} /> : (
-          <button key={ymd} type="button" aria-pressed={value === ymd} onClick={() => onPick(ymd)}
-            className={`am-dcal-day${ymd === today ? ' is-today' : ''}${value === ymd ? ' is-chosen' : ''}`}>
-            {Number(ymd.slice(8))}
-            {marks[ymd] && <span className="am-dcal-dots">{marks[ymd].req && <i className="d-req" />}{marks[ymd].up && <i className="d-up" />}</span>}
-          </button>
-        ))}
-      </div>
-      <div className="am-dcal-foot"><span><i className="d-up" /> Meeting</span><span><i className="d-req" /> Request</span>{value && <button type="button" className="am-btn ghost" onClick={onClear}>All days</button>}</div>
-    </div>
-  );
-}
-
 const FW = 150, FH = 204; // a folder at 100% size
 const WG = { clock: { w: 290, h: 150, minW: 190, minH: 110 }, next: { w: 290, h: 250, minW: 230, minH: 200 }, quick: { w: 290, h: 120, minW: 160, minH: 90 } };
 const WG_ORDER = ['clock', 'next', 'quick'];
@@ -913,6 +1062,26 @@ const HKEY = 'am-desk-height';
 const SIZES = [['auto', 'Fit to the page', 0], ['s', 'Small', 520], ['m', 'Medium', 700], ['l', 'Large', 900], ['xl', 'Extra large', 1100]];
 const loadArchive = () => { try { return new Set(JSON.parse(localStorage.getItem(AKEY)) || []); } catch { return new Set(); } };
 const loadHeight = () => { try { const v = Number(localStorage.getItem(HKEY)); return v >= 360 ? v : 0; } catch { return 0; } };
+// Requests the advisor already opened stop counting as new. Kept in this browser.
+const SKEY = 'am-desk-seen';
+const loadSeen = () => { try { return new Set(JSON.parse(localStorage.getItem(SKEY)) || []); } catch { return new Set(); } };
+const seenRequests = loadSeen();
+const seenListeners = new Set();
+function markSeen(id) {
+  if (seenRequests.has(id)) return;
+  seenRequests.add(id);
+  try { localStorage.setItem(SKEY, JSON.stringify([...seenRequests])); } catch { /* not saved */ }
+  seenListeners.forEach(fn => fn());
+}
+// Re-renders a component whenever a request is opened.
+function useSeenTick() {
+  const [, setN] = useState(0);
+  useEffect(() => { const fn = () => setN(v => v + 1); seenListeners.add(fn); return () => { seenListeners.delete(fn); }; }, []);
+}
+// 5: when each meeting was first seen as accepted ('done' once it has been auto-archived).
+const TKEY = 'am-desk-accepted';
+const ARCHIVE_AFTER_MS = 24 * 60 * 60 * 1000;
+const loadStamps = () => { try { return JSON.parse(localStorage.getItem(TKEY)) || {}; } catch { return {}; } };
 // Shrinks a photo from the device so it fits in browser storage.
 function shrinkImage(file, max, quality) {
   return new Promise((resolve, reject) => {
@@ -1031,7 +1200,76 @@ function QuickNote() {
   );
 }
 
+// Archive and bin items already looked at, so their dock bubbles clear. Kept in this browser.
+const RKEY = 'am-desk-read';
+const loadRead = () => { try { return new Set(JSON.parse(localStorage.getItem(RKEY)) || []); } catch { return new Set(); } };
+
+// Narrows an archive or bin list by student and by month. A choice that no longer exists counts as "all".
+function filterList(list, by, studentOf, nameOf, monthOf) {
+  const students = [...new Map(list.map(m => [studentOf(m), nameOf(m)]))].sort((a, b) => a[1].localeCompare(b[1]));
+  const months = [...new Set(list.map(monthOf))].sort();
+  const student = students.some(([id]) => id === by.student) ? by.student : '';
+  const month = months.includes(by.month) ? by.month : '';
+  const shown = list.filter(m => (!student || studentOf(m) === student) && (!month || monthOf(m) === month));
+  return { students, months, student, month, shown };
+}
+// A dropdown built from buttons: the app's global <select> styles distort a native one.
+function Dropdown({ label, value, options, onChange }) {
+  const [place, setPlace] = useState(null); // where the floating menu sits; null = closed
+  const ref = useRef(null);
+  const menuRef = useRef(null);
+  const open = place !== null;
+  // The menu floats on <body> so the window can't cut it off; it opens upwards if there is no room below.
+  const toggle = () => {
+    if (open) { setPlace(null); return; }
+    const box = ref.current.querySelector('.am-dd-box').getBoundingClientRect();
+    const up = window.innerHeight - box.bottom < 200 && box.top > window.innerHeight - box.bottom;
+    const theme = getComputedStyle(ref.current).getPropertyValue('--am-accent');
+    setPlace({ left: box.left, width: box.width, fontFamily: getComputedStyle(ref.current).fontFamily, '--am-accent': theme, ...(up ? { bottom: window.innerHeight - box.top + 6 } : { top: box.bottom + 6 }) });
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = e => !ref.current?.contains(e.target) && !menuRef.current?.contains(e.target);
+    const onAway = e => { if (outside(e)) setPlace(null); };
+    const onResize = () => setPlace(null);
+    document.addEventListener('pointerdown', onAway);
+    document.addEventListener('scroll', onAway, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('pointerdown', onAway);
+      document.removeEventListener('scroll', onAway, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [open]);
+  const current = (options.find(([v]) => v === value) || options[0])[1];
+  // Escape closes only the menu, not the whole window.
+  const onKeyDown = e => { if (open && e.key === 'Escape') { e.stopPropagation(); setPlace(null); } };
+  return (
+    <div className="am-dd" ref={ref} onKeyDown={onKeyDown}>
+      <span className="am-dd-label">{label}</span>
+      <button type="button" className="am-dd-box" aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${current}`} onClick={toggle}><span>{current}</span><i aria-hidden="true" /></button>
+      {open && createPortal(
+        <div ref={menuRef} className="am-dd-menu" style={place} role="listbox" aria-label={label}>
+          {options.map(([v, text]) => <button key={v} type="button" role="option" aria-selected={v === value} onClick={() => { onChange(v); setPlace(null); }}>{text}</button>)}
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+}
+function ListFilters({ view, onChange }) {
+  const students = [['', 'All students'], ...view.students];
+  const months = [['', 'All months'], ...view.months.map(k => [k, `${MONTH_NAME[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`])];
+  return (
+    <div className="am-lfilter">
+      <Dropdown label="Student" value={view.student} options={students} onChange={student => onChange({ student, month: view.month })} />
+      <Dropdown label="Month" value={view.month} options={months} onChange={month => onChange({ student: view.student, month })} />
+    </div>
+  );
+}
+
 export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread = 0, onChats, onOpen, onAccept, onChange, onTrash, onCloseWindow, activeId, notify, children }) {
+  useSeenTick();
   const now = useNow();
   const today = ymdIn(now, timezone);
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
@@ -1039,7 +1277,6 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
   const clock = d => new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(d));
   const [filter, setFilter] = useState(() => (meetings.some(m => m.status === 'pending') ? 'requests' : 'upcoming'));
   const [day, setDay] = useState('');
-  const [calOpen, setCalOpen] = useState(false);
   const [win, setWin] = useState(null); // 'bin'
   const [menu, setMenu] = useState(null); // { x, y, m }
   const [confirm, setConfirm] = useState(null);
@@ -1056,7 +1293,6 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
   const bgRef = useRef(null);
   const [canvas, setCanvas] = useState({ w: 0, h: 0 });
   const screenRef = useRef(null);
-  const calRef = useRef(null);
   const binRef = useRef(null);
   const archRef = useRef(null);
   const sizeRef = useRef(null);
@@ -1069,13 +1305,13 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
   const [sizeOpen, setSizeOpen] = useState(false);
 
   const dayOf = m => ymdIn(m.startsAt, timezone);
-  const countOf = f => meetings.filter(m => dtMatch(m, f) && !archived.has(m._id)).length;
-  const items = meetings.filter(m => dtMatch(m, filter) && !archived.has(m._id) && (!day || dayOf(m) === day)).sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+  // The Today view also shows archived meetings.
+  const onDesk = (m, f) => dtMatch(m, f) && !archived.has(m._id);
+  const countOf = f => meetings.filter(m => onDesk(m, f)).length;
+  const items = meetings.filter(m => (day ? dtMatch(m, filter) && dayOf(m) === day : onDesk(m, filter))).sort((a, b) => (Number(needsReschedule(b)) - Number(needsReschedule(a))) || new Date(a.startsAt) - new Date(b.startsAt));
   const archivedList = meetings.filter(m => archived.has(m._id) && m.status === 'accepted').sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
   const upcomingList = meetings.filter(m => m.status === 'accepted').sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
   const next = upcomingList[0] || null;
-  const marks = {};
-  for (const m of meetings) { if (archived.has(m._id)) continue; const k = dayOf(m); marks[k] = { ...(marks[k] || {}), [m.status === 'pending' ? 'req' : 'up']: true }; }
   const relOf = ymd => (ymd === today ? 'Today' : ymd === shiftYmd(today, 1) ? 'Tomorrow' : '');
 
   // The desk is a free canvas: where everything sits (and how big) is remembered in this browser.
@@ -1117,6 +1353,20 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
     const keep = new Set([...meetings, ...trash].map(m => m._id));
     try { localStorage.setItem(AKEY, JSON.stringify([...archived].filter(id => keep.has(id)))); } catch { /* not saved */ }
   }, [archived, meetings, trash]);
+  // A day after being accepted, a meeting moves to the archive by itself. Restoring it keeps it out.
+  useEffect(() => {
+    const stamps = loadStamps();
+    const due = [];
+    for (const m of meetings) {
+      if (m.status !== 'accepted' || stamps[m._id] === 'done') continue;
+      if (!stamps[m._id]) stamps[m._id] = m.acceptedAt ? new Date(m.acceptedAt).getTime() : now;
+      if (now - stamps[m._id] >= ARCHIVE_AFTER_MS) { due.push(m._id); stamps[m._id] = 'done'; }
+    }
+    try { localStorage.setItem(TKEY, JSON.stringify(stamps)); } catch { /* not saved */ }
+    if (due.length) setArchived(a => new Set([...a, ...due]));
+  }, [meetings, now]);
+  // Opening a request, from anywhere, means it is no longer new.
+  useEffect(() => { if (activeId) markSeen(activeId); }, [activeId]);
   const acceptedIn = ids => meetings.filter(m => ids.has(m._id) && m.status === 'accepted');
   const archiveIds = ids => {
     const list = acceptedIn(new Set(ids));
@@ -1162,10 +1412,9 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
     pickSize(h);
   };
 
-  const closeAll = () => { setWin(null); setMenu(null); setCalOpen(false); onCloseWindow(); };
-  const openFolder = m => { setWin(null); setMenu(null); setCalOpen(false); onOpen(m); };
+  const closeAll = () => { setWin(null); setMenu(null); onCloseWindow(); };
+  const openFolder = m => { setWin(null); setMenu(null); onOpen(m); };
   const pickFilter = k => { setFilter(k); setWin(null); setMenu(null); onCloseWindow(); };
-  const pickDay = ymd => { setDay(d => (d === ymd ? '' : ymd)); setFilter('all'); setCalOpen(false); closeAll(); };
   const askTrash = m => { setMenu(null); setConfirmNote(''); setConfirm(m); };
   const endConfirm = () => { if (!confirmBusy) setConfirm(null); };
 
@@ -1174,13 +1423,12 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
       if (e.key !== 'Escape') return;
       if (confirm) { if (!confirmBusy) setConfirm(null); return; }
       if (menu) { setMenu(null); return; }
-      if (calOpen) { setCalOpen(false); return; }
       if (win || activeId) { setWin(null); onCloseWindow(); return; }
       if (sel.size || selMode) { setSel(new Set()); setSelMode(false); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [confirm, confirmBusy, menu, calOpen, win, activeId, onCloseWindow, sel, selMode]);
+  }, [confirm, confirmBusy, menu, win, activeId, onCloseWindow, sel, selMode]);
 
   useEffect(() => {
     if (!menu) return undefined;
@@ -1189,13 +1437,6 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
     window.addEventListener('scroll', off, true);
     return () => { document.removeEventListener('click', off); window.removeEventListener('scroll', off, true); };
   }, [menu]);
-
-  useEffect(() => {
-    if (!calOpen) return undefined;
-    const onDown = e => { if (!calRef.current?.contains(e.target) && !e.target.closest?.('[data-cal-toggle]')) setCalOpen(false); };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [calOpen]);
 
   function showMenu(e, m) {
     e.preventDefault();
@@ -1243,6 +1484,25 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
 
   const style = { ...(bg ? { '--wp-img': `url("${bg}")` } : {}), '--wp-a': sky.c[0], '--wp-b': sky.c[1], '--wp-c': sky.c[2], '--orb': sky.orb, '--ox': sky.ox, '--oy': sky.oy, '--stars': sky.stars };
   const trashSorted = [...trash].sort((a, b) => new Date(b.startsAt) - new Date(a.startsAt));
+  const [read, setRead] = useState(loadRead);
+  const [by, setBy] = useState({ student: '', month: '' });
+  const studentOf = m => String(m.student?._id || nameOf(m));
+  const monthOf = m => dayOf(m).slice(0, 7);
+  const arch = filterList(archivedList, by, studentOf, nameOf, monthOf);
+  const bin = filterList(trashSorted, by, studentOf, nameOf, monthOf);
+  const newArchived = archivedList.filter(m => !read.has(`archive:${m._id}`)).length;
+  const newBinned = trashSorted.filter(m => !read.has(`bin:${m._id}`)).length;
+  useEffect(() => { setBy({ student: '', month: '' }); }, [win]);
+  // Opening the archive or the bin marks everything in it as read.
+  const openKeys = (win === 'archive' ? archivedList : win === 'bin' ? trashSorted : []).map(m => `${win}:${m._id}`).join(' ');
+  useEffect(() => {
+    if (!openKeys) return;
+    setRead(old => {
+      const next = new Set([...old, ...openKeys.split(' ')]);
+      try { localStorage.setItem(RKEY, JSON.stringify([...next])); } catch { /* not saved */ }
+      return next;
+    });
+  }, [openKeys]);
   const confirmReq = confirm?.status === 'pending';
   const confirmWhen = confirm ? formatWhen(confirm.startsAt, confirm.endsAt, timezone) : null;
 
@@ -1308,14 +1568,15 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
               const ymd = dayOf(m);
               const p = dayParts(ymd);
               const isReq = m.status === 'pending';
+              const isPrio = needsReschedule(m);
               const rel = relOf(ymd);
               return (
                 <Floating key={m._id} cls="am-fl-folder" style={{ '--i': Math.min(i, 12) }} rect={rectOf(m._id, defs.folder(i))} canvas={canvas}
                   min={{ w: 90, h: (90 * FH) / FW }} maxW={300} keepRatio z={top === m._id ? 8 : 3}
                   onTouch={() => setTop(m._id)} onRect={r => putRect(m._id, r)}
-                  onDragStart={() => setDragM(m)} onDragMove={e => { setBinOver(hitBin(e)); setArchOver(m.status === 'accepted' && hitEl(archRef, e)); }}
+                  onDragStart={() => setDragM(m)} onDragMove={e => { setBinOver(hitBin(e) && !needsReschedule(m)); setArchOver(m.status === 'accepted' && hitEl(archRef, e)); }}
                   onRelease={e => {
-                    if (hitBin(e)) { askTrash(m); return true; }
+                    if (hitBin(e) && !needsReschedule(m)) { askTrash(m); return true; }
                     if (hitEl(archRef, e)) { if (m.status === 'accepted') archiveIds(sel.has(m._id) ? [...sel] : [m._id]); return true; }
                     return false;
                   }}
@@ -1323,18 +1584,19 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
                   onContextMenu={e => showMenu(e, m)}>
                   {r => (
                     <div className="am-fl-scale" style={{ width: FW, height: FH, transform: `scale(${r.w / FW})` }}>
-                      <button type="button" className={`am-fold ${isReq ? 'k-req' : 'k-up'}${activeId === m._id ? ' is-open' : ''}${sel.has(m._id) ? ' is-sel' : ''}`} aria-pressed={selecting ? sel.has(m._id) : activeId === m._id}
-                        aria-label={`${isReq ? 'Request' : 'Meeting'} with ${nameOf(m)}, ${p.dow} ${p.num} ${p.mon}, ${clock(m.startsAt)}`} onClick={e => { if (selecting || e.shiftKey || e.metaKey || e.ctrlKey) { e.preventDefault(); toggleSel(m); } else openFolder(m); }}>
+                      <button type="button" className={`am-fold ${isPrio ? 'k-prio' : isReq ? 'k-req' : 'k-up'}${activeId === m._id ? ' is-open' : ''}${sel.has(m._id) ? ' is-sel' : ''}`} aria-pressed={selecting ? sel.has(m._id) : activeId === m._id}
+                        aria-label={`${isPrio ? 'Priority: cancelled meeting to reschedule' : isReq ? 'Request' : 'Meeting'} with ${nameOf(m)}, ${p.dow} ${p.num} ${p.mon}, ${clock(m.startsAt)}`} onClick={e => { if (selecting || e.shiftKey || e.metaKey || e.ctrlKey) { e.preventDefault(); toggleSel(m); } else openFolder(m); }}>
                         <span className="am-fold-art" aria-hidden="true">
                           <span className="am-fold-back" />
                           <span className="am-fold-paper"><small>{p.dow}</small><b>{p.num}</b></span>
                           <span className="am-fold-front"><span>{p.mon}</span><span>{clock(m.startsAt)}</span></span>
-                          {isReq && <span className="am-fold-badge">New</span>}
+                          {isReq && !seenRequests.has(m._id) && <span className="am-fold-badge">New</span>}
+                          {isPrio && <span className="am-fold-badge am-fold-prio">Priority</span>}
                           {(selecting || sel.has(m._id)) && <span className={`am-fold-check${sel.has(m._id) ? ' on' : ''}`}>{sel.has(m._id) ? '✓' : ''}</span>}
                         </span>
                         <span className="am-fold-label">
                           <span className="am-fold-name">{nameOf(m)}</span>
-                          <span className="am-fold-meta">{rel ? `${rel} · ` : ''}{isReq ? 'Request' : 'Accepted'}</span>
+                          <span className="am-fold-meta">{rel ? `${rel} · ` : ''}{isPrio ? (m.reschedule?.status ? 'Waiting for student' : 'Cancelled · reschedule') : isReq ? 'Request' : 'Accepted'}</span>
                         </span>
                       </button>
                     </div>
@@ -1362,53 +1624,65 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
           <button type="button" className={`am-dock-btn${day === today && filter === 'all' ? ' is-on' : ''}`} onClick={() => { setFilter('all'); setDay(today); closeAll(); }}>
             {ICON.today}<span>Today</span>
           </button>
-          <button type="button" data-cal-toggle className={`am-dock-btn${calOpen ? ' is-on' : ''}`} aria-expanded={calOpen} onClick={() => setCalOpen(o => !o)}>
-            {ICON.month}<span>Calendar</span>
-          </button>
           <button type="button" className="am-dock-btn" onClick={onChats}>
             {ICON.chat}<span>Chats</span>{unread > 0 && <b className="am-dock-badge">{unread}</b>}
           </button>
           <button type="button" ref={archRef} className={`am-dock-btn am-dock-arch${win === 'archive' ? ' is-on' : ''}${archOver ? ' is-over' : ''}`}
             aria-label={`Archive, ${archivedList.length} ${archivedList.length === 1 ? 'meeting' : 'meetings'}`}
-            onClick={() => { onCloseWindow(); setMenu(null); setCalOpen(false); setWin(w => (w === 'archive' ? null : 'archive')); }}>
-            {ICON.archive}<span>{dragM && dragM.status === 'accepted' ? 'Drop here' : 'Archive'}</span>{archivedList.length > 0 && <b className="am-dock-badge is-soft">{archivedList.length}</b>}
+            onClick={() => { onCloseWindow(); setMenu(null); setWin(w => (w === 'archive' ? null : 'archive')); }}>
+            {ICON.archive}<span>{dragM && dragM.status === 'accepted' ? 'Drop here' : 'Archive'}</span>{newArchived > 0 && <b className="am-dock-badge is-soft">{newArchived}</b>}
+          </button>
+          <button type="button" className={`am-dock-btn${win === 'hours' ? ' is-on' : ''}`} aria-label="Office hours"
+            onClick={() => { onCloseWindow(); setMenu(null); setWin(w => (w === 'hours' ? null : 'hours')); }}>
+            {ICON.hours}<span>Hours</span>
           </button>
           <i className="am-dock-sep" aria-hidden="true" />
           <button type="button" ref={binRef} className={`am-dock-btn am-dock-bin${win === 'bin' ? ' is-on' : ''}${binOver ? ' is-over' : ''}${trash.length ? ' has-items' : ''}`}
             aria-label={`Bin, ${trash.length} ${trash.length === 1 ? 'item' : 'items'}`}
-            onClick={() => { onCloseWindow(); setMenu(null); setCalOpen(false); setWin(w => (w === 'bin' ? null : 'bin')); }}>
-            {ICON.bin}<span>{dragM ? 'Drop here' : 'Bin'}</span>{trash.length > 0 && <b className="am-dock-badge">{trash.length}</b>}
+            onClick={() => { onCloseWindow(); setMenu(null); setWin(w => (w === 'bin' ? null : 'bin')); }}>
+            {ICON.bin}<span>{dragM ? 'Drop here' : 'Bin'}</span>{newBinned > 0 && <b className="am-dock-badge">{newBinned}</b>}
           </button>
         </nav>
 
         <div className="am-dt-grip" role="separator" aria-orientation="horizontal" aria-label="Screen height. Drag, or press the up and down arrow keys" tabIndex={0}
           title="Drag to change the screen size. Double-click to fit the page." onPointerDown={startGrip} onKeyDown={gripKey} onDoubleClick={() => pickSize(0)}><i /></div>
 
-        {calOpen && <div ref={calRef}><DeskCalendar marks={marks} value={day} today={today} onPick={pickDay} onClear={() => { setDay(''); setCalOpen(false); }} /></div>}
-
         {menu && (
           <div className="am-ctx" role="menu" style={{ left: menu.x, top: menu.y }} onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}>
             <p className="am-ctx-head">{nameOf(menu.m)}</p>
             <button type="button" role="menuitem" onClick={() => openFolder(menu.m)}>Open</button>
             <button type="button" role="menuitem" onClick={() => { toggleSel(menu.m); setMenu(null); }}>{sel.has(menu.m._id) ? 'Deselect' : 'Select'}</button>
-            {menu.m.status === 'accepted' && <button type="button" role="menuitem" onClick={() => archiveIds(sel.has(menu.m._id) ? [...sel] : [menu.m._id])}>{sel.has(menu.m._id) && sel.size > 1 ? `Move ${sel.size} to archive` : 'Move to archive'}</button>}
+            {menu.m.status === 'accepted' && !archived.has(menu.m._id) && <button type="button" role="menuitem" onClick={() => archiveIds(sel.has(menu.m._id) ? [...sel] : [menu.m._id])}>{sel.has(menu.m._id) && sel.size > 1 ? `Move ${sel.size} to archive` : 'Move to archive'}</button>}
             {menu.m.status === 'pending' && <button type="button" role="menuitem" onClick={() => { const m = menu.m; setMenu(null); onAccept(m); }}>Accept</button>}
-            {menu.m.status === 'accepted' && menu.m.meetLink && isUpcoming(menu.m) && <a role="menuitem" href={menu.m.meetLink} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(null)}>Join meeting</a>}
-            <button type="button" role="menuitem" onClick={() => { const m = menu.m; setWin(null); setMenu(null); setCalOpen(false); onChange(m); }}>Change day or time</button>
-            <button type="button" role="menuitem" className="is-danger" onClick={() => askTrash(menu.m)}>{menu.m.status === 'pending' ? 'Reject · move to bin' : 'Cancel · move to bin'}</button>
+            {canJoinNow(menu.m) && menu.m.meetLink && <a role="menuitem" href={menu.m.meetLink} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(null)}>Join meeting</a>}
+            {needsReschedule(menu.m)
+              ? <button type="button" role="menuitem" onClick={() => openFolder(menu.m)}>Reschedule</button>
+              : <>
+                <button type="button" role="menuitem" onClick={() => { const m = menu.m; setWin(null); setMenu(null); onChange(m); }}>Change day/time</button>
+                <button type="button" role="menuitem" className="is-danger" onClick={() => askTrash(menu.m)}>{menu.m.status === 'pending' ? 'Reject · move to bin' : 'Cancel · move to bin'}</button>
+              </>}
           </div>
         )}
 
-        {win === 'archive' ? (
+        {win === 'hours' ? (
+          <div className="am-dt-overlay" onClick={e => { if (e.target === e.currentTarget) setWin(null); }}>
+            <div className="am-dt-window is-hours" role="dialog" aria-label="Office hours">
+              <div className="am-dt-wbar"><button type="button" className="am-dt-close" aria-label="Close office hours" onClick={() => setWin(null)} /><b>Office hours</b><span className="am-dt-path">When students can book you</span></div>
+              <div className="am-dt-wbody"><HoursEditor notify={notify} onDone={() => setWin(null)} /></div>
+            </div>
+          </div>
+        ) : win === 'archive' ? (
           <div className="am-dt-overlay" onClick={e => { if (e.target === e.currentTarget) setWin(null); }}>
             <div className="am-dt-window" role="dialog" aria-label="Archive">
-              <div className="am-dt-wbar"><button type="button" className="am-dt-close" aria-label="Close archive" onClick={() => setWin(null)} /><b>Archive</b><span className="am-dt-path">Accepted meetings you tidied away</span></div>
+              <div className="am-dt-wbar"><button type="button" className="am-dt-close" aria-label="Close archive" onClick={() => setWin(null)} /><b>Archive</b><span className="am-dt-path">Accepted meetings, off the desk</span></div>
               <div className="am-dt-wbody">
                 {archivedList.length ? (
                   <>
-                    <div className="am-arch-bar"><span className="am-meta">{archivedList.length} {archivedList.length === 1 ? 'meeting' : 'meetings'} · they still happen, they are just off the desk</span><button type="button" className="am-btn ghost" onClick={() => restoreIds(archivedList.map(m => m._id))}>Restore all</button></div>
+                    <ListFilters view={arch} onChange={setBy} />
+                    <div className="am-arch-bar"><span className="am-meta">{arch.shown.length} {arch.shown.length === 1 ? 'meeting' : 'meetings'} · they still happen, they are just off the desk</span><button type="button" className="am-btn ghost" disabled={!arch.shown.length} onClick={() => restoreIds(arch.shown.map(m => m._id))}>{arch.student || arch.month ? 'Restore shown' : 'Restore all'}</button></div>
+                    {!arch.shown.length && <p className="am-hint am-pad">No meetings match this student and month.</p>}
                     <ul className="am-bin-list">
-                      {archivedList.map(m => {
+                      {arch.shown.map(m => {
                         const p = dayParts(dayOf(m));
                         const when = formatWhen(m.startsAt, m.endsAt, timezone);
                         return (
@@ -1426,7 +1700,7 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
                       })}
                     </ul>
                   </>
-                ) : <div className="am-up-empty"><EmptyArt /><p>The archive is empty</p><span className="am-meta">Select accepted folders and move them here to tidy your desk.</span></div>}
+                ) : <div className="am-up-empty"><EmptyArt /><p>The archive is empty</p><span className="am-meta">Accepted meetings move here after a day.</span></div>}
               </div>
             </div>
           </div>
@@ -1436,8 +1710,11 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
               <div className="am-dt-wbar"><button type="button" className="am-dt-close" aria-label="Close bin" onClick={() => setWin(null)} /><b>Bin</b><span className="am-dt-path">Cancelled and declined meetings</span></div>
               <div className="am-dt-wbody">
                 {trashSorted.length ? (
+                  <>
+                  <ListFilters view={bin} onChange={setBy} />
+                  {!bin.shown.length && <p className="am-hint am-pad">No meetings match this student and month.</p>}
                   <ul className="am-bin-list">
-                    {trashSorted.map(m => {
+                    {bin.shown.map(m => {
                       const p = dayParts(dayOf(m));
                       const when = formatWhen(m.startsAt, m.endsAt, timezone);
                       return (
@@ -1454,6 +1731,7 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
                       );
                     })}
                   </ul>
+                  </>
                 ) : <div className="am-up-empty"><EmptyArt /><p>The bin is empty</p><span className="am-meta">Cancelled and declined meetings land here.</span></div>}
               </div>
             </div>
@@ -1489,5 +1767,218 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
         )}
       </div>
     </div>
+  );
+}
+// ---------- Office hours editor (advisor) ----------
+const EDIT_DAYS = [[0, 'Sun'], [1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu']];
+const OPENS = 9 * 60;
+const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17];
+const WHEEL_ROW = 36; // matches .am-wheel button height in the CSS
+
+// Alarm-style wheel: scroll up or down, click a number, or use the arrow keys.
+function MinuteWheel({ options, value, onPick }) {
+  const ref = useRef(null);
+  const timer = useRef(null);
+  const count = options.length;
+  const copies = count > 2 ? 3 : 1;
+  const start = copies === 3 ? count : 0;
+  const index = Math.max(0, options.indexOf(value));
+  useEffect(() => { ref.current.scrollTo({ top: (start + index) * WHEEL_ROW }); }, [start, index]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const settle = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const row = Math.round(ref.current.scrollTop / WHEEL_ROW);
+      const at = ((row % count) + count) % count;
+      if (row !== start + at) ref.current.scrollTo({ top: (start + at) * WHEEL_ROW });
+      if (options[at] !== value) onPick(options[at]);
+    }, 120);
+  };
+  const onKey = e => {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    onPick(options[(index + step + count) % count]);
+  };
+  return (
+    <div className="am-wheel">
+      <div ref={ref} className="am-wheel-list" role="listbox" tabIndex={0} aria-label="Minutes" onScroll={settle} onKeyDown={onKey}>
+        {Array.from({ length: copies }, (_, copy) => options.map(t => (
+          <button key={`${copy}-${t}`} type="button" role="option" tabIndex={-1} aria-hidden={copy !== (copies === 3 ? 1 : 0)} aria-selected={t === value} className={t === value ? 'is-chosen' : ''} onClick={() => onPick(t)}>{t.slice(3)}</button>
+        )))}
+      </div>
+    </div>
+  );
+}
+
+// Hour slots plus the minute wheel.
+function HourMinutePicker({ value, onPick, isOk }) {
+  const hour = Number(value.slice(0, 2));
+  const pickHour = h => {
+    const open = minutesIn(h).filter(isOk);
+    const same = `${pad2(h)}${value.slice(2)}`;
+    onPick(open.includes(same) ? same : open[0]);
+  };
+  return (
+    <div className="am-hm">
+      <div className="am-hm-hours" role="group" aria-label="Hour">
+        {HOURS.map(h => <button key={h} type="button" disabled={!minutesIn(h).some(isOk)} aria-pressed={h === hour} className={h === hour ? 'is-chosen' : ''} onClick={() => pickHour(h)}>{pad2(h)}</button>)}
+      </div>
+      <MinuteWheel key={hour} options={minutesIn(hour).filter(isOk)} value={value} onPick={onPick} />
+    </div>
+  );
+}
+
+export function HoursEditor({ notify, onDone }) {
+  useHoursTick();
+  const [days, setDays] = useState([...ADVISING_HOURS.openDays]);
+  const [from, setFrom] = useState(ADVISING_HOURS.from);
+  const [to, setTo] = useState(ADVISING_HOURS.to);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [editing, setEditing] = useState(null); // 'from' | 'to' | null
+  const valid = days.length > 0 && toMinutes(to) - toMinutes(from) >= 30;
+  const toggleDay = d => setDays(list => (list.includes(d) ? list.filter(x => x !== d) : [...list, d].sort()));
+  // Moving the start past the end pushes the end an hour later.
+  const pickFrom = v => { setFrom(v); if (toMinutes(to) - toMinutes(v) < 30) setTo(toTime(Math.min(toMinutes(v) + 60, toMinutes(LATEST_START)))); };
+  const fromOk = t => toMinutes(t) >= OPENS && toMinutes(t) <= toMinutes(LATEST_START) - 30;
+  const toOk = t => toMinutes(t) >= toMinutes(from) + 30 && toMinutes(t) <= toMinutes(LATEST_START);
+  async function save() {
+    setBusy(true); setError('');
+    try {
+      const res = await fetch(`${String(AUTH.base || '').replace(/\/$/, '')}/api/advisor-hours/mine`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${AUTH.token}` }, body: JSON.stringify({ openDays: days, from, to })
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.message || 'Could not save your office hours.');
+      setAdvisingHours(d);
+      if (notify) notify('Office hours saved. Students see them straight away.');
+      if (onDone) onDone();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="am-hrs">
+      <p className="am-meta">Students can only book you on these days and times. Meetings are 30 minutes and can’t start after 5 PM.</p>
+      <div className="am-sign">
+        <svg className="am-sign-rope" viewBox="0 0 120 40" aria-hidden="true"><path d="M8 40 60 7l52 33" fill="none" stroke="currentColor" strokeWidth="1.5" /><circle cx="60" cy="7" r="5" /></svg>
+        <div className="am-sign-board">
+          <div className="am-sign-main">
+          <div className="am-hrs-days" role="group" aria-label="Open days">
+            {EDIT_DAYS.map(([d, label]) => <button key={d} type="button" aria-pressed={days.includes(d)} className={`am-hrs-day${days.includes(d) ? ' is-on' : ''}`} onClick={() => toggleDay(d)}>{label}</button>)}
+          </div>
+          <div className="am-sign-times">
+            {[['from', 'from', from], ['to', 'until', to]].map(([key, label, t]) => (
+              <button key={key} type="button" className={`am-sign-time${editing === key ? ' is-on' : ''}`} aria-expanded={editing === key} aria-label={`Change the ${label} time, now ${t}`} onClick={() => setEditing(v => (v === key ? null : key))}>
+                <b>{t}</b><small>{label}</small>
+              </button>
+            ))}
+          </div>
+          </div>
+          {editing && <HourMinutePicker key={editing} value={editing === 'from' ? from : to} isOk={editing === 'from' ? fromOk : toOk} onPick={editing === 'from' ? pickFrom : setTo} />}
+        </div>
+      </div>
+      {!valid && <p className="am-hint">Pick at least one day and at least 30 minutes.</p>}
+      {error && <p className="am-hint am-error" role="alert">{error}</p>}
+      <div className="am-hrs-actions">
+        <button type="button" className="am-btn ghost" onClick={onDone}>Cancel</button>
+        <button type="button" className="am-btn primary" disabled={!valid || busy} onClick={save}>{busy ? 'Saving…' : 'Save office hours'}</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Side panel that slides out at the right edge of the screen ----------
+const EDGE_DOW = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const edgeShift = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+
+export function EdgePanel({ meetings, timezone, nameOf }) {
+  useSeenTick();
+  const todayKey = ymdIn(Date.now(), timezone);
+  const [open, setOpen] = useState(false);
+  const [month, setMonth] = useState(todayKey.slice(0, 7));
+  const [selected, setSelected] = useState(todayKey);
+  const timer = useRef(null);
+  const show = e => {
+    if (e && (e.buttons || document.body.classList.contains('am-dragging'))) return; // not while dragging something
+    clearTimeout(timer.current); setOpen(true);
+  };
+  const hideSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 400); };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = e => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const live = meetings.filter(m => m.status === 'accepted' || m.status === 'pending');
+  const byDay = new Map();
+  for (const m of [...live].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))) {
+    const k = ymdIn(m.startsAt, timezone);
+    if (!byDay.has(k)) byDay.set(k, []);
+    byDay.get(k).push(m);
+  }
+  const dow = new Date(`${todayKey}T00:00:00Z`).getUTCDay();
+  const weekStart = edgeShift(todayKey, -dow);
+  const weekEnd = edgeShift(weekStart, 6);
+  const pending = meetings.filter(m => m.status === 'pending' && !seenRequests.has(m._id)).length;
+  const thisWeek = meetings.filter(m => m.status === 'accepted' && ymdIn(m.startsAt, timezone) >= weekStart && ymdIn(m.startsAt, timezone) <= weekEnd).length;
+  const todayN = meetings.filter(m => m.status === 'accepted' && ymdIn(m.startsAt, timezone) === todayKey).length;
+
+  const [y, mo] = month.split('-').map(Number);
+  const lead = new Date(Date.UTC(y, mo - 1, 1)).getUTCDay();
+  const daysIn = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push(null);
+  for (let d = 1; d <= daysIn; d++) cells.push(`${month}-${String(d).padStart(2, '0')}`);
+  const shiftMonth = n => { const d = new Date(Date.UTC(y, mo - 1 + n, 1)); setMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`); };
+  const clock = d => new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(d));
+  const dayList = byDay.get(selected) || [];
+  const selLabel = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${selected}T00:00:00Z`));
+
+  return createPortal(
+    <div className="am-edge-root">
+      <div className="am-edge-zone" aria-hidden="true" onMouseEnter={show} />
+      <button type="button" className={`am-edge-tab${open ? ' is-hidden' : ''}`} aria-label="Open the side panel with your numbers and calendar" aria-expanded={open} onClick={() => setOpen(true)} onFocus={show} onMouseEnter={show}>‹</button>
+      <aside className={`am-edge${open ? ' is-open' : ''}`} aria-label="Your week" aria-hidden={!open} onMouseEnter={show} onMouseLeave={hideSoon}>
+        <section className="am-edge-stats">
+          <h3>Your week</h3>
+          <div className="am-edge-cards">
+            <div className={`am-edge-card${pending ? ' is-hot' : ''}`}><b>{pending}</b><span>new {pending === 1 ? 'request' : 'requests'}</span></div>
+            <div className="am-edge-card"><b>{thisWeek}</b><span>{thisWeek === 1 ? 'meeting' : 'meetings'} this week</span></div>
+            <div className="am-edge-card"><b>{todayN}</b><span>today</span></div>
+          </div>
+        </section>
+        <section className="am-edge-day">
+          <h3>{selLabel}</h3>
+          {dayList.length ? (
+            <ul>
+              {dayList.map(m => (
+                <li key={m._id}><time>{clock(m.startsAt)}</time><span>{nameOf ? nameOf(m) : 'Meeting'}</span>{m.status === 'pending' && <em>Request</em>}</li>
+              ))}
+            </ul>
+          ) : <p className="am-edge-empty">Nothing on this day.</p>}
+        </section>
+        <section className="am-edge-cal">
+          <div className="am-edge-cal-head">
+            <b>{MONTH_NAME[mo - 1]} {y}</b>
+            <span>
+              <button type="button" aria-label="Previous month" disabled={month <= todayKey.slice(0, 7)} onClick={() => shiftMonth(-1)}>▲</button>
+              <button type="button" aria-label="Next month" onClick={() => shiftMonth(1)}>▼</button>
+            </span>
+          </div>
+          <div className="am-edge-dow" aria-hidden="true">{EDGE_DOW.map(d => <span key={d}>{d}</span>)}</div>
+          <div className="am-edge-grid">
+            {cells.map((k, i) => k
+              ? (
+                <button key={k} type="button" className={`am-edge-d${k === todayKey ? ' is-today' : ''}${k === selected ? ' is-sel' : ''}${byDay.has(k) ? ' has' : ''}`} aria-pressed={k === selected} onClick={() => setSelected(k)}>{Number(k.slice(8))}</button>
+              )
+              : <span key={`b${i}`} />)}
+          </div>
+        </section>
+      </aside>
+    </div>,
+    document.body
   );
 }

@@ -50,6 +50,7 @@ import clubRoutes from './routes/clubs.js';
 import advisingMeetingsRoutes from './routes/advisingMeetings.js';
 import studyPlannerRoutes from './routes/studyPlanner.js';
 import studyPlannerInsightsRoutes from './routes/studyPlannerInsights.js';
+import advisorHoursRoutes from './routes/advisorHours.js';
 const app = express();
  
 app.use(morgan('dev'));
@@ -62,7 +63,7 @@ app.use('/api/schedule-swap', scheduleSwapRoutes);
 app.use('/api/schedules', weeklyScheduleRoutes);
 app.use('/api/schedule-activity', scheduleActivityRoutes);
 app.use('/api/schedule-changes', scheduleChangesRoutes);
-
+app.use('/api/advisor-hours', advisorHoursRoutes);
 
 
 app.use('/api/schedule', scheduleRoutes);

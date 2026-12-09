@@ -72,6 +72,8 @@ import StudyPlannerInsightsPage from './StudyPlannerInsightsPage.jsx';
 import OtpInput, {OTP_LENGTH} from './OtpInput.jsx';
 import AdvisingMeetingsStudentPage from './AdvisingMeetingsStudentPage.jsx';
 import AdvisingMeetingsAdvisorPage from './AdvisingMeetingsAdvisorPage.jsx';
+import CoordinatorAdvisingMeetingsPage from './CoordinatorAdvisingMeetingsPage.jsx';
+import MeetingReminder from './MeetingReminder.jsx';
 
 // Clear credentials saved before sign-in became scoped to each browser tab.
 localStorage.removeItem('ussmToken');
@@ -793,6 +795,8 @@ if (!user) return (
           <CoursesTermsPage key={token} base={base} token={token} active={selected.id} onNavigate={navigateFeature} onBackToDashboard={navigateBack} />
         ) : selected && role === 'coordinator' && selected.id === 11 ? (
           <AdvisorManagementPage key={token} base={base} token={token} user={user} />
+        ) : selected && role === 'coordinator' && selected.id === 'coordinator-advising-meetings' ? (
+          <CoordinatorAdvisingMeetingsPage key={token} base={base} token={token} />
                 ) : selected && role === 'advising-student' && selected.id === 'advising-meetings' ? (
           <AdvisingMeetingsStudentPage key={token} base={base} token={token} user={user} />
         ) : selected && role === 'advisor' && selected.id === 'advising-meetings' ? (
@@ -1003,6 +1007,10 @@ if (!user) return (
 return (
   <div className="app-shell" data-workspace-role={role}>
     <ClearActionProvider role={role}>
+
+      <MeetingReminder base={base} token={token} role={role} />
+
+      {showLoginSuccess && <LoginSuccessToast onDismiss={dismissLoginSuccess} />}
     {showLoginSuccess && <LoginSuccessToast onDismiss={dismissLoginSuccess} />}
     {showSignOutConfirmation && <SignOutConfirmation onCancel={()=>setShowSignOutConfirmation(false)} onConfirm={()=>{setShowSignOutConfirmation(false);signOut();}} />}
     <header className="top-header">

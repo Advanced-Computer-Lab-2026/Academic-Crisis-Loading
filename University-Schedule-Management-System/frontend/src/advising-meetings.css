@@ -1,5 +1,5 @@
 /* Advising meetings (student + advisor). Colours follow the app's theme; chat bubbles stay white on purpose. */
-.am-page, .am-sheet-root {
+.am-page, .am-sheet-root, .am-remind, .am-edge-root {
   --am-accent: var(--md-primary, var(--md-on-primary-c, #1a73e8));
   --am-on-accent: var(--md-on-primary, #fff);
   --am-tint: var(--md-primary-c, #e3edff);
@@ -86,11 +86,11 @@
 .am-slot:disabled { opacity: .35; cursor: not-allowed; text-decoration: line-through; }
 
 /* ---- chat ---- */
-.am-chat { display: grid; grid-template-rows: auto 1fr auto; border: 1px solid var(--am-line); border-radius: 18px; background: #fff; color: #1d2540; overflow: hidden; min-width: 0; }
+.am-chat { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; border: 1px solid var(--am-line); border-radius: 18px; background: #fff; color: #1d2540; overflow: hidden; min-width: 0; }
 .am-chat-head { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--am-line); }
 .am-chat-head small { display: block; font-size: .8rem; color: #5a6378; }
 .am-chat-av { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--am-tint); color: var(--am-on-tint); font-weight: 700; font-size: .85rem; }
-.am-thread { display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; height: min(52vh, 460px); overflow-y: auto; background: var(--am-soft); }
+.am-thread { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 0 16px 16px; height: min(52vh, 460px); overflow-y: auto; background: var(--am-soft); }
 .am-group { display: flex; flex-direction: column; gap: 8px; }
 .am-hours { align-self: center; display: flex; gap: 10px; align-items: flex-start; max-width: min(92%, 460px); margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: #fff8e1; color: #5c4400; border: 1px solid #f1dfa6; box-shadow: 0 1px 2px rgba(0,0,0,.06); font-size: .86rem; line-height: 1.4; }
 .am-hours svg { flex: none; margin-top: 1px; }
@@ -117,6 +117,10 @@
 .am-mbody .am-desc { -webkit-line-clamp: 4; }
 
 .am-composer { display: grid; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--am-line); background: #fff; }
+.am-grip { justify-self: center; display: grid; place-items: center; width: min(140px, 40%); height: 16px; margin: -6px 0; border-radius: 999px; cursor: ns-resize; touch-action: none; user-select: none; }
+.am-grip::before { content: ""; width: min(120px, 80%); height: 6px; border-radius: 999px; background: var(--am-muted); opacity: .48; transition: background .15s, opacity .15s, transform .15s; }
+.am-grip:hover::before, .am-grip:focus-visible::before { background: var(--am-accent); opacity: 1; transform: scaleX(1.05); }
+.am-grip:focus-visible { outline: 2px solid var(--am-accent); outline-offset: 1px; }
 .am-tool { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--am-line); background: #fff; color: #1d2540; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
 .am-tool:hover { background: var(--am-tint); color: var(--am-on-tint); }
 .am-tool.is-on { background: var(--am-accent); color: var(--am-on-accent); border-color: transparent; }
@@ -652,20 +656,7 @@
 .am-dock-bin.is-over { background: #fde0e0; color: #b3261e; transform: translateY(-8px) scale(1.2); animation: none; }
 @keyframes am-bin-hint { 50% { transform: translateY(-5px); background: rgba(255,255,255,.8); } }
 
-/* calendar popover, context menu, windows, confirm */
-.am-dcal { position: absolute; z-index: 15; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(310px, calc(100% - 24px)); box-sizing: border-box; padding: 12px; border-radius: 16px; background: rgba(255,255,255,.96); box-shadow: 0 16px 40px rgba(20,24,50,.35); animation: am-fade .15s ease-out; }
-.am-dcal-day { all: unset; box-sizing: border-box; position: relative; cursor: pointer; height: 38px; display: grid; place-items: center; border-radius: 10px; font-size: .88rem; font-weight: 600; }
-.am-dcal-day:hover { background: var(--am-tint); color: var(--am-on-tint); }
-.am-dcal-day:focus-visible { outline: 2px solid var(--am-accent); outline-offset: -2px; }
-.am-dcal-day.is-today { box-shadow: inset 0 0 0 2px var(--am-accent); }
-.am-dcal-day.is-chosen { background: var(--am-accent); color: var(--am-on-accent); }
-.am-dcal-dots { position: absolute; bottom: 3px; display: flex; gap: 3px; }
-.am-dcal-dots i, .am-dcal-foot i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--am-accent); }
-.am-dcal-dots i.d-req, .am-dcal-foot i.d-req { background: #e0a030; }
-.am-dcal-day.is-chosen .am-dcal-dots i { background: #fff; }
-.am-dcal-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: .74rem; color: var(--am-muted); }
-.am-dcal-foot span { display: inline-flex; align-items: center; gap: 5px; }
-.am-dcal-foot .am-btn { margin-left: auto; height: 28px; font-size: .76rem; }
+/* context menu, windows, confirm */
 .am-ctx { position: absolute; z-index: 30; min-width: 210px; display: grid; padding: 6px; border-radius: 12px; background: rgba(255,255,255,.97); box-shadow: 0 12px 32px rgba(20,24,50,.35); animation: am-fade .12s ease-out; }
 .am-ctx-head { margin: 0; padding: 6px 10px 6px; font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--am-muted); border-bottom: 1px solid var(--am-line); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .am-ctx button, .am-ctx a { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px 10px; border-radius: 8px; font-size: .88rem; color: #1d2540; }
@@ -696,7 +687,7 @@
 .am-confirm .am-field textarea:focus { border-color: var(--am-accent); }
 
 @media (max-width: 560px) { .am-dock-btn { width: 56px; } }
-@media (prefers-reduced-motion: reduce) { .am-fl, .am-dt-overlay, .am-dt-window, .am-confirm, .am-ctx, .am-dcal, .am-dock-bin { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .am-fl, .am-dt-overlay, .am-dt-window, .am-confirm, .am-ctx, .am-dock-bin { animation: none !important; } }
 
 /* ---- Desk v3: a free canvas where everything can be dragged and resized ---- */
 .am-dt-screen { position: relative; display: block; min-height: clamp(440px, 60vh, 600px); padding: 0; overflow: hidden; }
@@ -837,3 +828,152 @@ body.am-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 
 /* quick note: yellow */
 .am-note.n-yellow textarea::placeholder { color: rgba(59, 50, 22, .55); }
+
+/* ---- pick another time (clock) ---- */
+
+/* ---- office hours editor ---- */
+.am-dt-window.is-hours { width: min(700px, 100%); }
+.am-hrs { display: grid; gap: 14px; padding: 16px 24px 18px; color: #1d2540; }
+.am-hrs > p { margin: 0; }
+.am-sign { display: grid; justify-items: center; }
+.am-sign-rope { width: 120px !important; height: 40px !important; margin-bottom: -14px; color: var(--am-muted); }
+.am-sign-rope circle { fill: var(--am-accent); }
+.am-sign-board { box-sizing: border-box; width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 32px; padding: 20px 16px; border-radius: 18px; background: var(--am-tint); color: var(--am-on-tint); }
+.am-sign-main { display: grid; justify-items: center; gap: 20px; }
+.am-hrs-days { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.am-hrs-day { all: unset; box-sizing: border-box; cursor: pointer; width: 52px; height: 62px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,.7); font-weight: 700; }
+.am-hrs-day.is-on { background: var(--am-accent); color: var(--am-on-accent); }
+.am-sign-times { display: flex; justify-content: center; gap: 28px; }
+.am-sign-time { all: unset; cursor: pointer; display: grid; justify-items: center; padding: 4px 12px; border-radius: 14px; }
+.am-sign-time b { font-size: 2.4rem; line-height: 1.15; }
+.am-sign-time small { font-size: .82rem; font-weight: 600; }
+.am-sign-time:hover, .am-sign-time.is-on { background: #fff; }
+.am-hrs-day:focus-visible, .am-sign-time:focus-visible { outline: 2px solid var(--am-accent); outline-offset: 2px; }
+.am-hm { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.am-hm-hours { display: grid; grid-template-columns: repeat(3, 50px); gap: 8px; }
+.am-hm button, .am-wheel button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; font-weight: 700; }
+.am-hm-hours button { height: 40px; line-height: 40px; border-radius: 10px; background: #fff; }
+.am-hm-hours button.is-chosen { background: var(--am-accent); color: var(--am-on-accent); }
+.am-hm-hours button:disabled { opacity: .3; cursor: not-allowed; }
+.am-hm-hours button:focus-visible, .am-wheel-list:focus-visible { outline: 2px solid var(--am-accent); outline-offset: 2px; }
+.am-wheel { position: relative; width: 72px; border-radius: 14px; background: #fff; }
+.am-wheel::before { content: ""; position: absolute; left: 6px; right: 6px; top: 72px; height: 36px; border-radius: 10px; background: var(--am-tint); }
+.am-wheel-list { position: relative; height: 180px; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; padding: 0; border-radius: 14px;
+  -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
+.am-wheel-list::-webkit-scrollbar { display: none; }
+.am-wheel-list::before, .am-wheel-list::after { content: ""; display: block; height: 72px; }
+.am-wheel-list button { display: block; width: 100%; height: 36px; line-height: 36px; scroll-snap-align: center; font-size: 1.05rem; }
+.am-wheel-list button.is-chosen { font-size: 1.35rem; color: var(--am-accent); }
+.am-hrs-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---- side panel at the right edge of the screen ---- */
+.am-edge-root { position: fixed; inset: 0; z-index: 2400; pointer-events: none; font-family: inherit; }
+.am-edge-zone { position: fixed; top: 0; bottom: 0; right: 0; width: 22px; pointer-events: auto; }
+.am-edge-tab { position: fixed; right: 0; top: 50%; transform: translateY(-50%); pointer-events: auto; width: 16px; height: 64px; border: 0; border-radius: 10px 0 0 10px; background: color-mix(in srgb, var(--am-accent) 70%, #1a0a14); color: #fff; font-size: 1.1rem; cursor: pointer; opacity: .55; transition: opacity .2s, width .2s; }
+.am-edge-tab:hover, .am-edge-tab:focus-visible { opacity: 1; width: 24px; }
+.am-edge-tab.is-hidden { opacity: 0; pointer-events: none; }
+.am-edge { position: fixed; top: 0; right: 0; bottom: 0; box-sizing: border-box; width: min(360px, 100vw); display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 0; color: #fff; pointer-events: auto; overflow: hidden;
+  background: #3a1022; background: color-mix(in srgb, var(--am-accent) 62%, rgba(22, 8, 16, .92)); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 18px 50px rgba(10, 4, 12, .45); transform: translateX(calc(100% + 24px)); visibility: hidden; transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s .28s; }
+.am-edge.is-open { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+.am-edge h3 { margin: 0 0 8px; font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; color: #fff; opacity: .8; }
+.am-edge-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.am-edge-card { display: grid; gap: 2px; padding: 12px 10px; border-radius: 14px; background: rgba(255,255,255,.12); }
+.am-edge-card b { font-size: 1.7rem; line-height: 1.05; }
+.am-edge-card span { font-size: .74rem; opacity: .85; }
+.am-edge-card.is-hot { background: #fff; color: #4a1330; }
+.am-edge-day { flex: 1; min-height: 0; overflow: auto; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.08); }
+.am-edge-day h3 { text-transform: none; letter-spacing: 0; font-size: .95rem; opacity: 1; }
+.am-edge-day ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.am-edge-day li { display: flex; align-items: center; gap: 10px; font-size: .88rem; }
+.am-edge-day time { min-width: 44px; font-weight: 700; }
+.am-edge-day em { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.2); font-style: normal; font-size: .7rem; font-weight: 700; }
+.am-edge-empty { margin: 0; font-size: .85rem; opacity: .75; }
+.am-edge-cal { padding: 12px; border-radius: 14px; background: rgba(255,255,255,.1); }
+.am-edge-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.am-edge-cal-head button { all: unset; cursor: pointer; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; font-size: .7rem; }
+.am-edge-cal-head button:hover:not(:disabled) { background: rgba(255,255,255,.16); }
+.am-edge-cal-head button:disabled { opacity: .3; cursor: default; }
+.am-edge-dow, .am-edge-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.am-edge-dow { margin-bottom: 4px; font-size: .7rem; font-weight: 700; opacity: .8; }
+.am-edge-d { all: unset; position: relative; cursor: pointer; height: 34px; display: grid; place-items: center; border-radius: 50%; font-size: .85rem; }
+.am-edge-d:hover { background: rgba(255,255,255,.16); }
+.am-edge-d.has::after { content: ""; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+.am-edge-d.is-today { box-shadow: inset 0 0 0 2px rgba(255,255,255,.7); font-weight: 700; }
+.am-edge-d.is-sel { background: #fff; color: #3b1028; font-weight: 700; }
+.am-edge-d.is-sel.has::after { background: #3b1028; }
+.am-edge-d:focus-visible, .am-edge-cal-head button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+/* ---- "your meeting is starting" pop-up (top right of any page) ---- */
+.am-remind { position: fixed; top: 16px; right: 16px; z-index: 2500; width: min(380px, calc(100vw - 32px)); display: grid; gap: 12px; padding: 16px 18px; border-radius: 18px; background: #fff; color: #1d2540; border: 1px solid rgba(0,0,0,.08); box-shadow: 0 18px 50px rgba(20, 24, 50, .35); font-family: inherit; animation: am-remind-in .45s cubic-bezier(.2, .9, .25, 1.1) both; }
+.am-remind-x { all: unset; cursor: pointer; position: absolute; top: 8px; right: 10px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-size: 1.3rem; line-height: 1; color: #5a6378; }
+.am-remind-x:hover { background: #eef1f6; }
+.am-remind-head { display: flex; align-items: center; gap: 12px; padding-right: 24px; }
+.am-remind-av { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--am-accent); color: var(--am-on-accent); font-weight: 700; }
+.am-remind-head > div { display: grid; line-height: 1.25; min-width: 0; }
+.am-remind-head small { display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--am-accent); }
+.am-remind-head small i { width: 7px; height: 7px; border-radius: 50%; background: #2fb457; box-shadow: 0 0 0 3px rgba(47, 180, 87, .3); animation: am-pulse-dot 1.6s ease-in-out infinite; }
+.am-remind-head b { font-size: 1.1rem; }
+.am-remind-head span { font-size: .85rem; color: var(--am-muted); }
+.am-remind-topic { margin: 0; font-size: .9rem; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.am-remind-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.am-remind-actions .am-btn { height: 36px; }
+.am-remind-panel { display: grid; gap: 10px; padding-top: 4px; border-top: 1px dashed var(--am-line); }
+.am-remind-panel > p { margin: 0; font-size: .88rem; color: var(--am-muted); }
+@keyframes am-remind-in { from { opacity: 0; transform: translateX(40px) translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes am-pulse-dot { 50% { transform: scale(1.35); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .am-remind, .am-remind-head small i { animation: none !important; } .am-edge { transition: none; } }
+
+.am-remind-join { text-decoration: none; }
+
+/* clock time picker */
+.am-clock { display: grid; justify-items: center; gap: 10px; color: #1d2540; }
+.am-clock button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; }
+.am-clock button:disabled { opacity: .25; cursor: not-allowed; }
+.am-clock button:focus-visible { outline: 2px solid var(--am-accent); outline-offset: 1px; }
+.am-clock-read { display: flex; align-items: center; gap: 4px; font-size: 1.8rem; font-weight: 700; }
+.am-clock .am-clock-read button { min-width: 60px; padding: 4px 8px; border-radius: 12px; background: #f1f2f6; }
+.am-clock .am-clock-read button.is-on { background: var(--am-tint); color: var(--am-on-tint); }
+.am-clock-face { position: relative; width: 220px; height: 220px; border-radius: 50%; background: #f1f2f6; }
+.am-clock-face::after { content: ""; position: absolute; left: 106px; top: 106px; width: 8px; height: 8px; border-radius: 50%; background: var(--am-accent); }
+.am-clock .am-clock-num { position: absolute; z-index: 1; width: 36px; height: 36px; margin: -18px 0 0 -18px; display: grid; place-items: center; border-radius: 50%; font-size: .92rem; font-weight: 700; }
+.am-clock .am-clock-num:hover:not(:disabled) { background: var(--am-tint); color: var(--am-on-tint); }
+.am-clock .am-clock-num.is-outside { color: var(--am-muted); font-weight: 500; }
+.am-clock .am-clock-num.is-chosen, .am-clock button.am-clock-num.is-chosen:hover { background: var(--am-accent); color: var(--am-on-accent); }
+.am-clock-hand { position: absolute; left: 109px; top: 26px; width: 2px; height: 84px; background: var(--am-accent); transform-origin: 50% 100%; transition: transform .2s; }
+.am-clock-face.is-minutes .am-clock-num { pointer-events: none; }
+.am-clock-face.is-minutes { cursor: pointer; touch-action: none; user-select: none; }
+.am-clock-face.is-minutes:focus-visible { outline: 2px solid var(--am-accent); outline-offset: 2px; }
+.am-clock .am-clock-num.is-off { opacity: .25; }
+.am-clock-note { margin: 0; font-size: .74rem; color: var(--am-muted); }
+
+/* student and month filters in the archive and bin */
+.am-lfilter { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: start; gap: 16px; padding: 16px; background: color-mix(in srgb, var(--am-accent) 6%, #fff); border-bottom: 1px solid var(--am-line); }
+.am-dd { display: grid; gap: 8px; min-width: 0; }
+.am-dd-label { font-size: .9rem; font-weight: 700; color: var(--am-muted); }
+.am-dd button { all: unset; box-sizing: border-box; cursor: pointer; font-size: .98rem; color: #1d2540; }
+.am-dd .am-dd-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 48px; padding: 0 18px; border: 1px solid color-mix(in srgb, var(--am-accent) 16%, #fff); border-radius: 14px; background: #fff; }
+.am-dd-box span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-dd-box i { flex: none; width: 7px; height: 7px; margin-top: -4px; border: solid var(--am-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.am-dd-menu { position: fixed; z-index: 3000; box-sizing: border-box; display: grid; max-height: 188px; overflow-y: auto; padding: 6px; border: 1px solid color-mix(in srgb, var(--am-accent) 16%, #fff); border-radius: 14px; background: #fff; box-shadow: 0 12px 30px rgba(20, 24, 50, .22); }
+.am-dd-menu button { all: unset; box-sizing: border-box; cursor: pointer; padding: 9px 12px; border-radius: 10px; font-size: .98rem; color: #1d2540; }
+.am-dd-menu button:hover, .am-dd-menu button[aria-selected="true"] { background: color-mix(in srgb, var(--am-accent) 12%, #fff); }
+.am-dd button:focus-visible, .am-dd-menu button:focus-visible { outline: 2px solid var(--am-accent); outline-offset: 1px; }
+/* ---- Cancelled by the advisor: priority folders and the reschedule card in the chat ---- */
+/* The priority colour is a darker shade of the theme colour. */
+.am-page, .am-sheet-root, .am-chat, .am-dt { --am-prio: color-mix(in srgb, var(--am-accent, #5b3fc4) 62%, #000); --am-prio-glow: color-mix(in srgb, var(--am-accent, #5b3fc4) 55%, transparent); }
+.am-fold.k-prio { --f: var(--am-prio); --on-f: #fff; }
+.am-fold-prio { right: auto; left: -6px; background: color-mix(in srgb, var(--am-accent, #5b3fc4) 42%, #000); animation: am-prio-pulse 2s ease-in-out infinite; }
+@keyframes am-prio-pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--am-prio-glow); } 50% { box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .am-fold-prio { animation: none; } }
+.am-resched { align-self: center; width: min(92%, 420px); display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: #fff; color: #1d2540; border: 1px solid color-mix(in srgb, var(--am-accent, #5b3fc4) 30%, #fff); border-left: 4px solid var(--am-prio, #3d2a85); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.am-resched p { margin: 0; }
+.am-resched-tag { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--am-prio, #3d2a85); }
+.am-resched-was { font-size: .86rem; opacity: .75; text-decoration: line-through; }
+.am-resched-note { font-size: .92rem; }
+.am-resched-new { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--am-tint, #eef2ff); color: var(--am-on-tint, #1d2540); }
+.am-resched-new small { font-size: .72rem; font-weight: 700; opacity: .75; }
+.am-resched-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.am-resched-state { font-size: .88rem; display: grid; gap: 8px; }
+.am-resched-state.is-ok { color: #1f7a45; font-weight: 600; }
+.am-resched-state.is-no { color: var(--am-prio, #3d2a85); }
