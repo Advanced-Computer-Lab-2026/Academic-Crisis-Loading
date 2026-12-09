@@ -3,6 +3,7 @@ import { availableClubTerms, createClubsRequest, defaultClubTerm, isPastTerm, te
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import EditorDialog, { FormSection } from './EditorDialog.jsx';
 import SearchBar from './SearchBar.jsx';
+import ListSkeleton from './ListSkeleton.jsx';
 import './clubs.css';
 
 // Dialog: choose the student who will be the president of a club.
@@ -37,7 +38,7 @@ function PresidentDialog({ club, request, saving, error, onChoose, onCancel }) {
             <span>{loading ? 'Searching…' : `${students.length} available`}</span>
           </div>
           {loading
-            ? <p className="clubs-student-feedback" role="status">Searching available students…</p>
+            ? <ListSkeleton inset rows={4} label="Searching available students…" />
             : !students.length
               ? <p className="clubs-student-feedback">No available students found.</p>
               : (
@@ -344,7 +345,7 @@ export default function ClubsAdminPage({ base, token }) {
           </div>
           <div className="clubs-admin-rows">
             {loading
-              ? <p className="clubs-empty">Loading clubs…</p>
+              ? <ListSkeleton inset rows={6} label="Loading clubs…" />
               : shown.length
                 ? shown.map((club) => (
                     <button

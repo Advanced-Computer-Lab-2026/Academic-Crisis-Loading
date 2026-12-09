@@ -3,6 +3,7 @@ import ClubScheduleEditor, { initialScheduleState, schedulePayload, cleanEvents,
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import { eventsPdfPath, STATUS_TEXT } from './clubsApi.js';
 import SearchBar from './SearchBar.jsx';
+import ListSkeleton from './ListSkeleton.jsx';
 import './clubs.css';
 
 const APPLICATION_TEXT = { pending: 'Waiting for your decision', approved: 'Approved', rejected: 'Rejected' };
@@ -12,11 +13,14 @@ function Applications({ club, termId, request, onError, onViewApplication }) {
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [appliedOn, setAppliedOn] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
+    setLoading(true);
     request(`/api/clubs/${club.id}/applications?term=${encodeURIComponent(termId)}`)
       .then((d) => setItems(d.applications || []))
-      .catch((e) => onError(e.message));
+      .catch((e) => onError(e.message))
+      .finally(() => setLoading(false));
   }, [request, club.id, termId, onError]);
 
   useEffect(() => { load(); }, [load, club.memberCount, club.pendingApplications]);
@@ -58,8 +62,10 @@ function Applications({ club, termId, request, onError, onViewApplication }) {
           </label>
         </div>
       </SearchBar>
-      {!shown.length && <p className="clubs-empty">{items.length ? 'No applications match your search or status filter.' : 'No applications here.'}</p>}
-      <ul className="clubs-requests big">
+      {loading
+        ? <ListSkeleton rows={5} label="Loading club applications…" />
+        : !shown.length && <p className="clubs-empty">{items.length ? 'No applications match your search or status filter.' : 'No applications here.'}</p>}
+      {!loading && <ul className="clubs-requests big">
         {shown.map((a) => (
           <li key={a.id}>
             <div className="app-head">
@@ -81,7 +87,7 @@ function Applications({ club, termId, request, onError, onViewApplication }) {
             </div>
           </li>
         ))}
-      </ul>
+      </ul>}
     </div>
   );
 }

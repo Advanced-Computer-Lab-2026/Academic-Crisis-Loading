@@ -7,6 +7,7 @@ import { HelpButton } from './sectionHelp.jsx';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
+import ListSkeleton from './ListSkeleton.jsx';
 import './clubs.css';
 
 const CLUBS_HELP_TEXT = 'See the published clubs, check how each track fits your weekly schedule, then apply. A clash never stops you from applying, it only warns you.';
@@ -783,7 +784,7 @@ export default function ClubsStudentPage({ base, token }) {
                   <button type="button" className="clubs-detail-close" aria-label="Close schedule preview" onClick={() => setScheduleView(null)}>×</button>
                 </div>
               </header>
-              {scheduleView.loading && <p className="clubs-empty">Loading your weekly schedule…</p>}
+              {scheduleView.loading && <ListSkeleton inset rows={4} label="Loading your weekly schedule…" />}
               {scheduleView.error && <p className="clubs-error" role="alert">{scheduleView.error}</p>}
               {scheduleView.data && <SchedulePreview data={scheduleView.data} />}
             </aside>
@@ -869,6 +870,7 @@ export default function ClubsStudentPage({ base, token }) {
                   <div className="clubs-browse-list-head">
                     <h2>{loading ? 'Loading clubs…' : `${shown.length} ${shown.length === 1 ? 'club' : 'clubs'}`}</h2>
                   </div>
+                  {loading && <ListSkeleton inset rows={6} label="Loading clubs…" />}
                   {!loading && !shown.length && !error && <p className="clubs-empty">
                     {!scopedClubs.length && clubScope === 'mine'
                       ? 'You have not been accepted to any clubs for this term yet.'
@@ -920,7 +922,7 @@ export default function ClubsStudentPage({ base, token }) {
                     <button type="button" className="clubs-detail-close" aria-label="Close schedule preview" onClick={() => setScheduleView(null)}>×</button>
                   </div>
                 </header>
-                {scheduleView.loading && <p className="clubs-empty">Loading your weekly schedule…</p>}
+                {scheduleView.loading && <ListSkeleton inset rows={4} label="Loading your weekly schedule…" />}
                 {scheduleView.error && <p className="clubs-error" role="alert">{scheduleView.error}</p>}
                 {scheduleView.data && <SchedulePreview data={scheduleView.data} />}
               </aside>
@@ -946,8 +948,9 @@ export default function ClubsStudentPage({ base, token }) {
 
       {tab === 'applications' && (
         <>
-          {!mine.length && <p className="clubs-empty">You have not applied to any club in this term.</p>}
-          <ul className="clubs-requests">
+          {loading && <ListSkeleton rows={5} label="Loading your applications…" />}
+          {!loading && !mine.length && <p className="clubs-empty">You have not applied to any club in this term.</p>}
+          {!loading && <ul className="clubs-requests">
             {mine.map((a) => (
               <li key={a.id}>
                 <strong>{a.clubName}</strong>
@@ -966,23 +969,25 @@ export default function ClubsStudentPage({ base, token }) {
                 </div>
               </li>
             ))}
-          </ul>
+          </ul>}
         </>
       )}
 
       {tab === 'president' && (
-        <ClubPresidentPanel
-          request={request} termId={termId} clubs={managed}
-          scheduleBlocks={data?.scheduleAvailable ? data.scheduleBlocks : []}
-          applicationsClubId={presidentApplicationsClubId} onOpenApplications={setPresidentApplicationsClubId}
-          onReload={refresh} onMessage={onMessage} onError={onError}
-          onViewApplication={(application, club) => {
-            setError('');
-            setNotice('');
-            setPresidentApplicationsClubId(club.id);
-            setReviewingApplication({ application, club });
-          }}
-        />
+        loading
+          ? <ListSkeleton rows={4} label="Loading your managed clubs…" />
+          : <ClubPresidentPanel
+              request={request} termId={termId} clubs={managed}
+              scheduleBlocks={data?.scheduleAvailable ? data.scheduleBlocks : []}
+              applicationsClubId={presidentApplicationsClubId} onOpenApplications={setPresidentApplicationsClubId}
+              onReload={refresh} onMessage={onMessage} onError={onError}
+              onViewApplication={(application, club) => {
+                setError('');
+                setNotice('');
+                setPresidentApplicationsClubId(club.id);
+                setReviewingApplication({ application, club });
+              }}
+            />
       )}
 
     </section>
