@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import WeeklyTimetable from './WeeklyTimetable.jsx';
 import { downloadTimetablePdf, enableTimetablePrinting } from './scheduleExport.js';
 import CalendarSyncPanel, { CalendarSyncButton } from './CalendarSyncPanel.jsx';
+import { ViewExamsButton } from './MyExamsWindow.jsx';
 import SearchBar from './SearchBar.jsx';
 import ClearButton from './ClearButton.jsx';
 
@@ -58,6 +59,8 @@ export default function ProcessedSchedulePage({
   embedded = false,
   compactStudentView = false,
   hideScheduleSummary = false,
+  // Off where the page sits in a tab hub that shows "View exams" next to its tabs.
+  showExamsButton = true,
   onSessionClick
 }) {
   const [data, setData] = useState(null);
@@ -335,6 +338,7 @@ export default function ProcessedSchedulePage({
   const calendarInBanner = compactStudentView && mode === 'weekly' && !allowStudentSelection;
   const scheduleActions = (
             <div className="schedule-actions">
+              {isStudentSelfSchedule && showExamsButton && <ViewExamsButton base={base} token={token} />}
               {calendarInBanner && <CalendarSyncButton base={base} token={token} />}
               <button
                 type="button"
@@ -608,7 +612,8 @@ export default function ProcessedSchedulePage({
           </footer>
         </article>
       )}
-      {calendarInBanner && !loading && !available && <div className="cs-alone"><CalendarSyncButton base={base} token={token} className="secondary-button" /></div>}
+      {calendarInBanner && !loading && !available && <div className="cs-alone">{showExamsButton && <ViewExamsButton base={base} token={token} className="secondary-button" />}<CalendarSyncButton base={base} token={token} className="secondary-button" /></div>}
+      {isStudentSelfSchedule && showExamsButton && !calendarInBanner && !loading && !available && <div className="cs-alone"><ViewExamsButton base={base} token={token} className="secondary-button" /></div>}
       {mode === 'weekly' && !allowStudentSelection && !calendarInBanner && (
         <CalendarSyncPanel base={base} token={token} />
       )}

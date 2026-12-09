@@ -161,11 +161,13 @@ export const dashboards={
   feature(109,'Exit-exam requests',[],'Search and filter exit-exam requests, then approve or reject pending ones.'),
   feature(84,'Extra credit-hours requests',[],'View and manage extra credit-hours requests.'),
   feature(65,'Mandatory-course removal requests',[],'View, search and filter removal requests, and open any request to see its details.'),
+  feature('exam-scheduling','Exam scheduling',[],'Generate the two-week exam timetable for every student, review drafts and publish them.'),
   feature(122,'Dashboard',[],'See every student’s workflow status, blocking step and the requests awaiting action.'),
   feature('advising-students','Advising students',[],'Pick an advising student, build their schedule and handle only their requests, bachelor project and activity history.')
  ],
  administrator:[
   feature('clubs','Clubs & activities',[],'Manage clubs and activities.'),
+  feature('exam-scheduling','Exam scheduling',[],'Generate the two-week exam timetable for every student, review drafts and publish them.'),
   feature('study-planner-insights','Study Planner insights',[],'See how much empty classroom time students turn into study space, and when and where demand peaks.'),
   ...commonFeatures,students,advisingSummary,scheduleActivity,financialRecords,
 feature(10,"Accounts' Management",[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),

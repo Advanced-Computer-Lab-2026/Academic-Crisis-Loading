@@ -44,6 +44,7 @@ import ScheduleActivityHistoryPage from './ScheduleActivityHistoryPage.jsx';
 
 import StudentScheduleListPage from './StudentScheduleListPage.jsx';
 import ProcessedSchedulePage from './ProcessedSchedulePage.jsx';
+import { ViewExamsButton } from './MyExamsWindow.jsx';
 
 import PendingWorkPage from './PendingWorkPage.jsx';
 import AdvisingSlotChangeRequests from './AdvisingSlotChangeRequests.jsx';
@@ -69,6 +70,7 @@ import ClubsAdminPage from './ClubsAdminPage.jsx';
 import ClubsStudentPage from './ClubsStudentPage.jsx';
 import StudyPlannerPage from './StudyPlannerPage.jsx';
 import StudyPlannerInsightsPage from './StudyPlannerInsightsPage.jsx';
+import ExamSchedulingPage from './ExamSchedulingPage.jsx';
 import OtpInput, {OTP_LENGTH} from './OtpInput.jsx';
 import AdvisingMeetingsStudentPage from './AdvisingMeetingsStudentPage.jsx';
 import AdvisingMeetingsAdvisorPage from './AdvisingMeetingsAdvisorPage.jsx';
@@ -830,12 +832,12 @@ if (!user) return (
             ['activity', 'Schedule Activity history', () => <ScheduleActivityHistoryPage base={base} token={token} embedded />]
           ]} />
         ) : selected && role === 'normal-student' && [31, 34].includes(selected.id) ? (
-          <TabHub key={selected.id} title="Scheduling" onBackToDashboard={navigateBack} initialTab={selected.id === 34 ? 'swap' : 'schedule'} help={<ol>
+          <TabHub key={selected.id} title="Scheduling" onBackToDashboard={navigateBack} initialTab={selected.id === 34 ? 'swap' : 'schedule'} tabsActions={<ViewExamsButton base={base} token={token} className="exv-tab-button" />} helpInHead help={<ol>
             <li><b>My Schedule:</b> View, print, download or sync your timetable.</li>
             <li><b>Schedule Swap:</b> Request or complete a swap; track it under My requests.</li>
             <li>After a swap, check your updated timetable in <b>My Schedule</b>.</li>
           </ol>} tabs={[
-            ['schedule', 'My Schedule', () => <ProcessedSchedulePage base={base} token={token} user={user} mode="weekly" allowStudentSelection={false} embedded compactStudentView />],
+            ['schedule', 'My Schedule', () => <ProcessedSchedulePage base={base} token={token} user={user} mode="weekly" allowStudentSelection={false} embedded compactStudentView showExamsButton={false} />],
             ['swap', 'Schedule Swap', () => <SwapPage key={token} base={base} token={token} user={user} embedded />]
           ]} />
         ) : selected && selected.id === 34 ? (
@@ -1052,6 +1054,8 @@ return (
           <ClubsAdminPage key={token} base={base} token={token} />
         ) : selected && selected.id === 'clubs' && ['normal-student', 'advising-student'].includes(role) ? (
           <ClubsStudentPage key={token} base={base} token={token} />
+        ) : selected && selected.id === 'exam-scheduling' && ['coordinator', 'administrator'].includes(role) ? (
+          <ExamSchedulingPage key={token} base={base} token={token} />
         ) : selected && selected.id === 'study-planner-insights' && role === 'administrator' ? (
           <StudyPlannerInsightsPage key={token} base={base} token={token} />
         ) : selected && selected.id === 'study-planner' && ['normal-student', 'advising-student'].includes(role) ? (

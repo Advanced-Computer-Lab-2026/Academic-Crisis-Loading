@@ -27,6 +27,7 @@ const GROUPS = [
   { key: 'courses-admin', label: 'Courses & terms', icon: 'book', roles: ['administrator'], anchor: ['16'], absorb: ['19', '23', '128'], ids: ['16'], titles: { 16: 'Courses & terms' } },
   { key: 'courses', label: 'Courses & terms', icon: 'book', roles: ['administrator'], ids: ['16', '19', '23', '128', 'clubs'], icons: { clubs: 'clubbadge' } },
   { key: 'clubs-student', label: 'Clubs & activities', icon: 'clubbadge', roles: ['normal-student', 'advising-student'], anchor: ['clubs'], ids: ['clubs'] },
+  { key: 'exam-scheduling', label: 'Exam scheduling', icon: 'exam', roles: ['coordinator', 'administrator'], anchor: ['exam-scheduling'], ids: ['exam-scheduling'] },
   { key: 'study-insights-admin', label: 'Study Planner insights', icon: 'insights', roles: ['administrator'], anchor: ['study-planner-insights'], ids: ['study-planner-insights'] },
   { key: 'study-planner-student', label: 'Study Planner', icon: 'studyroom', roles: ['normal-student', 'advising-student'], anchor: ['study-planner'], ids: ['study-planner'] }
 ];
@@ -119,6 +120,7 @@ const PATHS = {
   print: <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7Z" />,
   insights: <><path d="M3 20h18" /><rect x="5" y="11" width="3.2" height="6" rx="1" /><rect x="10.4" y="7" width="3.2" height="10" rx="1" /><rect x="15.8" y="13" width="3.2" height="4" rx="1" /><path d="m17.5 3 .7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7Z" /></>,
   clubbadge: <><circle cx="12" cy="9" r="6" /><path d="m8.5 14-1.5 7 5-2.5 5 2.5-1.5-7" /><path d="m12 6.2.8 1.7 1.8.3-1.3 1.3.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.3 1.8-.3Z" /></>,
+  exam: <><rect x="4" y="3" width="16" height="18" rx="2.5" /><path d="M8 8h8M8 12h5" /><path d="m13.5 17 1.8 1.8 3.2-3.6" /></>,
   studyroom: <><path d="M2.5 8.5c2.6-.9 5.1-.6 7.5 1v10.5c-2.4-1.6-4.9-1.9-7.5-1Z" /><path d="M10 9.5c1.3-.9 2.6-1.3 4-1.4M10 20c2.4-1.6 4.9-1.9 7.5-1v-3" /><circle cx="17.5" cy="7.5" r="4.5" /><path d="M17.5 5.6v1.9l1.3.9" /></>
 };
 

@@ -51,6 +51,7 @@ import advisingMeetingsRoutes from './routes/advisingMeetings.js';
 import studyPlannerRoutes from './routes/studyPlanner.js';
 import studyPlannerInsightsRoutes from './routes/studyPlannerInsights.js';
 import advisorHoursRoutes from './routes/advisorHours.js';
+import examScheduleRoutes from './routes/examSchedules.js';
 const app = express();
  
 app.use(morgan('dev'));
@@ -106,6 +107,7 @@ app.use('/api/advising-schedules', advisingScheduleRoutes);
 app.use('/api/clubs', clubRoutes);
 app.use('/api/study-planner', studyPlannerRoutes);
 app.use('/api/study-planner-insights', studyPlannerInsightsRoutes);
+app.use('/api/exam-schedules', examScheduleRoutes);
 
 // Not found
 app.use((req, res) => {
