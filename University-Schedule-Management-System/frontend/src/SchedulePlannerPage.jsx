@@ -330,6 +330,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw Error(data.message || 'The assistant could not start.');
+      notify(list.length === 1 ? `Building ${list[0].name || 'the'} schedule.` : `Building schedules for ${list.length} students.`);
       pollBulkJob(data.jobId);
     } catch (error) {
       setBulkRunning(false);
@@ -354,6 +355,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
       if (action === 'pause') setBulkJob(current => ({ ...current, paused: true }));
       if (action === 'resume') setBulkJob(current => ({ ...current, paused: false }));
       if (action === 'cancel') setBulkJob(current => ({ ...current, cancelRequested: true, paused: false }));
+      notify(action === 'pause' ? 'Schedule build paused.' : action === 'resume' ? 'Schedule build resumed.' : 'Schedule build canceled. Schedules in progress finish first.');
       pollBulkJob(bulkJob.id);
     } catch (error) {
       setBulkError(error.message);
@@ -464,6 +466,16 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftId, studentId]);
 
+  function askCreateSchedule() {
+    const term = (terms || []).find(t => String(t.id || t._id) === String(newTerm));
+    const termName = term ? `${term.season} ${term.academicYear}` : 'this term';
+    setDialog({
+      title: `Start a ${termName} schedule for ${nameOf(student)}?`, icon: 'plus', confirm: 'Yes, start schedule',
+      message: 'A new draft is created. The student sees nothing until you share it. A started schedule cannot be deleted.',
+      onConfirm: async () => { setDialog(null); await createSchedule(); }
+    });
+  }
+
   async function createSchedule() {
     if (!newTerm) return;
     setBusy(true);
@@ -518,6 +530,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
     .filter(t => !takenTerms.has(`${t.season}|${String(t.academicYear).replace('/', '-')}`) && (!t.termEnd || new Date(t.termEnd) >= today))
     .sort((a, b) => new Date(a.termStart || 0) - new Date(b.termStart || 0));
 
+  const loadStudentDrafts = useCallback(id => api('GET', `${API}/students/${enc(id)}/drafts`).then(d => d.drafts || []), [api]);
   const bulkAssistant = <BulkScheduleAssistant
     students={students.map(s => ({ id: s.id, name: nameOf(s) }))}
     terms={bulkTerms}
@@ -537,6 +550,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
     onStart={startBulkJob}
     onControl={controlBulkJob}
     onConfirm={confirmBulkJob}
+    loadDrafts={loadStudentDrafts}
   />;
 
   // ---------------- picking a student and a term ----------------
@@ -570,13 +584,14 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
                 <input type="radio" name="sp-term" value={t.id} checked={newTerm === t.id} onChange={() => setNewTerm(t.id)} />
                 <b>{t.season} {t.academicYear}</b><small>{t.advisingDeadline ? `Advising deadline ${day(t.advisingDeadline)}` : 'No advising deadline set'}</small>
               </label>)}</div>
-              <button type="button" className="sp-btn is-primary" disabled={!newTerm || busy} onClick={createSchedule}><Icon name="plus" />{busy ? 'Starting…' : 'Start schedule'}</button>
+              <button type="button" className="sp-btn is-primary" disabled={!newTerm || busy} onClick={askCreateSchedule}><Icon name="plus" />{busy ? 'Starting…' : 'Start schedule'}</button>
             </> : <p className="sp-empty-line">Every current or upcoming term already has a schedule for this student.</p>}
           </div>
         </>}
       </div>} />
+    {dialog && <PlannerDialog dialog={dialog} busy={busy} onCancel={() => setDialog(null)} />}
     {errorMessage && <ErrorDialog message={errorMessage} onClose={() => { setErrorMessage(''); setErrorList([]); }}>{errorList.length > 0 && <ul>{errorList.map((item, i) => <li key={i}>{item}</li>)}</ul>}</ErrorDialog>}
-    {toast && <LoginSuccessToast key={toast.stamp} topLayer message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)} />}
+    {toast && createPortal(<LoginSuccessToast key={toast.stamp} topLayer message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)} />, document.body)}
   </section>;
 
   // ---------------- planning one schedule ----------------
@@ -618,7 +633,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
     {dialog && <PlannerDialog dialog={dialog} busy={busy} onCancel={() => setDialog(null)} />}
     {leave && <LeaveDialog changes={changes} failed={leave.failed} busy={busy} onSave={saveAndLeave} onDiscard={discardAndLeave} onCancel={() => setLeave(null)} onLeaveAnyway={leaveAnyway} />}
     {errorMessage && <ErrorDialog message={errorMessage} onClose={() => { setErrorMessage(''); setErrorList([]); }}>{errorList.length > 0 && <ul>{errorList.map((item, i) => <li key={i}>{item}</li>)}</ul>}</ErrorDialog>}
-    {toast && <LoginSuccessToast key={toast.stamp} topLayer message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)} />}
+    {toast && createPortal(<LoginSuccessToast key={toast.stamp} topLayer message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)} />, document.body)}
   </section>;
 }
 

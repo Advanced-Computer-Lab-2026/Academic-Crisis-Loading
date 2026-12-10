@@ -800,9 +800,9 @@ if (!user) return (
         ) : selected && role === 'coordinator' && selected.id === 'coordinator-advising-meetings' ? (
           <CoordinatorAdvisingMeetingsPage key={token} base={base} token={token} />
                 ) : selected && role === 'advising-student' && selected.id === 'advising-meetings' ? (
-          <AdvisingMeetingsStudentPage key={token} base={base} token={token} user={user} />
+          <AdvisingMeetingsStudentPage key={token} base={base} token={token} user={user} onBack={navigateBack} />
         ) : selected && role === 'advisor' && selected.id === 'advising-meetings' ? (
-          <AdvisingMeetingsAdvisorPage key={token} base={base} token={token} user={user} />
+          <AdvisingMeetingsAdvisorPage key={token} base={base} token={token} user={user} onBack={navigateBack} />
         ) : selected &&
           role === 'advising-student' &&
           selected.id === 15 ? (
@@ -1051,15 +1051,15 @@ return (
             onBackToDashboard={navigateBack}
           />
         ) : selected && selected.id === 'clubs' && role === 'administrator' ? (
-          <ClubsAdminPage key={token} base={base} token={token} />
+          <ClubsAdminPage key={token} base={base} token={token} onBack={navigateBack} />
         ) : selected && selected.id === 'clubs' && ['normal-student', 'advising-student'].includes(role) ? (
-          <ClubsStudentPage key={token} base={base} token={token} />
+          <ClubsStudentPage key={token} base={base} token={token} onBack={navigateBack} />
         ) : selected && selected.id === 'exam-scheduling' && ['coordinator', 'administrator'].includes(role) ? (
-          <ExamSchedulingPage key={token} base={base} token={token} />
+          <ExamSchedulingPage key={token} base={base} token={token} onBack={navigateBack} />
         ) : selected && selected.id === 'study-planner-insights' && role === 'administrator' ? (
           <StudyPlannerInsightsPage key={token} base={base} token={token} />
         ) : selected && selected.id === 'study-planner' && ['normal-student', 'advising-student'].includes(role) ? (
-          <StudyPlannerPage key={token} base={base} token={token} onOpenSchedule={() => navigateFeature(enhancedAddress(role, '31'))} />
+          <StudyPlannerPage key={token} base={base} token={token} onOpenSchedule={() => navigateFeature(enhancedAddress(role, '31'))} onBack={navigateBack} />
         ) : selected && selected.id === 5 ? (
           <NotificationsPage
             base={base}

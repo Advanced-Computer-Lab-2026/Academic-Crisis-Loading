@@ -1,8 +1,10 @@
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from './CourseHubParts.jsx';
 import FinancialStatistics from './FinancialStatistics.jsx';
 import ErrorToast from './ErrorToast.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
+import AppConfirmDialog from './AppConfirmDialog.jsx';
 import './schedule-template-assistant.css';
 
 const AGENT_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AGENT_URL) || 'http://localhost:5174';
@@ -142,6 +144,9 @@ export default function ScheduleTemplateAssistant({ base, token, templates, onAp
   const [selectedResultId, setSelectedResultId] = useState(null);
   const [error, setError] = useState('');
   const [completionToast, setCompletionToast] = useState(null);
+  const [ask, setAsk] = useState(null);
+  const clearToast = useCallback(() => setCompletionToast(null), []);
+  const notify = message => setCompletionToast({ id: Date.now(), type: 'success', message });
   const root = String(base || '').replace(/\/$/, '');
   const headers = useMemo(() => token ? { Authorization: `Bearer ${token}` } : {}, [token]);
 
@@ -265,6 +270,7 @@ export default function ScheduleTemplateAssistant({ base, token, templates, onAp
       if (!response.ok) throw new Error(data.message || 'The assistant could not start the template batch.');
       setJob({ id: data.jobId, done: false, results: [], logs: [] });
       setPolling(true);
+      notify(selectedStudyGroup ? `Building the template for study group ${selectedStudyGroup}.` : 'Building schedule templates for every study group.');
     } catch (failure) {
       setError(failure.message === 'Failed to fetch'
         ? 'The schedule assistant is not running. Start it with: cd agent && node --env-file=../server/.env server.mjs'
@@ -288,6 +294,7 @@ export default function ScheduleTemplateAssistant({ base, token, templates, onAp
       if (action === 'pause') setJob(current => ({ ...current, paused: true }));
       if (action === 'resume') setJob(current => ({ ...current, paused: false }));
       if (action === 'cancel') setJob(current => ({ ...current, cancelRequested: true, paused: false }));
+      notify(action === 'pause' ? 'Template build paused.' : action === 'resume' ? 'Template build resumed.' : 'Template build canceled. Groups in progress finish first.');
       setPolling(true);
       await pollJob(job.id);
     } catch (failure) {
@@ -355,6 +362,51 @@ export default function ScheduleTemplateAssistant({ base, token, templates, onAp
       setControlBusy(false);
     }
   }
+
+  function askStart() {
+    const count = selectedStudyGroup ? 1 : groupNumbers.length;
+    setAsk({
+      title: selectedStudyGroup ? `Are you sure you want to build the template for study group ${selectedStudyGroup}?` : `Are you sure you want to build templates for all ${count} study groups?`,
+      points: [
+        { text: [filters.term, filters.academicYear, filters.major, filters.semester && `semester ${filters.semester}`].filter(Boolean).join(' · ') },
+        { text: 'Existing templates are updated and missing ones are created.' },
+        { text: 'Nothing is saved until you review and confirm the results.', tone: 'good' }
+      ],
+      confirmLabel: 'Yes, build',
+      onConfirm: () => { setAsk(null); return startBuild(); }
+    });
+  }
+  const askPause = () => setAsk({
+    title: 'Are you sure you want to pause the template build?',
+    points: [{ text: 'No new study groups start until you resume.' }, { text: 'Finished templates are kept for your review.' }],
+    confirmLabel: 'Yes, pause',
+    onConfirm: () => { setAsk(null); return controlJob('pause'); }
+  });
+  const askResume = () => setAsk({
+    title: 'Are you sure you want to resume the template build?',
+    points: [{ text: 'Waiting study groups start building again.' }, { text: 'Nothing is saved until you confirm the results.', tone: 'good' }],
+    confirmLabel: 'Yes, resume',
+    onConfirm: () => { setAsk(null); return controlJob('resume'); }
+  });
+  const askCancel = () => setAsk({
+    title: 'Are you sure you want to cancel the template build?',
+    points: [
+      { text: 'Groups being built now finish, then the build stops.' },
+      { text: 'Groups that have not started are skipped.', tone: 'warn' }
+    ],
+    cancelLabel: 'Keep building',
+    confirmLabel: 'Yes, cancel build',
+    danger: true,
+    onConfirm: () => { setAsk(null); return controlJob('cancel'); }
+  });
+  const askDiscard = () => setAsk({
+    title: 'Are you sure you want to discard all generated templates?',
+    points: [{ text: 'None of the generated templates are saved.', tone: 'bad' }, { text: 'Your existing templates stay as they are.' }],
+    cancelLabel: 'Back to review',
+    confirmLabel: 'Yes, discard all',
+    danger: true,
+    onConfirm: () => { setAsk(null); return confirmJob('discard'); }
+  });
 
   const results = job?.results || [];
   const builtCount = results.filter(result => result.state === 'built').length;
@@ -458,7 +510,7 @@ export default function ScheduleTemplateAssistant({ base, token, templates, onAp
         <option value="">All study groups ({groupNumbers.length})</option>
         {groupNumbers.map(group => <option key={group} value={group}>Study group {group}</option>)}
       </select></label>
-      <button type="button" className="sta-batch-primary sta-batch-submit" disabled={!canBuild} onClick={startBuild}>
+      <button type="button" className="sta-batch-primary sta-batch-submit" disabled={!canBuild} onClick={askStart}>
         {running ? <span className="sta-batch-spinner" aria-hidden="true"/> : <span aria-hidden="true">▶</span>}
         {starting ? 'Starting…' : running ? 'Building templates…' : selectedStudyGroup ? `Build group ${selectedStudyGroup}` : `Build templates · ${groupNumbers.length}`}
       </button>
@@ -468,10 +520,10 @@ export default function ScheduleTemplateAssistant({ base, token, templates, onAp
     </div>
     {offeringsError && <p className="sta-batch-error" role="alert">{offeringsError}</p>}
     {error && <p className="sta-batch-error" role="alert">{error}</p>}
-    {completionToast?.type === 'error' && <ErrorToast key={completionToast.id} topLayer message={completionToast.message}
-      dismissLabel="Dismiss schedule template notification" onDismiss={() => setCompletionToast(null)}/>}
-    {completionToast?.type === 'success' && <LoginSuccessToast key={completionToast.id} topLayer message={completionToast.message}
-      dismissLabel="Dismiss schedule template notification" onDismiss={() => setCompletionToast(null)}/>}
+    {completionToast && createPortal(<>{completionToast.type === 'error' && <ErrorToast key={completionToast.id} topLayer message={completionToast.message}
+      dismissLabel="Dismiss schedule template notification" onDismiss={clearToast}/>}
+    {completionToast.type === 'success' && <LoginSuccessToast key={completionToast.id} topLayer message={completionToast.message}
+      dismissLabel="Dismiss schedule template notification" onDismiss={clearToast}/>}</>, document.body)}
     {job && <>
       <FinancialStatistics
         metrics={statisticItems}
@@ -489,8 +541,8 @@ export default function ScheduleTemplateAssistant({ base, token, templates, onAp
       />
       {running && !job.done && <div className="sta-batch-controls">
         {!job.cancelRequested && <>
-          <button type="button" disabled={controlBusy} onClick={() => controlJob(job.paused ? 'resume' : 'pause')}>{job.paused ? 'Resume' : 'Pause'}</button>
-          <button type="button" className="is-danger" disabled={controlBusy} onClick={() => controlJob('cancel')}>Cancel build</button>
+          <button type="button" disabled={controlBusy} onClick={() => (job.paused ? askResume() : askPause())}>{job.paused ? 'Resume' : 'Pause'}</button>
+          <button type="button" className="is-danger" disabled={controlBusy} onClick={askCancel}>Cancel build</button>
         </>}
         {job.cancelRequested && <span>Stopping after the currently building schedules finish…</span>}
       </div>}
@@ -545,7 +597,7 @@ export default function ScheduleTemplateAssistant({ base, token, templates, onAp
         <div className="sta-batch-confirm-actions">
           <span>{saveableCount} template{saveableCount === 1 ? '' : 's'} selected</span>
           <div>
-            <button type="button" className="sta-batch-secondary" disabled={controlBusy} onClick={() => confirmJob('discard')}>Discard all</button>
+            <button type="button" className="sta-batch-secondary" disabled={controlBusy} onClick={askDiscard}>Discard all</button>
             <button type="button" className="sta-batch-primary" disabled={controlBusy} onClick={() => confirmJob('accept')}>
               {controlBusy ? 'Applying…' : saveableCount ? `Save ${saveableCount} template${saveableCount === 1 ? '' : 's'}` : 'Skip conflicted templates'}
             </button>
@@ -553,5 +605,6 @@ export default function ScheduleTemplateAssistant({ base, token, templates, onAp
         </div>
       </section>
     </div>}
+    {ask && <AppConfirmDialog {...ask} busy={controlBusy || starting} onClose={() => setAsk(null)} />}
   </section>;
 }

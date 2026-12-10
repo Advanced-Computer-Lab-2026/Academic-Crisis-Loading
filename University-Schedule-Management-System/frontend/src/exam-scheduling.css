@@ -444,3 +444,9 @@
 .exv-tab-button:focus-visible { outline: 2px solid var(--md-primary, #6744C2); outline-offset: 3px; }
 .exv-open:not(.exv-tab-button) .exv-open-icon { display: inline-flex; }
 @media (prefers-reduced-motion: reduce) { .exv-tab-button { transition: none; } }
+
+/* Back arrow inside the hero, matching the other pages but white on the gradient. */
+.exs-hero-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.exs-hero-back { flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; cursor: pointer; backdrop-filter: blur(4px); transition: background-color .15s, transform .15s; }
+.exs-hero-back:hover { background: rgb(255 255 255 / .26); transform: translateX(-2px); }
+.exs-hero-back:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

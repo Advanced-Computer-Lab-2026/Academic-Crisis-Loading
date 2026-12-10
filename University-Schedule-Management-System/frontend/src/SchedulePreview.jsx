@@ -4,7 +4,7 @@ import WeeklyTimetable from './WeeklyTimetable.jsx';
 const SESSION_TYPES = ['lecture', 'tutorial', 'lab'];
 
 // The student's week with one club track added: which days off get sessions, and what clashes.
-export default function SchedulePreview({ data }) {
+export default function SchedulePreview({ data, hideSummary = false }) {
   if (!data) return null;
   if (!data.scheduleAvailable) {
     return <p className="clubs-warning" role="status">{data.message}. We can’t show your week until your schedule is ready.</p>;
@@ -24,7 +24,7 @@ export default function SchedulePreview({ data }) {
   }));
   return (
     <div className="schedule-preview">
-      <ul className="preview-summary">
+      {!hideSummary && <ul className="preview-summary">
         {data.hasClash
           ? data.clashes.map((c) => <li key={c} className="bad">Clash: {c}</li>)
           : <li className="good">No clash with your classes or your other clubs.</li>}
@@ -32,7 +32,7 @@ export default function SchedulePreview({ data }) {
           ? <li className="note">Adds sessions on your {data.newDaysUsed.length === 1 ? 'day off' : 'days off'}: {list(data.newDaysUsed)}.</li>
           : <li className="good">Does not use any of your days off.</li>}
         <li className="muted">Days off now: {data.daysOffBefore.length ? list(data.daysOffBefore) : 'none'}. After joining: {data.daysOffAfter.length ? list(data.daysOffAfter) : 'none'}.</li>
-      </ul>
+      </ul>}
 
       <div className="weekly-timetable-heading preview-timetable-heading">
         <div><h3>Your weekly schedule</h3><span>Including this club track</span></div>

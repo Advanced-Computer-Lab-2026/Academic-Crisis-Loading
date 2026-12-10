@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import PageTitleBack from './PageTitleBack.jsx';
 import { availableClubTerms, createClubsRequest, defaultClubTerm, isPastTerm, termLabel, formatDate, STATUS_TEXT } from './clubsApi.js';
 import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
 import EditorDialog, { FormSection } from './EditorDialog.jsx';
 import SearchBar from './SearchBar.jsx';
 import ListSkeleton from './ListSkeleton.jsx';
+import AppConfirmDialog from './AppConfirmDialog.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
+import useExitValue from './useExitValue.js';
 import './clubs.css';
 
 // Dialog: choose the student who will be the president of a club.
@@ -100,7 +104,7 @@ function TrackSessions({ club }) {
   );
 }
 
-export default function ClubsAdminPage({ base, token }) {
+export default function ClubsAdminPage({ base, token, onBack }) {
   const request = useMemo(() => createClubsRequest(base, token), [base, token]);
   const [terms, setTerms] = useState([]);
   const [termId, setTermId] = useState('');
@@ -116,6 +120,9 @@ export default function ClubsAdminPage({ base, token }) {
   const [dialogError, setDialogError] = useState('');
   const [forceConfirmation, setForceConfirmation] = useState(null);
   const [unpublishConfirmation, setUnpublishConfirmation] = useState(null);
+  const [publishConfirmation, setPublishConfirmation] = useState(null);
+  const [toast, setToast] = useState(null);
+  const clearToast = useCallback(() => setToast(null), []);
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
   const [presidentRemovalConfirmation, setPresidentRemovalConfirmation] = useState(null);
   const [creatingClub, setCreatingClub] = useState(false);
@@ -152,7 +159,7 @@ export default function ClubsAdminPage({ base, token }) {
       .finally(() => setLoading(false));
   }, [request, termId, query, reload]);
 
-  const report = (message) => { setError(''); setNotice(message); };
+  const report = (message) => { setError(''); setNotice(''); if (message) setToast({ id: Date.now(), message }); };
   const fail = (e) => { setNotice(''); setError(e.message); };
 
   async function choosePresident(studentId) {
@@ -258,6 +265,14 @@ export default function ClubsAdminPage({ base, token }) {
     }
   }
 
+  async function confirmPublish() {
+    const confirmation = publishConfirmation;
+    setPublishConfirmation(null);
+    if (!confirmation) return;
+    if (confirmation.club) await schedulePatch(confirmation.club, 'publish');
+    else await publishAll(true);
+  }
+
   async function confirmUnpublish() {
     const confirmation = unpublishConfirmation;
     setUnpublishConfirmation(null);
@@ -269,6 +284,9 @@ export default function ClubsAdminPage({ base, token }) {
   const counts = useMemo(() => clubs.reduce((acc, c) => ({ ...acc, [c.schedule.status]: (acc[c.schedule.status] || 0) + 1 }), {}), [clubs]);
   const shown = useMemo(() => clubs.filter((c) => filter === 'all' || c.schedule.status === filter), [clubs, filter]);
   const selectedClub = shown.find((club) => club.id === selectedClubId) || null;
+  const [detailClub, detailClosing] = useExitValue(selectedClub);
+  const submittedCount = counts.submitted || 0;
+  const publishedCount = counts.published || 0;
 
   useEffect(() => {
     if (selectedClubId && !shown.some((club) => club.id === selectedClubId)) setSelectedClubId(null);
@@ -278,13 +296,39 @@ export default function ClubsAdminPage({ base, token }) {
     <section className="feature-view clubs-page clubs-admin-page">
       <header className="feature-view-head clubs-heading">
         <div>
-          <h1>Clubs &amp; activities</h1>
+          {onBack ? <PageTitleBack onBack={onBack} noHelp><h1>Clubs &amp; activities</h1></PageTitleBack> : <h1>Clubs &amp; activities</h1>}
           <p>Manage clubs and activities. Add clubs, choose a student as president, review their sessions and events, then publish the clubs students can apply to.</p>
         </div>
-        <button type="button" className="clubs-btn" onClick={() => { setCreateError(''); setCreatingClub(true); }}>Add new club</button>
+        <div className="clubs-admin-head-actions">
+          <div className="clubs-bulk">
+            <div className={`clubs-publish-menu${showPublishOptions ? ' open' : ''}`}>
+              <button type="button" className="clubs-publish-trigger" aria-expanded={showPublishOptions}
+                aria-controls="clubs-publish-options" disabled={!termId} onClick={() => setShowPublishOptions((open) => !open)}>
+                <svg className="clubs-publish-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 12a15 15 0 0 1 16 0" /><path d="M12 21V11m-4 4 4-4 4 4" />
+                </svg>
+                <span>Publish or unpublish clubs</span>
+                <svg className="clubs-publish-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              {showPublishOptions && (
+                <div className="clubs-publish-options" id="clubs-publish-options" role="group" aria-label="Club publication options">
+                  <button type="button" className="clubs-publish-option" disabled={pastTerm || !submittedCount} onClick={() => { setShowPublishOptions(false); setPublishConfirmation({ all: true }); }}>Publish all submitted ({submittedCount})</button>
+                  <button type="button" className="clubs-publish-option" onClick={() => { setShowPublishOptions(false); setUnpublishConfirmation({ all: true }); }} disabled={!publishedCount}>Unpublish all ({publishedCount})</button>
+                </div>
+              )}
+            </div>
+          </div>
+          <button type="button" className="clubs-add-club" onClick={() => { setCreateError(''); setCreatingClub(true); }}>
+            <span className="clubs-add-club-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            </span>
+            Add new club
+          </button>
+        </div>
       </header>
 
-      {notice && <p className="clubs-notice" role="status">{notice}</p>}
       {error && <p className="clubs-error" role="alert">{error}</p>}
       {pastTerm && <p className="clubs-warning" role="status">This term has ended. You can unpublish existing clubs, but you cannot publish them.</p>}
 
@@ -315,26 +359,6 @@ export default function ClubsAdminPage({ base, token }) {
             </select>
           </label>
         </SearchBar>
-        <div className="clubs-bulk">
-          <div className={`clubs-publish-menu${showPublishOptions ? ' open' : ''}`}>
-            <button type="button" className="clubs-publish-trigger" aria-expanded={showPublishOptions}
-              aria-controls="clubs-publish-options" disabled={!termId} onClick={() => setShowPublishOptions((open) => !open)}>
-              <svg className="clubs-publish-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 12a15 15 0 0 1 16 0" /><path d="M12 21V11m-4 4 4-4 4 4" />
-              </svg>
-              <span>Publish or unpublish clubs</span>
-              <svg className="clubs-publish-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </button>
-            {showPublishOptions && (
-              <div className="clubs-publish-options" id="clubs-publish-options" role="group" aria-label="Club publication options">
-                <button type="button" className="clubs-publish-option" disabled={pastTerm} onClick={() => { setShowPublishOptions(false); publishAll(true); }}>Publish all submitted</button>
-                <button type="button" className="clubs-publish-option" onClick={() => { setShowPublishOptions(false); setUnpublishConfirmation({ all: true }); }}>Unpublish all</button>
-              </div>
-            )}
-          </div>
-        </div>
       </div>
 
       {!terms.length && !loading && <p className="clubs-empty">No current or upcoming academic terms are available for clubs.</p>}
@@ -355,15 +379,18 @@ export default function ClubsAdminPage({ base, token }) {
                       aria-pressed={selectedClubId === club.id}
                       onClick={() => setSelectedClubId((current) => current === club.id ? null : club.id)}
                     >
+                      <span className="clubs-admin-row-avatar" aria-hidden="true">{club.name.trim().charAt(0).toUpperCase()}</span>
                       <span className="clubs-admin-row-main">
                         <strong>{club.name}</strong>
                         {club.category && <span className="club-tag" title={club.category}>{club.category}</span>}
                       </span>
                       <span className={`club-status ${club.schedule.status === 'published' ? 'on' : club.schedule.status === 'submitted' ? 'wait' : ''}`}>
-                        {STATUS_TEXT[club.schedule.status]}{term ? ` · ${termLabel(term)}` : ''}
+                        <i aria-hidden="true" />{STATUS_TEXT[club.schedule.status]}
                       </span>
                       <span className="clubs-admin-row-meta">
-                        President: {club.president?.name || 'not chosen'} · {club.tracks.length} tracks · {club.memberCount} members
+                        <span>{club.president?.name ? `President: ${club.president.name}` : 'No president yet'}</span>
+                        <span>{club.tracks.length} {club.tracks.length === 1 ? 'track' : 'tracks'}</span>
+                        <span>{club.memberCount} {club.memberCount === 1 ? 'member' : 'members'}</span>
                       </span>
                     </button>
                   ))
@@ -371,8 +398,8 @@ export default function ClubsAdminPage({ base, token }) {
           </div>
         </section>
 
-        <aside className={`clubs-admin-detail${selectedClub ? ' is-open' : ''}`} aria-label="Club details" aria-hidden={!selectedClub}>
-          {selectedClub && (
+        <aside className={`clubs-admin-detail${selectedClub ? ' is-open' : ''}${detailClosing ? ' is-closing' : ''}`} aria-label="Club details" aria-hidden={!selectedClub}>
+          {detailClub && (() => { const selectedClub = detailClub; return (
             <>
               <header className="clubs-admin-profile-head">
                 <span className="clubs-admin-profile-avatar" aria-hidden="true">{selectedClub.name.trim().charAt(0).toUpperCase()}</span>
@@ -493,11 +520,11 @@ export default function ClubsAdminPage({ base, token }) {
                 {selectedClub.president && <button type="button" className="clubs-btn secondary clubs-admin-remove-president" onClick={() => removePresident(selectedClub)}>Remove president</button>}
                 {selectedClub.schedule.status === 'published'
                   ? <button type="button" className="clubs-btn clubs-admin-publish-action" onClick={() => setUnpublishConfirmation({ club: selectedClub })}>Unpublish</button>
-                  : <button type="button" className="clubs-btn clubs-admin-publish-action" onClick={() => schedulePatch(selectedClub, 'publish')} disabled={!selectedClub.president || selectedClub.schedule.status === 'none' || pastTerm}>Publish</button>}
+                  : <button type="button" className="clubs-btn clubs-admin-publish-action" onClick={() => setPublishConfirmation({ club: selectedClub })} disabled={!selectedClub.president || selectedClub.schedule.status === 'none' || pastTerm}>Publish</button>}
                 {selectedClub.canDelete && <button type="button" className="clubs-btn secondary clubs-admin-delete-club" onClick={() => deleteUnpublishedClub(selectedClub)}>Delete club</button>}
               </div>
             </>
-          )}
+          ); })()}
         </aside>
       </div>
 
@@ -592,24 +619,46 @@ export default function ClubsAdminPage({ base, token }) {
         </EditorDialog>
       )}
       {forceConfirmation && (
-        <AccountStatusConfirmation
-          message={forceConfirmation.message}
-          dismissLabel="Close club confirmation"
-          onCancel={() => setForceConfirmation(null)}
+        <AppConfirmDialog
+          title="Are you sure you want to continue?"
+          lead={forceConfirmation.message.replace(/\s*Continue\?$/, '')}
+          confirmLabel="Yes, continue"
+          onClose={() => setForceConfirmation(null)}
           onConfirm={() => {
             const confirm = forceConfirmation.onConfirm;
             setForceConfirmation(null);
-            confirm();
+            return confirm();
           }}
         />
       )}
+      {publishConfirmation && (
+        <AppConfirmDialog
+          title={publishConfirmation.club
+            ? `Are you sure you want to publish ${publishConfirmation.club.name}?`
+            : `Are you sure you want to publish all ${submittedCount} submitted ${submittedCount === 1 ? 'club' : 'clubs'}?`}
+          points={[
+            { text: term ? `For ${termLabel(term)}` : 'For the selected term' },
+            { text: publishConfirmation.club ? 'Students can see the club and apply to its tracks.' : 'Students can see these clubs and apply to their tracks.', tone: 'good' },
+            { text: 'You can unpublish later.' }
+          ]}
+          confirmLabel="Yes, publish"
+          onClose={() => setPublishConfirmation(null)}
+          onConfirm={confirmPublish}
+        />
+      )}
       {unpublishConfirmation && (
-        <AccountStatusConfirmation
-          message={unpublishConfirmation.club
-            ? `Unpublish ${unpublishConfirmation.club.name}? Students will no longer be able to apply to it.`
-            : 'Unpublish all published clubs for this term? Students will no longer be able to apply to them.'}
-          dismissLabel="Close unpublish confirmation"
-          onCancel={() => setUnpublishConfirmation(null)}
+        <AppConfirmDialog
+          title={unpublishConfirmation.club
+            ? `Are you sure you want to unpublish ${unpublishConfirmation.club.name}?`
+            : `Are you sure you want to unpublish all ${publishedCount} published ${publishedCount === 1 ? 'club' : 'clubs'}?`}
+          points={[
+            { text: term ? `For ${termLabel(term)}` : 'For the selected term' },
+            { text: unpublishConfirmation.club ? 'Students can no longer see it or apply to it.' : 'Students can no longer see them or apply to them.', tone: 'warn' },
+            { text: 'You can publish again later.' }
+          ]}
+          confirmLabel="Yes, unpublish"
+          danger
+          onClose={() => setUnpublishConfirmation(null)}
           onConfirm={confirmUnpublish}
         />
       )}
@@ -630,6 +679,7 @@ export default function ClubsAdminPage({ base, token }) {
           onConfirm={confirmRemovePresident}
         />
       )}
+      {toast && <LoginSuccessToast key={toast.id} topLayer message={toast.message} dismissLabel="Dismiss club message" onDismiss={clearToast} />}
     </section>
   );
 }

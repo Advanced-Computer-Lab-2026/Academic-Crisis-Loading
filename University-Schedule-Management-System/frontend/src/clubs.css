@@ -2296,3 +2296,340 @@
     justify-self: start;
   }
 }
+
+/* ===== Clubs admin: header actions, plain search bar, roomy rows, detail transitions ===== */
+.clubs-admin-page .clubs-heading { align-items: center; }
+.clubs-admin-head-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; }
+.clubs-admin-head-actions .clubs-bulk { margin: 0; }
+.clubs-admin-page .clubs-admin-head-actions .clubs-publish-trigger { min-height: 46px; padding: 10px 16px; border-radius: 999px; }
+.clubs-add-club { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 20px 6px 7px; border: 0; border-radius: 999px;
+  background: linear-gradient(135deg, var(--md-primary, #6744C2), color-mix(in srgb, var(--md-primary, #6744C2) 55%, #9B6BFF));
+  color: var(--md-on-primary, #fff); font: 800 .82rem Manrope, sans-serif; letter-spacing: .01em; cursor: pointer;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--md-primary, #6744C2) 32%, transparent); transition: transform .16s ease, box-shadow .16s ease, filter .16s ease; }
+.clubs-add-club-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, #fff 92%, transparent); color: var(--md-primary, #6744C2); transition: transform .25s ease; }
+.clubs-add-club:hover { transform: translateY(-2px); filter: brightness(1.05); box-shadow: 0 12px 28px color-mix(in srgb, var(--md-primary, #6744C2) 42%, transparent); }
+.clubs-add-club:hover .clubs-add-club-icon { transform: rotate(90deg); }
+.clubs-add-club:active { transform: translateY(0); }
+.clubs-add-club:focus-visible { outline: 2px solid var(--md-primary, #6744C2); outline-offset: 3px; }
+
+/* The search bar stands on its own, like every other list page. */
+.clubs-admin-page .clubs-toolbar { display: block; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.clubs-admin-page .clubs-toolbar .sb { width: 100%; }
+
+/* List rows: avatar, name + category, status on the right, facts underneath. */
+.clubs-admin-page .clubs-admin-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "avatar main status" "avatar meta status"; gap: 6px 14px; padding: 14px 16px; border-radius: 12px; }
+.clubs-admin-row-avatar { grid-area: avatar; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; align-self: center;
+  background: var(--ca-accent-soft); color: var(--ca-accent-soft-text); font: 800 .9rem Manrope, sans-serif; }
+.clubs-admin-row.is-selected .clubs-admin-row-avatar { background: var(--ca-accent); color: var(--ca-accent-text); }
+.clubs-admin-page .clubs-admin-row-main > strong { font-size: .9rem; }
+.clubs-admin-page .clubs-admin-row > .club-status { grid-area: status; align-self: center; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.clubs-admin-page .clubs-admin-row > .club-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .7; }
+.clubs-admin-page .clubs-admin-row-meta { display: flex; flex-wrap: wrap; gap: 4px 0; font-size: .74rem; }
+.clubs-admin-page .clubs-admin-row-meta > span + span::before { content: '·'; margin: 0 7px; opacity: .6; }
+
+/* With the details open the list keeps breathing room: status moves under the name. */
+.clubs-admin-layout.has-detail .clubs-admin-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "avatar main" "avatar meta" "avatar status"; gap: 7px 14px; padding: 16px 14px; }
+.clubs-admin-layout.has-detail .clubs-admin-row-avatar { align-self: start; }
+.clubs-admin-layout.has-detail .clubs-admin-row > .club-status { justify-self: start; }
+.clubs-admin-layout.has-detail .clubs-admin-rows { gap: 8px; padding: 10px; }
+.clubs-admin-layout.has-detail .club-tag { white-space: normal; text-overflow: clip; }
+.clubs-admin-layout.has-detail .clubs-admin-row-meta { display: grid; gap: 3px; }
+.clubs-admin-layout.has-detail .clubs-admin-row-meta > span + span::before { content: none; }
+
+/* Same open/close motion as the student lists. */
+.clubs-admin-layout { transition: grid-template-columns .35s ease, gap .35s ease; }
+.clubs-admin-layout:has(.clubs-admin-detail.is-closing) { gap: 16px; }
+.clubs-admin-detail.is-open { animation: clubs-detail-in .35s cubic-bezier(.2, .7, .2, 1) both; }
+.clubs-admin-detail.is-closing { display: grid; align-content: start; gap: 14px; height: min(70vh, 720px); overflow: hidden; padding: 20px; border-width: 1px;
+  visibility: visible; opacity: 0; transform: translateX(28px); transition: opacity .3s ease, transform .3s ease; }
+@keyframes clubs-detail-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+
+/* Students' clubs page: the same motion. */
+.clubs-browse-layout:not(.has-schedule) { display: grid; grid-template-columns: minmax(0, 100fr) minmax(0, 0fr); gap: 0; align-items: stretch; transition: grid-template-columns .35s ease, gap .35s ease; }
+.clubs-browse-layout.has-detail:not(.has-schedule) { grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); gap: 16px; }
+.clubs-browse-layout.is-closing { gap: 16px; }
+.clubs-browse-detail { animation: clubs-detail-in .35s cubic-bezier(.2, .7, .2, 1) both; }
+.clubs-browse-detail.is-closing { animation: none; opacity: 0; transform: translateX(28px); transition: opacity .3s ease, transform .3s ease; overflow: hidden; }
+.clubs-student-club-row { transition: background-color .2s ease, border-color .2s ease, transform .2s ease; }
+.clubs-student-club-row:hover { transform: translateX(3px); }
+
+@media (max-width: 980px) {
+  .clubs-admin-head-actions { width: 100%; justify-content: flex-start; margin-left: 0; }
+}
+@media (max-width: 650px) {
+  .clubs-browse-layout:not(.has-schedule), .clubs-browse-layout.has-detail:not(.has-schedule) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clubs-admin-layout, .clubs-browse-layout, .clubs-admin-detail, .clubs-browse-detail, .clubs-add-club, .clubs-add-club-icon { transition: none !important; animation: none !important; }
+}
+
+/* ===== Club president: hero, stats, applications list, back buttons, callouts ===== */
+.cp-club { --cp-accent: var(--md-primary, #6744C2); }
+.clubs-president .club-card.wide.cp-club { gap: 18px; padding: 0 0 22px; overflow: hidden; }
+.clubs-president .cp-club > :not(.cp-hero) { margin-inline: 24px; }
+.cp-hero { position: relative; isolation: isolate; display: flex; align-items: center; gap: 18px; padding: 26px 24px; overflow: hidden;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--cp-accent, var(--md-primary)) 16%, var(--t-card, #fff)), var(--t-card, #fff) 70%);
+  border-bottom: 1px solid var(--md-outline-v); }
+.cp-hero::after { content: ''; position: absolute; z-index: -1; right: -60px; top: -90px; width: 260px; height: 260px; border-radius: 50%;
+  border: 36px solid color-mix(in srgb, var(--md-primary) 8%, transparent); }
+.cp-hero-avatar { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px;
+  background: linear-gradient(135deg, var(--md-primary), color-mix(in srgb, var(--md-primary) 55%, #9B6BFF)); color: var(--md-on-primary, #fff);
+  font: 800 1.6rem Manrope, sans-serif; box-shadow: 0 10px 24px color-mix(in srgb, var(--md-primary) 30%, transparent); }
+.cp-hero-copy { display: grid; gap: 6px; min-width: 0; flex: 1; }
+.cp-kicker { color: var(--md-primary); font: 800 .66rem Manrope, sans-serif; letter-spacing: .16em; }
+.clubs-president .cp-hero h2, .cp-apps-hero h1 { margin: 0; color: var(--md-on-surface); font: 800 clamp(1.5rem, 2.6vw, 2rem)/1.15 Manrope, sans-serif; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.cp-hero-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cp-status { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; font: 700 .74rem Manrope, sans-serif;
+  background: var(--t-inset, #eef1f6); color: var(--md-on-surface-v); white-space: nowrap; }
+.cp-status i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.cp-status.is-published { background: var(--status-green-bg, #e8f5ec); color: var(--status-green-text, #17612f); }
+.cp-status.is-published i { animation: cp-pulse 1.8s ease-in-out infinite; }
+.cp-status.is-submitted { background: var(--status-amber-bg, #fff4e0); color: var(--status-amber-text, #7a4a00); }
+.cp-status.is-draft { background: var(--md-primary-c); color: var(--md-on-primary-c); }
+@keyframes cp-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+
+.cp-apps-btn { position: relative; flex: none; display: inline-flex; align-items: center; gap: 12px; padding: 9px 18px 9px 9px; border: 0; border-radius: 18px;
+  background: linear-gradient(135deg, var(--md-primary), color-mix(in srgb, var(--md-primary) 55%, #9B6BFF)); color: var(--md-on-primary, #fff);
+  text-align: left; cursor: pointer; box-shadow: 0 10px 24px color-mix(in srgb, var(--md-primary) 30%, transparent); transition: transform .16s ease, box-shadow .16s ease; }
+.cp-apps-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 30px color-mix(in srgb, var(--md-primary) 40%, transparent); }
+.cp-apps-btn:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; }
+.cp-apps-btn > svg { transition: transform .2s ease; }
+.cp-apps-btn:hover > svg { transform: translateX(3px); }
+.cp-apps-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgb(255 255 255 / .92); color: var(--md-primary); }
+.cp-apps-copy { display: grid; gap: 1px; }
+.cp-apps-copy b { font: 800 .9rem Manrope, sans-serif; }
+.cp-apps-copy small { font: 600 .7rem Manrope, sans-serif; opacity: .85; }
+.cp-apps-badge { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border: 2px solid var(--t-card, #fff);
+  border-radius: 999px; background: #E11D48; color: #fff; font: 800 .68rem Manrope, sans-serif; }
+
+.cp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-block: 0; }
+.cp-stats > div { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "icon value" "icon label"; align-items: center; column-gap: 12px; padding: 14px 16px;
+  border: 1px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card, #fff); }
+.cp-stat-icon { grid-area: icon; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
+.cp-stats dt { grid-area: label; margin: 0; color: var(--md-on-surface-v); font: 600 .72rem Manrope, sans-serif; }
+.cp-stats dd { grid-area: value; margin: 0; color: var(--md-on-surface); font: 800 1.3rem/1.1 Manrope, sans-serif; }
+.cp-stats dd small { color: var(--md-on-surface-v); font-size: .8rem; font-weight: 700; }
+.cp-stats .is-violet .cp-stat-icon { background: var(--md-primary-c); color: var(--md-primary); }
+.cp-stats .is-blue .cp-stat-icon { background: var(--status-blue-bg, #e6eefc); color: var(--status-blue-text, #2a56b8); }
+.cp-stats .is-teal .cp-stat-icon { background: var(--status-green-bg, #e3f4ef); color: var(--status-green-text, #17612f); }
+.cp-stats .is-amber .cp-stat-icon { background: var(--status-amber-bg, #fff4e0); color: var(--status-amber-text, #7a4a00); }
+
+.clubs-president .cp-actions { justify-content: flex-end; gap: 10px; padding-top: 18px; border-top: 1px solid var(--md-outline-v); }
+.clubs-president .cp-actions .cp-download { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; }
+.clubs-president .cp-actions .clubs-event-save-status { flex-basis: 100%; }
+
+/* Applications page */
+.clubs-president .cp-apps-hero { position: relative; isolation: isolate; display: flex; align-items: center; gap: 18px; padding: 24px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--md-primary) 22%, var(--md-outline-v)); border-radius: 22px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--md-primary) 14%, var(--t-card, #fff)), var(--t-card, #fff) 72%); }
+.clubs-president .cp-apps-hero::after { content: ''; position: absolute; z-index: -1; right: 8%; top: -110px; width: 230px; height: 230px; border-radius: 50%; border: 32px solid color-mix(in srgb, var(--md-primary) 7%, transparent); }
+.clubs-president .cp-apps-hero p { margin: 0; color: var(--md-on-surface-v); font-size: .86rem; }
+.cp-app-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.cp-app-summary-item { display: grid; gap: 2px; padding: 12px 16px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card, #fff);
+  color: var(--md-on-surface-v); text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, transform .15s; }
+.cp-app-summary-item b { color: var(--md-on-surface); font: 800 1.25rem Manrope, sans-serif; }
+.cp-app-summary-item span { font: 600 .72rem Manrope, sans-serif; }
+.cp-app-summary-item:hover { transform: translateY(-2px); border-color: var(--md-primary); }
+.cp-app-summary-item[aria-pressed="true"] { border-color: var(--md-primary); background: var(--md-primary-c); box-shadow: inset 0 0 0 1px var(--md-primary); }
+.cp-app-summary-item.is-pending b { color: var(--status-amber-text, #7a4a00); }
+.cp-app-summary-item.is-approved b { color: var(--status-green-text, #17612f); }
+.cp-app-summary-item.is-rejected b { color: var(--status-red-text, #8c1d18); }
+.cp-app-list { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.cp-app-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 14px 16px 14px 14px;
+  border: 1px solid var(--md-outline-v); border-left: 4px solid var(--md-outline-v); border-radius: 16px; background: var(--t-card, #fff);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; animation: cp-row-in .35s cubic-bezier(.2, .7, .2, 1) both; }
+.cp-app-row.is-pending { border-left-color: var(--status-amber-text, #B45309); }
+.cp-app-row.is-approved { border-left-color: var(--status-green-text, #17612f); }
+.cp-app-row.is-rejected { border-left-color: var(--status-red-text, #8c1d18); }
+.cp-app-row:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgb(var(--t-shadow, 35 59 88) / .08); }
+.cp-app-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--md-primary-c); color: var(--md-primary); font: 800 .85rem Manrope, sans-serif; }
+.cp-app-main { display: grid; gap: 5px; min-width: 0; }
+.cp-app-main strong { color: var(--md-on-surface); font: 800 .95rem Manrope, sans-serif; overflow-wrap: anywhere; }
+.cp-app-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.cp-app-date { color: var(--md-on-surface-v); font-size: .74rem; }
+.cp-app-view { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 16px; border: 1px solid color-mix(in srgb, var(--md-primary) 40%, var(--md-outline-v));
+  border-radius: 999px; background: var(--t-card, #fff); color: var(--md-primary); font: 700 .78rem Manrope, sans-serif; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
+.cp-app-view svg { transition: transform .2s ease; }
+.cp-app-view:hover { border-color: var(--md-primary); background: var(--md-primary); color: var(--md-on-primary, #fff); }
+.cp-app-view:hover svg { transform: translateX(3px); }
+.cp-app-view:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+@keyframes cp-row-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Back buttons on every clubs sub-page */
+:is(.clubs-page, .clubs-president) .clubs-application-back { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; min-height: 44px; padding: 5px 18px 5px 5px;
+  border: 1px solid color-mix(in srgb, var(--md-primary) 30%, var(--md-outline-v)); border-radius: 999px; background: var(--t-card, #fff);
+  color: var(--md-on-surface); font: 700 .8rem Manrope, sans-serif; box-shadow: 0 4px 14px rgb(var(--t-shadow, 35 59 88) / .06); cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, transform .15s; }
+:is(.clubs-page, .clubs-president) .clubs-application-back:hover { border-color: var(--md-primary); transform: translateX(-2px); box-shadow: 0 8px 20px color-mix(in srgb, var(--md-primary) 18%, transparent); background: var(--t-card, #fff); }
+:is(.clubs-page, .clubs-president) .clubs-application-back:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; }
+.clubs-back-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--md-primary-c); color: var(--md-primary); transition: background-color .15s, color .15s; }
+.clubs-application-back:hover .clubs-back-icon { background: var(--md-primary); color: var(--md-on-primary, #fff); }
+
+/* Warnings, errors and notes as callouts with an icon */
+:is(.clubs-page, .clubs-president) :is(.clubs-warning, .clubs-error, .clubs-notice, .clubs-callout, .clubs-track-head-notice) {
+  position: relative; display: block; margin: 0; padding: 14px 16px 14px 56px; border: 1px solid transparent; border-left-width: 4px; border-radius: 14px;
+  font: 600 .84rem/1.5 Manrope, sans-serif; }
+:is(.clubs-page, .clubs-president) :is(.clubs-warning, .clubs-error, .clubs-notice, .clubs-callout, .clubs-track-head-notice)::before {
+  content: ''; position: absolute; left: 16px; top: 50%; width: 28px; height: 28px; margin-top: -14px; border-radius: 50%;
+  background: currentColor; -webkit-mask: var(--cp-icon) center / 16px no-repeat, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: var(--cp-icon) center / 16px no-repeat exclude, linear-gradient(#000 0 0); opacity: .9; }
+:is(.clubs-page, .clubs-president) :is(.clubs-warning, .clubs-error, .clubs-notice, .clubs-callout, .clubs-track-head-notice) {
+  --cp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 7v6M12 17h.01'/%3E%3C/svg%3E"); }
+:is(.clubs-page, .clubs-president) .clubs-warning { border-color: color-mix(in srgb, #B45309 30%, transparent); border-left-color: #D97706; background: var(--status-amber-bg, #FFF7E8); color: var(--status-amber-text, #7A4A00); }
+:is(.clubs-page, .clubs-president) .clubs-error { border-color: color-mix(in srgb, #B42318 26%, transparent); border-left-color: #DC2626; background: var(--status-red-bg, #FEF0EE); color: var(--status-red-text, #8C1D18);
+  --cp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='m8 8 8 8M16 8l-8 8'/%3E%3C/svg%3E"); }
+:is(.clubs-page, .clubs-president) :is(.clubs-notice, .clubs-callout.is-good) { border-color: color-mix(in srgb, #15803D 26%, transparent); border-left-color: #16A34A; background: var(--status-green-bg, #ECF8F0); color: var(--status-green-text, #17612F);
+  --cp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4L18 8'/%3E%3C/svg%3E"); }
+:is(.clubs-page, .clubs-president) .clubs-callout.is-wait { border-color: color-mix(in srgb, #B45309 26%, transparent); border-left-color: #D97706; background: var(--status-amber-bg, #FFF7E8); color: var(--status-amber-text, #7A4A00);
+  --cp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+:is(.clubs-page, .clubs-president) :is(.clubs-callout.is-info, .clubs-track-head-notice) { border-color: color-mix(in srgb, var(--md-primary) 24%, transparent); border-left-color: var(--md-primary); background: color-mix(in srgb, var(--md-primary) 8%, var(--t-card, #fff)); color: var(--md-primary);
+  --cp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 11v6M12 7h.01'/%3E%3C/svg%3E"); }
+:is(.clubs-page, .clubs-president) :is(.clubs-warning, .clubs-error, .clubs-callout) { animation: cp-callout-in .3s ease both; }
+@keyframes cp-callout-in { from { opacity: 0; transform: translateY(-4px); } }
+
+@media (max-width: 900px) {
+  .cp-stats, .cp-app-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cp-hero, .clubs-president .cp-apps-hero { flex-wrap: wrap; }
+  .cp-apps-btn { width: 100%; }
+  .cp-app-row { grid-template-columns: auto minmax(0, 1fr); }
+  .cp-app-row > .club-status, .cp-app-row > .cp-app-view { grid-column: 2; justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-app-row, .cp-status i, :is(.clubs-page, .clubs-president) :is(.clubs-warning, .clubs-error, .clubs-callout) { animation: none !important; }
+}
+
+/* ===== Club schedule editor: track cards and session cards ===== */
+.clubs-president .clubs-schedule-editor { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); row-gap: 18px; }
+.clubs-president .clubs-track-block.cse-track,
+.clubs-president .clubs-sessions.cse-deadline { display: grid; align-content: start; gap: 14px; padding: 18px; border: 1px solid var(--md-outline-v); border-radius: 18px;
+  background: var(--t-card, #fff); box-shadow: 0 4px 16px rgb(var(--t-shadow, 35 59 88) / .05); transition: box-shadow .2s ease, border-color .2s ease; }
+.clubs-president .clubs-track-block.cse-track:hover { border-color: color-mix(in srgb, var(--md-primary) 35%, var(--md-outline-v)); box-shadow: 0 10px 26px rgb(var(--t-shadow, 35 59 88) / .08); }
+.clubs-president .clubs-sessions.cse-deadline { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
+.cse-track-head { display: flex; align-items: center; gap: 12px; min-width: 0; padding-bottom: 12px; border-bottom: 1px dashed var(--md-outline-v); }
+.cse-track-head > div { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.clubs-president .cse-track-head h3 { margin: 0; color: var(--md-on-surface); font: 800 1rem Manrope, sans-serif; overflow-wrap: anywhere; }
+.cse-track-head small { color: var(--md-on-surface-v); font: 600 .72rem Manrope, sans-serif; }
+.cse-track-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--md-primary-c); color: var(--md-primary); }
+.cse-track-icon.is-amber { background: var(--status-amber-bg, #fff4e0); color: var(--status-amber-text, #7a4a00); }
+.cse-track-count { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--t-inset, #eef1f6); color: var(--md-on-surface-v); font: 700 .7rem Manrope, sans-serif; }
+.cse-lock { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; background: var(--status-amber-bg, #fff4e0); color: var(--status-amber-text, #7a4a00); font: 700 .68rem Manrope, sans-serif; }
+
+.cse { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.cse-empty { margin: 0; padding: 18px; border: 1px dashed var(--md-outline-v); border-radius: 14px; color: var(--md-on-surface-v); font-size: .8rem; text-align: center; }
+.cse-card { position: relative; display: grid; gap: 12px; padding: 14px 14px 14px 18px; border: 1px solid var(--md-outline-v); border-radius: 14px;
+  background: color-mix(in srgb, var(--md-primary) 4%, var(--t-card, #fff)); overflow: hidden; animation: cp-row-in .3s ease both; }
+.cse-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: linear-gradient(var(--md-primary), color-mix(in srgb, var(--md-primary) 45%, #9B6BFF)); }
+.cse-card.is-invalid { border-color: color-mix(in srgb, #DC2626 40%, var(--md-outline-v)); }
+.cse-card.is-invalid::before { background: #DC2626; }
+.cse-card-head { display: flex; align-items: center; gap: 9px; }
+.cse-card-head b { color: var(--md-on-surface); font: 800 .82rem Manrope, sans-serif; }
+.cse-index { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--md-primary); color: var(--md-on-primary, #fff); font: 800 .72rem Manrope, sans-serif; }
+.cse-length { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 3px 9px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c, var(--md-primary)); font: 700 .68rem Manrope, sans-serif; }
+.cse-length.is-bad { background: var(--status-red-bg, #fdecea); color: var(--status-red-text, #8c1d18); }
+.cse-remove { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--md-on-surface-v); cursor: pointer; }
+.cse-remove { margin-left: auto; }
+.cse-length + .cse-remove { margin-left: 0; }
+.cse-remove:hover { background: var(--status-red-bg, #fdecea); color: var(--status-red-text, #8c1d18); }
+.cse-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.cse-field { display: grid; gap: 5px; min-width: 0; }
+.cse-field > span { color: var(--md-on-surface-v); font: 700 .66rem Manrope, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.clubs-president .cse-field :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid var(--md-outline-v); border-radius: 10px;
+  background: var(--t-card, #fff); color: var(--md-on-surface); font: 600 .84rem Manrope, sans-serif; font-variant-numeric: tabular-nums; transition: border-color .15s, box-shadow .15s; }
+.clubs-president .cse-field :is(input, select):focus-visible { outline: none; border-color: var(--md-primary); box-shadow: 0 0 0 3px var(--md-primary-c); }
+.clubs-president .cse:disabled .cse-field :is(input, select) { background: var(--t-inset, #f3f4f8); color: var(--md-on-surface-v); cursor: not-allowed; }
+.cse-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: 1.5px dashed color-mix(in srgb, var(--md-primary) 45%, var(--md-outline-v));
+  border-radius: 12px; background: transparent; color: var(--md-primary); font: 700 .8rem Manrope, sans-serif; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.cse-add:hover { border-color: var(--md-primary); background: var(--md-primary-c); }
+.clubs-president .cse-deadline .clubs-deadline-field { display: grid; gap: 6px; max-width: 320px; color: var(--md-on-surface-v); font: 700 .7rem Manrope, sans-serif; letter-spacing: .04em; }
+.clubs-president .cse-deadline .clubs-deadline-field input { min-height: 44px; padding: 9px 12px; border: 1px solid var(--md-outline-v); border-radius: 10px; background: var(--t-card, #fff); color: var(--md-on-surface); font: 600 .86rem Manrope, sans-serif; }
+
+/* CV buttons: icon + label, kept on the left */
+.clubs-review-file-actions { justify-content: flex-start; gap: 10px; padding-top: 4px; }
+.clubs-review-file-actions .clubs-application-action { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 9px 18px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--md-primary) 40%, var(--md-outline-v)); background: var(--t-card, #fff); color: var(--md-primary); font: 700 .8rem Manrope, sans-serif;
+  transition: background-color .15s, color .15s, border-color .15s, transform .15s; }
+.clubs-review-file-actions .clubs-application-action:last-child { border-color: var(--md-primary); background: var(--md-primary); color: var(--md-on-primary, #fff); }
+.clubs-review-file-actions .clubs-application-action:hover { transform: translateY(-1px); border-color: var(--md-primary); background: var(--md-primary-c); color: var(--md-primary); }
+.clubs-review-file-actions .clubs-application-action:last-child:hover { background: color-mix(in srgb, var(--md-primary) 88%, #000); color: var(--md-on-primary, #fff); }
+@media (max-width: 520px) { .cse-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ===== Tracks stack full width so their sessions sit side by side ===== */
+.clubs-president .clubs-schedule-editor { grid-template-columns: minmax(0, 1fr); }
+.clubs-president .cse { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-items: start; }
+.clubs-president .cse > .cse-empty, .clubs-president .cse > .cse-add { grid-column: 1 / -1; }
+.clubs-president .cse > .cse-add { justify-self: start; padding-inline: 18px; }
+
+/* ===== Important events editor ===== */
+.clubs-president .clubs-sessions.cev { display: grid; gap: 14px; margin: 0; padding: 18px; border: 1px solid var(--md-outline-v); border-radius: 18px;
+  background: var(--t-card, #fff); box-shadow: 0 4px 16px rgb(var(--t-shadow, 35 59 88) / .05); }
+.cse-track-icon.is-pink { background: color-mix(in srgb, #DB2777 14%, var(--t-card, #fff)); color: #BE185D; }
+.cev-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 12px; }
+.cev-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 14px;
+  border: 1px solid var(--md-outline-v); border-radius: 16px; background: color-mix(in srgb, #DB2777 3%, var(--t-card, #fff)); animation: cp-row-in .3s ease both; }
+.cev-card.has-issue { border-color: color-mix(in srgb, #D97706 45%, var(--md-outline-v)); }
+.cev-date { display: grid; justify-items: center; align-content: center; width: 62px; min-height: 74px; padding: 6px 0; border-radius: 14px;
+  background: linear-gradient(160deg, #DB2777, color-mix(in srgb, #DB2777 55%, var(--md-primary))); color: #fff; text-align: center; }
+.cev-date small { font: 700 .62rem Manrope, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .9; }
+.cev-date b { font: 800 1.45rem/1.1 Manrope, sans-serif; }
+.cev-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; min-width: 0; }
+.cev-fields .cev-name { grid-column: 1 / -1; }
+.cev-fields .cse-field em { font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: .7; }
+.clubs-president .cev .cse-field :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid var(--md-outline-v); border-radius: 10px;
+  background: var(--t-card, #fff); color: var(--md-on-surface); font: 600 .84rem Manrope, sans-serif; font-variant-numeric: tabular-nums; }
+.clubs-president .cev .cse-field :is(input, select):focus-visible { outline: none; border-color: var(--md-primary); box-shadow: 0 0 0 3px var(--md-primary-c); }
+.cev-remove { margin: 0; }
+.cev-issue { grid-column: 1 / -1; margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--status-amber-bg, #fff4e0); color: var(--status-amber-text, #7a4a00); font: 600 .76rem/1.45 Manrope, sans-serif; }
+.clubs-president .cev > .cse-add { justify-self: start; padding-inline: 18px; }
+.clubs-president .cp-actions .clubs-event-save-status { margin: 0; padding: 11px 14px; border-radius: 12px; border-left: 4px solid #D97706; background: var(--status-amber-bg, #fff4e0); color: var(--status-amber-text, #7a4a00); font: 600 .8rem Manrope, sans-serif; }
+@media (max-width: 640px) { .cev-fields { grid-template-columns: minmax(0, 1fr); } .cev-card { grid-template-columns: auto minmax(0, 1fr); } .cev-remove { grid-column: 2; justify-self: end; grid-row: 1; } }
+
+/* ===== Club details: tracks dropdown ===== */
+.ct-dropdown { display: grid; gap: 0; border: 1px solid color-mix(in srgb, var(--md-primary) 30%, var(--md-outline-v)); border-radius: 18px; background: var(--t-card, #fff); overflow: hidden; transition: box-shadow .2s ease; }
+.ct-dropdown.is-open { box-shadow: 0 12px 30px color-mix(in srgb, var(--md-primary) 14%, transparent); }
+.clubs-student-page .ct-dropdown .club-tracks-trigger.ct-trigger { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; margin: 0; padding: 12px 16px;
+  border: 0; border-radius: 0; background: transparent; color: var(--md-on-surface); text-align: left; cursor: pointer; }
+.clubs-student-page .ct-dropdown .ct-trigger:hover { background: color-mix(in srgb, var(--md-primary) 5%, transparent); }
+.ct-trigger-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--md-primary-c); color: var(--md-primary); flex: none; }
+.ct-trigger-copy { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.ct-trigger-copy b { font: 800 .92rem Manrope, sans-serif; }
+.ct-trigger-copy small { overflow: hidden; color: var(--md-on-surface-v); font: 600 .72rem Manrope, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.ct-chevron { flex: none; color: var(--md-on-surface-v); transition: transform .25s ease; }
+.ct-dropdown.is-open .ct-chevron { transform: rotate(180deg); }
+.ct-panel { display: grid; gap: 12px; padding: 4px 14px 14px; border-top: 1px dashed var(--md-outline-v); animation: ct-panel-in .28s cubic-bezier(.2, .7, .2, 1) both; }
+.ct-panel[hidden] { display: none; }
+@keyframes ct-panel-in { from { opacity: 0; transform: translateY(-6px); } }
+.clubs-student-page .ct-track { display: grid; gap: 10px; margin-top: 10px; padding: 14px 16px; border: 1px solid var(--md-outline-v); border-left: 4px solid var(--md-primary); border-radius: 14px; background: color-mix(in srgb, var(--md-primary) 3%, var(--t-card, #fff)); }
+.clubs-student-page .ct-track.match-conflict { border-left-color: #DC2626; }
+.ct-sessions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ct-session { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "day copy" "day fit"; column-gap: 10px; row-gap: 2px; align-items: center; padding: 10px 12px;
+  border: 1px solid var(--md-outline-v); border-radius: 12px; background: var(--t-card, #fff); }
+.ct-session-day { grid-area: day; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 11px; background: var(--md-primary-c); color: var(--md-primary); font: 800 .74rem Manrope, sans-serif; text-transform: uppercase; }
+.ct-session-copy { grid-area: copy; display: grid; min-width: 0; }
+.ct-session-copy b { color: var(--md-on-surface); font: 800 .82rem Manrope, sans-serif; font-variant-numeric: tabular-nums; }
+.ct-session-copy small { overflow: hidden; color: var(--md-on-surface-v); font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+.ct-fit { grid-area: fit; color: var(--status-green-text, #17612f); font: 700 .68rem Manrope, sans-serif; font-style: normal; }
+.ct-session.fit-conflict { border-color: color-mix(in srgb, #DC2626 35%, var(--md-outline-v)); }
+.ct-session.fit-conflict .ct-session-day { background: var(--status-red-bg, #fdecea); color: var(--status-red-text, #8c1d18); }
+.ct-session.fit-conflict .ct-fit { color: var(--status-red-text, #8c1d18); }
+.ct-session.fit-unknown .ct-fit { color: var(--md-on-surface-v); }
+.ct-no-sessions { margin: 0; color: var(--md-on-surface-v); font-size: .8rem; }
+
+/* ===== Full-page week with a track ===== */
+.ct-week-page { gap: 18px; }
+.ct-week-hero { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 22px 24px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--md-primary) 22%, var(--md-outline-v)); border-radius: 22px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--md-primary) 14%, var(--t-card, #fff)), var(--t-card, #fff) 72%); }
+.ct-week-hero::after { content: ''; position: absolute; z-index: -1; right: 6%; top: -110px; width: 230px; height: 230px; border-radius: 50%; border: 32px solid color-mix(in srgb, var(--md-primary) 7%, transparent); }
+.ct-week-avatar { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; background: linear-gradient(135deg, var(--md-primary), color-mix(in srgb, var(--md-primary) 55%, #9B6BFF)); color: var(--md-on-primary, #fff); font: 800 1.4rem Manrope, sans-serif; flex: none; }
+.ct-week-copy { display: grid; gap: 6px; flex: 1; min-width: 0; }
+.ct-week-copy h1 { margin: 0; color: var(--md-on-surface); font: 800 clamp(1.35rem, 2.4vw, 1.85rem)/1.2 Manrope, sans-serif; letter-spacing: -.02em; }
+.ct-week-copy h1 span { color: var(--md-primary); }
+.ct-week-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ct-chip { padding: 5px 11px; border-radius: 999px; background: var(--t-inset, #eef1f6); color: var(--md-on-surface-v); font: 700 .72rem Manrope, sans-serif; }
+.ct-chip.is-good { background: var(--status-green-bg, #e8f5ec); color: var(--status-green-text, #17612f); }
+.ct-chip.is-bad { background: var(--status-red-bg, #fdecea); color: var(--status-red-text, #8c1d18); }
+.ct-week-board { padding: 18px; border: 1px solid var(--md-outline-v); border-radius: 20px; background: var(--t-card, #fff); box-shadow: 0 6px 22px rgb(var(--t-shadow, 35 59 88) / .06); }
+/* The whole week shows at once: no inner scroll bars. */
+.ct-week-board .weekly-timetable-scroll { max-height: none !important; overflow: visible !important; }
+.ct-week-board .weekly-timetable-grid { min-width: 0 !important; width: 100%; }
+.ct-week-board .schedule-preview { display: grid; gap: 12px; }
+@media (max-width: 760px) { .ct-week-board .weekly-timetable-scroll { overflow-x: auto !important; } .ct-week-board .weekly-timetable-grid { min-width: var(--weekly-min-width) !important; } }

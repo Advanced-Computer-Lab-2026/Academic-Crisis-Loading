@@ -230,7 +230,7 @@
 .sta-batch-feed .who { color: var(--md-primary); font-weight: 800; }
 
 /* Confirmation dialog */
-.sta-batch-backdrop { position: fixed; z-index: 1200; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(16 18 27 / .55); backdrop-filter: blur(4px); }
+.sta-batch-backdrop { position: fixed; z-index: 1200; inset: 0; display: grid; place-items: center; padding: 20px; background: #17223866; backdrop-filter: blur(3px); }
 .sta-batch-confirm {
   display: grid; gap: 14px; width: min(100%, 560px); max-height: min(85vh, 760px); overflow: auto; padding: 24px;
   border: 1px solid var(--md-outline-v); border-radius: 20px; background: var(--md-surface-c); color: var(--md-on-surface);

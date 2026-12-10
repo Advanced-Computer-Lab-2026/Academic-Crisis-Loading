@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import PageTitleBack from './PageTitleBack.jsx';
+import AppConfirmDialog from './AppConfirmDialog.jsx';
+import useExitValue from './useExitValue.js';
 import { PageHead, Loading, useEnhanced } from './Enhanced.jsx';
 import { ChatThread, MeetingsBoundary, Notice, SlotPicker, StatusBadge, Tabs, HistoryView, EmptyArt, JoinButton, MeetingsDesktop, EdgePanel, formatWhen, initialsOf, isUpcoming, needsReschedule, personName, shortWhen, useMeetingsApi } from './advisingMeetingsShared.jsx';
 
@@ -18,7 +21,7 @@ const MODES = {
   cancel: { label: 'Cancel meeting', field: 'Message to the student', hint: 'Optional. Say why, then message them to agree on a new time.', confirm: 'Cancel meeting', danger: true }
 };
 
-function AdvisorPageInner({ base, token, user }) {
+function AdvisorPageInner({ base, token, user, onBack }) {
   const enhanced = useEnhanced();
   const api = useMeetingsApi(base, token);
   const [data, setData] = useState(null);
@@ -39,6 +42,7 @@ function AdvisorPageInner({ base, token, user }) {
   const searchRef = useRef(null);
   const [bump, setBump] = useState(0);
   const [toast, setToast] = useState(null);
+  const [ask, setAsk] = useState(null); // { meeting, action, body } waiting for a yes
   const panelRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -112,7 +116,8 @@ function AdvisorPageInner({ base, token, user }) {
   const all = split(meetings);
   const trash = meetings.filter(m => (m.status === 'rejected' || m.status === 'cancelled') && !needsReschedule(m));
   const unreadTotal = threads.reduce((n, t) => n + (t.unread || 0), 0);
-  const peer = threads.find(t => t.student._id === peerId)?.student || null;
+  const livePeer = threads.find(t => t.student._id === peerId)?.student || null;
+  const [peer, peerClosing] = useExitValue(livePeer);
   const peerHistory = split(meetings.filter(m => String(m.student?._id) === String(peerId))).history;
   const q = query.trim().toLowerCase();
   const pendingIds = new Set(all.pending.map(m => String(m.student?._id)));
@@ -169,7 +174,7 @@ function AdvisorPageInner({ base, token, user }) {
               <textarea id="am-panel-note" rows={3} maxLength={500} value={note} placeholder="Say sorry for the change, or why it was needed." onChange={e => setNote(e.target.value)} />
             </div>
             <div className="am-panel2-confirm">
-              <button type="button" className="am-btn primary" disabled={sheetBusy || !slot.time} onClick={() => act(sheetMeeting, 'propose', { ...slot, note })}>{sheetBusy ? 'Working…' : 'Send new time to student'}</button>
+              <button type="button" className="am-btn primary" disabled={sheetBusy || !slot.time} onClick={() => setAsk({ meeting: sheetMeeting, action: 'propose', body: { ...slot, note } })}>{sheetBusy ? 'Working…' : 'Send new time to student'}</button>
             </div>
             <p className="am-fit-hint">The student gets it in their chat and can accept or reject it.</p>
           </div>
@@ -178,7 +183,7 @@ function AdvisorPageInner({ base, token, user }) {
       <div className="am-fit-side">
         <h3>{isRequest ? 'Answer this request' : 'Manage this meeting'}</h3>
         <div className="am-panel2-actions">
-          {isRequest && <button type="button" className="am-btn primary" disabled={sheetBusy} onClick={() => act(sheetMeeting, 'accept')}>Accept</button>}
+          {isRequest && <button type="button" className="am-btn primary" disabled={sheetBusy} onClick={() => setAsk({ meeting: sheetMeeting, action: 'accept' })}>Accept</button>}
           <button type="button" className={`am-btn ghost${sheet.mode === 'change' ? ' is-on' : ''}`} aria-pressed={sheet.mode === 'change'} disabled={sheetBusy} onClick={() => pickMode('change')}>{MODES.change.label}</button>
           <button type="button" className={`am-btn ghost${sheet.mode === endMode ? ' is-on' : ''}`} aria-pressed={sheet.mode === endMode} disabled={sheetBusy} onClick={() => pickMode(endMode)}>{MODES[endMode].label}</button>
         </div>
@@ -193,8 +198,8 @@ function AdvisorPageInner({ base, token, user }) {
             <div className="am-panel2-confirm">
               <button type="button" className="am-btn ghost" onClick={() => openSheet(sheet.id)}>Back</button>
               {sheet.mode === 'change'
-                ? <button type="button" className="am-btn primary" disabled={sheetBusy || !slot.time} onClick={() => act(sheetMeeting, 'reschedule', { ...slot, note })}>{sheetBusy ? 'Working…' : isRequest ? 'Accept at this time' : 'Move meeting'}</button>
-                : <button type="button" className="am-btn danger" disabled={sheetBusy} onClick={() => act(sheetMeeting, sheet.mode, { note })}>{sheetBusy ? 'Working…' : cfg.confirm}</button>}
+                ? <button type="button" className="am-btn primary" disabled={sheetBusy || !slot.time} onClick={() => setAsk({ meeting: sheetMeeting, action: 'reschedule', body: { ...slot, note } })}>{sheetBusy ? 'Working…' : isRequest ? 'Accept at this time' : 'Move meeting'}</button>
+                : <button type="button" className="am-btn danger" disabled={sheetBusy} onClick={() => setAsk({ meeting: sheetMeeting, action: sheet.mode, body: { note } })}>{sheetBusy ? 'Working…' : cfg.confirm}</button>}
             </div>
           </div>
         ) : <p className="am-fit-hint">{isRequest ? 'Accept it as asked, suggest another day/time, or reject it. The student is told straight away.' : 'Move it to another day/time, or cancel it. The student is told straight away.'}</p>}
@@ -206,7 +211,7 @@ function AdvisorPageInner({ base, token, user }) {
   const deskView = (
     <MeetingsDesktop meetings={[...all.priority, ...all.pending, ...all.upcoming]} trash={trash} timezone={data?.timezone} nameOf={m => personName(m.student)} unread={unreadTotal}
       onChats={() => { setSheet(null); setTab('chats'); }} activeId={sheet?.id} onCloseWindow={() => setSheet(null)}
-      onOpen={m => openSheet(m._id)} onAccept={m => act(m, 'accept')} onChange={m => openSheet(m._id, 'change')}
+      onOpen={m => openSheet(m._id)} onAccept={m => setAsk({ meeting: m, action: 'accept' })} onChange={m => openSheet(m._id, 'change')}
       notify={text => setToast({ type: 'success', text })}
       onTrash={(m, noteText) => act(m, m.status === 'pending' ? 'reject' : 'cancel', { note: noteText })}>
       {panelView}
@@ -235,7 +240,7 @@ function AdvisorPageInner({ base, token, user }) {
         )}
       </div>
     </form>
-    <div className={`am-split${peer ? ' has-peer' : ''}`}>
+    <div className={`am-split${livePeer ? ' has-peer' : ''}`}>
       <aside className="am-roster">
         <div className="am-roster-head"><h2>{visible.length} {visible.length === 1 ? 'student' : 'students'}</h2></div>
         <ul className="am-people">
@@ -254,7 +259,7 @@ function AdvisorPageInner({ base, token, user }) {
         </ul>
       </aside>
       {peer && (
-        <section key={peerId} className="am-detail">
+        <section key={peer._id} className={`am-detail${peerClosing ? ' is-closing' : ''}`}>
           <header className="am-detail-head">
             <span className="am-detail-av">{initialsOf(personName(peer))}</span>
             <div className="am-detail-name"><h2>{personName(peer)}</h2><span>{[peer.studentId, peer.email].filter(Boolean).join(' · ')}</span></div>
@@ -267,7 +272,7 @@ function AdvisorPageInner({ base, token, user }) {
           </header>
           {showHistory
             ? <div key="history" className="am-pane"><HistoryView meetings={peerHistory} timezone={data?.timezone} nameOf={m => personName(m.student)} /></div>
-            : <ChatThread key={peerId} api={api} role="advisor" showHeader={false} peerName={personName(peer)} studentId={peerId} timezone={data?.timezone}
+            : <ChatThread key={peer._id} api={api} role="advisor" showHeader={false} peerName={personName(peer)} studentId={peer._id} timezone={data?.timezone}
                 refresh={bump} onChanged={loadThreads} emptyText="No messages yet. Say hello." />}
         </section>
       )}
@@ -278,7 +283,7 @@ function AdvisorPageInner({ base, token, user }) {
   return (
     <section className={`am-page${enhanced ? ' eh eh-page' : ''}`}>
       <div className="am-headrow">
-        {enhanced ? <PageHead title="Advising meetings" /> : <div className="feature-view-head"><div><h1>Advising meetings</h1></div></div>}
+        {enhanced ? <PageHead title="Advising meetings" /> : <div className="feature-view-head"><div>{onBack ? <PageTitleBack onBack={onBack} noHelp><h1>Advising meetings</h1></PageTitleBack> : <h1>Advising meetings</h1>}</div></div>}
       </div>
       <Notice notice={notice} onClose={() => setNotice(null)} />
       {loading ? <Loading rows={3} label="Loading meetings…"><p className="workflow-state">Loading meetings…</p></Loading> : <>
@@ -294,6 +299,20 @@ function AdvisorPageInner({ base, token, user }) {
         </div>
       </>}
 
+      {ask && (() => {
+        const w = formatWhen(ask.meeting.startsAt, ask.meeting.endsAt, data?.timezone);
+        const who = personName(ask.meeting.student);
+        const picked = ask.body?.date && ask.body?.time ? `${ask.body.date} at ${ask.body.time}` : '';
+        const copy = {
+          accept: { title: `Accept ${who}'s meeting?`, points: [{ text: `${w.day}, ${w.time}`, tone: 'good' }, { text: 'The student gets a Google Meet invitation straight away.' }], label: 'Accept meeting' },
+          reschedule: { title: ask.meeting.status === 'pending' ? 'Accept at the new time?' : 'Move this meeting?', points: [{ text: `From ${w.day}, ${w.time}`, tone: 'warn' }, { text: `To ${picked}`, tone: 'good' }, { text: 'The student is notified straight away.' }], label: ask.meeting.status === 'pending' ? 'Accept at this time' : 'Move meeting' },
+          propose: { title: 'Send this new time?', points: [{ text: picked, tone: 'good' }, { text: 'The student gets it in their chat and can accept or reject it.' }], label: 'Send new time' },
+          reject: { title: `Reject ${who}'s request?`, points: [{ text: `${w.day}, ${w.time}`, tone: 'bad' }, { text: 'The student is told straight away and the request goes to the bin.' }], label: 'Reject request', danger: true },
+          cancel: { title: `Cancel the meeting with ${who}?`, points: [{ text: `${w.day}, ${w.time}`, tone: 'bad' }, { text: 'It stays on your desk as a priority until you offer a new time.' }], label: 'Cancel meeting', danger: true }
+        }[ask.action];
+        return <AppConfirmDialog title={copy.title} points={copy.points} confirmLabel={copy.label} cancelLabel={ask.action === 'cancel' ? 'Keep meeting' : 'Cancel'} danger={copy.danger}
+          onConfirm={async () => { const a = ask; setAsk(null); await act(a.meeting, a.action, a.body); }} onClose={() => setAsk(null)} />;
+      })()}
       <EdgePanel meetings={meetings} timezone={data?.timezone} nameOf={m => personName(m.student)} />
       {toast && <div className="am-toast"><Notice notice={toast} onClose={() => setToast(null)} /></div>}
     </section>

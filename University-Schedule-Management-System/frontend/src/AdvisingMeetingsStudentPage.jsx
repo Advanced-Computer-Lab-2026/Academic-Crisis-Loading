@@ -1,6 +1,9 @@
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import PageTitleBack from './PageTitleBack.jsx';
 import { createPortal } from 'react-dom';
 import './advising-meetings.css';
+import AppConfirmDialog from './AppConfirmDialog.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
 
 // Small fetch helper bound to the signed-in user's token.
 const AUTH = { base: '', token: '' };
@@ -392,16 +395,23 @@ export function SlotPicker({ api, timezone, date, time, onChange, excludeId, tod
   );
 }
 
+// The app's timed message at the bottom right, outside any blurred container.
+export function AmToast({ text, onDismiss }) {
+  return createPortal(<LoginSuccessToast key={text} topLayer message={text} dismissLabel="Dismiss message" onDismiss={onDismiss} />, document.body);
+}
+
 // Success messages go away by themselves after a few seconds; errors stay a little longer.
 export function Notice({ notice, onClose }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const dismiss = useCallback(() => closeRef.current && closeRef.current(), []);
   useEffect(() => {
-    if (!notice) return undefined;
-    const timer = setTimeout(() => closeRef.current && closeRef.current(), notice.type === 'error' ? 9000 : 4000);
+    if (!notice || notice.type !== 'error') return undefined;
+    const timer = setTimeout(() => closeRef.current && closeRef.current(), 9000);
     return () => clearTimeout(timer);
   }, [notice]);
   if (!notice) return null;
+  if (notice.type !== 'error') return <AmToast text={notice.text} onDismiss={dismiss} />;
   return (
     <div className={`notice am-notice ${notice.type === 'error' ? 'error-notice' : 'success-notice'}`} role={notice.type === 'error' ? 'alert' : 'status'}>
       <span className="notice-icon">{notice.type === 'error' ? '!' : '✓'}</span>
@@ -486,12 +496,15 @@ function RescheduleCard({ message, role, api, timezone, onDone, onRequestLater }
   const r = message.reschedule || {};
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [ask, setAsk] = useState('');
+  const [done, setDone] = useState('');
+  const clearDone = useCallback(() => setDone(''), []);
   const isStudent = role === 'student';
   const was = r.oldStartsAt ? formatWhen(r.oldStartsAt, r.oldEndsAt, timezone) : null;
   const next = r.startsAt ? formatWhen(r.startsAt, r.endsAt, timezone) : null;
   async function answer(action) {
     setBusy(action); setError('');
-    try { await api(`/${r.meetingId}/proposal/${action}`, { method: 'PATCH', body: JSON.stringify({}) }); await onDone(); }
+    try { await api(`/${r.meetingId}/proposal/${action}`, { method: 'PATCH', body: JSON.stringify({}) }); setDone(action === 'accept' ? 'New time accepted. The meeting is back on your calendar.' : 'New time rejected. Your advisor was told.'); await onDone(); }
     catch (e) { setError(e.message); }
     finally { setBusy(''); }
   }
@@ -505,11 +518,20 @@ function RescheduleCard({ message, role, api, timezone, onDone, onRequestLater }
       {r.status === 'proposed' && (isStudent
         ? (
           <div className="am-resched-actions">
-            <button type="button" className="am-btn primary" disabled={Boolean(busy)} onClick={() => answer('accept')}>{busy === 'accept' ? 'Working…' : 'Accept new time'}</button>
-            <button type="button" className="am-btn danger" disabled={Boolean(busy)} onClick={() => answer('decline')}>{busy === 'decline' ? 'Working…' : 'Reject'}</button>
+            <button type="button" className="am-btn primary" disabled={Boolean(busy)} onClick={() => setAsk('accept')}>{busy === 'accept' ? 'Working…' : 'Accept new time'}</button>
+            <button type="button" className="am-btn danger" disabled={Boolean(busy)} onClick={() => setAsk('decline')}>{busy === 'decline' ? 'Working…' : 'Reject'}</button>
           </div>
         )
         : <p className="am-resched-state">Waiting for the student to accept or reject.</p>)}
+      {ask && <AppConfirmDialog
+        title={ask === 'accept' ? 'Accept the new time?' : 'Reject the new time?'}
+        lead={next ? `${next.day}, ${next.time}` : undefined}
+        points={ask === 'accept'
+          ? [{ text: 'The meeting is booked again at this time.', tone: 'good' }, { text: 'Your advisor is told straight away.' }]
+          : [{ text: 'The meeting stays cancelled.', tone: 'bad' }, { text: 'You can send a new request or message your advisor later.' }]}
+        confirmLabel={ask === 'accept' ? 'Accept new time' : 'Reject time'} danger={ask === 'decline'}
+        onConfirm={async () => { const a = ask; setAsk(''); await answer(a); }} onClose={() => setAsk('')} />}
+      {done && <AmToast text={done} onDismiss={clearDone} />}
       {r.status === 'accepted' && <p className="am-resched-state is-ok">{isStudent ? 'You accepted. The meeting is back on your calendar.' : 'The student accepted. The meeting is booked again.'}</p>}
       {r.status === 'declined' && (isStudent
         ? (
@@ -528,6 +550,9 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
   const [messages, setMessages] = useState(null);
   const [text, setText] = useState('');
   const [asking, setAsking] = useState(false);
+  const [askSend, setAskSend] = useState(false);
+  const [sent, setSent] = useState('');
+  const clearSent = useCallback(() => setSent(''), []);
   const [slot, setSlot] = useState({ date: '', time: '' });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -572,16 +597,17 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
 
   useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages?.length]);
 
-  async function send() {
+  async function send(confirmed = false) {
     const body = text.trim();
     if (!body || sending) return;
     setError('');
     if (asking && !slot.time) { setError('Pick a day and a time for the meeting.'); return; }
+    if (asking && !confirmed) { setAskSend(true); return; }
     setSending(true);
     try {
       if (asking) {
         await api('', { method: 'POST', body: JSON.stringify({ description: body, ...slot }) });
-        setAsking(false); setSlot({ date: '', time: '' });
+        setAsking(false); setSlot({ date: '', time: '' }); setSent('Meeting request sent. Your advisor will answer soon.');
       } else {
         await api('/chat', { method: 'POST', body: JSON.stringify({ text: body, student: studentId }) });
       }
@@ -634,6 +660,11 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
           ))}
       </div>
       {loadError && <p className="am-hint am-error am-pad">{loadError}</p>}
+      {askSend && <AppConfirmDialog title="Send this meeting request?"
+        lead={slot.date && slot.time ? `${slot.date} at ${slot.time}` : undefined}
+        points={[{ text: 'Your advisor gets the request and can accept, move or reject it.', tone: 'good' }, { text: 'You will be notified when they answer.' }]}
+        confirmLabel="Send request" onConfirm={async () => { setAskSend(false); await send(true); }} onClose={() => setAskSend(false)} />}
+      {sent && <AmToast text={sent} onDismiss={clearSent} />}
       <div className="am-composer">
         {role === 'student' && <div className="am-grip" role="separator" aria-orientation="horizontal" aria-label="Drag to make the chat taller or shorter. Double-click to reset." title="Drag to resize the chat · double-click to reset" tabIndex={0}
           onPointerDown={gripDown} onKeyDown={gripKey} onDoubleClick={() => { setChatH(0); keepH(0); }} />}
@@ -654,7 +685,7 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
             placeholder={asking ? 'What is the meeting for?' : 'Write a message…'}
             onChange={e => setText(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-          <button type="button" className="am-sendbtn" disabled={sending || !text.trim()} onClick={send}>{asking ? 'Send request' : 'Send'}</button>
+          <button type="button" className="am-sendbtn" disabled={sending || !text.trim()} onClick={() => send()}>{asking ? 'Send request' : 'Send'}</button>
         </div>
       </div>
     </section>
@@ -903,7 +934,7 @@ export function AgendaList({ meetings, timezone, nameOf, renderActions }) {
                     <span className="am-agenda-time">{clock(m.startsAt)}</span>
                     <span className="am-chat-av">{initialsOf(name)}</span>
                     <div className="am-agenda-main">
-                      <b>{name}{m.status === 'pending' && <StatusBadge meeting={m} />}</b>
+                      <b>{name}</b>
                       <span className="am-meta" title={m.description}>{m.description}</span>
                     </div>
                     <div className="am-actions">{renderActions(m)}</div>
@@ -2045,7 +2076,7 @@ export function EdgePanel({ meetings, timezone, nameOf }) {
 
 // ---------- Student page (stopgap so the app can load; replace with your original if you have it) ----------
 const advisorNameOf = m => (m.advisor ? personName(m.advisor) : 'Your advisor');
-function StudentPageInner({ base, token }) {
+function StudentPageInner({ base, token, onBack }) {
   const api = useMeetingsApi(base, token);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -2075,7 +2106,7 @@ function StudentPageInner({ base, token }) {
   }, [tab, liveKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="am-page">
-      <div className="am-headrow"><div className="feature-view-head"><div><h1>Advising meetings</h1></div></div></div>
+      <div className="am-headrow"><div className="feature-view-head"><div>{onBack ? <PageTitleBack onBack={onBack} noHelp><h1>Advising meetings</h1></PageTitleBack> : <h1>Advising meetings</h1>}</div></div></div>
       <Notice notice={error ? { type: 'error', text: error } : null} onClose={() => setError('')} />
       <Tabs tabs={[['chat', 'Chat'], ['meetings', 'Meetings', unseen], ['history', 'History']]} value={tab} onChange={setTab} />
       <div key={tab} className="am-pane">

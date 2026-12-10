@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import FinancialStatistics from './FinancialStatistics.jsx';
+import AppConfirmDialog from './AppConfirmDialog.jsx';
 
 const BADGE = { waiting: 'Waiting', working: 'Building', pending: 'Awaiting confirmation', ready: 'Ready for review', built: 'Draft built', processed: 'Processed', blocked: 'Blocked', skipped: 'Skipped', cancelled: 'Canceled', error: 'Failed' };
 const logTime = value => new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -85,8 +86,10 @@ const hueOf = text => [...String(text || '?')].reduce((h, c) => (h * 31 + c.char
 const initialsOf = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const firstLine = t => String(t || '').split('\n')[0];
 // Keeps the batch report visible while the advisor opens individual schedules.
-export default function BulkScheduleAssistant({ students, terms, selectedTermId, onTermChange, sourceStatus, onSourceStatusChange, targetStatus, onTargetStatusChange, termsError, onRetryTerms, job, error, running, controlBusy, canStart, onStart, onControl, onConfirm }) {
-  const [processConfirmation, setProcessConfirmation] = useState(null);
+export default function BulkScheduleAssistant({ students, terms, selectedTermId, onTermChange, sourceStatus, onSourceStatusChange, targetStatus, onTargetStatusChange, termsError, onRetryTerms, job, error, running, controlBusy, canStart, onStart, onControl, onConfirm, loadDrafts }) {
+  const [ask, setAsk] = useState(null);
+  const [acceptHidden, setAcceptHidden] = useState(false);
+  useEffect(() => { setAcceptHidden(false); }, [job?.id, job?.awaitingAcceptance]);
   const [selectedMetric, setSelectedMetric] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [studentChoice, setStudentChoice] = useState('all');
@@ -94,6 +97,27 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
   const selectedStudentId = studentChoice.startsWith('student:') ? studentChoice.slice('student:'.length) : '';
   const selectedStudent = students.find(student => String(student.id) === selectedStudentId);
   const buildStudents = studentChoice === 'all' ? students : selectedStudent ? [selectedStudent] : [];
+  // One student: the current status is that student's real status for the chosen term (not a choice).
+  const selectedTerm = terms.find(t => String(t.id || t._id) === String(selectedTermId));
+  const [studentStatus, setStudentStatus] = useState({ loading: false, phase: null, error: '' });
+  useEffect(() => {
+    if (!selectedStudentId) { setStudentStatus({ loading: false, phase: null, error: '' }); onSourceStatusChange?.('any'); return undefined; }
+    if (!selectedTerm || !loadDrafts) return undefined;
+    let stale = false;
+    setStudentStatus({ loading: true, phase: null, error: '' });
+    const year = value => String(value || '').replace('/', '-');
+    Promise.resolve(loadDrafts(selectedStudentId)).then(drafts => {
+      if (stale) return;
+      const latest = (drafts || [])
+        .filter(d => d.term === selectedTerm.season && year(d.academicYear) === year(selectedTerm.academicYear))
+        .sort((x, y) => new Date(y.updatedAt || 0) - new Date(x.updatedAt || 0))[0];
+      const phase = !latest ? null : latest.phase || (/process/i.test(String(latest.status)) ? 'processed' : /ready/i.test(String(latest.status)) ? 'ready' : 'draft');
+      setStudentStatus({ loading: false, phase, error: '' });
+      onSourceStatusChange?.(phase || 'any');
+    }).catch(failure => { if (!stale) setStudentStatus({ loading: false, phase: null, error: failure.message || 'Could not load the status.' }); });
+    return () => { stale = true; };
+  }, [selectedStudentId, selectedTerm?.season, selectedTerm?.academicYear]); // eslint-disable-line react-hooks/exhaustive-deps
+  const statusPending = Boolean(selectedStudentId) && (studentStatus.loading || Boolean(studentStatus.error));
   const results = job?.results || [];
   const finished = results.filter(r => !['waiting', 'working'].includes(r.state)).length;
   const retry = results.filter(r => ['blocked', 'error', 'cancelled'].includes(r.state)).map(r => ({ id: r.studentId, name: r.name }));
@@ -113,14 +137,61 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
   const studentScopeNote = studentChoice === 'all'
     ? `All ${students.length} students are selected`
     : `${selectedStudent?.name || 'The selected student'} is selected`;
-  const sourceNote = sourceStatus === 'any'
+  const termLabel = selectedTerm ? `${selectedTerm.season} ${selectedTerm.academicYear}` : 'this term';
+  const sourceNote = selectedStudentId
+    ? studentStatus.loading ? `Checking ${selectedStudent?.name || 'the student'}'s ${termLabel} schedule…`
+      : studentStatus.error ? `Could not read ${selectedStudent?.name || 'the student'}'s current status: ${studentStatus.error}`
+        : studentStatus.phase ? `${selectedStudent?.name}'s ${termLabel} schedule is currently ${STATUS_LABEL[studentStatus.phase]}.`
+          : `${selectedStudent?.name} has no ${termLabel} schedule yet; a new one is built.`
+    : sourceStatus === 'any'
     ? `${studentScopeNote}; existing schedules are moved toward the target status.`
     : `${studentScopeNote}. Only schedules currently in ${STATUS_LABEL[sourceStatus]} for this term are changed.`;
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const startBuild = (list = buildStudents, term = undefined, status = targetStatus, source = sourceStatus) => {
-    if (status === 'processed' || (status === 'draft' && source !== 'draft')) {
-      setProcessConfirmation({ students: list, term, status, sourceStatus: source });
-    } else onStart?.(list, term, status, source);
+    const termObj = term || terms.find(t => String(t.id || t._id) === String(selectedTermId));
+    const termName = termObj ? `${termObj.season} ${termObj.academicYear}` : 'the selected term';
+    const who = list.length === 1 ? (list[0].name || '1 student') : plural(list.length, 'student');
+    const outcome = status === 'processed'
+      ? { text: 'Valid schedules are finalized. Students can download them but cannot request changes.', tone: 'warn' }
+      : status === 'ready'
+        ? { text: 'Valid schedules are shared with students for review.' }
+        : source === 'draft'
+          ? { text: 'Schedules stay as drafts. Students see nothing.' }
+          : { text: 'Shared or processed schedules go back to Draft and are hidden from students.', tone: 'warn' };
+    setAsk({
+      title: list.length === 1 ? `Are you sure you want to build ${who}'s schedule?` : `Are you sure you want to build schedules for ${who}?`,
+      points: [
+        { text: `${termName} · ${STATUS_LABEL[source]} → ${STATUS_LABEL[status]}` },
+        outcome,
+        { text: 'Schedules with blockers stay as drafts. You review the results before they apply.' }
+      ],
+      confirmLabel: 'Yes, build',
+      onConfirm: () => { setAsk(null); return onStart?.(list, term, status, source); }
+    });
   };
+  const askPause = () => setAsk({
+    title: 'Are you sure you want to pause the build?',
+    points: [{ text: 'No new schedules start until you resume.' }, { text: 'Finished schedules are kept.' }],
+    confirmLabel: 'Yes, pause',
+    onConfirm: () => { setAsk(null); return onControl?.('pause'); }
+  });
+  const askResume = () => setAsk({
+    title: 'Are you sure you want to resume the build?',
+    points: [{ text: 'Waiting students start building again.' }, { text: 'You can pause or cancel at any time.' }],
+    confirmLabel: 'Yes, resume',
+    onConfirm: () => { setAsk(null); return onControl?.('resume'); }
+  });
+  const askCancel = () => setAsk({
+    title: 'Are you sure you want to cancel the build?',
+    points: [
+      { text: 'Schedules being built now finish, then the build stops.' },
+      { text: 'Students who have not started are skipped. You can retry them later.', tone: 'warn' }
+    ],
+    cancelLabel: 'Keep building',
+    confirmLabel: 'Yes, cancel build',
+    danger: true,
+    onConfirm: () => { setAsk(null); return onControl?.('cancel'); }
+  });
 
   const jobTarget = job?.targetStatus || targetStatus;
   const stepList = [['courses', 'Courses'], ['groups', 'Groups'], ['check', 'Check'], ['save', 'Save'], ...(jobTarget === 'draft' ? [] : [['review', jobTarget === 'processed' ? 'Process' : 'Send']])];
@@ -181,6 +252,11 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
 .bsa-term select:hover:not(:disabled){border-color:var(--md-primary)}
 .bsa-term select:focus-visible{outline:none;border-color:var(--md-primary);box-shadow:0 0 0 3px var(--md-primary-c)}
 .bsa-term select:disabled{opacity:.6}
+.bsa-status-fixed{display:flex;align-items:center;gap:9px;min-height:42px;box-sizing:border-box;padding:11px 12px;border:1px dashed var(--md-outline-v);border-radius:12px;background:var(--md-surface-ch,var(--md-surface-c));color:var(--md-on-surface);font:700 .8rem Manrope,sans-serif;text-transform:none;letter-spacing:0;cursor:default}
+.bsa-status-fixed i{width:9px;height:9px;flex:none;border-radius:50%;background:var(--md-outline)}
+.bsa-status-fixed.is-draft i{background:var(--status-violet-bar,#7C5CDB)}
+.bsa-status-fixed.is-ready i{background:var(--status-blue-bar,#3B6FE0)}
+.bsa-status-fixed.is-processed i{background:var(--status-green-bar,#15803D)}
 .bsa-go{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 22px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--md-primary),color-mix(in srgb,var(--md-primary) 70%,#8f5bff));color:var(--md-on-primary);font:800 .8rem Manrope,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 6px 18px color-mix(in srgb,var(--md-primary) 35%,transparent);transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
 .bsa-go:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 10px 24px color-mix(in srgb,var(--md-primary) 42%,transparent)}
 .bsa-go:focus-visible{outline:2px solid var(--md-primary);outline-offset:3px}
@@ -196,7 +272,7 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
 .bsa-job-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .bsa-control{padding:9px 16px;border:1px solid var(--md-outline-v);border-radius:999px;background:var(--md-surface);color:var(--md-on-surface);font:700 .74rem Manrope,sans-serif;cursor:pointer;transition:background .15s}
 .bsa-control:hover:not(:disabled){background:var(--md-surface-ch)}
-.bsa-control:disabled,.bsa-confirm button:disabled{opacity:.55;cursor:not-allowed}
+.bsa-control:disabled{opacity:.55;cursor:not-allowed}
 .bsa-control.is-danger{border-color:var(--md-error-c);color:var(--md-on-error-c);background:var(--md-error-c)}
 .bsa-list-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .bsa-list-head h3{display:flex;align-items:center;gap:10px;margin:0;color:var(--md-on-surface);font:800 1.1rem Manrope,sans-serif}
@@ -304,13 +380,6 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
 .bsa-all summary{font-size:.76rem;color:var(--md-on-surface)}
 .bsa-all .bsa-feed li{grid-template-columns:auto auto auto 1fr}
 .bsa-retry{justify-self:start}
-.bsa-confirm-backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.56);backdrop-filter:blur(4px)}
-.bsa-confirm{width:min(480px,100%);padding:24px;border:1px solid var(--md-outline-v);border-radius:22px;background:var(--md-surface-c);box-shadow:0 24px 80px rgba(0,0,0,.35)}
-.bsa-confirm h3{margin:0 0 8px;color:var(--md-on-surface);font:800 1.08rem Manrope,sans-serif}
-.bsa-confirm p{margin:0;color:var(--md-on-surface-v);font-size:.82rem;line-height:1.55}
-.bsa-confirm-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
-.bsa-confirm-cancel{padding:11px 16px;border:1px solid var(--md-outline-v);border-radius:13px;background:transparent;color:var(--md-on-surface);font:700 .76rem Manrope,sans-serif;cursor:pointer}
-.bsa-confirm-note{margin-top:10px!important;padding:10px 12px;border-radius:11px;background:var(--md-surface-ch)}
 @media(max-width:900px){.bsa-controls{grid-template-columns:1fr}.bsa-go{width:100%}}
 @media(max-width:560px){.bsa-box{padding:16px;border-radius:20px}.bsa-flow{grid-template-columns:1fr}.bsa-flow-arrow{display:none}.bsa-list{grid-template-columns:1fr}.bsa-pill{display:none}}
 @media(prefers-reduced-motion:reduce){.bsa-box *,.bsa-box *::before,.bsa-box *::after{animation:none!important;transition:none!important}}
@@ -343,7 +412,12 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
           </select>
         </label>
         <div className="bsa-flow">
-          <label className="bsa-term">
+          {selectedStudentId ? <div className="bsa-term">
+            <span>Current status</span>
+            <output className={`bsa-status-fixed is-${studentStatus.phase || 'none'}`} aria-label={`Current status of ${selectedStudent?.name || 'the student'}`}>
+              <i aria-hidden="true" />{studentStatus.loading ? 'Checking…' : studentStatus.error ? 'Unavailable' : studentStatus.phase ? STATUS_LABEL[studentStatus.phase] : 'No schedule yet'}
+            </output>
+          </div> : <label className="bsa-term">
             <span>Current status</span>
             <select aria-label="Current schedule status filter" value={sourceStatus} disabled={running || job?.awaitingAcceptance} onChange={event => onSourceStatusChange?.(event.target.value)}>
               <option value="any">Any status</option>
@@ -351,7 +425,7 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
               <option value="ready">Ready for review</option>
               <option value="processed">Processed</option>
             </select>
-          </label>
+          </label>}
           <span className="bsa-flow-arrow" aria-hidden="true"><Ic n="arrow" s={15} /></span>
           <label className="bsa-term">
             <span>Target status</span>
@@ -362,7 +436,7 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
             </select>
           </label>
         </div>
-        <button type="button" className="bsa-go" disabled={running || controlBusy || job?.awaitingAcceptance || !buildStudents.length || !canStart} onClick={() => startBuild()}>
+        <button type="button" className="bsa-go" disabled={running || controlBusy || job?.awaitingAcceptance || !buildStudents.length || !canStart || statusPending} onClick={() => startBuild()}>
           {running ? <span className="bsa-spin" aria-hidden="true" /> : <Ic n="play" s={15} />}{buttonLabel}
         </button>
       </div>
@@ -384,10 +458,14 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
             { tone: blockedCount ? 'red' : 'violet', icon: blockedCount ? 'alert' : 'chart', title: `${blockedCount} need attention`, body: `${skippedCount} skipped or canceled · ${okCount} completed successfully.` }
           ]}
         />
+        {job.done && job.awaitingAcceptance && acceptHidden && <div className="bsa-job-controls">
+          <button type="button" className="bsa-go" disabled={controlBusy} onClick={() => setAcceptHidden(false)}><Ic n="check" s={15} />Review and apply results</button>
+          <span className="bsa-note">Nothing has changed yet. Choose how to apply the results.</span>
+        </div>}
         {running && <div className="bsa-job-controls" aria-label="Build controls">
           {!job.cancelRequested && <>
-            <button type="button" className="bsa-control" disabled={controlBusy} onClick={() => onControl?.(job.paused ? 'resume' : 'pause')}>{job.paused ? 'Resume' : 'Pause'}</button>
-            <button type="button" className="bsa-control is-danger" disabled={controlBusy} onClick={() => onControl?.('cancel')}>Cancel build</button>
+            <button type="button" className="bsa-control" disabled={controlBusy} onClick={() => (job.paused ? askResume() : askPause())}>{job.paused ? 'Resume' : 'Pause'}</button>
+            <button type="button" className="bsa-control is-danger" disabled={controlBusy} onClick={askCancel}>Cancel build</button>
           </>}
           {job.cancelRequested && <span className="bsa-note">Stopping after the currently building schedules finish…</span>}
         </div>}
@@ -479,33 +557,28 @@ export default function BulkScheduleAssistant({ students, terms, selectedTermId,
           <button type="button" className="bsa-go bsa-retry" disabled={job.awaitingAcceptance || controlBusy} onClick={() => startBuild(retry, job.term, job.targetStatus || targetStatus, job.sourceStatus || sourceStatus)}>Retry {retry.length} unfinished or blocked schedule{retry.length === 1 ? '' : 's'}</button>
         )}
       </>}
-      {job?.done && job.awaitingAcceptance && <div className="bsa-confirm-backdrop">
-        <section className="bsa-confirm" role="dialog" aria-modal="true" aria-labelledby="bsa-accept-title">
-          <h3 id="bsa-accept-title">Accept the schedule changes?</h3>
-          <p>Generated schedule edits are saved as drafts. Accepting applies the selected target status to schedules that completed without blockers. Schedules with blockers stay as drafts.</p>
-          <p className="bsa-confirm-note">If you keep them as drafts, generated edits remain in Draft and existing Ready or Processed schedules that only needed a status change are left unchanged.</p>
-          <div className="bsa-confirm-actions">
-            {job.targetStatus !== 'draft' && <button type="button" className="bsa-confirm-cancel" disabled={controlBusy} onClick={() => onConfirm?.('keep-drafts')}>Keep as drafts</button>}
-            <button type="button" className="bsa-go" disabled={controlBusy} onClick={() => onConfirm?.('accept')}>{controlBusy ? 'Applying…' : job.targetStatus === 'draft' ? 'Accept draft changes' : `Accept & set ${STATUS_LABEL[job.targetStatus] || job.targetStatus}`}</button>
-          </div>
-        </section>
-      </div>}
-      {processConfirmation && <div className="bsa-confirm-backdrop">
-        <section className="bsa-confirm" role="dialog" aria-modal="true" aria-labelledby="bsa-confirm-title">
-          <h3 id="bsa-confirm-title">{processConfirmation.status === 'processed' ? 'Process these schedules?' : 'Return schedules to Draft?'}</h3>
-          <p>{processConfirmation.status === 'processed'
-            ? `This finalizes valid ${processConfirmation.term ? `${processConfirmation.term.season} ${processConfirmation.term.academicYear} ` : ''}schedules for ${processConfirmation.students.length} student${processConfirmation.students.length === 1 ? '' : 's'}. Students will be able to view and download them, but cannot request slot changes. Schedules with blocking issues or unresolved approvals will not be processed.`
-            : `${processConfirmation.sourceStatus === 'any' ? 'Any Ready for review or Processed' : processConfirmation.sourceStatus === 'ready' ? 'Ready for review' : 'Processed'} ${processConfirmation.term ? `${processConfirmation.term.season} ${processConfirmation.term.academicYear} ` : ''}schedules will be returned to Draft and hidden from the student. New schedules and existing drafts will remain drafts.`}</p>
-          <div className="bsa-confirm-actions">
-            <button type="button" className="bsa-confirm-cancel" onClick={() => setProcessConfirmation(null)}>Cancel</button>
-            <button type="button" className="bsa-go" onClick={() => {
-              const target = processConfirmation;
-              setProcessConfirmation(null);
-              onStart?.(target.students, target.term, target.status, target.sourceStatus);
-            }}>{processConfirmation.status === 'processed' ? 'Confirm & process' : 'Confirm Draft status'}</button>
-          </div>
-        </section>
-      </div>}
+      {job?.done && job.awaitingAcceptance && !acceptHidden && (() => {
+        const target = job.targetStatus || targetStatus;
+        const applying = results.length - blockedCount - skippedCount;
+        const toDraft = target === 'draft';
+        return <AppConfirmDialog
+          title={toDraft ? 'Save the new drafts?' : `Set ${plural(applying, 'schedule')} to ${STATUS_LABEL[target]}?`}
+          points={[
+            { text: toDraft ? `${plural(applying, 'schedule')} saved as drafts. Students see nothing.` : `${plural(applying, 'schedule')} built without blockers.`, tone: 'good' },
+            ...(target === 'ready' ? [{ text: 'Students can see and review them.' }] : []),
+            ...(target === 'processed' ? [{ text: 'They are finalized. Students can download them.', tone: 'warn' }] : []),
+            ...(blockedCount ? [{ text: `${plural(blockedCount, 'schedule')} with blockers stay as drafts.`, tone: 'bad' }] : [])
+          ]}
+          note={toDraft ? undefined : 'Keep as drafts saves the edits without changing any status.'}
+          hideCancel
+          secondary={toDraft ? undefined : { label: 'Keep as drafts', onClick: () => onConfirm?.('keep-drafts') }}
+          confirmLabel={toDraft ? 'Save drafts' : `Yes, set ${STATUS_LABEL[target]}`}
+          busy={controlBusy}
+          onClose={() => setAcceptHidden(true)}
+          onConfirm={() => onConfirm?.('accept')}
+        />;
+      })()}
+      {ask && <AppConfirmDialog {...ask} busy={controlBusy} onClose={() => setAsk(null)} />}
     </section>
   );
 }

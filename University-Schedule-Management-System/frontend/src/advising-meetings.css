@@ -977,3 +977,23 @@ body.am-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 .am-resched-state { font-size: .88rem; display: grid; gap: 8px; }
 .am-resched-state.is-ok { color: #1f7a45; font-weight: 600; }
 .am-resched-state.is-no { color: var(--am-prio, #3d2a85); }
+/* ===== Chats: list and chat window slide like the other lists, same height ===== */
+.am-split { grid-template-columns: minmax(0, 100fr) minmax(0, 0fr); gap: 0; align-items: stretch; transition: grid-template-columns .35s ease, gap .35s ease; }
+.am-split.has-peer { grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); gap: 16px; }
+.am-split.has-peer .am-roster, .am-split > .am-detail { height: min(74vh, 720px); box-sizing: border-box; }
+.am-split.has-peer .am-roster { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+.am-split.has-peer .am-people { max-height: none; min-height: 0; overflow-y: auto; }
+.am-split > .am-detail { grid-template-rows: auto minmax(0, 1fr); overflow: hidden; animation: am-detail-in .35s cubic-bezier(.2, .8, .2, 1) both; transition: opacity .25s ease; }
+.am-split > .am-detail.is-closing { opacity: 0; pointer-events: none; }
+.am-split > .am-detail > .am-chat { min-height: 0; border: 0; border-radius: 14px; }
+.am-split > .am-detail .am-thread { height: auto; min-height: 0; }
+.am-split > .am-detail > .am-pane { min-height: 0; overflow-y: auto; }
+@keyframes am-detail-in { from { opacity: 0; transform: translateX(24px); } }
+@media (max-width: 860px) {
+  .am-split, .am-split.has-peer { grid-template-columns: minmax(0, 1fr); }
+  .am-split.has-peer .am-roster { height: auto; max-height: 300px; }
+  .am-split > .am-detail { height: min(80vh, 680px); }
+}
+@media (prefers-reduced-motion: reduce) { .am-split, .am-split > .am-detail { transition: none; animation: none; } }
+/* Errors that pop up sit at the bottom right too, like every other message. */
+.am-toast { left: auto; right: 24px; transform: none; width: min(460px, calc(100vw - 32px)); }

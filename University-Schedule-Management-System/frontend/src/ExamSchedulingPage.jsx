@@ -84,12 +84,17 @@ function Modal({ title, icon = 'exam', onClose, children, wide = false, busy = f
     </dialog>, document.body);
 }
 
-function Hero({ term }) {
+function Hero({ term, onBack }) {
   return (
     <section className="exs-hero">
       <span className="exs-hero-glow" aria-hidden="true" />
       <div className="exs-hero-main">
-        <h1>Exam scheduling</h1>
+        <div className="exs-hero-title">
+          {onBack && <button type="button" className="exs-hero-back" onClick={onBack} aria-label="Back to previous section" title="Back to previous section">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+          </button>}
+          <h1>Exam scheduling</h1>
+        </div>
         {term && (
           <div className="exs-hero-term" aria-label={`Current academic term: ${term.label}`}>
             <span className="exs-hero-term-icon"><I d={IC.calendar} size={20} /></span>
@@ -614,7 +619,7 @@ function Workspace({ api, schedule, onChanged, onDeleted, notify, onError }) {
   );
 }
 
-export default function ExamSchedulingPage({ base, token }) {
+export default function ExamSchedulingPage({ base, token, onBack }) {
   const api = useApi(base, token);
   const [overview, setOverview] = useState(null);
   const [termId, setTermId] = useState('');
@@ -690,7 +695,7 @@ export default function ExamSchedulingPage({ base, token }) {
   const ready = overview?.readiness;
   return (
     <div className="exs-page">
-      <Hero term={overview?.term} />
+      <Hero term={overview?.term} onBack={onBack} />
       <SetupCard overview={overview} termId={termId} startDate={startDate} setStartDate={setStartDate}
         onGenerate={() => setConfirmGenerate(true)} generating={generating} step={step}
         duplicate={duplicate} onOpenDuplicate={() => { setSelectedId(duplicate.id); setTimeout(() => workspaceRef.current?.scrollIntoView({ behavior: prefersLessMotion() ? 'auto' : 'smooth', block: 'start' }), 80); }} />

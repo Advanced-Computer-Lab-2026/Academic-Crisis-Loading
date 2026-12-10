@@ -523,7 +523,8 @@ async function chatPeer(req) {
 
 router.get('/chat/threads', only('advisor'), h(async (req, res) => {
   const students = await User.find({
-    $or: [{ assignedAdvisor: req.me._id }, { advisor: req.me._id }],
+    // Same rule as chatPeer: assignedAdvisor decides; the old advisor field only counts when it is empty.
+    $or: [{ assignedAdvisor: req.me._id }, { assignedAdvisor: { $in: [null] }, advisor: req.me._id }],
     role: { $in: ['advising_student', 'advising-student'] }, isActive: { $ne: false }
   }).select('name fullName email studentId').lean();
   const stats = await AdvisingMessage.aggregate([

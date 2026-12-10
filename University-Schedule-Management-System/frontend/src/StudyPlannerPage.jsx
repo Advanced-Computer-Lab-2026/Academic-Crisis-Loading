@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import PageTitleBack from './PageTitleBack.jsx';
 import { createPortal } from 'react-dom';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import ErrorDialog from './ErrorDialog.jsx';
@@ -698,7 +699,8 @@ function confirmText(s, action) {
   return `Are you sure you want to rebook this session for ${s.suggestion.dateLabel} at ${s.suggestion.startTime} in ${s.suggestion.room}?`;
 }
 
-export default function StudyPlannerPage({ base, token, onOpenSchedule }) {
+export default function StudyPlannerPage({ base, token, onOpenSchedule, onBack }) {
+  const title = onBack ? <PageTitleBack onBack={onBack} noHelp><h1 className="sp-title">Study Planner</h1></PageTitleBack> : <h1 className="sp-title">Study Planner</h1>;
   const api = useApi(base, token);
   const [overview, setOverview] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -904,13 +906,13 @@ export default function StudyPlannerPage({ base, token, onOpenSchedule }) {
   );
 
   if (loadError) {
-    return <section className="sp-page"><h1 className="sp-title">Study Planner</h1>
+    return <section className="sp-page">{title}
       <ErrorDialog title="Couldn’t open the Study Planner" message={loadError} onClose={() => setLoadError('')} /></section>;
   }
   if (!overview) {
     return (
       <section className="sp-page" aria-busy="true">
-        <header className="sp-head"><h1 className="sp-title">Study Planner</h1></header>
+        <header className="sp-head">{title}</header>
         <div className="sp-toolbar sp-toolbar-skeleton" aria-hidden="true">
           {[0, 1, 2].map((i) => <div className="sp-tool" key={i}><i className="sp-sk" style={{ width: 60, height: 10 }} /><i className="sp-sk" style={{ height: 44, borderRadius: 10 }} /></div>)}
         </div>
@@ -931,7 +933,7 @@ export default function StudyPlannerPage({ base, token, onOpenSchedule }) {
   return (
     <section className="sp-page" ref={pageRef}>
       <header className="sp-head">
-        <h1 className="sp-title">Study Planner</h1>
+        {title}
         {(overview.eligible || counts > 0) && (() => {
           const invites = sessions?.invitations.length || 0;
           const upcoming = sessions?.upcoming.length || 0;

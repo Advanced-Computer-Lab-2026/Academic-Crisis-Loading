@@ -1,6 +1,8 @@
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './advising-meetings.css';
+import AppConfirmDialog from './AppConfirmDialog.jsx';
+import LoginSuccessToast from './LoginSuccessToast.jsx';
 
 // Small fetch helper bound to the signed-in user's token.
 const AUTH = { base: '', token: '' };
@@ -332,16 +334,23 @@ export function SlotPicker({ api, timezone, date, time, onChange, excludeId, tod
   );
 }
 
+// The app's timed message at the bottom right, outside any blurred container.
+export function AmToast({ text, onDismiss }) {
+  return createPortal(<LoginSuccessToast key={text} topLayer message={text} dismissLabel="Dismiss message" onDismiss={onDismiss} />, document.body);
+}
+
 // Success messages go away by themselves after a few seconds; errors stay a little longer.
 export function Notice({ notice, onClose }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const dismiss = useCallback(() => closeRef.current && closeRef.current(), []);
   useEffect(() => {
-    if (!notice) return undefined;
-    const timer = setTimeout(() => closeRef.current && closeRef.current(), notice.type === 'error' ? 9000 : 4000);
+    if (!notice || notice.type !== 'error') return undefined;
+    const timer = setTimeout(() => closeRef.current && closeRef.current(), 9000);
     return () => clearTimeout(timer);
   }, [notice]);
   if (!notice) return null;
+  if (notice.type !== 'error') return <AmToast text={notice.text} onDismiss={dismiss} />;
   return (
     <div className={`notice am-notice ${notice.type === 'error' ? 'error-notice' : 'success-notice'}`} role={notice.type === 'error' ? 'alert' : 'status'}>
       <span className="notice-icon">{notice.type === 'error' ? '!' : '✓'}</span>
@@ -426,12 +435,15 @@ function RescheduleCard({ message, role, api, timezone, onDone, onRequestLater }
   const r = message.reschedule || {};
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [ask, setAsk] = useState('');
+  const [done, setDone] = useState('');
+  const clearDone = useCallback(() => setDone(''), []);
   const isStudent = role === 'student';
   const was = r.oldStartsAt ? formatWhen(r.oldStartsAt, r.oldEndsAt, timezone) : null;
   const next = r.startsAt ? formatWhen(r.startsAt, r.endsAt, timezone) : null;
   async function answer(action) {
     setBusy(action); setError('');
-    try { await api(`/${r.meetingId}/proposal/${action}`, { method: 'PATCH', body: JSON.stringify({}) }); await onDone(); }
+    try { await api(`/${r.meetingId}/proposal/${action}`, { method: 'PATCH', body: JSON.stringify({}) }); setDone(action === 'accept' ? 'New time accepted. The meeting is back on your calendar.' : 'New time rejected. Your advisor was told.'); await onDone(); }
     catch (e) { setError(e.message); }
     finally { setBusy(''); }
   }
@@ -445,11 +457,20 @@ function RescheduleCard({ message, role, api, timezone, onDone, onRequestLater }
       {r.status === 'proposed' && (isStudent
         ? (
           <div className="am-resched-actions">
-            <button type="button" className="am-btn primary" disabled={Boolean(busy)} onClick={() => answer('accept')}>{busy === 'accept' ? 'Working…' : 'Accept new time'}</button>
-            <button type="button" className="am-btn danger" disabled={Boolean(busy)} onClick={() => answer('decline')}>{busy === 'decline' ? 'Working…' : 'Reject'}</button>
+            <button type="button" className="am-btn primary" disabled={Boolean(busy)} onClick={() => setAsk('accept')}>{busy === 'accept' ? 'Working…' : 'Accept new time'}</button>
+            <button type="button" className="am-btn danger" disabled={Boolean(busy)} onClick={() => setAsk('decline')}>{busy === 'decline' ? 'Working…' : 'Reject'}</button>
           </div>
         )
         : <p className="am-resched-state">Waiting for the student to accept or reject.</p>)}
+      {ask && <AppConfirmDialog
+        title={ask === 'accept' ? 'Accept the new time?' : 'Reject the new time?'}
+        lead={next ? `${next.day}, ${next.time}` : undefined}
+        points={ask === 'accept'
+          ? [{ text: 'The meeting is booked again at this time.', tone: 'good' }, { text: 'Your advisor is told straight away.' }]
+          : [{ text: 'The meeting stays cancelled.', tone: 'bad' }, { text: 'You can send a new request or message your advisor later.' }]}
+        confirmLabel={ask === 'accept' ? 'Accept new time' : 'Reject time'} danger={ask === 'decline'}
+        onConfirm={async () => { const a = ask; setAsk(''); await answer(a); }} onClose={() => setAsk('')} />}
+      {done && <AmToast text={done} onDismiss={clearDone} />}
       {r.status === 'accepted' && <p className="am-resched-state is-ok">{isStudent ? 'You accepted. The meeting is back on your calendar.' : 'The student accepted. The meeting is booked again.'}</p>}
       {r.status === 'declined' && (isStudent
         ? (
@@ -468,6 +489,9 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
   const [messages, setMessages] = useState(null);
   const [text, setText] = useState('');
   const [asking, setAsking] = useState(false);
+  const [askSend, setAskSend] = useState(false);
+  const [sent, setSent] = useState('');
+  const clearSent = useCallback(() => setSent(''), []);
   const [slot, setSlot] = useState({ date: '', time: '' });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -512,16 +536,17 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
 
   useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages?.length]);
 
-  async function send() {
+  async function send(confirmed = false) {
     const body = text.trim();
     if (!body || sending) return;
     setError('');
     if (asking && !slot.time) { setError('Pick a day and a time for the meeting.'); return; }
+    if (asking && !confirmed) { setAskSend(true); return; }
     setSending(true);
     try {
       if (asking) {
         await api('', { method: 'POST', body: JSON.stringify({ description: body, ...slot }) });
-        setAsking(false); setSlot({ date: '', time: '' });
+        setAsking(false); setSlot({ date: '', time: '' }); setSent('Meeting request sent. Your advisor will answer soon.');
       } else {
         await api('/chat', { method: 'POST', body: JSON.stringify({ text: body, student: studentId }) });
       }
@@ -574,6 +599,11 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
           ))}
       </div>
       {loadError && <p className="am-hint am-error am-pad">{loadError}</p>}
+      {askSend && <AppConfirmDialog title="Send this meeting request?"
+        lead={slot.date && slot.time ? `${slot.date} at ${slot.time}` : undefined}
+        points={[{ text: 'Your advisor gets the request and can accept, move or reject it.', tone: 'good' }, { text: 'You will be notified when they answer.' }]}
+        confirmLabel="Send request" onConfirm={async () => { setAskSend(false); await send(true); }} onClose={() => setAskSend(false)} />}
+      {sent && <AmToast text={sent} onDismiss={clearSent} />}
       <div className="am-composer">
         {role === 'student' && <div className="am-grip" role="separator" aria-orientation="horizontal" aria-label="Drag to make the chat taller or shorter. Double-click to reset." title="Drag to resize the chat · double-click to reset" tabIndex={0}
           onPointerDown={gripDown} onKeyDown={gripKey} onDoubleClick={() => { setChatH(0); keepH(0); }} />}
@@ -594,7 +624,7 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
             placeholder={asking ? 'What is the meeting for?' : 'Write a message…'}
             onChange={e => setText(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-          <button type="button" className="am-sendbtn" disabled={sending || !text.trim()} onClick={send}>{asking ? 'Send request' : 'Send'}</button>
+          <button type="button" className="am-sendbtn" disabled={sending || !text.trim()} onClick={() => send()}>{asking ? 'Send request' : 'Send'}</button>
         </div>
       </div>
     </section>
@@ -843,7 +873,7 @@ export function AgendaList({ meetings, timezone, nameOf, renderActions }) {
                     <span className="am-agenda-time">{clock(m.startsAt)}</span>
                     <span className="am-chat-av">{initialsOf(name)}</span>
                     <div className="am-agenda-main">
-                      <b>{name}{m.status === 'pending' && <StatusBadge meeting={m} />}</b>
+                      <b>{name}</b>
                       <span className="am-meta" title={m.description}>{m.description}</span>
                     </div>
                     <div className="am-actions">{renderActions(m)}</div>
@@ -1282,6 +1312,7 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
   const [confirm, setConfirm] = useState(null);
   const [confirmNote, setConfirmNote] = useState('');
   const [confirmBusy, setConfirmBusy] = useState(false);
+  const [arcAsk, setArcAsk] = useState(null); // { kind: 'archive' | 'restore', ids }
   const [dragM, setDragM] = useState(null);
   const [binOver, setBinOver] = useState(false);
   const [layout, setLayout] = useState(loadLayout);
@@ -1379,6 +1410,8 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
     setArchived(a => { const n = new Set(a); ids.forEach(id => n.delete(id)); return n; });
     if (notify) notify(ids.length === 1 ? 'Moved back to the desk.' : `${ids.length} meetings moved back to the desk.`);
   };
+  const askArchive = ids => { if (!acceptedIn(new Set(ids)).length) return; setMenu(null); setArcAsk({ kind: 'archive', ids }); };
+  const askRestore = ids => { if (ids.length) setArcAsk({ kind: 'restore', ids }); };
   const toggleSel = m => setSel(prev => { const n = new Set(prev); if (n.has(m._id)) n.delete(m._id); else n.add(m._id); return n; });
   const clearSel = () => { setSel(new Set()); setSelMode(false); };
   const selecting = selMode || sel.size > 0;
@@ -1577,7 +1610,7 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
                   onDragStart={() => setDragM(m)} onDragMove={e => { setBinOver(hitBin(e) && !needsReschedule(m)); setArchOver(m.status === 'accepted' && hitEl(archRef, e)); }}
                   onRelease={e => {
                     if (hitBin(e) && !needsReschedule(m)) { askTrash(m); return true; }
-                    if (hitEl(archRef, e)) { if (m.status === 'accepted') archiveIds(sel.has(m._id) ? [...sel] : [m._id]); return true; }
+                    if (hitEl(archRef, e)) { if (m.status === 'accepted') askArchive(sel.has(m._id) ? [...sel] : [m._id]); return true; }
                     return false;
                   }}
                   onDragEnd={() => { setDragM(null); setBinOver(false); setArchOver(false); }}
@@ -1614,7 +1647,7 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
           <div className="am-selbar" role="toolbar" aria-label="Selected folders">
             <b>{sel.size} selected</b>
             <button type="button" className="am-btn ghost" onClick={selectAllVisible}>Select all accepted</button>
-            <button type="button" className="am-btn primary" disabled={!selAccepted} onClick={() => archiveIds([...sel])}>Move to archive{selAccepted ? ` (${selAccepted})` : ''}</button>
+            <button type="button" className="am-btn primary" disabled={!selAccepted} onClick={() => askArchive([...sel])}>Move to archive{selAccepted ? ` (${selAccepted})` : ''}</button>
             <button type="button" className="am-btn ghost" onClick={clearSel}>Clear</button>
             {sel.size > selAccepted && <span className="am-selbar-note">Requests stay on the desk until you answer them.</span>}
           </div>
@@ -1652,7 +1685,7 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
             <p className="am-ctx-head">{nameOf(menu.m)}</p>
             <button type="button" role="menuitem" onClick={() => openFolder(menu.m)}>Open</button>
             <button type="button" role="menuitem" onClick={() => { toggleSel(menu.m); setMenu(null); }}>{sel.has(menu.m._id) ? 'Deselect' : 'Select'}</button>
-            {menu.m.status === 'accepted' && !archived.has(menu.m._id) && <button type="button" role="menuitem" onClick={() => archiveIds(sel.has(menu.m._id) ? [...sel] : [menu.m._id])}>{sel.has(menu.m._id) && sel.size > 1 ? `Move ${sel.size} to archive` : 'Move to archive'}</button>}
+            {menu.m.status === 'accepted' && !archived.has(menu.m._id) && <button type="button" role="menuitem" onClick={() => askArchive(sel.has(menu.m._id) ? [...sel] : [menu.m._id])}>{sel.has(menu.m._id) && sel.size > 1 ? `Move ${sel.size} to archive` : 'Move to archive'}</button>}
             {menu.m.status === 'pending' && <button type="button" role="menuitem" onClick={() => { const m = menu.m; setMenu(null); onAccept(m); }}>Accept</button>}
             {canJoinNow(menu.m) && menu.m.meetLink && <a role="menuitem" href={menu.m.meetLink} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(null)}>Join meeting</a>}
             {needsReschedule(menu.m)
@@ -1679,7 +1712,7 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
                 {archivedList.length ? (
                   <>
                     <ListFilters view={arch} onChange={setBy} />
-                    <div className="am-arch-bar"><span className="am-meta">{arch.shown.length} {arch.shown.length === 1 ? 'meeting' : 'meetings'} · they still happen, they are just off the desk</span><button type="button" className="am-btn ghost" disabled={!arch.shown.length} onClick={() => restoreIds(arch.shown.map(m => m._id))}>{arch.student || arch.month ? 'Restore shown' : 'Restore all'}</button></div>
+                    <div className="am-arch-bar"><span className="am-meta">{arch.shown.length} {arch.shown.length === 1 ? 'meeting' : 'meetings'} · they still happen, they are just off the desk</span><button type="button" className="am-btn ghost" disabled={!arch.shown.length} onClick={() => askRestore(arch.shown.map(m => m._id))}>{arch.student || arch.month ? 'Restore shown' : 'Restore all'}</button></div>
                     {!arch.shown.length && <p className="am-hint am-pad">No meetings match this student and month.</p>}
                     <ul className="am-bin-list">
                       {arch.shown.map(m => {
@@ -1694,7 +1727,7 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
                               {m.description && <p className="am-desc" title={m.description}>{m.description}</p>}
                             </div>
                             <JoinButton meeting={m} />
-                            <button type="button" className="am-btn ghost" onClick={() => restoreIds([m._id])}>Restore</button>
+                            <button type="button" className="am-btn ghost" onClick={() => askRestore([m._id])}>Restore</button>
                           </li>
                         );
                       })}
@@ -1748,6 +1781,18 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
           </div>
         )}
 
+        {arcAsk && (() => {
+          const n = arcAsk.kind === 'archive' ? acceptedIn(new Set(arcAsk.ids)).length : arcAsk.ids.length;
+          const what = n === 1 ? 'this meeting' : `these ${n} meetings`;
+          return <AppConfirmDialog
+            title={arcAsk.kind === 'archive' ? `Move ${what} to the archive?` : `Move ${what} back to the desk?`}
+            points={arcAsk.kind === 'archive'
+              ? [{ text: 'The meeting still happens; it just leaves the desk.', tone: 'good' }, { text: 'You can restore it from Archive at any time.' }]
+              : [{ text: 'It shows on the desk again with your other meetings.', tone: 'good' }]}
+            confirmLabel={arcAsk.kind === 'archive' ? 'Move to archive' : 'Restore'}
+            onConfirm={() => { const a = arcAsk; setArcAsk(null); if (a.kind === 'archive') archiveIds(a.ids); else restoreIds(a.ids); }}
+            onClose={() => setArcAsk(null)} />;
+        })()}
         {confirm && (
           <div className="am-dt-overlay am-dt-overlay-top" onClick={e => { if (e.target === e.currentTarget) endConfirm(); }}>
             <div className="am-confirm" role="alertdialog" aria-modal="true" aria-label="Move to bin">

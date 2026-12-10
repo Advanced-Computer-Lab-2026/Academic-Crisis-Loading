@@ -1,0 +1,20 @@
+.sign-out-dialog.app-confirm { width: min(560px, calc(100% - 32px)); box-sizing: border-box; padding: 34px 36px 30px; }
+.app-confirm::backdrop { background: #17223866; backdrop-filter: blur(3px); }
+.app-confirm-body { margin-top: 12px; color: var(--md-on-surface-v, #5E5878); font-size: .875rem; line-height: 1.55; }
+.app-confirm-lead { margin: 0 0 12px; }
+.app-confirm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.app-confirm-list li { display: flex; align-items: flex-start; gap: 10px; }
+.app-confirm-dot { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%;
+  background: color-mix(in srgb, var(--md-primary, #6744C2) 14%, transparent); color: var(--md-primary, #6744C2); }
+.app-confirm-list li.is-good .app-confirm-dot { background: color-mix(in srgb, #15803D 14%, transparent); color: #15803D; }
+.app-confirm-list li.is-warn .app-confirm-dot { background: color-mix(in srgb, #B45309 16%, transparent); color: #B45309; }
+.app-confirm-list li.is-bad .app-confirm-dot { background: color-mix(in srgb, #B42318 14%, transparent); color: #B42318; }
+.app-confirm-note { margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; font-size: .8125rem;
+  background: color-mix(in srgb, var(--md-primary, #6744C2) 8%, transparent); }
+.app-confirm .sign-out-actions { margin-top: 28px; flex-wrap: wrap; }
+.app-confirm .sign-out-actions button { min-width: 96px; min-height: 44px; }
+.app-confirm .app-confirm-danger { background: #B42318; border-color: #B42318; }
+@media (max-width: 560px) {
+  .sign-out-dialog.app-confirm { padding: 28px 22px 24px; }
+  .app-confirm .sign-out-actions button { flex: 1 1 auto; }
+}

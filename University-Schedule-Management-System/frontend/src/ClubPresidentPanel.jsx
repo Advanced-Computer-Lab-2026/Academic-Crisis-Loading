@@ -1,12 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
 import ClubScheduleEditor, { initialScheduleState, schedulePayload, cleanEvents, localDateInputValue } from './ClubScheduleEditor.jsx';
-import AccountStatusConfirmation from './AccountStatusConfirmation.jsx';
-import { eventsPdfPath, STATUS_TEXT } from './clubsApi.js';
+import { eventsPdfPath, STATUS_TEXT, formatDate } from './clubsApi.js';
+import AppConfirmDialog from './AppConfirmDialog.jsx';
 import SearchBar from './SearchBar.jsx';
 import ListSkeleton from './ListSkeleton.jsx';
 import './clubs.css';
 
 const APPLICATION_TEXT = { pending: 'Waiting for your decision', approved: 'Approved', rejected: 'Rejected' };
+const initialsOf = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
+const Icon = ({ d, size = 18 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d.map((path) => <path key={path} d={path} />)}</svg>;
+const ICONS = {
+  users: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
+  layers: ['m12 2 10 5-10 5L2 7l10-5Z', 'm2 17 10 5 10-5', 'm2 12 10 5 10-5'],
+  calendar: ['M8 2v4M16 2v4', 'M3 10h18', 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z'],
+  inbox: ['M22 12h-6l-2 3h-4l-2-3H2', 'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z'],
+  arrow: ['M5 12h14', 'm12 5 7 7-7 7'],
+  download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm7 10 5 5 5-5', 'M12 15V3']
+};
+const STATUS_NOTE = {
+  none: ['info', 'Add the weekly sessions for each track, then submit them to the administrator.'],
+  draft: ['info', 'Draft. Finish the sessions, then submit them to the administrator.'],
+  submitted: ['wait', 'Submitted. The administrator will review and publish it. You can still add events.'],
+  published: ['good', 'Published. Students can apply now. Ask the administrator if the sessions must change. You can still add events.']
+};
 
 function Applications({ club, termId, request, onError, onViewApplication }) {
   const [items, setItems] = useState([]);
@@ -38,6 +54,15 @@ function Applications({ club, termId, request, onError, onViewApplication }) {
 
   return (
     <div className="clubs-applications" id={`club-applications-${club.id}`}>
+      <div className="cp-app-summary" role="group" aria-label="Filter applications by status">
+        {[['all', 'All applications', items.length], ['pending', 'Waiting for you', items.filter((a) => a.status === 'pending').length],
+          ['approved', 'Approved', items.filter((a) => a.status === 'approved').length], ['rejected', 'Rejected', items.filter((a) => a.status === 'rejected').length]]
+          .map(([key, label, count]) => (
+            <button type="button" key={key} className={`cp-app-summary-item is-${key}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+              <b>{loading ? '–' : count}</b><span>{label}</span>
+            </button>
+          ))}
+      </div>
       <SearchBar
         className="clubs-president-application-search"
         value={query}
@@ -65,26 +90,26 @@ function Applications({ club, termId, request, onError, onViewApplication }) {
       {loading
         ? <ListSkeleton rows={5} label="Loading club applications…" />
         : !shown.length && <p className="clubs-empty">{items.length ? 'No applications match your search or status filter.' : 'No applications here.'}</p>}
-      {!loading && <ul className="clubs-requests big">
+      {!loading && <ul className="cp-app-list">
         {shown.map((a) => (
-          <li key={a.id}>
-            <div className="app-head">
-              <div>
-                <strong>{a.fullName}</strong>
+          <li key={a.id} className={`cp-app-row is-${a.status}`}>
+            <span className="cp-app-avatar" aria-hidden="true">{initialsOf(a.fullName)}</span>
+            <div className="cp-app-main">
+              <strong>{a.fullName}</strong>
+              <div className="cp-app-sub">
                 <span className="club-tag">{a.trackName || 'General'}</span>
                 {a.isTrackHead && (
                   <span className="clubs-track-head-badge">
                     {a.status === 'approved' ? 'Track head' : a.status === 'rejected' ? 'Head request rejected' : 'Head requested'}
                   </span>
                 )}
-              </div>
-              <div className="clubs-admin-application-actions">
-                <span className={`club-status ${a.status === 'approved' ? 'on' : a.status === 'rejected' ? 'off' : 'wait'}`}>{APPLICATION_TEXT[a.status]}</span>
-                <button type="button" className="secondary-button clubs-admin-view-application" onClick={() => onViewApplication(a, club)}>
-                  View application
-                </button>
+                {a.createdAt && <span className="cp-app-date">Applied {formatDate(a.createdAt)}</span>}
               </div>
             </div>
+            <span className={`club-status ${a.status === 'approved' ? 'on' : a.status === 'rejected' ? 'off' : 'wait'}`}>{APPLICATION_TEXT[a.status]}</span>
+            <button type="button" className="cp-app-view" onClick={() => onViewApplication(a, club)}>
+              <span>View application</span><Icon d={ICONS.arrow} size={16} />
+            </button>
           </li>
         ))}
       </ul>}
@@ -142,22 +167,33 @@ function ManagedClub({ club, termId, request, scheduleBlocks, onChanged, onMessa
   }
 
   return (
-    <li className="club-card wide">
-      <div className="club-card-head">
-        <div>
+    <li className={`club-card wide cp-club is-${status}`}>
+      <header className="cp-hero">
+        <span className="cp-hero-avatar" aria-hidden="true">{club.name.trim().charAt(0).toUpperCase()}</span>
+        <div className="cp-hero-copy">
+          <span className="cp-kicker">YOU LEAD THIS CLUB</span>
           <h2>{club.name}</h2>
-          <span className="club-tag">{club.category || 'Club'}</span>
+          <div className="cp-hero-tags">
+            <span className="club-tag">{club.category || 'Club'}</span>
+            <span className={`cp-status is-${status}`}><i aria-hidden="true" />{STATUS_TEXT[status]}</span>
+          </div>
         </div>
-        <div className="club-card-head-actions">
-          <span className={`club-status ${status === 'published' ? 'on' : status === 'submitted' ? 'wait' : ''}`}>{STATUS_TEXT[status]}</span>
-          <button type="button" className="clubs-btn clubs-applications-toggle" onClick={() => onOpenApplications(club.id)}>
-            Applications{club.pendingApplications ? ` (${club.pendingApplications} waiting)` : ''}
-          </button>
-        </div>
-      </div>
-      {status === 'draft' && reviewNote && <p className="clubs-warning">The administrator sent it back: {reviewNote}</p>}
-      {status === 'submitted' && <p className="clubs-hint">Submitted. The administrator will review and publish it. You can still add events.</p>}
-      {status === 'published' && <p className="clubs-hint">Published. Students can apply now. Ask the administrator if the sessions must change. You can still add events.</p>}
+        <button type="button" className="cp-apps-btn clubs-applications-toggle" onClick={() => onOpenApplications(club.id)}>
+          <span className="cp-apps-icon"><Icon d={ICONS.inbox} /></span>
+          <span className="cp-apps-copy"><b>Applications</b><small>{club.pendingApplications ? `${club.pendingApplications} waiting for you` : 'Review applicants'}</small></span>
+          {club.pendingApplications > 0 && <span className="cp-apps-badge">{club.pendingApplications}</span>}
+          <Icon d={ICONS.arrow} size={16} />
+        </button>
+      </header>
+      <dl className="cp-stats">
+        <div className="is-violet"><span className="cp-stat-icon"><Icon d={ICONS.users} /></span><dt>Members this term</dt><dd>{club.memberCount}{club.maxMembers ? <small> / {club.maxMembers}</small> : null}</dd></div>
+        <div className="is-blue"><span className="cp-stat-icon"><Icon d={ICONS.layers} /></span><dt>Tracks</dt><dd>{club.tracks.length}</dd></div>
+        <div className="is-teal"><span className="cp-stat-icon"><Icon d={ICONS.calendar} /></span><dt>Events</dt><dd>{club.schedule.events.length}</dd></div>
+        <div className="is-amber"><span className="cp-stat-icon"><Icon d={ICONS.inbox} /></span><dt>Waiting applications</dt><dd>{club.pendingApplications || 0}</dd></div>
+      </dl>
+      {status === 'draft' && reviewNote
+        ? <p className="clubs-warning">The administrator sent it back: {reviewNote}</p>
+        : STATUS_NOTE[status] && <p className={`clubs-callout is-${STATUS_NOTE[status][0]}`}>{STATUS_NOTE[status][1]}</p>}
 
       <ClubScheduleEditor club={club} state={state} onChange={setState} scheduleBlocks={scheduleBlocks}
         sessionsDisabled={!editable || busy} sessionsReadOnly={!editable} eventsDisabled={busy} />
@@ -171,11 +207,7 @@ function ManagedClub({ club, termId, request, scheduleBlocks, onChanged, onMessa
           </span>
         </p>
       )}
-      <p className="club-meta clubs-member-count">
-        <strong>{club.memberCount}</strong>
-        <span>member{club.memberCount === 1 ? '' : 's'} this term</span>
-      </p>
-      <div className="clubs-actions left wrap">
+      <div className="clubs-actions left wrap cp-actions">
         {eventsNeedSaving && (
           <p className={`clubs-event-save-status${hasIncompleteEvent ? ' is-invalid' : ''}`} role="status">
             {hasIncompleteEvent
@@ -199,19 +231,20 @@ function ManagedClub({ club, termId, request, scheduleBlocks, onChanged, onMessa
             Withdraw to edit sessions
           </button>
         )}
-        <button type="button" className="clubs-btn secondary"
-          onClick={() => request.download(eventsPdfPath(club.id, termId), 'events.pdf').catch((e) => onError(e.message))}>
-          Download events PDF
+        <button type="button" className="clubs-btn secondary cp-download"
+          onClick={() => request.download(eventsPdfPath(club.id, termId), 'events.pdf').then(() => onMessage('Events PDF downloaded.')).catch((e) => onError(e.message))}>
+          <Icon d={ICONS.download} size={16} />Download events PDF
         </button>
       </div>
       {withdrawConfirmation && (
-        <AccountStatusConfirmation
-          message="Withdraw this schedule from administrator review? It will return to draft so you can edit it, and you’ll need to submit it again."
-          dismissLabel="Close schedule withdrawal confirmation"
-          onCancel={() => setWithdrawConfirmation(false)}
+        <AppConfirmDialog
+          title="Are you sure you want to withdraw the schedule from review?"
+          points={[{ text: 'It goes back to Draft so you can edit the sessions.' }, { text: 'You need to submit it again afterwards.', tone: 'warn' }]}
+          confirmLabel="Yes, withdraw"
+          onClose={() => setWithdrawConfirmation(false)}
           onConfirm={() => {
             setWithdrawConfirmation(false);
-            run(`/api/clubs/${club.id}/schedule/withdraw`, { method: 'POST', body: JSON.stringify({ term: termId }) });
+            return run(`/api/clubs/${club.id}/schedule/withdraw`, { method: 'POST', body: JSON.stringify({ term: termId }) });
           }}
         />
       )}
@@ -228,20 +261,19 @@ export default function ClubPresidentPanel({ request, termId, clubs, scheduleBlo
       <div className="clubs-president">
         <section className="clubs-page clubs-president-applications-page">
           <button type="button" className="clubs-btn secondary clubs-application-back" onClick={() => onOpenApplications(null)}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <span className="clubs-back-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M19 12H5m7 7-7-7 7-7" />
-            </svg>
+            </svg></span>
             <span>Back to club schedule</span>
           </button>
-          <header className="clubs-heading">
-            <div>
-              <span className="clubs-application-kicker">CLUB APPLICATIONS</span>
+          <header className="clubs-heading cp-apps-hero">
+            <span className="cp-hero-avatar" aria-hidden="true">{applicationsClub.name.trim().charAt(0).toUpperCase()}</span>
+            <div className="cp-hero-copy">
+              <span className="cp-kicker">CLUB APPLICATIONS</span>
               <h1>{applicationsClub.name}</h1>
-              <p>Review applications for this club and term.</p>
+              <p>Review who applied this term, open an application to approve or reject it.</p>
             </div>
-            <span className={`club-status ${applicationsClub.schedule.status === 'published' ? 'on' : applicationsClub.schedule.status === 'submitted' ? 'wait' : ''}`}>
-              {STATUS_TEXT[applicationsClub.schedule.status]}
-            </span>
+            <span className={`cp-status is-${applicationsClub.schedule.status}`}><i aria-hidden="true" />{STATUS_TEXT[applicationsClub.schedule.status]}</span>
           </header>
           <Applications club={applicationsClub} termId={termId} request={request} onError={onError} onViewApplication={onViewApplication} />
         </section>
