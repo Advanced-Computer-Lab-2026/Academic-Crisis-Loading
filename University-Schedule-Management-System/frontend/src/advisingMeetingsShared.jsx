@@ -137,7 +137,6 @@ export async function loadAdvisingHours() {
     if (res.ok) setAdvisingHours(await res.json());
   } catch { /* keep the default hours */ }
 }
-const LATEST_START = '17:00'; // meetings can never start at or after 5 PM
 const FULL_DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const listOf = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 const isOpenDay = ymd => ADVISING_HOURS.openDays.includes(weekdayOf(ymd));
@@ -168,12 +167,12 @@ const monthKey = ymd => ymd.slice(0, 7);
 // Clock face: pick the hour, then any minute (click or drag around the dial, or use the arrow keys).
 const CLOCK_HOURS = [12, 13, 14, 15, 16, 17, 18, 19, 8, 9, 10, 11];
 const toTime = n => `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}`;
-const minutesIn = h => Array.from({ length: 60 }, (_, m) => toTime(h * 60 + m));
+const minutesIn = h => h === 24 ? ['24:00'] : Array.from({ length: 60 }, (_, m) => toTime(h * 60 + m));
 // A 30-minute meeting at any minute needs every half-hour slot it touches to be free.
 const fitsFree = (free, t) => {
   const n = toMinutes(t);
   const base = n - (n % 30);
-  return free.includes(toTime(base)) && (n === base || base + 30 >= toMinutes(LATEST_START) || free.includes(toTime(base + 30)));
+  return free.includes(toTime(base)) && (n === base || free.includes(toTime(base + 30)));
 };
 const withinHours = t => t >= ADVISING_HOURS.from && toMinutes(t) + 30 <= toMinutes(ADVISING_HOURS.to);
 function ClockPicker({ value, onPick, isOk, isUsual }) {
@@ -277,8 +276,7 @@ export function SlotPicker({ api, timezone, date, time, onChange, excludeId, tod
       // Only the advisor's open days that still have a time this person may pick.
       .then(d => {
         if (!live) return;
-        const open = (d.days || []).filter(x => isOpenDay(x.date))
-          .map(x => ({ ...x, times: (x.times || []).filter(t => t < LATEST_START) }));
+        const open = (d.days || []).filter(x => isOpenDay(x.date));
         const pickable = x => x.times.some(t => minutesIn(Number(t.slice(0, 2))).some(m => fitsFree(x.times, m) && (anyTime || withinHours(m))));
         setDays(open.filter(pickable));
         setRaw(Object.fromEntries(open.map(x => [x.date, x.times])));
@@ -322,7 +320,7 @@ export function SlotPicker({ api, timezone, date, time, onChange, excludeId, tod
               {calOpen && <MiniCalendar available={available} value={date} onPick={pick} minDay={minDay} maxDay={maxDay} />}
             </>}
       </div>
-      {days?.length > 0 && (
+      {days?.length > 0 && !calOpen && (
         <div className="form-field">
           <span>Time{timezone ? ` (${timezone.replace('_', ' ')})` : ''}</span>
           {chosen
@@ -1815,9 +1813,9 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
   );
 }
 // ---------- Office hours editor (advisor) ----------
-const EDIT_DAYS = [[0, 'Sun'], [1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu']];
-const OPENS = 9 * 60;
-const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17];
+const EDIT_DAYS = [[0, 'Sun'], [1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat']];
+const DAY_END = 24 * 60;
+const HOURS = Array.from({ length: 25 }, (_, hour) => hour);
 const WHEEL_ROW = 36; // matches .am-wheel button height in the CSS
 
 // Alarm-style wheel: scroll up or down, click a number, or use the arrow keys.
@@ -1885,9 +1883,9 @@ export function HoursEditor({ notify, onDone }) {
   const valid = days.length > 0 && toMinutes(to) - toMinutes(from) >= 30;
   const toggleDay = d => setDays(list => (list.includes(d) ? list.filter(x => x !== d) : [...list, d].sort()));
   // Moving the start past the end pushes the end an hour later.
-  const pickFrom = v => { setFrom(v); if (toMinutes(to) - toMinutes(v) < 30) setTo(toTime(Math.min(toMinutes(v) + 60, toMinutes(LATEST_START)))); };
-  const fromOk = t => toMinutes(t) >= OPENS && toMinutes(t) <= toMinutes(LATEST_START) - 30;
-  const toOk = t => toMinutes(t) >= toMinutes(from) + 30 && toMinutes(t) <= toMinutes(LATEST_START);
+  const pickFrom = v => { setFrom(v); if (toMinutes(to) - toMinutes(v) < 30) setTo(toTime(Math.min(toMinutes(v) + 60, DAY_END))); };
+  const fromOk = t => toMinutes(t) <= DAY_END - 30;
+  const toOk = t => toMinutes(t) >= toMinutes(from) + 30 && toMinutes(t) <= DAY_END;
   async function save() {
     setBusy(true); setError('');
     try {
@@ -1904,7 +1902,7 @@ export function HoursEditor({ notify, onDone }) {
   }
   return (
     <div className="am-hrs">
-      <p className="am-meta">Students can only book you on these days and times. Meetings are 30 minutes and can’t start after 5 PM.</p>
+      <p className="am-meta">Students can book 30-minute meetings on the days and times you select.</p>
       <div className="am-sign">
         <svg className="am-sign-rope" viewBox="0 0 120 40" aria-hidden="true"><path d="M8 40 60 7l52 33" fill="none" stroke="currentColor" strokeWidth="1.5" /><circle cx="60" cy="7" r="5" /></svg>
         <div className="am-sign-board">

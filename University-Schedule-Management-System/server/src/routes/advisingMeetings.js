@@ -6,26 +6,24 @@ import { User } from '../models/User.js';
 import { AdvisingMeeting } from '../models/AdvisingMeeting.js';
 import { AdvisingMessage } from '../models/AdvisingMessage.js';
 import { AdvisorGoogleAuth } from '../models/AdvisorGoogleAuth.js';
+import { AdvisorHours } from '../models/AdvisorHours.js';
 import { notifyUser } from '../services/notificationService.js';
 
 const router = Router();
 
 // ---------- settings ----------
 const SLOT_MINUTES = 30;
-const FIRST_SLOT = '09:00';
-const LAST_SLOT_END = '16:00';
-const WORK_DAYS = [0, 1, 2, 3, 4]; // Sunday..Thursday (0 = Sunday)
-const MIN_LEAD_MS = 2 * 60 * 60 * 1000; // a STUDENT request must start at least 2 hours from now (advisors have no lead time)
+const DEFAULT_HOURS = { openDays: [0, 2, 3], from: '12:00', to: '15:00' };
+const ALL_DAY_HOURS = { openDays: [0, 1, 2, 3, 4, 5, 6], from: '00:00', to: '24:00' };
 const MAX_DAYS_AHEAD = 60;
 
 // Why a time cannot be picked. Sent to the page so the grey hours can explain themselves accurately.
 const REASON_TEXT = {
   past: 'This time has already passed.',
-  'too-soon': `Too soon: meetings must start at least ${MIN_LEAD_MS / 3600000} hours from now.`,
   'too-far': `Too far ahead: meetings can be booked up to ${MAX_DAYS_AHEAD} days ahead.`,
   taken: 'Already booked: another meeting is scheduled at this time.',
-  outside: `Outside meeting hours (${FIRST_SLOT} to ${LAST_SLOT_END}).`,
-  'not-workday': 'Meetings can only be booked Sunday to Thursday.'
+  outside: 'Outside the available meeting hours.',
+  'not-workday': 'This day is not an office day.'
 };
 
 const SECRET = () => process.env.JWT_SECRET || 'supersecretkey123';
@@ -70,25 +68,28 @@ const addDays = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); retu
 const weekday = ymd => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
 const toMin = t => { const [a, b] = t.split(':').map(Number); return a * 60 + b; };
 const fmtMin = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
-const slotTimes = () => {
+const slotTimes = (from, to) => {
   const out = [];
-  for (let m = toMin(FIRST_SLOT); m + SLOT_MINUTES <= toMin(LAST_SLOT_END); m += SLOT_MINUTES) out.push(fmtMin(m));
+  for (let m = toMin(from); m + SLOT_MINUTES <= toMin(to); m += SLOT_MINUTES) out.push(fmtMin(m));
   return out;
+};
+const hoursFor = async advisorId => {
+  const doc = await AdvisorHours.findOne({ advisor: advisorId }).select('openDays from to').lean();
+  return doc ? { openDays: doc.openDays, from: doc.from, to: doc.to } : DEFAULT_HOURS;
 };
 const niceTime = d =>
   new Intl.DateTimeFormat('en-GB', { timeZone: TZ(), weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(d));
 
-// lead = how far from now a time must be. Students: MIN_LEAD_MS. Advisors: 0 (any future time).
-function resolveSlot(date, time, lead = MIN_LEAD_MS) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !/^\d{2}:\d{2}$/.test(String(time || ''))) {
+function resolveSlot(date, time, hours = ALL_DAY_HOURS) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(time || ''))) {
     throw fail(400, 'Choose a day and a time.');
   }
-  if (!WORK_DAYS.includes(weekday(date))) throw fail(400, REASON_TEXT['not-workday'], 'not-workday');
-  if (!slotTimes().includes(time)) throw fail(400, REASON_TEXT.outside, 'outside');
+  if (!hours.openDays.includes(weekday(date))) throw fail(400, REASON_TEXT['not-workday'], 'not-workday');
+  const minute = toMin(time);
+  if (minute < toMin(hours.from) || minute + SLOT_MINUTES > toMin(hours.to)) throw fail(400, REASON_TEXT.outside, 'outside');
   const start = zonedToUtc(date, time);
   const end = new Date(start.getTime() + SLOT_MINUTES * 60000);
   if (start.getTime() < Date.now()) throw fail(400, REASON_TEXT.past, 'past');
-  if (start.getTime() < Date.now() + lead) throw fail(400, REASON_TEXT['too-soon'], 'too-soon');
   if (start.getTime() > Date.now() + MAX_DAYS_AHEAD * 86400000) throw fail(400, REASON_TEXT['too-far'], 'too-far');
   return { start, end };
 }
@@ -259,16 +260,15 @@ router.delete('/google', only('advisor'), h(async (req, res) => {
 
 // ----- days and times that are still free (taken times and full days are left out) -----
 // Response keeps `days` (free times only) and ALSO says why every other time is unavailable:
-//   reasons: { '2026-12-09': { '11:00': 'too-soon', '12:30': 'taken' } }
-//   reasonText: { 'too-soon': '...', taken: '...', ... }    rules: { firstSlot, lastSlotEnd, ... }
+//   //   reasons: { '2026-12-09': { '12:30': 'taken' } }
+//   reasonText: { taken: '...', ... }    rules: { firstSlot, lastSlotEnd, ... }
 router.get('/availability', h(async (req, res) => {
   const isAdvisor = req.role === 'advisor';
   const advisorId = isAdvisor ? req.me._id : (req.me.assignedAdvisor || req.me.advisor);
   if (!advisorId) throw fail(409, 'You do not have an advisor assigned yet.');
-  const times = slotTimes();
+  const hours = isAdvisor ? ALL_DAY_HOURS : await hoursFor(advisorId);
+  const times = slotTimes(hours.from, hours.to);
   const now = Date.now();
-  const lead = isAdvisor ? 0 : MIN_LEAD_MS; // only students need 2 hours' notice
-  const earliest = now + lead;
   const latest = now + MAX_DAYS_AHEAD * 86400000;
   const today = todayLocal();
   const winStart = zonedToUtc(today, times[0]);
@@ -281,7 +281,6 @@ router.get('/availability', h(async (req, res) => {
 
   const whyNot = (s0, e0) => {
     if (s0.getTime() < now) return 'past';
-    if (s0.getTime() < earliest) return 'too-soon';
     if (s0.getTime() > latest) return 'too-far';
     if (taken.some(m => m.startsAt < e0 && m.endsAt > s0)) return 'taken';
     return null;
@@ -291,7 +290,7 @@ router.get('/availability', h(async (req, res) => {
   const reasons = {};
   for (let i = 0; i <= MAX_DAYS_AHEAD; i++) {
     const date = addDays(today, i);
-    if (!WORK_DAYS.includes(weekday(date))) continue;
+    if (!hours.openDays.includes(weekday(date))) continue;
     const free = [];
     const blocked = {};
     for (const time of times) {
@@ -306,8 +305,8 @@ router.get('/availability', h(async (req, res) => {
   res.json({
     timezone: TZ(), days, reasons, reasonText: REASON_TEXT,
     rules: {
-      firstSlot: FIRST_SLOT, lastSlotEnd: LAST_SLOT_END, slotMinutes: SLOT_MINUTES,
-      leadHours: lead / 3600000, maxDaysAhead: MAX_DAYS_AHEAD, workDays: WORK_DAYS
+      firstSlot: hours.from, lastSlotEnd: hours.to, slotMinutes: SLOT_MINUTES,
+      leadHours: 0, maxDaysAhead: MAX_DAYS_AHEAD, workDays: hours.openDays
     }
   });
 }));
@@ -363,7 +362,8 @@ router.post('/', only(...STUDENT_ROLES), h(async (req, res) => {
   const description = String(req.body?.description || '').trim();
   if (description.length < 5) throw fail(400, 'Please write a few words about what the meeting is for.');
   if (description.length > 1000) throw fail(400, 'The description is too long (1000 characters at most).');
-  const { start, end } = resolveSlot(req.body?.date, req.body?.time); // students: 2-hour lead time
+  const hours = await hoursFor(advisorId);
+  const { start, end } = resolveSlot(req.body?.date, req.body?.time, hours);
   await ensureFree(advisorId, start, end);
   const duplicate = await AdvisingMeeting.exists({ student: req.me._id, status: { $in: ['pending', 'accepted'] }, startsAt: { $lt: end }, endsAt: { $gt: start } });
   if (duplicate) throw fail(409, 'You already have a meeting request at that time.');
@@ -406,10 +406,10 @@ router.patch('/:id/reject', only('advisor'), h(async (req, res) => {
 }));
 
 // Change the day/time. This accepts the meeting at the new time (and moves the Google event if there is one).
-// Advisors can pick any free future time: the 2-hour lead time is for students only.
+// Advisors can pick any free future time.
 router.patch('/:id/reschedule', only('advisor'), h(async (req, res) => {
   const m = await ownMeeting(req, ['pending', 'accepted']);
-  const { start, end } = resolveSlot(req.body?.date, req.body?.time, 0);
+  const { start, end } = resolveSlot(req.body?.date, req.body?.time);
   await ensureFree(m.advisor, start, end, m._id);
   await syncGoogleEvent(m, start, end);
   Object.assign(m, { startsAt: start, endsAt: end, status: 'accepted', decidedAt: new Date(), advisorNote: noteOf(req.body), rescheduledByAdvisor: true });
@@ -439,7 +439,7 @@ router.patch('/:id/cancel', only('advisor', ...STUDENT_ROLES), h(async (req, res
 router.patch('/:id/propose', only('advisor'), h(async (req, res) => {
   const m = await ownMeeting(req, ['cancelled']);
   if (m.cancelledBy !== 'advisor') throw fail(409, 'Only an advisor-cancelled meeting can be offered a new time.');
-  const { start, end } = resolveSlot(req.body?.date, req.body?.time, 0);
+  const { start, end } = resolveSlot(req.body?.date, req.body?.time);
   await ensureFree(m.advisor, start, end);
 
   const note = noteOf(req.body);

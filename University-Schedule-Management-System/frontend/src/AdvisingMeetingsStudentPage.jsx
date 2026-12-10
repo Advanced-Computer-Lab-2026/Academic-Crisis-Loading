@@ -138,7 +138,6 @@ export async function loadAdvisingHours() {
     if (res.ok) setAdvisingHours(await res.json());
   } catch { /* keep the default hours */ }
 }
-const LATEST_START = '17:00'; // meetings can never start at or after 5 PM
 const FULL_DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const listOf = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 const isOpenDay = ymd => ADVISING_HOURS.openDays.includes(weekdayOf(ymd));
@@ -169,18 +168,17 @@ const monthKey = ymd => ymd.slice(0, 7);
 // Clock face: pick the hour, then any minute (click or drag around the dial, or use the arrow keys).
 const CLOCK_HOURS = [12, 13, 14, 15, 16, 17, 18, 19, 8, 9, 10, 11];
 const toTime = n => `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}`;
-const minutesIn = h => Array.from({ length: 60 }, (_, m) => toTime(h * 60 + m));
+const minutesIn = h => h === 24 ? ['24:00'] : Array.from({ length: 60 }, (_, m) => toTime(h * 60 + m));
 // A 30-minute meeting at any minute needs every half-hour slot it touches to be free.
 const fitsFree = (free, t) => {
   const n = toMinutes(t);
   const base = n - (n % 30);
-  return free.includes(toTime(base)) && (n === base || base + 30 >= toMinutes(LATEST_START) || free.includes(toTime(base + 30)));
+  return free.includes(toTime(base)) && (n === base || free.includes(toTime(base + 30)));
 };
 const withinHours = t => t >= ADVISING_HOURS.from && toMinutes(t) + 30 <= toMinutes(ADVISING_HOURS.to);
 // Used only if an older server does not send its own reason texts.
 const FALLBACK_REASON = {
   past: 'This time has already passed.',
-  'too-soon': 'Too soon: students must book a little ahead of time.',
   'too-far': 'Too far ahead: this time cannot be booked yet.',
   taken: 'Already booked: another meeting is scheduled at this time.'
 };
@@ -306,8 +304,7 @@ export function SlotPicker({ api, timezone, date, time, onChange, excludeId, tod
       // Only the advisor's open days that still have a time this person may pick.
       .then(d => {
         if (!live) return;
-        const open = (d.days || []).filter(x => isOpenDay(x.date))
-          .map(x => ({ ...x, times: (x.times || []).filter(t => t < LATEST_START) }));
+        const open = (d.days || []).filter(x => isOpenDay(x.date));
         const pickable = x => x.times.some(t => minutesIn(Number(t.slice(0, 2))).some(m => fitsFree(x.times, m) && (anyTime || withinHours(m))));
         setDays(open.filter(pickable));
         setRaw(Object.fromEntries(open.map(x => [x.date, x.times])));
@@ -323,8 +320,8 @@ export function SlotPicker({ api, timezone, date, time, onChange, excludeId, tod
   const whyAt = (date, t) => {
     if (okAt(date, t)) return '';
     const free = raw[date] || [];
-    const first = info.rules?.firstSlot || '09:00';
-    const last = info.rules?.lastSlotEnd || '16:00';
+    const first = info.rules?.firstSlot || '00:00';
+    const last = info.rules?.lastSlotEnd || '24:00';
     const slotWhy = slot => {
       if (free.includes(slot)) return '';
       if (toMinutes(slot) < toMinutes(first) || toMinutes(slot) >= toMinutes(last)) return `Outside the hours meetings can be booked (${first} to ${last}).`;
@@ -383,7 +380,7 @@ export function SlotPicker({ api, timezone, date, time, onChange, excludeId, tod
               {calOpen && <MiniCalendar available={available} value={date} onPick={pick} minDay={minDay} maxDay={maxDay} />}
             </>}
       </div>
-      {days?.length > 0 && (
+      {days?.length > 0 && !calOpen && (
         <div className="form-field">
           <span>Time{timezone ? ` (${timezone.replace('_', ' ')})` : ''}</span>
           {chosen
@@ -545,8 +542,9 @@ function RescheduleCard({ message, role, api, timezone, onDone, onRequestLater }
   );
 }
 
-// The conversation. A student can switch on "Request a meeting" above the message box to pick a day and time.
-export function ChatThread({ api, role, peerName, studentId, timezone, today, maxDate, refresh = 0, onChanged, emptyText, showHeader = true }) {
+// The conversation and student meeting-request controls.
+export function ChatThread({ api, role, peerName, studentName, nextMeeting, studentId, timezone, today, maxDate, refresh = 0, onChanged, emptyText, showHeader = true }) {
+  useHoursTick();
   const [messages, setMessages] = useState(null);
   const [text, setText] = useState('');
   const [asking, setAsking] = useState(false);
@@ -558,29 +556,9 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
   const listRef = useRef(null);
+  const inputRef = useRef(null);
   const qs = studentId ? `?student=${studentId}` : '';
   const mineSender = role === 'student' ? 'student' : 'advisor';
-  // The chat can be made taller or shorter by dragging the bar under the messages; the size is remembered.
-  const [chatH, setChatH] = useState(() => { try { const v = Number(localStorage.getItem('am-chat-h')); return v >= 160 ? v : 0; } catch { return 0; } });
-  const keepH = v => { try { if (v) localStorage.setItem('am-chat-h', String(v)); else localStorage.removeItem('am-chat-h'); } catch { /* not saved */ } };
-  const limitH = v => Math.round(Math.max(160, Math.min(v, Math.max(320, window.innerHeight - 220))));
-  function gripDown(e) {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    e.preventDefault();
-    const el = e.currentTarget, y0 = e.clientY, h0 = listRef.current ? listRef.current.offsetHeight : 320;
-    let last = h0;
-    el.setPointerCapture(e.pointerId);
-    const move = ev => { last = limitH(h0 + ev.clientY - y0); setChatH(last); };
-    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); keepH(last); };
-    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  }
-  function gripKey(e) {
-    const step = e.key === 'ArrowDown' ? 30 : e.key === 'ArrowUp' ? -30 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = limitH((listRef.current ? listRef.current.offsetHeight : 320) + step);
-    setChatH(next); keepH(next);
-  }
 
   useEffect(() => { setMessages(null); setText(''); setAsking(false); setSlot({ date: '', time: '' }); setError(''); }, [studentId]);
 
@@ -596,6 +574,12 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
   }, [load, refresh]);
 
   useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages?.length]);
+  useLayoutEffect(() => {
+    const field = inputRef.current;
+    if (role !== 'student' || !field) return;
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+  }, [text, role]);
 
   async function send(confirmed = false) {
     const body = text.trim();
@@ -629,65 +613,104 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
     g.items.push(m);
   }
 
-  return (
-    <section className="am-chat">
-      {showHeader && (
-        <header className="am-chat-head">
-          <span className="am-chat-av">{initialsOf(peerName)}</span>
-          <div><b>{peerName}</b>{role !== 'student' && <small>Advising student</small>}</div>
-        </header>
-      )}
-      <div className="am-thread" ref={listRef} aria-live="polite" style={role === 'student' && chatH ? { height: chatH } : undefined}>
-        {role === 'student' && <HoursNotice timezone={timezone} />}
-        {messages === null ? <div className="am-skel" role="status" aria-label="Loading messages"><i /><i /><i /></div>
-          : !shownMessages.length ? <p className="am-hint am-center">{emptyText}</p>
-          : groups.map(g => (
-            <div key={g.key} className="am-group">
-              <span className="am-daychip">{g.label}</span>
-              {g.items.map(m => {
-                const mine = m.sender === mineSender;
-                if (m.kind === 'reschedule') return <RescheduleCard key={m._id} message={m} role={role} api={api} timezone={timezone} onDone={async () => { await load(); if (onChanged) onChanged(); }} onRequestLater={role === 'student' ? () => setAsking(true) : null} />;
-                return (
-                  <div key={m._id} className={`am-msg ${mine ? 'is-mine' : 'is-theirs'}`}>
-                    <div className="am-bubble">
-                      <span className="am-text">{m.text}</span>
-                      <span className="am-stamp">{clock(m.createdAt)}{mine && <Ticks read={Boolean(m.readAt)} />}</span>
-                    </div>
+  const thread = (
+    <div className={`am-thread${role === 'student' ? ' am-student-thread' : ''}`} ref={listRef} aria-live="polite">
+      {messages === null ? <div className="am-skel" role="status" aria-label="Loading messages"><i /><i /><i /></div>
+        : !shownMessages.length ? <p className="am-hint am-center">{emptyText}</p>
+        : groups.map(g => (
+          <div key={g.key} className="am-group">
+            <span className="am-daychip">{g.label}</span>
+            {g.items.map(m => {
+              const mine = m.sender === mineSender;
+              if (m.kind === 'reschedule') return <RescheduleCard key={m._id} message={m} role={role} api={api} timezone={timezone} onDone={async () => { await load(); if (onChanged) onChanged(); }} onRequestLater={role === 'student' ? () => setAsking(true) : null} />;
+              return (
+                <div key={m._id} className={`am-msg ${mine ? 'is-mine' : 'is-theirs'}`}>
+                  <div className="am-bubble">
+                    <span className="am-text">{m.text}</span>
+                    <span className="am-stamp">{clock(m.createdAt)}{mine && <Ticks read={Boolean(m.readAt)} />}</span>
                   </div>
-                );
-              })}
-            </div>
-          ))}
-      </div>
-      {loadError && <p className="am-hint am-error am-pad">{loadError}</p>}
-      {askSend && <AppConfirmDialog title="Send this meeting request?"
-        lead={slot.date && slot.time ? `${slot.date} at ${slot.time}` : undefined}
-        points={[{ text: 'Your advisor gets the request and can accept, move or reject it.', tone: 'good' }, { text: 'You will be notified when they answer.' }]}
-        confirmLabel="Send request" onConfirm={async () => { setAskSend(false); await send(true); }} onClose={() => setAskSend(false)} />}
-      {sent && <AmToast text={sent} onDismiss={clearSent} />}
-      <div className="am-composer">
-        {role === 'student' && <div className="am-grip" role="separator" aria-orientation="horizontal" aria-label="Drag to make the chat taller or shorter. Double-click to reset." title="Drag to resize the chat · double-click to reset" tabIndex={0}
-          onPointerDown={gripDown} onKeyDown={gripKey} onDoubleClick={() => { setChatH(0); keepH(0); }} />}
-        {role === 'student' && (
-          <button type="button" className={`am-tool${asking ? ' is-on' : ''}`} aria-pressed={asking} onClick={() => setAsking(v => !v)}>
-            <VideoIcon /> Request a meeting
-          </button>
-        )}
-        {asking && (
-          <div className="am-reqpanel">
-            <SlotPicker api={api} today={today} maxDate={maxDate} timezone={timezone} date={slot.date} time={slot.time} onChange={setSlot} />
-            <p className="am-meta">Write what the meeting is for below, then send your request.</p>
+                </div>
+              );
+            })}
           </div>
-        )}
-        {error && <p className="am-hint am-error" role="alert">{error}</p>}
-        <div className="am-input">
-          <textarea rows={2} maxLength={1000} value={text} aria-label="Message"
-            placeholder={asking ? 'What is the meeting for?' : 'Write a message…'}
-            onChange={e => setText(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-          <button type="button" className="am-sendbtn" disabled={sending || !text.trim()} onClick={() => send()}>{asking ? 'Send request' : 'Send'}</button>
+        ))}
+      {loadError && <p className="am-hint am-error am-pad">{loadError}</p>}
+    </div>
+  );
+  const overlays = <>
+    {askSend && <AppConfirmDialog title="Send this meeting request?"
+      lead={slot.date && slot.time ? `${slot.date} at ${slot.time}` : undefined}
+      points={[{ text: 'Your advisor gets the request and can accept, move or reject it.', tone: 'good' }, { text: 'You will be notified when they answer.' }]}
+      confirmLabel="Send request" onConfirm={async () => { setAskSend(false); await send(true); }} onClose={() => setAskSend(false)} />}
+    {sent && <AmToast text={sent} onDismiss={clearSent} />}
+  </>;
+  const composer = (
+    <div className="am-composer">
+      {asking && (
+        <div className="am-reqpanel">
+          <SlotPicker api={api} today={today} maxDate={maxDate} timezone={timezone} date={slot.date} time={slot.time} onChange={setSlot} />
+          <p className="am-meta">Write what the meeting is for below, then send your request.</p>
         </div>
+      )}
+      {error && <p className="am-hint am-error" role="alert">{error}</p>}
+      <div className="am-input">
+        <textarea ref={inputRef} rows={role === 'student' ? 1 : 2} maxLength={1000} value={text} aria-label="Message"
+          placeholder={asking ? 'What is the meeting for?' : 'Write a message…'}
+          onChange={e => setText(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
+        <button type="button" className="am-sendbtn" aria-label={asking ? 'Send meeting request' : 'Send message'} disabled={sending || !text.trim()} onClick={() => send()}>
+          {role === 'student'
+            ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+            : asking ? 'Send request' : 'Send'}
+        </button>
       </div>
+    </div>
+  );
+  const nextWhen = nextMeeting ? formatWhen(nextMeeting.startsAt, nextMeeting.endsAt, timezone) : null;
+  const officeDays = ADVISING_HOURS.openDays.map(d => DOW[d]);
+
+  return (
+    <section className={`am-chat${role === 'student' ? ' am-chat-student' : ''}`}>
+      {role === 'student'
+        ? (
+          <div className="am-student-shell">
+            <aside className="am-student-sidebar">
+              <div className="am-student-profile">
+                <span className="am-student-office"><i />Office hours</span>
+                <span className="am-student-advisor-av">{initialsOf(peerName)}</span>
+                {studentName && <span className="am-student-self-av">{initialsOf(studentName)}</span>}
+              </div>
+              <b className="am-student-advisor-name">{peerName}</b>
+              <p className="am-student-hours">{officeDays.join(', ')} · {ADVISING_HOURS.from} – {ADVISING_HOURS.to}</p>
+              <div className="am-student-next">
+                <small>Next meeting</small>
+                {nextMeeting && nextWhen
+                  ? <><b>{nextWhen.day.replace(',', '').split(' ').slice(0, 3).join(' ')}, {nextWhen.time.split(' ')[0]}</b><span>Video call · 30 min</span></>
+                  : <span>No upcoming meetings</span>}
+              </div>
+              <button type="button" className="am-student-request" aria-pressed={asking} onClick={() => setAsking(v => !v)}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18M12 14v4M10 16h4" /></svg>
+                Request a meeting
+              </button>
+            </aside>
+            <div className="am-student-main">
+              {thread}
+              {overlays}
+              {composer}
+            </div>
+          </div>
+        )
+        : (
+          <>
+            {showHeader && <header className="am-chat-head">
+              <span className="am-chat-av">{initialsOf(peerName)}</span>
+              <div><b>{peerName}</b><small>Advising student</small></div>
+            </header>}
+            {thread}
+            {overlays}
+            {composer}
+          </>
+        )}
     </section>
   );
 }
@@ -1861,9 +1884,9 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
   );
 }
 // ---------- Office hours editor (advisor) ----------
-const EDIT_DAYS = [[0, 'Sun'], [1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu']];
-const OPENS = 9 * 60;
-const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17];
+const EDIT_DAYS = [[0, 'Sun'], [1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat']];
+const DAY_END = 24 * 60;
+const HOURS = Array.from({ length: 25 }, (_, hour) => hour);
 const WHEEL_ROW = 36; // matches .am-wheel button height in the CSS
 
 // Alarm-style wheel: scroll up or down, click a number, or use the arrow keys.
@@ -1931,9 +1954,9 @@ export function HoursEditor({ notify, onDone }) {
   const valid = days.length > 0 && toMinutes(to) - toMinutes(from) >= 30;
   const toggleDay = d => setDays(list => (list.includes(d) ? list.filter(x => x !== d) : [...list, d].sort()));
   // Moving the start past the end pushes the end an hour later.
-  const pickFrom = v => { setFrom(v); if (toMinutes(to) - toMinutes(v) < 30) setTo(toTime(Math.min(toMinutes(v) + 60, toMinutes(LATEST_START)))); };
-  const fromOk = t => toMinutes(t) >= OPENS && toMinutes(t) <= toMinutes(LATEST_START) - 30;
-  const toOk = t => toMinutes(t) >= toMinutes(from) + 30 && toMinutes(t) <= toMinutes(LATEST_START);
+  const pickFrom = v => { setFrom(v); if (toMinutes(to) - toMinutes(v) < 30) setTo(toTime(Math.min(toMinutes(v) + 60, DAY_END))); };
+  const fromOk = t => toMinutes(t) <= DAY_END - 30;
+  const toOk = t => toMinutes(t) >= toMinutes(from) + 30 && toMinutes(t) <= DAY_END;
   async function save() {
     setBusy(true); setError('');
     try {
@@ -1950,7 +1973,7 @@ export function HoursEditor({ notify, onDone }) {
   }
   return (
     <div className="am-hrs">
-      <p className="am-meta">Students can only book you on these days and times. Meetings are 30 minutes and can’t start after 5 PM.</p>
+      <p className="am-meta">Students can book 30-minute meetings on the days and times you select.</p>
       <div className="am-sign">
         <svg className="am-sign-rope" viewBox="0 0 120 40" aria-hidden="true"><path d="M8 40 60 7l52 33" fill="none" stroke="currentColor" strokeWidth="1.5" /><circle cx="60" cy="7" r="5" /></svg>
         <div className="am-sign-board">
@@ -2076,7 +2099,7 @@ export function EdgePanel({ meetings, timezone, nameOf }) {
 
 // ---------- Student page (stopgap so the app can load; replace with your original if you have it) ----------
 const advisorNameOf = m => (m.advisor ? personName(m.advisor) : 'Your advisor');
-function StudentPageInner({ base, token, onBack }) {
+function StudentPageInner({ base, token, user, onBack }) {
   const api = useMeetingsApi(base, token);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -2089,7 +2112,7 @@ function StudentPageInner({ base, token, onBack }) {
   const upcoming = meetings.filter(m => m.status === 'accepted' && isUpcoming(m)).sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
   const waiting = meetings.filter(m => m.status === 'pending');
   const history = meetings.filter(m => m.status !== 'pending' && !(m.status === 'accepted' && isUpcoming(m)));
-  const advisorName = meetings.length ? advisorNameOf(meetings[0]) : 'Your advisor';
+  const advisorName = meetings.length ? advisorNameOf(meetings[0]) : data?.advisor ? personName(data.advisor) : 'Your advisor';
   // The number on the Meetings tab counts meetings not looked at yet. Opening the tab clears it.
   const [seen, setSeen] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('am-student-seen')) || []); } catch { return new Set(); } });
   const live = [...upcoming, ...waiting];
@@ -2110,7 +2133,7 @@ function StudentPageInner({ base, token, onBack }) {
       <Notice notice={error ? { type: 'error', text: error } : null} onClose={() => setError('')} />
       <Tabs tabs={[['chat', 'Chat'], ['meetings', 'Meetings', unseen], ['history', 'History']]} value={tab} onChange={setTab} />
       <div key={tab} className="am-pane">
-        {tab === 'chat' && <ChatThread api={api} role="student" peerName={advisorName} timezone={data?.timezone} onChanged={load} emptyText="No messages yet. Say hello to your advisor." />}
+        {tab === 'chat' && <ChatThread api={api} role="student" peerName={advisorName} studentName={user?.fullName || user?.name || user?.email} nextMeeting={upcoming[0]} timezone={data?.timezone} onChanged={load} emptyText="No messages yet. Say hello to your advisor." />}
         {tab === 'meetings' && (
           <>
             {upcoming[0] && <NextUpCard meeting={upcoming[0]} name={advisorNameOf(upcoming[0])} timezone={data?.timezone} />}
