@@ -682,6 +682,7 @@
 .am-ctx { position: absolute; z-index: 30; min-width: 210px; display: grid; padding: 6px; border-radius: 12px; background: rgba(255,255,255,.97); box-shadow: 0 12px 32px rgba(20,24,50,.35); animation: am-fade .12s ease-out; }
 .am-ctx-head { margin: 0; padding: 6px 10px 6px; font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--am-muted); border-bottom: 1px solid var(--am-line); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .am-ctx button, .am-ctx a { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px 10px; border-radius: 8px; font-size: .88rem; color: #1d2540; }
+.am-ctx-note { padding: 8px 10px; color: var(--am-muted); font-size: .8rem; }
 .am-ctx button:hover, .am-ctx a:hover, .am-ctx button:focus-visible, .am-ctx a:focus-visible { background: var(--am-tint); color: var(--am-on-tint); }
 .am-ctx .is-danger { color: #b3261e; }
 .am-ctx .is-danger:hover { background: #fbe5e5; color: #b3261e; }

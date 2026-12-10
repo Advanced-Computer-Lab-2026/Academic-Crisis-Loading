@@ -497,6 +497,7 @@ function RescheduleCard({ message, role, api, timezone, onDone, onRequestLater }
   const [done, setDone] = useState('');
   const clearDone = useCallback(() => setDone(''), []);
   const isStudent = role === 'student';
+  const pendingRequest = Boolean(r.pendingRequest);
   const was = r.oldStartsAt ? formatWhen(r.oldStartsAt, r.oldEndsAt, timezone) : null;
   const next = r.startsAt ? formatWhen(r.startsAt, r.endsAt, timezone) : null;
   async function answer(action) {
@@ -507,8 +508,8 @@ function RescheduleCard({ message, role, api, timezone, onDone, onRequestLater }
   }
   return (
     <div className="am-resched">
-      <span className="am-resched-tag">{isStudent ? 'Your advisor cancelled this meeting' : 'You cancelled this meeting'}</span>
-      {was && <p className="am-resched-was">It was on {was.day}, {was.time}</p>}
+      <span className="am-resched-tag">{pendingRequest ? (isStudent ? 'Your advisor suggested a different time' : 'You suggested a different time') : (isStudent ? 'Your advisor cancelled this meeting' : 'You cancelled this meeting')}</span>
+      {was && <p className="am-resched-was">{pendingRequest ? 'Requested time:' : 'It was on'} {was.day}, {was.time}</p>}
       {message.text && <p className="am-resched-note">{message.text}</p>}
       {next && <div className="am-resched-new"><small>New time offered</small><b>{next.day}</b><span>{next.time}</span></div>}
       {error && <p className="am-hint am-error" role="alert">{error}</p>}
@@ -529,15 +530,15 @@ function RescheduleCard({ message, role, api, timezone, onDone, onRequestLater }
         confirmLabel={ask === 'accept' ? 'Accept new time' : 'Reject time'} danger={ask === 'decline'}
         onConfirm={async () => { const a = ask; setAsk(''); await answer(a); }} onClose={() => setAsk('')} />}
       {done && <AmToast text={done} onDismiss={clearDone} />}
-      {r.status === 'accepted' && <p className="am-resched-state is-ok">{isStudent ? 'You accepted. The meeting is back on your calendar.' : 'The student accepted. The meeting is booked again.'}</p>}
+      {r.status === 'accepted' && <p className="am-resched-state is-ok">{pendingRequest ? (isStudent ? 'You accepted the new time. The meeting is scheduled.' : 'The student accepted the new time. The meeting is scheduled.') : (isStudent ? 'You accepted. The meeting is back on your calendar.' : 'The student accepted. The meeting is booked again.')}</p>}
       {r.status === 'declined' && (isStudent
         ? (
           <div className="am-resched-state is-no">
-            <p>You rejected this time. You can send a meeting request later, or talk to your advisor to agree on a new meeting time.</p>
-            {onRequestLater && <button type="button" className="am-btn ghost" onClick={onRequestLater}>Request a meeting</button>}
+            <p>{pendingRequest ? 'You rejected the suggested time. Your original request is still waiting for your advisor.' : 'You rejected this time. You can send a meeting request later, or talk to your advisor to agree on a new meeting time.'}</p>
+            {!pendingRequest && onRequestLater && <button type="button" className="am-btn ghost" onClick={onRequestLater}>Request a meeting</button>}
           </div>
         )
-        : <p className="am-resched-state is-no">The student rejected this time. They may send a request later or message you to agree on another time.</p>)}
+        : <p className="am-resched-state is-no">{pendingRequest ? 'The student rejected the suggested time. The original request is still pending.' : 'The student rejected this time. They may send a request later or message you to agree on another time.'}</p>)}
     </div>
   );
 }
@@ -1710,7 +1711,7 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
                         </span>
                         <span className="am-fold-label">
                           <span className="am-fold-name">{nameOf(m)}</span>
-                          <span className="am-fold-meta">{rel ? `${rel} · ` : ''}{isPrio ? (m.reschedule?.status ? 'Waiting for student' : 'Cancelled · reschedule') : isReq ? 'Request' : 'Accepted'}</span>
+                          <span className="am-fold-meta">{rel ? `${rel} · ` : ''}{isPrio ? (m.reschedule?.status ? 'Waiting for student' : 'Cancelled · reschedule') : isReq ? m.reschedule?.status === 'proposed' ? 'Waiting for student' : 'Request' : 'Accepted'}</span>
                         </span>
                       </button>
                     </div>
@@ -1767,12 +1768,14 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
             <button type="button" role="menuitem" onClick={() => openFolder(menu.m)}>Open</button>
             <button type="button" role="menuitem" onClick={() => { toggleSel(menu.m); setMenu(null); }}>{sel.has(menu.m._id) ? 'Deselect' : 'Select'}</button>
             {menu.m.status === 'accepted' && !archived.has(menu.m._id) && <button type="button" role="menuitem" onClick={() => archiveIds(sel.has(menu.m._id) ? [...sel] : [menu.m._id])}>{sel.has(menu.m._id) && sel.size > 1 ? `Move ${sel.size} to archive` : 'Move to archive'}</button>}
-            {menu.m.status === 'pending' && <button type="button" role="menuitem" onClick={() => { const m = menu.m; setMenu(null); onAccept(m); }}>Accept</button>}
+            {menu.m.status === 'pending' && menu.m.reschedule?.status !== 'proposed' && <button type="button" role="menuitem" onClick={() => { const m = menu.m; setMenu(null); onAccept(m); }}>Accept</button>}
             {canJoinNow(menu.m) && menu.m.meetLink && <a role="menuitem" href={menu.m.meetLink} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(null)}>Join meeting</a>}
             {needsReschedule(menu.m)
               ? <button type="button" role="menuitem" onClick={() => openFolder(menu.m)}>Reschedule</button>
+              : menu.m.status === 'pending' && menu.m.reschedule?.status === 'proposed'
+                ? <span className="am-ctx-note">Waiting for the student</span>
               : <>
-                <button type="button" role="menuitem" onClick={() => { const m = menu.m; setWin(null); setMenu(null); onChange(m); }}>Change day/time</button>
+                {menu.m.status === 'pending' && <button type="button" role="menuitem" onClick={() => { const m = menu.m; setWin(null); setMenu(null); onChange(m); }}>Change day/time</button>}
                 <button type="button" role="menuitem" className="is-danger" onClick={() => askTrash(menu.m)}>{menu.m.status === 'pending' ? 'Reject · move to bin' : 'Cancel · move to bin'}</button>
               </>}
           </div>

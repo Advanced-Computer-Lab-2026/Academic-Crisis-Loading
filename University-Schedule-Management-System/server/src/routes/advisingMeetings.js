@@ -388,6 +388,7 @@ const noteOf = body => String(body?.note || '').trim().slice(0, 500);
 
 router.patch('/:id/accept', only('advisor'), h(async (req, res) => {
   const m = await ownMeeting(req, ['pending']);
+  if (m.reschedule?.status === 'proposed') throw fail(409, 'Wait for the student to respond to the proposed time.');
   if (m.startsAt.getTime() < Date.now()) throw fail(409, 'This requested time has already passed. Suggest a new time instead.', 'past');
   await ensureFree(m.advisor, m.startsAt, m.endsAt, m._id, ['accepted']);
   await syncGoogleEvent(m, m.startsAt, m.endsAt);
@@ -399,22 +400,10 @@ router.patch('/:id/accept', only('advisor'), h(async (req, res) => {
 
 router.patch('/:id/reject', only('advisor'), h(async (req, res) => {
   const m = await ownMeeting(req, ['pending']);
+  if (m.reschedule?.status === 'proposed') throw fail(409, 'Wait for the student to respond to the proposed time.');
   Object.assign(m, { status: 'rejected', decidedAt: new Date(), advisorNote: noteOf(req.body) });
   await m.save();
   await tell(m.student, 'Meeting declined', `Your meeting request for ${niceTime(m.startsAt)} was declined.${m.advisorNote ? ` Note: ${m.advisorNote}` : ''}`);
-  res.json({ meeting: await present(m._id) });
-}));
-
-// Change the day/time. This accepts the meeting at the new time (and moves the Google event if there is one).
-// Advisors can pick any free future time.
-router.patch('/:id/reschedule', only('advisor'), h(async (req, res) => {
-  const m = await ownMeeting(req, ['pending', 'accepted']);
-  const { start, end } = resolveSlot(req.body?.date, req.body?.time);
-  await ensureFree(m.advisor, start, end, m._id);
-  await syncGoogleEvent(m, start, end);
-  Object.assign(m, { startsAt: start, endsAt: end, status: 'accepted', decidedAt: new Date(), advisorNote: noteOf(req.body), rescheduledByAdvisor: true });
-  await m.save();
-  await tell(m.student, 'Meeting time changed', `Your advisor set the meeting for ${niceTime(start)}.${m.advisorNote ? ` Note: ${m.advisorNote}` : ''}`);
   res.json({ meeting: await present(m._id) });
 }));
 
@@ -426,25 +415,31 @@ router.patch('/:id/cancel', only('advisor', ...STUDENT_ROLES), h(async (req, res
   if (!m) throw fail(404, 'Meeting not found.');
   if (!['pending', 'accepted'].includes(m.status)) throw fail(409, `This meeting is already ${m.status}.`);
   if (isAdvisor && m.status !== 'accepted') throw fail(409, 'Reject a pending request instead of cancelling it.');
+  if (!isAdvisor && m.reschedule?.status === 'proposed') throw fail(409, 'Respond to the proposed meeting time before cancelling this request.');
   await removeGoogleEvent(m);
   Object.assign(m, { status: 'cancelled', cancelledBy: isAdvisor ? 'advisor' : 'student', decidedAt: new Date(), meetLink: null, googleEventId: null });
-  if (isAdvisor) m.advisorNote = noteOf(req.body);
+  if (isAdvisor) {
+    m.advisorNote = noteOf(req.body);
+    m.reschedule = undefined;
+  }
   await m.save();
   await tell(isAdvisor ? m.student : m.advisor, 'Meeting cancelled',
     `${isAdvisor ? 'Your advisor' : (req.me.fullName || req.me.name)} cancelled the meeting on ${niceTime(m.startsAt)}.`);
   res.json({ meeting: await present(m._id) });
 }));
 
-// Offer a new time for an advisor-cancelled meeting. The student confirms it in chat.
+// Offer a new time for a pending request or an advisor-cancelled meeting. The student confirms it in chat.
 router.patch('/:id/propose', only('advisor'), h(async (req, res) => {
-  const m = await ownMeeting(req, ['cancelled']);
-  if (m.cancelledBy !== 'advisor') throw fail(409, 'Only an advisor-cancelled meeting can be offered a new time.');
+  const m = await ownMeeting(req, ['pending', 'cancelled']);
+  const pendingRequest = m.status === 'pending';
+  if (!pendingRequest && m.cancelledBy !== 'advisor') throw fail(409, 'Only a pending request or an advisor-cancelled meeting can be offered a new time.');
+  if (pendingRequest && m.reschedule?.status === 'proposed') throw fail(409, 'A proposed time is already waiting for the student.');
   const { start, end } = resolveSlot(req.body?.date, req.body?.time);
-  await ensureFree(m.advisor, start, end);
+  await ensureFree(m.advisor, start, end, m._id);
 
   const note = noteOf(req.body);
   const now = new Date();
-  m.reschedule = { status: 'proposed', startsAt: start, endsAt: end, note, proposedAt: now, respondedAt: null, newMeeting: null };
+  m.reschedule = { status: 'proposed', pendingRequest, startsAt: start, endsAt: end, note, proposedAt: now, respondedAt: null, newMeeting: null };
   await m.save();
 
   await AdvisingMessage.findOneAndUpdate(
@@ -455,14 +450,14 @@ router.patch('/:id/propose', only('advisor'), h(async (req, res) => {
         text: note, readAt: null, createdAt: now,
         reschedule: {
           meetingId: m._id, oldStartsAt: m.startsAt, oldEndsAt: m.endsAt,
-          startsAt: start, endsAt: end, status: 'proposed'
+          startsAt: start, endsAt: end, pendingRequest, status: 'proposed'
         }
       }
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
   await tell(m.student, 'New advising meeting time',
-    `Your advisor offered ${niceTime(start)} for a new meeting. Please accept or reject it in chat.`);
+    `Your advisor suggested ${niceTime(start)} for your meeting. Please accept or reject it in chat.`);
   res.json({ meeting: await present(m._id) });
 }));
 
@@ -472,7 +467,9 @@ router.patch('/:id/proposal/:action', only(...STUDENT_ROLES), h(async (req, res)
   if (!['accept', 'decline'].includes(req.params.action)) throw fail(400, 'Choose accept or decline.');
   const m = await AdvisingMeeting.findOne({ _id: req.params.id, student: req.me._id });
   if (!m) throw fail(404, 'Meeting not found.');
-  if (m.status !== 'cancelled' || m.cancelledBy !== 'advisor' || m.reschedule?.status !== 'proposed') {
+  const pendingRequest = m.status === 'pending' && m.reschedule?.pendingRequest;
+  const cancelledByAdvisor = m.status === 'cancelled' && m.cancelledBy === 'advisor';
+  if ((!pendingRequest && !cancelledByAdvisor) || m.reschedule?.status !== 'proposed') {
     throw fail(409, 'There is no new time waiting for your response.');
   }
 

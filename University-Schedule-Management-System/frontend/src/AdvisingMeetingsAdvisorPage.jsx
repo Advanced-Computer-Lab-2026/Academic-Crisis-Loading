@@ -14,7 +14,7 @@ const split = list => ({
   history: list.filter(m => m.status !== 'pending' && !needsReschedule(m) && !(m.status === 'accepted' && isUpcoming(m)))
 });
 const FILTERS = [['all', 'All students'], ['unread', 'Unread messages'], ['pending', 'Pending requests']];
-// Accept happens straight away; these three open a small form under the buttons.
+// Accept happens straight away; change, reject and cancel open a small form.
 const MODES = {
   change: { label: 'Change day/time', field: 'Note to the student', hint: 'Optional.' },
   reject: { label: 'Reject', field: 'Message to the student', hint: 'Optional. Say why, or suggest another time.', confirm: 'Reject request', danger: true },
@@ -97,7 +97,7 @@ function AdvisorPageInner({ base, token, user, onBack }) {
     setBusyId(meeting._id); setNotice(null);
     try {
       await api(`/${meeting._id}/${action}`, { method: 'PATCH', body: JSON.stringify(body) });
-      const done = { accept: 'Meeting accepted. The student received the Google Meet invitation.', reject: 'Request declined.', reschedule: 'Time changed and the meeting is accepted. The student was notified.', cancel: 'Meeting cancelled. It stays on your desk as a priority until you offer a new time.', propose: 'New time sent to the student in their chat.' }[action];
+      const done = { accept: 'Meeting accepted. The student received the Google Meet invitation.', reject: 'Request declined.', cancel: 'Meeting cancelled. It stays on your desk as a priority until you offer a new time.', propose: 'New time sent to the student in their chat.' }[action];
       setToast({ type: 'success', text: done });
       setSheet(null);
       setBump(b => b + 1);
@@ -126,12 +126,13 @@ function AdvisorPageInner({ base, token, user, onBack }) {
     && (filter !== 'pending' || pendingIds.has(String(t.student._id))));
   const sheetMeeting = sheet ? meetings.find(m => m._id === sheet.id) : null;
 
-  const cfg = sheet && sheet.mode ? MODES[sheet.mode] : null;
   const sheetBusy = sheetMeeting ? busyId === sheetMeeting._id : false;
   const sheetWhen = sheetMeeting ? formatWhen(sheetMeeting.startsAt, sheetMeeting.endsAt, data?.timezone) : null;
   const isRequest = sheetMeeting?.status === 'pending';
+  const proposalWaiting = isRequest && sheetMeeting?.reschedule?.status === 'proposed';
+  const cfg = sheet?.mode && !proposalWaiting && (sheet.mode !== 'change' || isRequest) ? MODES[sheet.mode] : null;
   const isPrio = sheetMeeting ? needsReschedule(sheetMeeting) : false;
-  const offered = isPrio && sheetMeeting.reschedule?.startsAt ? formatWhen(sheetMeeting.reschedule.startsAt, sheetMeeting.reschedule.endsAt, data?.timezone) : null;
+  const offered = sheetMeeting?.reschedule?.startsAt ? formatWhen(sheetMeeting.reschedule.startsAt, sheetMeeting.reschedule.endsAt, data?.timezone) : null;
   const endMode = isRequest ? 'reject' : 'cancel';
   const pickMode = k => openSheet(sheet.id, sheet.mode === k ? null : k);
 
@@ -148,7 +149,7 @@ function AdvisorPageInner({ base, token, user, onBack }) {
         <header className="am-fit-who">
           <span className="am-detail-av">{initialsOf(personName(sheetMeeting.student))}</span>
           <div><b>{personName(sheetMeeting.student)}</b><span>{[sheetMeeting.student?.studentId, sheetMeeting.student?.email].filter(Boolean).join(' · ')}</span></div>
-          {isRequest ? <span className="am-status am-status-pending">Request</span> : isPrio ? <span className="am-status am-status-cancelled">Cancelled · needs a new time</span> : <StatusBadge meeting={sheetMeeting} />}
+          {isRequest ? <span className="am-status am-status-pending">{proposalWaiting ? 'Waiting for student' : 'Request'}</span> : isPrio ? <span className="am-status am-status-cancelled">Cancelled · needs a new time</span> : <StatusBadge meeting={sheetMeeting} />}
         </header>
         <div className="am-fit-when"><small>{isRequest ? 'Asking for' : isPrio ? 'Was scheduled for' : 'Meeting'}</small><b>{sheetWhen.day}</b><span>{sheetWhen.time}</span></div>
         {sheetMeeting.description && <blockquote className="am-fit-topic">“{sheetMeeting.description}”</blockquote>}
@@ -179,12 +180,17 @@ function AdvisorPageInner({ base, token, user, onBack }) {
             <p className="am-fit-hint">The student gets it in their chat and can accept or reject it.</p>
           </div>
         </div>
+      ) : proposalWaiting ? (
+        <div className="am-fit-side">
+          <h3>Waiting for the student</h3>
+          {offered && <p className="am-fit-hint">Proposed time: <b>{offered.day}, {offered.time}</b>. The student can accept or reject it in chat.</p>}
+        </div>
       ) : (
       <div className="am-fit-side">
         <h3>{isRequest ? 'Answer this request' : 'Manage this meeting'}</h3>
         <div className="am-panel2-actions">
           {isRequest && <button type="button" className="am-btn primary" disabled={sheetBusy} onClick={() => setAsk({ meeting: sheetMeeting, action: 'accept' })}>Accept</button>}
-          <button type="button" className={`am-btn ghost${sheet.mode === 'change' ? ' is-on' : ''}`} aria-pressed={sheet.mode === 'change'} disabled={sheetBusy} onClick={() => pickMode('change')}>{MODES.change.label}</button>
+          {isRequest && <button type="button" className={`am-btn ghost${sheet.mode === 'change' ? ' is-on' : ''}`} aria-pressed={sheet.mode === 'change'} disabled={sheetBusy} onClick={() => pickMode('change')}>{MODES.change.label}</button>}
           <button type="button" className={`am-btn ghost${sheet.mode === endMode ? ' is-on' : ''}`} aria-pressed={sheet.mode === endMode} disabled={sheetBusy} onClick={() => pickMode(endMode)}>{MODES[endMode].label}</button>
         </div>
         {notice?.type === 'error' && <p className="am-hint am-error" role="alert">{notice.text}</p>}
@@ -198,11 +204,11 @@ function AdvisorPageInner({ base, token, user, onBack }) {
             <div className="am-panel2-confirm">
               <button type="button" className="am-btn ghost" onClick={() => openSheet(sheet.id)}>Back</button>
               {sheet.mode === 'change'
-                ? <button type="button" className="am-btn primary" disabled={sheetBusy || !slot.time} onClick={() => setAsk({ meeting: sheetMeeting, action: 'reschedule', body: { ...slot, note } })}>{sheetBusy ? 'Working…' : isRequest ? 'Accept at this time' : 'Move meeting'}</button>
+                ? <button type="button" className="am-btn primary" disabled={sheetBusy || !slot.time} onClick={() => setAsk({ meeting: sheetMeeting, action: 'propose', body: { ...slot, note } })}>{sheetBusy ? 'Working…' : 'Send new time to student'}</button>
                 : <button type="button" className="am-btn danger" disabled={sheetBusy} onClick={() => setAsk({ meeting: sheetMeeting, action: sheet.mode, body: { note } })}>{sheetBusy ? 'Working…' : cfg.confirm}</button>}
             </div>
           </div>
-        ) : <p className="am-fit-hint">{isRequest ? 'Accept it as asked, suggest another day/time, or reject it. The student is told straight away.' : 'Move it to another day/time, or cancel it. The student is told straight away.'}</p>}
+        ) : <p className="am-fit-hint">{isRequest ? 'Accept the request as asked, suggest a different time for the student to approve, or reject it.' : 'Cancel this meeting. The student will be notified.'}</p>}
       </div>
       )}
     </section>
@@ -305,8 +311,7 @@ function AdvisorPageInner({ base, token, user, onBack }) {
         const picked = ask.body?.date && ask.body?.time ? `${ask.body.date} at ${ask.body.time}` : '';
         const copy = {
           accept: { title: `Accept ${who}'s meeting?`, points: [{ text: `${w.day}, ${w.time}`, tone: 'good' }, { text: 'The student gets a Google Meet invitation straight away.' }], label: 'Accept meeting' },
-          reschedule: { title: ask.meeting.status === 'pending' ? 'Accept at the new time?' : 'Move this meeting?', points: [{ text: `From ${w.day}, ${w.time}`, tone: 'warn' }, { text: `To ${picked}`, tone: 'good' }, { text: 'The student is notified straight away.' }], label: ask.meeting.status === 'pending' ? 'Accept at this time' : 'Move meeting' },
-          propose: { title: 'Send this new time?', points: [{ text: picked, tone: 'good' }, { text: 'The student gets it in their chat and can accept or reject it.' }], label: 'Send new time' },
+          propose: { title: 'Suggest a different time?', points: [{ text: picked, tone: 'good' }, { text: 'The student gets the proposal in chat and can accept or reject it.' }], label: 'Send new time' },
           reject: { title: `Reject ${who}'s request?`, points: [{ text: `${w.day}, ${w.time}`, tone: 'bad' }, { text: 'The student is told straight away and the request goes to the bin.' }], label: 'Reject request', danger: true },
           cancel: { title: `Cancel the meeting with ${who}?`, points: [{ text: `${w.day}, ${w.time}`, tone: 'bad' }, { text: 'It stays on your desk as a priority until you offer a new time.' }], label: 'Cancel meeting', danger: true }
         }[ask.action];

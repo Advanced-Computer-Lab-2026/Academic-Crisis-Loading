@@ -23,9 +23,10 @@ const advisingMeetingSchema = new mongoose.Schema(
     decidedAt: { type: Date, default: null },
     cancelledBy: { type: String, enum: ['student', 'advisor', null], default: null },
 
-    // Set when the advisor cancels and offers a new time. The student accepts or declines it in the chat.
+    // Set when the advisor offers a new time. The student accepts or declines it in the chat.
     reschedule: {
       status: { type: String, enum: ['proposed', 'accepted', 'declined'] },
+      pendingRequest: { type: Boolean, default: false },
       startsAt: { type: Date },
       endsAt: { type: Date },
       note: { type: String, trim: true, maxlength: 500 },

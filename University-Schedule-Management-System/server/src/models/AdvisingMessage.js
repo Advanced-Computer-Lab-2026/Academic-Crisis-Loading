@@ -15,6 +15,7 @@ const advisingMessageSchema = new mongoose.Schema(
       oldEndsAt: Date,
       startsAt: Date,
       endsAt: Date,
+      pendingRequest: { type: Boolean, default: false },
       status: { type: String, enum: ['proposed', 'accepted', 'declined'] }
     },
     readAt: { type: Date, default: null }
