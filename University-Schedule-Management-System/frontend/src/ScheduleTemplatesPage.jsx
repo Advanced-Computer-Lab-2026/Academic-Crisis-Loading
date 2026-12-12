@@ -7,6 +7,7 @@ import ErrorToast from './ErrorToast.jsx';
 import ListSkeleton from './ListSkeleton.jsx';
 import GeneralSchedulePage from './GeneralSchedulePage.jsx';
 import PageTitleBack from './PageTitleBack.jsx';
+import ScheduleTemplateAssistant from './ScheduleTemplateAssistant.jsx';
 import ScheduleTemplateForm, { TemplateSession, yearStart, fallbackCurrentYear } from './ScheduleTemplateForm.jsx';
 import { FormSection } from './EditorDialog.jsx';
 import { Icon } from './CourseHubParts.jsx';
@@ -538,6 +539,9 @@ export default function ScheduleTemplatesPage({ base, token }) {
       setSuccess(`Schedule template updated for ${updated.major}, semester ${updated.semester}, study group ${updated.studyGroup}.`);
       refresh();
     };
+  const handleAssistantApplied = () => {
+    refresh();
+  };
 
   if (createOpen) {
     return <ScheduleTemplateCreatePage base={base} token={token} onCreated={handleTemplateCreated}
@@ -563,6 +567,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
     const courses = byCourse(sessions);
     return <section className="eh-page schedule-templates-page">
       {success && <LoginSuccessToast key={successVersion} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
+      <ScheduleTemplateAssistant base={base} token={token} templates={templates} currentYear={currentYear} onApplied={handleAssistantApplied}/>
       <SearchBar value={search} onChange={setSearch} placeholder="Search…" ariaLabel="Search schedule templates" activeCount={activeFilterCount}>
         <label className="catalogue-field"><span>Academic year</span><select data-native-select value={filters.academicYear} onChange={event => setFilters(current => ({ ...current, academicYear: event.target.value }))}><option value="">All academic years</option>{years.map(year => <option key={year} value={year}>{year}</option>)}</select></label>
         <label className="catalogue-field"><span>Term</span><select data-native-select value={filters.term} onChange={event => setFilters(current => ({ ...current, term: event.target.value }))}><option value="">All terms</option>{terms.map(term => <option key={term}>{term}</option>)}</select></label>
@@ -608,6 +613,7 @@ export default function ScheduleTemplatesPage({ base, token }) {
       <div><h1 id={`${id}-title`}>Normal student schedule template</h1></div>
     </div>
     {success && <LoginSuccessToast key={successVersion} topLayer message={success} onDismiss={dismissSuccess} dismissLabel="Dismiss schedule template notification"/>}
+    <ScheduleTemplateAssistant base={base} token={token} templates={templates} currentYear={currentYear} onApplied={handleAssistantApplied}/>
     <SearchBar
       value={search}
       onChange={setSearch}

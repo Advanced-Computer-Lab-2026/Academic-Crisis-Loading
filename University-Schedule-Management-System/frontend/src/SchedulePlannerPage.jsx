@@ -3,6 +3,7 @@ import { requestLeave, setLeaveGuard } from './leaveGuard.js';
 import { createPortal } from 'react-dom';
 import { Directory, PageHead } from './Enhanced.jsx';
 import SearchBar from './SearchBar.jsx';
+import BulkScheduleAssistant from './BulkScheduleAssistant.jsx';
 import ErrorDialog from './ErrorDialog.jsx';
 import LoginSuccessToast from './LoginSuccessToast.jsx';
 import { scheduleStatusTone } from './scheduleStatus.js';
@@ -17,11 +18,18 @@ import './schedule-planner.css';
  *   Save     -> Req 74 save an incomplete draft and continue later
  */
 const API = '/api/advising-schedules';
+const AGENT_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AGENT_URL) || 'http://localhost:5174';
 const enc = encodeURIComponent;
 const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 const TYPES = ['lecture', 'tutorial', 'lab'];
 const cap = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const nameOf = s => s?.fullName || s?.name || 'Student';
+const scheduleStatusLabel = (status, message = '') => {
+  const value = String(status || '');
+  if (/ready/i.test(value) || /\bready for (?:student )?review\b/i.test(message)) return 'Ready for review';
+  if (/process/i.test(value) || /\bprocessed\b/i.test(message)) return 'Processed';
+  return 'Draft';
+};
 const when = v => (v ? new Date(v).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const day = v => (v ? new Date(v).toLocaleDateString([], { dateStyle: 'medium' }) : '—');
 const STEPS = [['courses', 'Courses', 'Choose what the student takes'], ['slots', 'Slots', 'Pick a group for every class'], ['review', 'Review & publish', 'Check, then share with the student']];
@@ -52,6 +60,7 @@ async function request(base, token, method, path, body) {
     error.data = data;
     throw error;
   }
+
   return data;
 }
 
@@ -192,7 +201,17 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
   const [student, setStudent] = useState(null);
   const [drafts, setDrafts] = useState(null);
   const [terms, setTerms] = useState(null);
+  const [termsError, setTermsError] = useState('');
+  const [bulkTermId, setBulkTermId] = useState('');
+  const [bulkSourceStatus, setBulkSourceStatus] = useState('any');
+  const [bulkTargetStatus, setBulkTargetStatus] = useState('draft');
   const [newTerm, setNewTerm] = useState('');
+  const [bulkJob, setBulkJob] = useState(null);
+  const [bulkError, setBulkError] = useState('');
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [bulkControlBusy, setBulkControlBusy] = useState(false);
+  const bulkTimer = useRef(null);
+  useEffect(() => () => clearTimeout(bulkTimer.current), []);
 
   // ---- the schedule being planned ----
   const [draft, setDraft] = useState(null);
@@ -253,7 +272,146 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
     finally { setStudentsLoading(false); }
   }, [api, coordinator]);
   useEffect(() => { loadStudents(); }, [loadStudents]);
-  useEffect(() => { api('GET', '/api/terms').then(d => setTerms(d.terms || [])).catch(() => setTerms([])); }, [api]);
+  const loadTerms = useCallback(async () => {
+    setTermsError('');
+    try { const data = await api('GET', '/api/terms'); setTerms(data.terms || []); }
+    catch (error) { setTerms([]); setTermsError(error.message); }
+  }, [api]);
+  useEffect(() => { loadTerms(); }, [loadTerms]);
+  const bulkTerms = useMemo(() => (terms || [])
+    .filter(term => !term.termEnd || new Date(term.termEnd) >= new Date())
+    .sort((a, b) => new Date(a.termStart || 0) - new Date(b.termStart || 0)), [terms]);
+  useEffect(() => {
+    if (!bulkTerms.length) return;
+    if (!bulkTerms.some(term => String(term.id || term._id) === bulkTermId)) {
+      setBulkTermId(String(bulkTerms[0].id || bulkTerms[0]._id));
+    }
+  }, [bulkTerms, bulkTermId]);
+  const selectedBulkTerm = bulkTerms.find(term => String(term.id || term._id) === bulkTermId);
+
+  const scheduleMessage = (message, schedule = draft) =>
+    `${nameOf(student)} · ${scheduleStatusLabel(schedule?.status || schedule?.phase, message)}: ${message}`;
+
+  const pollBulkJob = useCallback(async jobId => {
+    try {
+      const response = await fetch(`${AGENT_URL}/agent/jobs/${jobId}`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.message || 'Lost the connection to the schedule assistant.');
+      setBulkJob(data);
+      if (data.done) {
+        setBulkRunning(false);
+        return;
+      }
+      bulkTimer.current = setTimeout(() => pollBulkJob(jobId), 1500);
+    } catch (error) {
+      setBulkRunning(false);
+      setBulkError(error.message);
+    }
+  }, [token]);
+
+  const startBulkJob = useCallback(async (list, targetTerm = selectedBulkTerm, targetStatus = bulkTargetStatus, sourceStatus = bulkSourceStatus) => {
+    if (!targetTerm) {
+      setBulkError('Choose an available academic term before building schedules.');
+      return;
+    }
+    setBulkError('');
+    setBulkRunning(true);
+    setBulkJob(null);
+    try {
+      const response = await fetch(`${AGENT_URL}/agent/build-students`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          students: list,
+          term: { season: targetTerm.season, academicYear: targetTerm.academicYear },
+          sourceStatus,
+          targetStatus
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || 'The assistant could not start.');
+      notify(list.length === 1 ? `Building ${list[0].name || 'the'} schedule.` : `Building schedules for ${list.length} students.`);
+      pollBulkJob(data.jobId);
+    } catch (error) {
+      setBulkRunning(false);
+      setBulkError(error.message === 'Failed to fetch'
+        ? 'The assistant is not running. Start it with: cd agent && node --env-file=../server/.env server.mjs'
+        : error.message);
+    }
+  }, [bulkSourceStatus, bulkTargetStatus, pollBulkJob, selectedBulkTerm, token]);
+
+  const controlBulkJob = useCallback(async action => {
+    if (!bulkJob?.id) return;
+    setBulkControlBusy(true);
+    setBulkError('');
+    clearTimeout(bulkTimer.current);
+    try {
+      const response = await fetch(`${AGENT_URL}/agent/jobs/${bulkJob.id}/${action}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || `Could not ${action} the build.`);
+      if (action === 'pause') setBulkJob(current => ({ ...current, paused: true }));
+      if (action === 'resume') setBulkJob(current => ({ ...current, paused: false }));
+      if (action === 'cancel') setBulkJob(current => ({ ...current, cancelRequested: true, paused: false }));
+      notify(action === 'pause' ? 'Schedule build paused.' : action === 'resume' ? 'Schedule build resumed.' : 'Schedule build canceled. Schedules in progress finish first.');
+      pollBulkJob(bulkJob.id);
+    } catch (error) {
+      setBulkError(error.message);
+    } finally {
+      setBulkControlBusy(false);
+    }
+  }, [bulkJob, pollBulkJob, token]);
+
+  const confirmBulkJob = useCallback(async action => {
+    if (!bulkJob?.id) return;
+    setBulkControlBusy(true);
+    setBulkError('');
+    try {
+      const response = await fetch(`${AGENT_URL}/agent/jobs/${bulkJob.id}/${action}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || 'Could not confirm the build changes.');
+      if (data.results) setBulkJob(current => ({ ...current, results: data.results }));
+      const results = data.results || bulkJob.results || [];
+      const scheduleScope = results.length === 1
+        ? `${nameOf(results[0])}'s schedule`
+        : `All ${results.length} students' schedules`;
+      if (action === 'keep-drafts') {
+        notify(results.length === 1
+          ? `${scheduleScope} was kept as a Draft.`
+          : `${scheduleScope} were kept as Drafts.`);
+      } else if (action === 'accept') {
+        const statusCounts = [
+          [results.filter(result => result.state === 'ready').length, 'Ready for review'],
+          [results.filter(result => result.state === 'processed').length, 'Processed'],
+          [results.filter(result => result.state === 'built').length, 'Draft']
+        ].filter(([count]) => count > 0);
+        const attentionCount = results.filter(result => !['ready', 'processed', 'built'].includes(result.state)).length;
+        if (attentionCount) statusCounts.push([attentionCount, 'need attention']);
+        if (results.length === 1) {
+          const label = statusCounts[0]?.[1];
+          notify(label === 'need attention'
+            ? `${scheduleScope} needs attention.`
+            : `${scheduleScope} is ${label || 'unchanged'}.`);
+        } else if (statusCounts.length === 1 && statusCounts[0][1] !== 'need attention') {
+          notify(`${scheduleScope} are ${statusCounts[0][1] === 'Draft' ? 'in Draft' : statusCounts[0][1]}.`);
+        } else {
+          const summary = statusCounts.map(([count, label]) => `${count} ${label === 'Draft' ? 'in Draft' : label}`).join(', ');
+          notify(`${scheduleScope}: ${summary || 'no schedules were updated'}.`);
+        }
+      }
+      pollBulkJob(bulkJob.id);
+      loadStudents();
+    } catch (error) {
+      setBulkError(error.message);
+    } finally {
+      setBulkControlBusy(false);
+    }
+  }, [bulkJob, loadStudents, pollBulkJob, token]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -308,6 +466,16 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftId, studentId]);
 
+  function askCreateSchedule() {
+    const term = (terms || []).find(t => String(t.id || t._id) === String(newTerm));
+    const termName = term ? `${term.season} ${term.academicYear}` : 'this term';
+    setDialog({
+      title: `Start a ${termName} schedule for ${nameOf(student)}?`, icon: 'plus', confirm: 'Yes, start schedule',
+      message: 'A new draft is created. The student sees nothing until you share it. A started schedule cannot be deleted.',
+      onConfirm: async () => { setDialog(null); await createSchedule(); }
+    });
+  }
+
   async function createSchedule() {
     if (!newTerm) return;
     setBusy(true);
@@ -316,7 +484,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
       setDraft(data.draft); setPrefs({ preferences: data.preferences, hasSubmitted: data.hasSubmitted }); setStep('courses');
       // A new schedule counts as an unsaved change; there is no way to delete it, so Discard keeps it.
       setChanges([{ label: `Started the ${data.draft.term} ${data.draft.academicYear} schedule`, irreversible: true }]);
-      notify(`Schedule started for ${data.draft.term} ${data.draft.academicYear}.`);
+      notify(scheduleMessage(`Schedule started for ${data.draft.term} ${data.draft.academicYear}.`, data.draft));
       loadStudents();
     } catch (e) {
       if (e.status === 409 && e.data?.draftId) { notify('A schedule already exists for that term. It is open now.'); await openDraft(e.data.draftId); }
@@ -342,7 +510,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
       if (data?.draft) setDraft(data.draft);
       if (after === 'settle') settle();
       else if (after) record(typeof after === 'function' ? after(data) : after);
-      if (message) notify(typeof message === 'function' ? message(data) : message);
+      if (message) notify(scheduleMessage(typeof message === 'function' ? message(data) : message, data?.draft || draft));
       return data;
     } catch (e) {
       // The message is a short headline; the reasons come once, as a list under it.
@@ -362,9 +530,33 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
     .filter(t => !takenTerms.has(`${t.season}|${String(t.academicYear).replace('/', '-')}`) && (!t.termEnd || new Date(t.termEnd) >= today))
     .sort((a, b) => new Date(a.termStart || 0) - new Date(b.termStart || 0));
 
+  const loadStudentDrafts = useCallback(id => api('GET', `${API}/students/${enc(id)}/drafts`).then(d => d.drafts || []), [api]);
+  const bulkAssistant = <BulkScheduleAssistant
+    students={students.map(s => ({ id: s.id, name: nameOf(s) }))}
+    terms={bulkTerms}
+    selectedTermId={bulkTermId}
+    onTermChange={setBulkTermId}
+    sourceStatus={bulkSourceStatus}
+    onSourceStatusChange={setBulkSourceStatus}
+    targetStatus={bulkTargetStatus}
+    onTargetStatusChange={setBulkTargetStatus}
+    termsError={termsError}
+    onRetryTerms={loadTerms}
+    job={bulkJob}
+    error={bulkError}
+    running={bulkRunning}
+    controlBusy={bulkControlBusy}
+    canStart={Boolean(selectedBulkTerm)}
+    onStart={startBulkJob}
+    onControl={controlBulkJob}
+    onConfirm={confirmBulkJob}
+    loadDrafts={loadStudentDrafts}
+  />;
+
   // ---------------- picking a student and a term ----------------
   if (!draft) return <section className="eh-page sp-page">
     <PageHead title="Schedule builder" />
+    {bulkAssistant}
     <SearchBar value={query} onChange={setQuery} ariaLabel={`Search ${coordinator ? 'advising students' : 'your advisees'}`} placeholder="Search by student name, ID, email or major" />
     <Directory className="sp-directory" label={people.list} head={`${shown.length} ${shown.length === 1 ? people.one : people.many}`} note="Choose a student to plan their schedule" loading={studentsLoading} loadingLabel={`Loading ${coordinator ? people.many : 'your advisees'}…`} error={studentsError} onRetry={loadStudents}
       empty={query ? `No ${people.many} match “${query}”.` : people.none}
@@ -392,18 +584,20 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
                 <input type="radio" name="sp-term" value={t.id} checked={newTerm === t.id} onChange={() => setNewTerm(t.id)} />
                 <b>{t.season} {t.academicYear}</b><small>{t.advisingDeadline ? `Advising deadline ${day(t.advisingDeadline)}` : 'No advising deadline set'}</small>
               </label>)}</div>
-              <button type="button" className="sp-btn is-primary" disabled={!newTerm || busy} onClick={createSchedule}><Icon name="plus" />{busy ? 'Starting…' : 'Start schedule'}</button>
+              <button type="button" className="sp-btn is-primary" disabled={!newTerm || busy} onClick={askCreateSchedule}><Icon name="plus" />{busy ? 'Starting…' : 'Start schedule'}</button>
             </> : <p className="sp-empty-line">Every current or upcoming term already has a schedule for this student.</p>}
           </div>
         </>}
       </div>} />
+    {dialog && <PlannerDialog dialog={dialog} busy={busy} onCancel={() => setDialog(null)} />}
     {errorMessage && <ErrorDialog message={errorMessage} onClose={() => { setErrorMessage(''); setErrorList([]); }}>{errorList.length > 0 && <ul>{errorList.map((item, i) => <li key={i}>{item}</li>)}</ul>}</ErrorDialog>}
-    {toast && <LoginSuccessToast key={toast.stamp} topLayer message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)} />}
+    {toast && createPortal(<LoginSuccessToast key={toast.stamp} topLayer message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)} />, document.body)}
   </section>;
 
   // ---------------- planning one schedule ----------------
   const missingSlots = draft.courses.filter(c => c.missingTypes.length).length;
   return <section className="eh-page sp-page sp-workspace">
+    {(bulkRunning || bulkJob?.awaitingAcceptance) && bulkAssistant}
     <div className="sp-top-row"><button type="button" className="sp-back" onClick={closeDraft} disabled={busy}><Icon name="back" size={16} />All schedules of {nameOf(student)}</button></div>
     <header className="sp-bar">
       <div className="sp-bar-who">
@@ -439,7 +633,7 @@ export default function SchedulePlannerPage({ base, token, onOpenSchedule, role 
     {dialog && <PlannerDialog dialog={dialog} busy={busy} onCancel={() => setDialog(null)} />}
     {leave && <LeaveDialog changes={changes} failed={leave.failed} busy={busy} onSave={saveAndLeave} onDiscard={discardAndLeave} onCancel={() => setLeave(null)} onLeaveAnyway={leaveAnyway} />}
     {errorMessage && <ErrorDialog message={errorMessage} onClose={() => { setErrorMessage(''); setErrorList([]); }}>{errorList.length > 0 && <ul>{errorList.map((item, i) => <li key={i}>{item}</li>)}</ul>}</ErrorDialog>}
-    {toast && <LoginSuccessToast key={toast.stamp} topLayer message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)} />}
+    {toast && createPortal(<LoginSuccessToast key={toast.stamp} topLayer message={toast.message} dismissLabel="Dismiss message" onDismiss={() => setToast(null)} />, document.body)}
   </section>;
 }
 
@@ -653,7 +847,18 @@ function SlotsStep({ api, on, draft, editable, busy, run, setDialog, onNext, goC
             const left = g.remainingCapacity;
             const pct = max ? Math.max(0, Math.min(100, (left / max) * 100)) : 0;
             const clash = g.clashes?.length > 0;
-            const blockedWhy = g.full ? 'No seats left' : clash ? 'Clashes with another class' : '';
+            const parentBlock = !g.assigned && type === 'lecture'
+              ? ['tutorial', 'lab'].flatMap(childType => {
+                const child = slots.groups?.[childType]?.find(group => group.assigned);
+                return child && String(child.parentGroup ?? '') !== String(g.groupNumber)
+                  ? [`Remove ${childType} group ${child.groupNumber} first; it belongs to lecture group ${child.parentGroup ?? 'none'}`]
+                  : [];
+              }).join('; ')
+              : !g.assigned && type !== 'lecture' && slots.groups?.lecture?.length && slots.assigned?.lecture != null &&
+                String(g.parentGroup ?? '') !== String(slots.assigned.lecture)
+                ? `Requires lecture group ${g.parentGroup ?? 'none'}; currently lecture group ${slots.assigned.lecture}`
+                : '';
+            const blockedWhy = g.full ? 'No seats left' : clash ? g.clashes.join('; ') : parentBlock;
             const marks = preferenceMarks(prefs, code, g);
             return <article key={g.groupNumber} className={`sp-group${g.assigned ? ' is-assigned' : ''}${blockedWhy && !g.assigned ? ' is-blocked' : ''}${marks.bad.length ? ' is-pref-bad' : marks.good.length ? ' is-pref-good' : ''}`}>
               <header className="sp-group-head">
@@ -672,6 +877,7 @@ function SlotsStep({ api, on, draft, editable, busy, run, setDialog, onNext, goC
                 <i aria-hidden="true"><i style={{ width: `${pct}%` }} /></i>
               </div>
               {clash && !g.assigned && <p className="sp-clash" title={g.clashes.join('; ')}><Icon name="alert" size={14} />{clashSummary(g.clashes)}</p>}
+              {parentBlock && !clash && !g.full && <p className="sp-clash"><Icon name="alert" size={14} />{parentBlock}</p>}
               {editable && <div className="sp-group-action">{g.assigned
                 ? <button type="button" className="sp-btn is-ghost is-small is-danger-text" disabled={busy} onClick={() => remove(type, current)}>Remove</button>
                 : <button type="button" className="sp-btn is-secondary is-small" disabled={busy || Boolean(blockedWhy)} title={blockedWhy || undefined} onClick={() => apply(type, g.groupNumber, current)}>{current == null ? 'Assign' : `Switch to group ${g.groupNumber}`}</button>}</div>}

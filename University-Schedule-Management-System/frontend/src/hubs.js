@@ -66,7 +66,7 @@ export const HUBS = {
 };
 
 // Pages outside a group: they open enhanced straight from the sidebar.
-export const STANDALONE = { 'advising-student': ['15', '33'], advisor: ['60'], coordinator: ['122', '60'] };
+export const STANDALONE = { 'advising-student': ['15', '33'], advisor: ['60'], coordinator: ['122', '60', 'coordinator-advising-meetings'] };
 
 // Address of a page inside a given hub: its tab, or the tab whose second row holds it.
 export function pageAddress(role, key, id) {

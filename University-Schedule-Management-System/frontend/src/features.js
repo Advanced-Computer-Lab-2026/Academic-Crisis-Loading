@@ -102,11 +102,14 @@ export const dashboards={
   feature(33,'Registered course schedule details',[action('GET','/api/registered-courses/:courseId','View assigned lecture, tutorial and lab details for one of your registered courses.',[p('courseId','Course code (e.g. CSEN 102)')])]),
   feature(34,'Schedule swap',[action('GET','/api/schedule-swap/my-schedule','Request a whole-schedule swap, complete an open request, and follow your requests in one place.')]),
   feature(49,'Print or save processed schedule',[action('GET','/api/schedule/processed','Load your schedule. If it is available, choose Print or save to print it or save a PDF.')],'You can print or save your schedule after it has been finalized.','partial'),
+  feature('clubs','Clubs & activities',[],'See the clubs offered this term and which ones fit your schedule, then join.'),
+  feature('study-planner','Study Planner',[],'Find a time you and your classmates are all free, and a room that is free then. Book it without clashes.')
 ],
  'advising-student':[
   feature(119,'Slot-Change request',[],'Submit a request for an assigned slot and track its status and Advisor or Coordinator response.'),
   ...commonFeatures,
   feature(15,'Assigned advisor',[],'View the advisor assigned to your account, or see whether you currently have no assignment.'),
+  feature('advising-meetings','Advising meeting',[],'Request an online meeting with your advisor and choose a day and time.'),
   feature('accepted-graduation-plan','My accepted graduation plan',[],'View your graduation plan after Coordinator acceptance.'),
   feature('my-exit-exam-requests','My exit-exam requests',[],'View the status and Coordinator response for requests submitted for you.'),
   mySchedule,
@@ -117,13 +120,16 @@ export const dashboards={
   feature(57,'Scheduling preferences',[],'Submit or update your ranked scheduling preferences before the advising deadline.'),
  feature(89,'My wallet',[action('GET','/api/wallet','View your wallet balance and transaction history. This service is read-only.',[q('studentEmail','Your student GUC email',{type:'email',defaultUserEmail:true})])]),
    feature(90,'Extra hours',[action('GET','/api/extra-hours-requests/me','View Coordinator-approved extra-hours requests with course hours, hourly prices, subtotals and total cost.')]),
-   feature('extra-hours-payment-history','Extra-hours payment history',[],'View your extra-hours payments and deferred charges, including each record’s settlement option and status.')
+   feature('extra-hours-payment-history','Extra-hours payment history',[],'View your extra-hours payments and deferred charges, including each record’s settlement option and status.'),
+   feature('clubs','Clubs & activities',[],'See the clubs offered this term and which ones fit your schedule, then join.'),
+   feature('study-planner','Study Planner',[],'Find a time you and your classmates are all free, and a room that is free then. Book it without clashes.')
  ],
  advisor:[
   feature('extra-hours-request-history','Extra-hours request history',[],'View Coordinator decisions and payment status history for your requests.'),
   commonFeatures[0],
   feature(103,'Advisee requests',[],'Select an assigned student to submit course requests.'),
   feature('advisee-graduation-plans','Advisee graduation plans',[],'Select an assigned student to create or manage a graduation plan.'),
+  feature('advising-meetings','Advising meetings',[],'Accept, reject or reschedule online meeting requests from your advisees.'),
   ...commonFeatures.slice(1),
   staffSchedule,
   feature(50,'Advising student list',[action('GET','/api/advisors/students','List advising students with status and assigned advisor.',[q('search','Search name, email or student ID'),q('advisor','Advisor name or me'),q('major','Major'),q('reason','Advising reason'),q('scheduleStatus','Schedule status'),q('requestType','Pending request type')])]),
@@ -138,6 +144,7 @@ export const dashboards={
 
  ],
  coordinator:[
+  feature('coordinator-advising-meetings','Advising meeting',[],'Review each advising student’s meeting requests, decisions and details.'),
   feature('extra-hours-request-history','Extra-hours request history',[],'View Coordinator decisions and payment status history for all extra-hours requests.'),
   ...commonFeatures,financialRecords,students,scheduleActivity,advisorManagement,assignment,
   feature(103,'Submitted graduation plans',[action('GET','/api/advisors/graduation-plans','View submitted plans. Private drafts are excluded.')]),
@@ -154,10 +161,14 @@ export const dashboards={
   feature(109,'Exit-exam requests',[],'Search and filter exit-exam requests, then approve or reject pending ones.'),
   feature(84,'Extra credit-hours requests',[],'View and manage extra credit-hours requests.'),
   feature(65,'Mandatory-course removal requests',[],'View, search and filter removal requests, and open any request to see its details.'),
+  feature('exam-scheduling','Exam scheduling',[],'Generate the two-week exam timetable for every student, review drafts and publish them.'),
   feature(122,'Dashboard',[],'See every student’s workflow status, blocking step and the requests awaiting action.'),
   feature('advising-students','Advising students',[],'Pick an advising student, build their schedule and handle only their requests, bachelor project and activity history.')
  ],
  administrator:[
+  feature('clubs','Clubs & activities',[],'Manage clubs and activities.'),
+  feature('exam-scheduling','Exam scheduling',[],'Generate the two-week exam timetable for every student, review drafts and publish them.'),
+  feature('study-planner-insights','Study Planner insights',[],'See how much empty classroom time students turn into study space, and when and where demand peaks.'),
   ...commonFeatures,students,advisingSummary,scheduleActivity,financialRecords,
 feature(10,"Accounts' Management",[action('PATCH','/api/users/:id/active','Deactivate or reactivate an account. Deactivated users cannot sign in; their academic and scheduling history is kept.',[p('id','Student ID, staff email, or user ID'),b('isActive','Set account to (true = active, false = deactivated)','boolean-select',{options:['true','false']})])]),
   feature(16,'Create academic term',[action('POST','/api/terms','Create a term and its registration/advising dates.',[

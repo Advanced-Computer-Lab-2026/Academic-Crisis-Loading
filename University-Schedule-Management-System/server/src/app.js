@@ -46,6 +46,12 @@ import studentExtraHoursRoutes from './routes/studentExtraHours.js';
 import coordinatorExitExamRequestRoutes from './routes/coordinatorExitExamRequests.js';
 import pendingWorkRoutes from './routes/coordinatorPendingWorkRoutes.js';
 import graduationPlansRoutes from './routes/graduationPlans.js';
+import clubRoutes from './routes/clubs.js';
+import advisingMeetingsRoutes from './routes/advisingMeetings.js';
+import studyPlannerRoutes from './routes/studyPlanner.js';
+import studyPlannerInsightsRoutes from './routes/studyPlannerInsights.js';
+import advisorHoursRoutes from './routes/advisorHours.js';
+import examScheduleRoutes from './routes/examSchedules.js';
 const app = express();
  
 app.use(morgan('dev'));
@@ -58,7 +64,7 @@ app.use('/api/schedule-swap', scheduleSwapRoutes);
 app.use('/api/schedules', weeklyScheduleRoutes);
 app.use('/api/schedule-activity', scheduleActivityRoutes);
 app.use('/api/schedule-changes', scheduleChangesRoutes);
-
+app.use('/api/advisor-hours', advisorHoursRoutes);
 
 
 app.use('/api/schedule', scheduleRoutes);
@@ -78,6 +84,7 @@ app.use('/api/extra-hours-finance', ExtrahourfFinanceroutes);
 
 app.use('/api/advising-slot-changes', advisingSlotChangesRoutes);
 app.use('/api/advising-summary', advisingSummaryRoutes);
+app.use('/api/advising-meetings', advisingMeetingsRoutes);
 app.use('/api/academic', academicRoutes);
 
 app.use('/api/offerings', offeringRoutes);  //admin
@@ -97,6 +104,10 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
  
 app.use('/api/advising-schedules', advisingScheduleRoutes);
  app.use('/api/graduation-plans', graduationPlansRoutes);
+app.use('/api/clubs', clubRoutes);
+app.use('/api/study-planner', studyPlannerRoutes);
+app.use('/api/study-planner-insights', studyPlannerInsightsRoutes);
+app.use('/api/exam-schedules', examScheduleRoutes);
 
 // Not found
 app.use((req, res) => {

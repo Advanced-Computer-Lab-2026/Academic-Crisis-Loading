@@ -25,7 +25,11 @@ const GROUPS = [
   { key: 'academics', label: 'Academics', icon: 'cap', ids: ['54', '55', '56', 'accepted-graduation-plan', 'my-exit-exam-requests', '110', '111', '109', '112'] },
   { key: 'finance', label: 'Finance', icon: 'wallet', excludeRoles: ['coordinator'], ids: ['89', '90', '84', 'extra-hours-request-history', '98'] },
   { key: 'courses-admin', label: 'Courses & terms', icon: 'book', roles: ['administrator'], anchor: ['16'], absorb: ['19', '23', '128'], ids: ['16'], titles: { 16: 'Courses & terms' } },
-  { key: 'courses', label: 'Courses & terms', icon: 'book', ids: ['16', '19', '23', '128'] }
+  { key: 'courses', label: 'Courses & terms', icon: 'book', roles: ['administrator'], ids: ['16', '19', '23', '128', 'clubs'], icons: { clubs: 'clubbadge' } },
+  { key: 'clubs-student', label: 'Clubs & activities', icon: 'clubbadge', roles: ['normal-student', 'advising-student'], anchor: ['clubs'], ids: ['clubs'] },
+  { key: 'exam-scheduling', label: 'Exam scheduling', icon: 'exam', roles: ['coordinator', 'administrator'], anchor: ['exam-scheduling'], ids: ['exam-scheduling'] },
+  { key: 'study-insights-admin', label: 'Study Planner insights', icon: 'insights', roles: ['administrator'], anchor: ['study-planner-insights'], ids: ['study-planner-insights'] },
+  { key: 'study-planner-student', label: 'Study Planner', icon: 'studyroom', roles: ['normal-student', 'advising-student'], anchor: ['study-planner'], ids: ['study-planner'] }
 ];
 
 // Groups of the advising student that are one link: their pages are the tabs of the page it opens.
@@ -68,7 +72,11 @@ export function buildNav(features, role) {
       .filter(id => !(['normal-student', 'advising-student'].includes(role) && g.key === 'schedule' && id === '33'))
       .filter(id => share.includes(id) || !claimed.has(id))
       .map(find).filter(Boolean)
-      .map(f => (g.titles?.[f.id] ? { ...f, title: g.titles[f.id] } : f));
+      .map(f => ({
+        ...f,
+        ...(g.titles?.[f.id] ? { title: g.titles[f.id] } : {}),
+        ...(g.icons?.[f.id] ? { icon: g.icons[f.id] } : {})
+      }));
     items.forEach(f => claimed.add(String(f.id)));
     (g.absorb || []).forEach(id => claimed.add(id));
     if (items.length) groups.push({ ...g, ...(role === 'advising-student' ? FLAT_GROUPS[g.key] : null), items });
@@ -76,7 +84,7 @@ export function buildNav(features, role) {
   const plain = visible.filter(f => !claimed.has(String(f.id)));
   return [
     ...plain.map(item => ({ type: 'item', item })),
-    ...groups.map(g => (g.items.length === 1 && !g.flat ? { type: 'item', item: g.items[0], icon: g.icon } : { type: 'group', ...g }))
+    ...groups.map(g => (g.items.length === 1 && !g.flat ? { type: 'item', item: g.items[0], icon: g.icons?.[String(g.items[0].id)] || g.icon } : { type: 'group', ...g }))
   ];
 }
 
@@ -108,11 +116,18 @@ const PATHS = {
   coins: <><circle cx="9" cy="9" r="6" /><path d="M15.5 9.8A6 6 0 1 1 9.8 15.5M9 6.5v5M7.2 8.2h3.6" /></>,
   grid: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M3 9h18M9 9v12" /></>,
   folder: <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />,
-  print: <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7Z" />
+  video: <><rect x="3" y="6" width="13" height="12" rx="3" /><path d="m16 10 5-3v10l-5-3" /></>,
+  print: <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7Z" />,
+  insights: <><path d="M3 20h18" /><rect x="5" y="11" width="3.2" height="6" rx="1" /><rect x="10.4" y="7" width="3.2" height="10" rx="1" /><rect x="15.8" y="13" width="3.2" height="4" rx="1" /><path d="m17.5 3 .7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7Z" /></>,
+  clubbadge: <><circle cx="12" cy="9" r="6" /><path d="m8.5 14-1.5 7 5-2.5 5 2.5-1.5-7" /><path d="m12 6.2.8 1.7 1.8.3-1.3 1.3.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.3 1.8-.3Z" /></>,
+  exam: <><rect x="4" y="3" width="16" height="18" rx="2.5" /><path d="M8 8h8M8 12h5" /><path d="m13.5 17 1.8 1.8 3.2-3.6" /></>,
+  studyroom: <><path d="M2.5 8.5c2.6-.9 5.1-.6 7.5 1v10.5c-2.4-1.6-4.9-1.9-7.5-1Z" /><path d="M10 9.5c1.3-.9 2.6-1.3 4-1.4M10 20c2.4-1.6 4.9-1.9 7.5-1v-3" /><circle cx="17.5" cy="7.5" r="4.5" /><path d="M17.5 5.6v1.9l1.3.9" /></>
 };
 
 // First matching rule wins, so the specific words come before the general ones.
 const ICON_RULES = [
+  [/club/, 'clubbadge'], [/swap/, 'swap'], [/notification/, 'bell'], [/profile/, 'user'],
+  [/meeting/, 'video'],
   [/swap/, 'swap'], [/notification/, 'bell'], [/profile/, 'user'],
   [/slot/, 'slot'], [/mandatory/, 'flag'], [/bachelor|project/, 'plusdoc'], [/preference/, 'sliders'],
   [/build/, 'calplus'], [/pending/, 'clock'], [/summary/, 'chart'], [/activity|history/, 'history'],
@@ -149,7 +164,7 @@ export function GroupTabs({ features, active, onNavigate, role }) {
 .group-tabs button[aria-current="page"]{background:var(--md-primary-c);color:var(--md-on-primary-c);font-weight:600}`}</style>
       {group.items.map(item => (
         <button type="button" key={String(item.id)} aria-current={sameId(active, item) ? 'page' : undefined} onClick={() => { lastGroupKey = group.key; onNavigate(String(item.id)); }}>
-          <NavIcon title={item.title} />{item.title}
+          <NavIcon name={item.icon} title={item.title} />{item.title}
         </button>
       ))}
     </nav>
@@ -189,7 +204,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, i
     if ('overview'.includes(q)) results.push({ item: { id: 'home', title: 'Overview' }, icon: 'home', groupKey: '', groupLabel: '' });
     nav.forEach(e => {
       if (e.type === 'item') add(e.item, e.icon, '', '');
-      else e.items.forEach(i => add(e.flat ? { ...i, id: pageAddress(role, e.key, i.id).split('@')[0] } : i, undefined, e.key, e.label));
+      else e.items.forEach(i => add(e.flat ? { ...i, id: pageAddress(role, e.key, i.id).split('@')[0] } : i, i.icon, e.key, e.label));
     });
   }
   const openResult = r => { lastGroupKey = r.groupKey; setQuery(''); onNavigate(String(r.item.id)); };
@@ -242,7 +257,7 @@ export default function WorkspaceSidebar({ features, active, onNavigate, role, i
                 </svg>
               </button>
               <div id={menuId} className="scheduling-submenu" hidden={!open}>
-                {entry.items.map(child => featureLink(child, undefined, 'scheduling-sub-link', entry.key))}
+                {entry.items.map(child => featureLink(child, child.icon, 'scheduling-sub-link', entry.key))}
               </div>
             </div>
           );
