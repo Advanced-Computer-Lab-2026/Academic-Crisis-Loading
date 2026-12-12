@@ -115,13 +115,19 @@ const weekdayOf = ymd => { const [y, m, d] = ymd.split('-').map(Number); return 
 
 // When students can book: the advisor's open weekdays (0 = Sunday) and hours. Meetings are 30 minutes,
 // so a meeting must start before the closing time. Change it here and the picker, calendar and chat announcement follow.
-export const ADVISING_HOURS = { openDays: [0, 2, 3], from: '12:00', to: '15:00' };
+export const ADVISING_HOURS = { openDays: [0, 2, 3], from: '08:00', to: '17:00' };
 const hoursListeners = new Set();
 export function setAdvisingHours(h) {
   if (!h || !Array.isArray(h.openDays) || !h.from || !h.to) return;
-  ADVISING_HOURS.openDays = h.openDays.map(Number);
-  ADVISING_HOURS.from = h.from;
-  ADVISING_HOURS.to = h.to;
+  ADVISING_HOURS.openDays = h.openDays.map(Number).filter(d => d >= 0 && d <= 4);
+  const from = toMinutes(h.from);
+  const to = toMinutes(h.to);
+  ADVISING_HOURS.from = from >= 480 && from <= 1020 ? h.from : '08:00';
+  ADVISING_HOURS.to = to >= 480 && to <= 1020 ? h.to : '17:00';
+  if (toMinutes(ADVISING_HOURS.to) <= toMinutes(ADVISING_HOURS.from)) {
+    ADVISING_HOURS.from = '08:00';
+    ADVISING_HOURS.to = '17:00';
+  }
   hoursListeners.forEach(fn => fn());
 }
 // Re-renders a component whenever the office hours change.
@@ -1887,9 +1893,9 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
   );
 }
 // ---------- Office hours editor (advisor) ----------
-const EDIT_DAYS = [[0, 'Sun'], [1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat']];
+const EDIT_DAYS = [[0, 'Sun'], [1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu']];
 const DAY_END = 24 * 60;
-const HOURS = Array.from({ length: 25 }, (_, hour) => hour);
+const HOURS = Array.from({ length: 10 }, (_, index) => index + 8);
 const WHEEL_ROW = 36; // matches .am-wheel button height in the CSS
 
 // Alarm-style wheel: scroll up or down, click a number, or use the arrow keys.
@@ -1954,12 +1960,16 @@ export function HoursEditor({ notify, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // 'from' | 'to' | null
-  const valid = days.length > 0 && toMinutes(to) - toMinutes(from) >= 30;
+  const valid = days.length > 0
+    && days.every(d => d >= 0 && d <= 4)
+    && toMinutes(from) >= 480
+    && toMinutes(to) <= 1020
+    && toMinutes(to) - toMinutes(from) >= 30;
   const toggleDay = d => setDays(list => (list.includes(d) ? list.filter(x => x !== d) : [...list, d].sort()));
   // Moving the start past the end pushes the end an hour later.
   const pickFrom = v => { setFrom(v); if (toMinutes(to) - toMinutes(v) < 30) setTo(toTime(Math.min(toMinutes(v) + 60, DAY_END))); };
-  const fromOk = t => toMinutes(t) <= DAY_END - 30;
-  const toOk = t => toMinutes(t) >= toMinutes(from) + 30 && toMinutes(t) <= DAY_END;
+  const fromOk = t => toMinutes(t) >= 480 && toMinutes(t) <= 1020 - 30;
+  const toOk = t => toMinutes(t) >= toMinutes(from) + 30 && toMinutes(t) <= 1020;
   async function save() {
     setBusy(true); setError('');
     try {

@@ -4,9 +4,9 @@ import mongoose from 'mongoose';
 const advisorHoursSchema = new mongoose.Schema(
   {
     advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
-    openDays: { type: [Number], default: [0, 2, 3] }, // 0 = Sunday
-    from: { type: String, default: '12:00' },
-    to: { type: String, default: '15:00' }
+    openDays: { type: [Number], default: [0, 2, 3] }, // 0 = Sunday; Friday and Saturday are excluded
+    from: { type: String, default: '08:00' },
+    to: { type: String, default: '17:00' }
   },
   { timestamps: true }
 );

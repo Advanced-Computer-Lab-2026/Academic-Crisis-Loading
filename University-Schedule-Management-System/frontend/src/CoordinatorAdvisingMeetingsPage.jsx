@@ -47,6 +47,17 @@ function formatDateTime(value, timezone) {
 
 function MeetingCard({ meeting, timezone, advisor }) {
   const status = meeting.displayStatus || meeting.status;
+  const closed = status === 'rejected' || status === 'cancelled';
+  const settled = status === 'held' || closed;
+  const activeStep = status === 'pending' ? 1 : 2;
+  const steps = [
+    { label: 'Request sent', state: 'done' },
+    { label: status === 'pending' ? 'Awaiting advisor' : 'Advisor decision', state: status === 'pending' ? 'current' : 'done' },
+    {
+      label: status === 'held' ? 'Meeting held' : closed ? 'Request closed' : status === 'pending' ? 'Meeting pending' : 'Meeting scheduled',
+      state: settled ? 'done' : activeStep === 2 ? 'current' : 'waiting'
+    }
+  ];
   const requested = meeting.requestedStart && new Date(meeting.requestedStart).getTime() !== new Date(meeting.startsAt).getTime()
     ? formatDateTime(meeting.requestedStart, timezone)
     : null;
@@ -58,6 +69,14 @@ function MeetingCard({ meeting, timezone, advisor }) {
         <h3>{meeting.description || 'Advising meeting'}</h3>
         <span className={`cam-status cam-status-${status}`}>{STATUS_LABELS[status] || status}</span>
       </header>
+      <ol className={`cam-progress cam-progress-${status}`} aria-label="Meeting progress">
+        {steps.map((step, index) => (
+          <li key={step.label} className={`is-${step.state}`} aria-current={step.state === 'current' ? 'step' : undefined}>
+            <span className="cam-progress-dot" aria-hidden="true">{step.state === 'done' ? '✓' : index + 1}</span>
+            <b>{step.label}</b>
+          </li>
+        ))}
+      </ol>
       <dl className="cam-meeting-facts">
         <div><dt>Meeting time</dt><dd>{formatDateTime(meeting.startsAt, timezone)}{meeting.endsAt ? ` – ${new Intl.DateTimeFormat('en-GB', { ...(timezone ? { timeZone: timezone } : {}), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(meeting.endsAt))}` : ''}</dd></div>
         {requested && <div><dt>Originally requested</dt><dd>{requested}</dd></div>}

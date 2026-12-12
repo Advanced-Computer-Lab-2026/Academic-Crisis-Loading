@@ -13,7 +13,7 @@ const router = Router();
 
 // ---------- settings ----------
 const SLOT_MINUTES = 30;
-const DEFAULT_HOURS = { openDays: [0, 2, 3], from: '12:00', to: '15:00' };
+const DEFAULT_HOURS = { openDays: [0, 2, 3], from: '08:00', to: '17:00' };
 const ALL_DAY_HOURS = { openDays: [0, 1, 2, 3, 4, 5, 6], from: '00:00', to: '24:00' };
 const MAX_DAYS_AHEAD = 60;
 
@@ -75,7 +75,15 @@ const slotTimes = (from, to) => {
 };
 const hoursFor = async advisorId => {
   const doc = await AdvisorHours.findOne({ advisor: advisorId }).select('openDays from to').lean();
-  return doc ? { openDays: doc.openDays, from: doc.from, to: doc.to } : DEFAULT_HOURS;
+  if (!doc) return DEFAULT_HOURS;
+  const openDays = [...new Set((doc.openDays || []).map(Number))].filter(d => d >= 0 && d <= 4);
+  const fromMin = toMin(doc.from || '');
+  const toMinValue = toMin(doc.to || '');
+  return {
+    openDays: openDays.length ? openDays : DEFAULT_HOURS.openDays,
+    from: fromMin >= 480 && fromMin <= 990 ? doc.from : DEFAULT_HOURS.from,
+    to: toMinValue >= 510 && toMinValue <= 1020 && toMinValue > fromMin ? doc.to : DEFAULT_HOURS.to
+  };
 };
 const niceTime = d =>
   new Intl.DateTimeFormat('en-GB', { timeZone: TZ(), weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(d));

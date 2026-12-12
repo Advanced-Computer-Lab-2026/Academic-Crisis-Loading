@@ -114,13 +114,19 @@ const weekdayOf = ymd => { const [y, m, d] = ymd.split('-').map(Number); return 
 
 // When students can book: the advisor's open weekdays (0 = Sunday) and hours. Meetings are 30 minutes,
 // so a meeting must start before the closing time. Change it here and the picker, calendar and chat announcement follow.
-export const ADVISING_HOURS = { openDays: [0, 2, 3], from: '12:00', to: '15:00' };
+export const ADVISING_HOURS = { openDays: [0, 2, 3], from: '08:00', to: '17:00' };
 const hoursListeners = new Set();
 export function setAdvisingHours(h) {
   if (!h || !Array.isArray(h.openDays) || !h.from || !h.to) return;
-  ADVISING_HOURS.openDays = h.openDays.map(Number);
-  ADVISING_HOURS.from = h.from;
-  ADVISING_HOURS.to = h.to;
+  ADVISING_HOURS.openDays = h.openDays.map(Number).filter(d => d >= 0 && d <= 4);
+  const from = toMinutes(h.from);
+  const to = toMinutes(h.to);
+  ADVISING_HOURS.from = from >= 480 && from <= 1020 ? h.from : '08:00';
+  ADVISING_HOURS.to = to >= 480 && to <= 1020 ? h.to : '17:00';
+  if (toMinutes(ADVISING_HOURS.to) <= toMinutes(ADVISING_HOURS.from)) {
+    ADVISING_HOURS.from = '08:00';
+    ADVISING_HOURS.to = '17:00';
+  }
   hoursListeners.forEach(fn => fn());
 }
 // Re-renders a component whenever the office hours change.
@@ -496,6 +502,7 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
   const listRef = useRef(null);
+  const inputRef = useRef(null);
   const qs = studentId ? `?student=${studentId}` : '';
   const mineSender = role === 'student' ? 'student' : 'advisor';
   // The chat can be made taller or shorter by dragging the bar under the messages; the size is remembered.
@@ -521,6 +528,12 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
   }
 
   useEffect(() => { setMessages(null); setText(''); setAsking(false); setSlot({ date: '', time: '' }); setError(''); }, [studentId]);
+  useLayoutEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${Math.min(field.scrollHeight, 180)}px`;
+  }, [text]);
 
   const load = useCallback(async () => {
     try { const d = await api(`/chat${qs}`); setMessages(d.messages || []); setLoadError(''); }
@@ -568,7 +581,7 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
   }
 
   return (
-    <section className="am-chat">
+    <section className={`am-chat${role === 'advisor' ? ' am-chat-advisor' : ''}`}>
       {showHeader && (
         <header className="am-chat-head">
           <span className="am-chat-av">{initialsOf(peerName)}</span>
@@ -619,7 +632,7 @@ export function ChatThread({ api, role, peerName, studentId, timezone, today, ma
         )}
         {error && <p className="am-hint am-error" role="alert">{error}</p>}
         <div className="am-input">
-          <textarea rows={2} maxLength={1000} value={text} aria-label="Message"
+          <textarea ref={inputRef} rows={1} maxLength={1000} value={text} aria-label="Message"
             placeholder={asking ? 'What is the meeting for?' : 'Write a message…'}
             onChange={e => setText(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
@@ -1333,6 +1346,7 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
   const [winFull, setWinFull] = useState(true);
   const [deskH, setDeskH] = useState(loadHeight);
   const [sizeOpen, setSizeOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const dayOf = m => ymdIn(m.startsAt, timezone);
   // The Today view also shows archived meetings.
@@ -1454,13 +1468,14 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
     const onKey = e => {
       if (e.key !== 'Escape') return;
       if (confirm) { if (!confirmBusy) setConfirm(null); return; }
+      if (guideOpen) { setGuideOpen(false); return; }
       if (menu) { setMenu(null); return; }
       if (win || activeId) { setWin(null); onCloseWindow(); return; }
       if (sel.size || selMode) { setSel(new Set()); setSelMode(false); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [confirm, confirmBusy, menu, win, activeId, onCloseWindow, sel, selMode]);
+  }, [confirm, confirmBusy, guideOpen, menu, win, activeId, onCloseWindow, sel, selMode]);
 
   useEffect(() => {
     if (!menu) return undefined;
@@ -1553,7 +1568,9 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
       <div className="am-dt-titlebar">
         <span className="am-dt-dots" aria-hidden="true"><i /><i /><i /></span>
         <b>Desk</b>
-        <span className="am-dt-path">{DT_FILTERS.find(([k]) => k === filter)[1]} · {items.length} {items.length === 1 ? 'folder' : 'folders'}<span className="am-dt-hint"> · drag to move · pull a corner to resize</span></span>
+        <button type="button" className="am-dt-guide-trigger" aria-haspopup="dialog" aria-expanded={guideOpen} onClick={() => setGuideOpen(true)}>
+          <span aria-hidden="true">?</span> Desk guide
+        </button>
       </div>
       <div className="am-dt-toolbar" role="tablist" aria-label="Show">
         {DT_FILTERS.map(([k, label]) => (
@@ -1593,6 +1610,47 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
 
       <div className={`am-dt-screen${dragM ? ' is-dragging' : ''}`} ref={screenRef} style={deskH ? { height: deskH, minHeight: 360 } : { minHeight: `max(clamp(640px, 82vh, 900px), ${defs.bottom + 100}px)` }}
         onClick={e => { if (e.target === e.currentTarget && (activeId || win)) closeAll(); }}>
+        {guideOpen && (
+          <div className="am-dt-overlay am-dt-guide-overlay" onClick={e => { if (e.target === e.currentTarget) setGuideOpen(false); }}>
+            <section className="am-dt-window am-dt-guide-window" role="dialog" aria-modal="true" aria-labelledby="am-dt-guide-title">
+              <header className="am-dt-wbar">
+                <span className="am-dt-guide-mark" aria-hidden="true">?</span>
+                <b id="am-dt-guide-title">Your advising desk</b>
+                <span className="am-dt-path">A quick guide to its tools</span>
+                <button type="button" className="am-dt-guide-close" aria-label="Close desk guide" onClick={() => setGuideOpen(false)}>×</button>
+              </header>
+              <div className="am-dt-guide-body">
+                <section>
+                  <h3>Meetings</h3>
+                  <ul>
+                    <li><b>Filter</b><span>Use All, Upcoming, or Requests. Priority reschedules appear in every view.</span></li>
+                    <li><b>Open a folder</b><span>Review details; accept, suggest a time, reject or cancel with a note; join an available call.</span></li>
+                    <li><b>Quick actions</b><span>Right-click a folder. Cancelled meetings awaiting a new time are marked Priority.</span></li>
+                    <li><b>Today</b><span>Use the dock to focus on today's meetings.</span></li>
+                  </ul>
+                </section>
+                <section>
+                  <h3>Organize</h3>
+                  <ul>
+                    <li><b>Arrange</b><span>Drag folders or widgets. Pull a corner handle to resize.</span></li>
+                    <li><b>Select many</b><span>Choose Select or Ctrl/Shift-click. Select all accepted meetings, archive eligible ones, or clear.</span></li>
+                    <li><b>Archive or bin</b><span>Drag accepted meetings to Archive; requests to Bin to decline; accepted meetings to Bin to cancel. Accepted meetings archive after a day.</span></li>
+                    <li><b>Restore</b><span>Restore archived meetings from Archive. Review declined and cancelled meetings in Bin.</span></li>
+                  </ul>
+                </section>
+                <section>
+                  <h3>Desk tools</h3>
+                  <ul>
+                    <li><b>Dock</b><span>Open Chats (with unread count), Archive, Office hours, or Bin.</span></li>
+                    <li><b>Widgets</b><span>Move or resize the clock, next meeting, and Quick note. Notes save in this browser.</span></li>
+                    <li><b>Personalize</b><span>Choose a background; set desk height with Screen size or the bottom handle; tidy or reset positions.</span></li>
+                    <li><b>Shortcuts</b><span>Escape closes menus/folders or clears selection. Double-click the bottom handle to fit the desk.</span></li>
+                  </ul>
+                </section>
+              </div>
+            </section>
+          </div>
+        )}
         {canvas.w > 0 && (
           <>
             {!items.length && <div className="am-dt-empty"><EmptyArt /><p>{day ? 'Nothing on this day' : filter === 'requests' ? 'No requests waiting' : filter === 'upcoming' ? 'No upcoming meetings' : 'Nothing here yet'}</p></div>}
@@ -1816,9 +1874,9 @@ export function MeetingsDesktop({ meetings, trash = [], timezone, nameOf, unread
   );
 }
 // ---------- Office hours editor (advisor) ----------
-const EDIT_DAYS = [[0, 'Sun'], [1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat']];
+const EDIT_DAYS = [[0, 'Sun'], [1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu']];
 const DAY_END = 24 * 60;
-const HOURS = Array.from({ length: 25 }, (_, hour) => hour);
+const HOURS = Array.from({ length: 10 }, (_, index) => index + 8);
 const WHEEL_ROW = 36; // matches .am-wheel button height in the CSS
 
 // Alarm-style wheel: scroll up or down, click a number, or use the arrow keys.
@@ -1883,12 +1941,16 @@ export function HoursEditor({ notify, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // 'from' | 'to' | null
-  const valid = days.length > 0 && toMinutes(to) - toMinutes(from) >= 30;
+  const valid = days.length > 0
+    && days.every(d => d >= 0 && d <= 4)
+    && toMinutes(from) >= 480
+    && toMinutes(to) <= 1020
+    && toMinutes(to) - toMinutes(from) >= 30;
   const toggleDay = d => setDays(list => (list.includes(d) ? list.filter(x => x !== d) : [...list, d].sort()));
   // Moving the start past the end pushes the end an hour later.
   const pickFrom = v => { setFrom(v); if (toMinutes(to) - toMinutes(v) < 30) setTo(toTime(Math.min(toMinutes(v) + 60, DAY_END))); };
-  const fromOk = t => toMinutes(t) <= DAY_END - 30;
-  const toOk = t => toMinutes(t) >= toMinutes(from) + 30 && toMinutes(t) <= DAY_END;
+  const fromOk = t => toMinutes(t) >= 480 && toMinutes(t) <= 1020 - 30;
+  const toOk = t => toMinutes(t) >= toMinutes(from) + 30 && toMinutes(t) <= 1020;
   async function save() {
     setBusy(true); setError('');
     try {

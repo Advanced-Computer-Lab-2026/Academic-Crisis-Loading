@@ -4,13 +4,25 @@
 .cam-detail { display: grid; gap: 16px; }
 .cam-detail > .admin-directory-detail-head { margin-bottom: 0; }
 .cam-meetings { display: grid; gap: 12px; }
-.cam-meeting { min-width: 0; padding: 16px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card); }
+.cam-meeting { position: relative; min-width: 0; padding: 16px; border: 1px solid var(--md-outline-v); border-radius: 14px; background: var(--t-card); transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.cam-meeting:hover { border-color: color-mix(in srgb, var(--md-primary, #6247aa) 40%, var(--md-outline-v)); box-shadow: 0 8px 22px rgba(32, 27, 55, .08); transform: translateY(-1px); }
 .cam-meeting-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .cam-meeting-head h3 { margin: 0; color: var(--md-on-surface); font: 700 .88rem/1.45 Manrope, sans-serif; overflow-wrap: anywhere; }
 .cam-status { flex: none; padding: 5px 10px; border-radius: 999px; background: var(--md-primary-c); color: var(--md-on-primary-c); font-size: .65rem; font-weight: 700; }
 .cam-status-pending { background: #fff2d6; color: #805500; }
 .cam-status-held, .cam-status-accepted, .cam-status-rescheduled { background: #e2f4e8; color: #216239; }
 .cam-status-rejected, .cam-status-cancelled { background: #fbe8e8; color: #922f2f; }
+.cam-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 16px 0 0; padding: 0; list-style: none; }
+.cam-progress li { position: relative; z-index: 0; display: grid; justify-items: center; gap: 6px; min-width: 0; color: var(--md-on-surface-v); text-align: center; }
+.cam-progress li::after { position: absolute; z-index: -1; top: 11px; left: calc(50% + 14px); right: calc(-50% + 14px); height: 2px; background: var(--md-outline-v); content: ""; }
+.cam-progress li:last-child::after { display: none; }
+.cam-progress li.is-done::after { background: #b6d9bf; }
+.cam-progress-dot { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--md-outline-v); border-radius: 50%; background: var(--t-card); color: var(--md-on-surface-v); font-size: .68rem; font-weight: 800; }
+.cam-progress li.is-done .cam-progress-dot { border-color: #b6d9bf; background: #e2f4e8; color: #216239; }
+.cam-progress li.is-current .cam-progress-dot { border-color: var(--md-primary, #6247aa); background: var(--md-primary, #6247aa); color: var(--md-on-primary-c, #fff); box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-primary, #6247aa) 13%, transparent); }
+.cam-progress-pending li.is-current .cam-progress-dot { border-color: #e4b74c; background: #fff2d6; color: #805500; box-shadow: 0 0 0 4px rgba(228, 183, 76, .14); }
+.cam-progress-rejected li.is-done:last-child .cam-progress-dot, .cam-progress-cancelled li.is-done:last-child .cam-progress-dot { border-color: #efc3c3; background: #fbe8e8; color: #922f2f; }
+.cam-progress li b { max-width: 100%; color: var(--md-on-surface); font-size: .67rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 .cam-meeting-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 18px; margin: 16px 0 0; }
 .cam-meeting-facts div { min-width: 0; }
 .cam-meeting-facts dt { margin-bottom: 4px; color: var(--md-on-surface-v); font-size: .68rem; }
@@ -21,4 +33,5 @@
 .cam-detail .eh-segments button { flex: 0 0 auto; white-space: nowrap; }
 @media (max-width: 720px) {
   .cam-meeting-head { flex-wrap: wrap; }
+  .cam-progress { margin-top: 14px; }
 }
